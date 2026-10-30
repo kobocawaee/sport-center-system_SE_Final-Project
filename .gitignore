@@ -31,3 +31,8 @@ desktop.ini
 # Local databases
 *.db
 *.sqlite3
+
+# Duplicates kept locally only (copies live in sports-center/docs/ and review-uc-consistency-v1.md)
+/期末專案說明.png
+/期末專案執行規劃.md
+/sports-center/_bmad-output/planning-artifacts/prds/prd-sports-center_SE-2026-10-30/review-uc-consistency.md
