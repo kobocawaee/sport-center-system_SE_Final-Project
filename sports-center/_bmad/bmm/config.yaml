@@ -9,7 +9,7 @@ implementation_artifacts: "{project-root}/_bmad-output/implementation-artifacts"
 project_knowledge: "{project-root}/docs"
 
 # Core Configuration Values
-user_name: 李大哥
+user_name: Meowwu
 project_name: sports-center_SE
 communication_language: English
 document_output_language: Traditional Chinese
