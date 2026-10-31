@@ -37,6 +37,27 @@
 - **省 token**：用 Sonnet 不要用 Opus、每個 BMAD 流程開一個新對話（詳見交接說明第四節）。
 - **留 AI 使用紀錄**：截圖存進 `sports-center/ai-log/`，寫文件 g 要用（佔總分 30%）。
 
+## Demo 環境（期中／期末展示）
+
+展示時需要快轉時間（例如示範待繳費逾時取消、閉館自動離場），所以 demo 環境會開啟開發用路由。系統程式碼尚在實作中，下列是已定案的啟動方式與規則（設計依據：[`sports-center/docs/C-軟體設計文件.md`](sports-center/docs/C-軟體設計文件.md) 的 AD-4、AD-5）：
+
+1. 複製範本：`cp sports-center/.env.demo.example sports-center/.env.demo`。範本內含 `APP_ENV=demo`、`ENABLE_DEV_TOOLS=true`、`WEB_CONCURRENCY=1`。
+2. 啟動（docker-compose.yml 於實作階段建立，會讀取 `.env.demo`）：
+   ```
+   docker compose --env-file sports-center/.env.demo up --build
+   ```
+3. 植入展示資料：`docker compose exec api python -m app.cli create-admin`，再執行 `python -m app.cli seed-demo`。
+4. 快轉時間：
+   - `POST /api/dev/clock`（`set`／`advance`／`reset`）調整系統時間。
+   - `POST /api/dev/scheduler/tick` 立即執行一次排程，不必等 30 秒。
+
+| `APP_ENV` | 開發用路由 | 說明 |
+| --- | --- | --- |
+| `dev`、`test`、`demo` | 開啟 | 日常開發、自動化測試、展示 |
+| `production`（**缺省值**） | 關閉 | 不註冊路由；`ENABLE_DEV_TOOLS=true` 時應用拒絕啟動 |
+
+忘了設定 `APP_ENV` 時會落到 `production`，這時開發用路由是關閉的，快轉時間的請求會得到 404。
+
 ## 每次接手的流程
 
 1. 開始前先抓最新版本，並看交接說明的進度表：

@@ -36,3 +36,4 @@ desktop.ini
 /期末專案說明.png
 /期末專案執行規劃.md
 /sports-center/_bmad-output/planning-artifacts/prds/prd-sports-center_SE-2026-10-30/review-uc-consistency.md
+!.env.*.example
