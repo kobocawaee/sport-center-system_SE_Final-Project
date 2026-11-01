@@ -39,6 +39,7 @@
 
 - **不要執行 `npx bmad-method install`**：BMAD 已經裝在 repo 裡，重裝會蓋掉現有設定（例如「用繁體中文」）。只有用 GitHub Copilot 的人才需要重裝，且裝完不要把 `_bmad/` 的變更推上來。
 - **只打開 `sports-center` 資料夾**：打開整個 repo 時，AI 可能會去搜尋 `SE期末作業參考/` 裡大量的程式碼，浪費 token。
+- **不要直接 push 到 `main`**：一律開分支、發 PR，審核後才 merge（見下方「每次接手的流程」）。
 - **同一時間只讓一個人跑 BMAD 改同一份文件**，開始前先在群組說一聲，避免衝突。
 - **省 token**：用 Sonnet 不要用 Opus、每個 BMAD 流程開一個新對話（詳見交接說明第四節）。
 - **留 AI 使用紀錄**：截圖存進 `sports-center/ai-log/`，寫文件 g 要用（佔總分 30%）。
@@ -64,18 +65,32 @@
 
 忘了設定 `APP_ENV` 時會落到 `production`，這時開發用路由是關閉的，快轉時間的請求會得到 404。
 
-## 每次接手的流程
+## 每次接手的流程（開分支 → 發 PR → 審核後 merge）
 
-1. 開始前先抓最新版本，並看交接說明的進度表：
+**不要直接 push 到 `main`。** 每個人在自己的分支上做事，做完發 Pull Request（PR），由 kobocawaee 檢查後 merge 進 `main`。
+
+1. **開始前**切回 `main` 抓最新版本，並看交接說明的進度表：
    ```
+   git switch main
    git pull
    ```
-2. 用 BMAD 做事。
-3. 做完後**更新 [`交接說明.md`](sports-center/交接說明.md) 的進度表與「下一步」指令**。
-4. 推上 GitHub：
+2. 在群組說一聲「我現在在做 XXX」，**同一時間只讓一個人跑 BMAD 改同一份文件**。
+3. **開一個自己的分支**，名稱用「帳號/在做什麼」，例如 `lipohana/architecture`：
+   ```
+   git switch -c 帳號/在做什麼
+   ```
+4. 用 BMAD 做事。做完後**更新 [`交接說明.md`](sports-center/交接說明.md) 的進度表與「下一步」指令**。
+5. commit 並把分支推上 GitHub（commit 說明請用中文）：
    ```
    git add .
    git commit -m "完成 XXX（姓名）"
-   git push
+   git push -u origin 帳號/在做什麼
    ```
-5. 如果 `git push` 被拒絕，代表別人先推了：先 `git pull` 再 `git push`。出現衝突（conflict）訊息時，先在群組討論再處理。
+6. **發 PR**：打開 GitHub 的 repo 頁面，按上方黃色提示列的 **Compare & pull request**，寫一下做了什麼，按 **Create pull request**，再到群組通知大家。
+7. **等 kobocawaee 審核**：
+   - 審核者在 PR 的 **Files changed** 分頁逐檔檢查，有問題會直接在那一行留言。
+   - 要修改的話，在**同一個分支**上繼續改、commit、`git push`，PR 會自動更新，不用重開。
+   - 確認沒問題後，審核者按 **Merge pull request**，再按 **Delete branch** 刪掉分支。
+8. merge 之後，下一個人從第 1 步開始（會抓到剛 merge 的內容）。
+
+PR 頁面會顯示每個 commit 的作者。如果看到不是自己的帳號（例如 Meowwu 或 claude），先照「第一次使用」第 3 步修正 git 身分，再發 PR。
