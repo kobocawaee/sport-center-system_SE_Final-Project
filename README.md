@@ -21,13 +21,19 @@
    ```
    git clone https://github.com/kobocawaee/sport-center-system_SE_Final-Project.git
    ```
-3. 用 VS Code 打開裡面的 **`sports-center` 資料夾**（不是整個 repo 的根目錄）。
-4. 安裝 Node.js（LTS 版）與 Claude Code 擴充套件，並建立 Python 虛擬環境：
+3. **設定自己的 git 身分**（每台電腦做一次就好）。email 請用自己 GitHub 帳號的 noreply 信箱，在 GitHub 的 Settings → Emails 可以找到（格式像 `12345678+帳號@users.noreply.github.com`）：
+   ```
+   git config --global user.name "自己的 GitHub 帳號"
+   git config --global user.email "自己的 noreply 信箱"
+   ```
+   沒設定好的話，GitHub 上的 commit 不會連到你的帳號。**不要讓 AI 幫你設定 git 身分**，它可能會拿 BMAD 設定檔裡的名字（Meowwu）來用。
+4. 用 VS Code 打開裡面的 **`sports-center` 資料夾**（不是整個 repo 的根目錄）。
+5. 安裝 Node.js（LTS 版）與 Claude Code 擴充套件，並建立 Python 虛擬環境：
    ```
    python -m venv venv
    .\venv\Scripts\activate
    ```
-5. 在 Claude Code 輸入 `/bmad`，看到指令清單就代表可以用了。
+6. 在 Claude Code 輸入 `/bmad`，看到指令清單就代表可以用了。
 
 ## ⚠️ 注意事項
 
