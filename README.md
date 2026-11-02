@@ -88,7 +88,7 @@
    git commit -m "完成 XXX（姓名）"
    git push -u origin 帳號/在做什麼
    ```
-6. **發 PR**：打開 GitHub 的 repo 頁面，按上方黃色提示列的 **Compare & pull request**，寫一下做了什麼，按 **Create pull request**，再到群組通知大家。
+6. **發 PR**：打開 GitHub 的 repo 頁面，按上方黃色提示列的 **Compare & pull request**，寫一下做了什麼，按 **Create pull request**。Discord 的 `#github更新區` 會自動通知，不用另外說。
 7. **等 kobocawaee 審核**：
    - 審核者在 PR 的 **Files changed** 分頁逐檔檢查，有問題會直接在那一行留言。
    - 要修改的話，在**同一個分支**上繼續改、commit、`git push`，PR 會自動更新，不用重開。
