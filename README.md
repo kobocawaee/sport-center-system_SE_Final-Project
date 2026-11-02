@@ -3,6 +3,8 @@
 中央大學碩一「軟體工程」期末分組專案。我們用 [BMAD](https://github.com/bmad-code-org/BMAD-METHOD) 搭配 Claude Code 產生需求、架構等文件，組員輪流接續使用。
 
 > **目前進度與下一步要輸入的指令** 👉 [`sports-center/交接說明.md`](sports-center/交接說明.md)
+>
+> **GitHub 通知**（PR、push、留言）會自動發到 Discord 的 `#github更新區` 頻道，發完 PR 不用另外通知審核者。
 
 ## 資料夾結構
 
