@@ -455,7 +455,7 @@ classDiagram
   ComplianceService ..> Audit : 撤銷稽核
 ```
 
-`revoke_by_source` 供教練更正點名（缺席改出席）時由 courses 呼叫，操作者為該教練，不經過 `ComplianceRouter` 的員工撤銷權限（FR 1.7、6.3）。`record_violation` 在同一交易內完成：INSERT 違規紀錄 → 重新計算點數 → 點數達門檻且目前不在停權中，INSERT 停權紀錄 → 通知。`revoke` 後依 FR 6.3 重算點數，必要時取消停權。
+`revoke_by_source` 供教練更正點名（缺席改出席）時由 courses 呼叫，操作者為該教練，不經過 `ComplianceRouter` 的員工撤銷權限（FR 1.7、6.3）。`record_violation` 在同一交易內完成：INSERT 違規紀錄 → 重新計算點數 → 點數達門檻且目前不在停權中，INSERT 停權紀錄 → 通知。`revoke` 後依 FR 6.3 重算點數；被撤銷的紀錄計入目前停權的門檻點數時，取消停權。
 
 ### 七、reporting（營運儀表板，期末）與 platform
 
