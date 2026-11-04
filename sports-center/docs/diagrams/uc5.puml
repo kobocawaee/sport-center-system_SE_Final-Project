@@ -20,7 +20,7 @@ rectangle "5.0 付款與退費" {
   usecase "UC-31 取消場地預約" as UC31
   usecase "UC-32 會員票券退費" as UC32
 }
-usecase "UC-12 預約場地\n--\n延伸點：立即付款\n（2.0 場地預約與抽籤）" as UC12 #F2F2F2
+usecase "UC-12 預約場地\n--\n延伸點：立即付款\n（2.0 場地預約）" as UC12 #F2F2F2
 usecase "UC-19 購買會員票券\n（3.0 票券與入場管理）" as UC19 #F2F2F2
 usecase "UC-25 報名課程\n（4.0 團體課程與候補）" as UC25 #F2F2F2
 會員 --> UC29
