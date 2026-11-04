@@ -337,6 +337,8 @@ classDiagram
   MemberTicketPayable ..|> PayableSource
 ```
 
+新增或修改票種時，`TicketTypeService` 檢查適用場地為入場制（`usage_mode = entry`），否則拋出 `TICKET_VENUE_NOT_ENTRY`。
+
 ### 四、courses（4.0 團體課程與候補，期末）
 
 ```mermaid
@@ -638,7 +640,7 @@ sequenceDiagram
 
 | 項目 | 約定 |
 | --- | --- |
-| 錯誤碼 | 各模組 `errors.py` 定義，UPPER_SNAKE，例：`RESERVATION_OVERLAP`、`DAILY_CAP_EXCEEDED`、`OUT_OF_WINDOW`、`VENUE_FULL`、`ALREADY_INSIDE`、`NO_VALID_TICKET`、`TICKET_EXPIRED`、`TICKET_EXHAUSTED`、`SESSION_FULL`、`WAITLIST_CLOSED`、`SUSPENDED`、`PAYMENT_DEADLINE_PASSED`、`ALREADY_PAID`、`SLOT_IN_PAST`、`OUTSIDE_OPENING_HOURS`、`VENUE_CLOSED`、`FORBIDDEN`、`NOT_FOUND` |
+| 錯誤碼 | 各模組 `errors.py` 定義，UPPER_SNAKE，例：`RESERVATION_OVERLAP`、`DAILY_CAP_EXCEEDED`、`OUT_OF_WINDOW`、`VENUE_FULL`、`ALREADY_INSIDE`、`NO_VALID_TICKET`、`TICKET_VENUE_NOT_ENTRY`、`TICKET_EXPIRED`、`TICKET_EXHAUSTED`、`SESSION_FULL`、`WAITLIST_CLOSED`、`SUSPENDED`、`PAYMENT_DEADLINE_PASSED`、`ALREADY_PAID`、`SLOT_IN_PAST`、`OUTSIDE_OPENING_HOURS`、`VENUE_CLOSED`、`FORBIDDEN`、`NOT_FOUND` |
 | HTTP 狀態 | 400 格式、401 未登入、403 無權限、404 不存在、409 衝突（重疊、額滿、重複）、422 違反商業規則 |
 | 路由 | `/api/v1` 前綴；資源複數 kebab-case；動作為子資源動詞 |
 | 權限鍵 | `reserve`、`entry_scan`、`sell_ticket`、`review_category`、`manage_staff`、`manage_venue`、`manage_price`、`manage_ticket_type`、`view_all_payments` 等，單一對照表在 `platform/permissions.py` |
