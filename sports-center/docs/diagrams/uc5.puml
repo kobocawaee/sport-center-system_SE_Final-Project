@@ -1,0 +1,38 @@
+@startuml
+!pragma layout smetana
+left to right direction
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam defaultFontSize 15
+skinparam dpi 200
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam usecaseBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #333333
+skinparam actorBorderColor #333333
+skinparam ArrowColor #333333
+
+actor 會員
+actor 櫃台人員
+actor 營運主管
+rectangle "5.0 付款與退費" {
+  usecase "UC-29 模擬付款" as UC29
+  usecase "UC-30 查詢付款紀錄" as UC30
+  usecase "UC-31 取消場地預約" as UC31
+  usecase "UC-32 會員票券退費" as UC32
+}
+usecase "UC-12 預約場地\n--\n延伸點：立即付款\n（2.0 場地預約與抽籤）" as UC12 #F2F2F2
+usecase "UC-19 購買會員票券\n（3.0 票券與入場管理）" as UC19 #F2F2F2
+usecase "UC-25 報名課程\n（4.0 團體課程與候補）" as UC25 #F2F2F2
+會員 --> UC29
+會員 --> UC30
+會員 --> UC31
+會員 --> UC32
+櫃台人員 --> UC29
+櫃台人員 --> UC30
+櫃台人員 --> UC31
+櫃台人員 --> UC32
+營運主管 --> UC30
+UC19 ..> UC29 : <<include>>
+UC25 ..> UC29 : <<include>>
+UC29 ..> UC12 : <<extend>>\n(立即付款)
+@enduml

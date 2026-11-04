@@ -1,0 +1,41 @@
+@startuml
+!pragma layout smetana
+left to right direction
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam defaultFontSize 15
+skinparam dpi 200
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam usecaseBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #333333
+skinparam actorBorderColor #333333
+skinparam ArrowColor #333333
+
+actor 訪客
+actor 會員
+actor 員工
+actor 櫃台人員
+actor 營運主管
+actor 系統排程
+員工 <|-- 櫃台人員
+員工 <|-- 營運主管
+rectangle "3.0 票券與入場管理" {
+  usecase "UC-18 維護票種" as UC18
+  usecase "UC-19 購買會員票券" as UC19
+  usecase "UC-20 刷卡入場" as UC20
+  usecase "UC-21 刷卡離場" as UC21
+  usecase "UC-22 閉館自動離場" as UC22
+  usecase "UC-23 查詢即時在場人數" as UC23
+}
+usecase "UC-29 模擬付款\n（5.0 付款與退費）" as UC29 #F2F2F2
+訪客 --> UC23
+會員 --> UC19
+會員 --> UC23
+員工 --> UC23
+櫃台人員 --> UC19
+櫃台人員 --> UC20
+櫃台人員 --> UC21
+營運主管 --> UC18
+系統排程 --> UC22
+UC19 ..> UC29 : <<include>>
+@enduml

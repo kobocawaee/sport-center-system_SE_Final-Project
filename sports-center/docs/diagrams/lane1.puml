@@ -1,0 +1,51 @@
+@startuml
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam defaultFontSize 15
+skinparam dpi 200
+skinparam shadowing false
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #333333
+skinparam SwimlaneTitleFontStyle bold
+skinparam ArrowColor #333333
+|會員|
+start
+if (時段類型？) then (一般時段)
+  :查詢空檔，選擇場地與時段;
+  |系統|
+  :檢查時段衝突、停權、
+  預約窗口、每日上限與抽籤時段;
+  :建立待繳費的場地預約;
+else (熱門時段)
+  |會員|
+  :在登記期登記抽籤;
+  |系統|
+  :檢查停權與抽籤時段;
+  |系統排程|
+  :使用日前 3 天自動開獎;
+  :為中籤者建立待繳費的場地預約;
+endif
+|會員|
+if (繳費期限內付款？) then (是)
+  :模擬付款;
+  |系統|
+  :改為已確認;
+else (否)
+  |系統排程|
+  :逾期取消並釋出時段
+  （抽籤時段由備取遞補）;
+  stop
+endif
+|會員|
+if (使用時段內到場？) then (是)
+  :出示會員 QR code;
+  |櫃台人員|
+  :場地點交;
+  |系統|
+  :改為已使用;
+else (否)
+  |系統排程|
+  :結束時仍未點交，
+  改為未到場並記 1 點;
+endif
+stop
+@enduml
