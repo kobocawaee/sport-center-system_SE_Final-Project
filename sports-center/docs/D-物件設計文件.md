@@ -113,7 +113,7 @@ class PaymentService:
                amount: int) -> "PaymentView": ...                              # 期末
 ```
 
-`pay` 的順序固定：以 `(member_id, idempotency_key)` 查是否已處理過，有就直接回傳第一次的結果 → `outcome == 'failed'` 直接回傳失敗、不寫任何列 → `prepare` → `apply_paid` → INSERT `payment`。後三步在同一個 UnitOfWork 內。
+`pay` 的順序固定：以 `(member_id, idempotency_key)` 查是否已處理過，有就直接回傳第一次的結果 → `outcome == 'failed'` 直接回傳失敗、不寫任何列 → `prepare` → `apply_paid` → INSERT `payment`。後三步在同一個 UnitOfWork 內。`refund` 新增的退款列沿用原付款的 `method`，`idempotency_key` 為 NULL。
 
 ### 三、其他共用物件
 
