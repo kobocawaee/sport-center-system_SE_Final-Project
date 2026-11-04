@@ -521,9 +521,9 @@ erDiagram
 |  | source_id | BIGINT |  | 來源編號（多型，無 FK） |
 |  | amount | INTEGER |  | 金額（元，恆為正） |
 |  | type | VARCHAR(10) |  | payment／refund |
-|  | method | VARCHAR(12) |  | online_sim／counter |
+|  | method | VARCHAR(12) |  | online_sim／counter；退款沿用原付款 |
 |  | staff_id | BIGINT | FK→staff、可空 | 經手員工 |
-|  | idempotency_key | VARCHAR(64) |  | 防重複送出，前端每次開啟付款畫面產生 |
+|  | idempotency_key | VARCHAR(64) | 可空 | 防重複送出，前端每次開啟付款畫面產生；退款為 NULL |
 |  | created_at | TIMESTAMPTZ |  |  |
 
 #### 6.0 違規管理
@@ -640,7 +640,9 @@ erDiagram
 | reservation | `EXCLUDE USING gist (venue_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&) WHERE (status IN ('pending_payment','confirmed','used'))` | R1 時段不重疊，頭尾相接不算衝突；R9 同一時段只有一人成功；已使用的預約仍占用時段 |
 | reservation | `CHECK (end_at > start_at)`；`CHECK (use_date = (start_at AT TIME ZONE 'Asia/Taipei')::date)`；`CHECK (status IN (…))` | `use_date` 與開始時間不會不一致；時段整點與營業時間內由 Service 檢查 |
 | course_session | `EXCLUDE USING gist (classroom_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&) WHERE (status = 'open')`；同樣一條作用於 `coach_id` | FR 4.2 同一教室、同一教練的課程場次不重疊；課程改教練或教室時須同步更新其未來場次，有衝突時整筆拒絕；場次須落在教室開閉館時間內由 Service 檢查 |
-| payment | unique `(member_id, idempotency_key)` | 雙擊送出不會重複購買會員票券或重複報名 |
+| payment | partial unique `(member_id, idempotency_key) WHERE idempotency_key IS NOT NULL` | 雙擊送出不會重複購買會員票券或重複報名 |
+| payment | `CHECK ((type = 'payment') = (idempotency_key IS NOT NULL))` | 付款必填防重複識別碼，退款為 NULL |
+| payment | `CHECK (type <> 'payment' OR method <> 'counter' OR staff_id IS NOT NULL)` | 櫃台付款必須記錄經手員工（FR 3.3） |
 | member_ticket（view） | `member_ticket_effective`：依 `status`、`remaining_uses`、`end_date` 與傳入日期算出有效／失效／已退費 | 所有 SQL 篩選共用同一套有效條件（AD-8） |
 | payment | partial unique `(source_type, source_id) WHERE type = 'payment'` | 同一來源不可重複付款成功（FR 5.1） |
 | payment | trigger 拒絕 UPDATE 與 DELETE；`CHECK (amount > 0)` | NFR-7 付款紀錄只能新增 |
@@ -731,7 +733,7 @@ erDiagram
   - `payments` 是唯一寫入 `payment` 的模組。來源模組（booking／access／courses）實作 `PayableSource` 協定（`prepare(uow, payer, target) → PreparedPayable`、`apply_paid(uow, prepared) → source_id`、`apply_refunded(uow, source_id, payment)`），於啟動時註冊到 payments 的 registry；`payments` 只依賴該協定，不 import 來源模組。
   - 付款流程：`payments.pay(payer, source_type, target, method)` 在同一交易內依序：`prepare`（鎖定來源或前置列、驗證可付款、算出金額）→ `apply_paid`（既有來源改為已付款，或建立來源列，回傳 `source_id`）→ INSERT 付款紀錄。任何一步拋 `DomainError` 即整筆回滾。
   - 會員票券與直接報名在付款成功時才建立（FR 3.2、4.3）：它們的建立動作發生在 `apply_paid`，與付款紀錄同一交易，不先建立「待付款」列。場地預約與候補遞補則先有 `pending_payment` 列再付款（FR 2.4、4.6）；加入候補不經過付款（FR 4.4）。
-  - `payment` 只新增：資料庫 trigger 拒絕 UPDATE 與 DELETE。退款是 `type='refund'` 的新列，來源欄位與原付款相同；`payments.refund(...)` 在鎖定來源列後確認「該來源退款合計 + 本次 ≤ 付款合計」。
+  - `payment` 只新增：資料庫 trigger 拒絕 UPDATE 與 DELETE。退款是 `type='refund'` 的新列，來源欄位與付款方式都與原付款相同，`idempotency_key` 為 NULL；`payments.refund(...)` 在鎖定來源列後確認「該來源退款合計 + 本次 ≤ 付款合計」。
   - 付款失敗（使用者選「付款失敗」）不寫入任何列。
   - **防重複送出：** `pay` 要求 `Idempotency-Key`（前端每次開啟付款畫面產生一個 UUID）；`payment` 以 `(member_id, idempotency_key)` 唯一，重複送出回傳第一次的結果。這是會員票券與報名「付款時才建立來源」的情況下，唯一能擋雙擊重複購買的機制（來源尚不存在，`(source_type, source_id)` 約束無從發揮）。
   - **退款責任分工：** 來源被取消、停課、停用等狀態變更由來源模組的 Service 自己設定；`apply_refunded` 只處理退款專屬的來源標記（如 member_ticket → refunded）。避免兩邊都改同一個狀態。
