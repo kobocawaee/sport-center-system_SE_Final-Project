@@ -647,6 +647,8 @@ erDiagram
 | payment | partial unique `(source_type, source_id) WHERE type = 'payment'` | 同一來源不可重複付款成功（FR 5.1） |
 | payment | trigger 拒絕 UPDATE 與 DELETE；`CHECK (amount > 0)` | NFR-7 付款紀錄只能新增 |
 | enrollment | partial unique `(member_id, session_id) WHERE status IN ('enrolled','waitlisted','pending_payment')` | 同一會員對同一場次只有一筆有效報名（FR 4.3） |
+| violation | partial unique `(source_type, source_id) WHERE revoked = false` | 同一來源同時只有一筆未撤銷的違規紀錄（FR 6.1） |
+| violation | `CHECK ((revoked AND revoke_reason IS NOT NULL AND revoked_by IS NOT NULL AND revoked_at IS NOT NULL) OR (NOT revoked AND revoke_reason IS NULL AND revoked_by IS NULL AND revoked_at IS NULL))` | 撤銷原因、撤銷員工、撤銷時間與 `revoked` 一致（FR 6.3） |
 | entry | partial unique `(member_id, venue_id) WHERE exit_at IS NULL` | 已在場內不可重複入場（FR 3.4） |
 | member_ticket | `CHECK (remaining_uses IS NULL OR remaining_uses >= 0)` | 次數不為負 |
 | ticket_type | `CHECK ((kind = 'punch_card' AND uses IS NOT NULL) OR (kind <> 'punch_card' AND uses IS NULL))` | 只有計次卡記錄次數 |
@@ -760,7 +762,7 @@ erDiagram
 | 課程候補順位 | 同場次、狀態 `waitlisted` 的報名依 `(enrolled_at, id)` 排序的名次 |
 | 會員票券是否失效 | `member_ticket.effective_status(today)`：`refunded` 為落欄位；其餘依剩餘次數與到期日於讀取時判定（到期日當天仍有效）。SQL 篩選（刷卡選票、會員資料維護的有效票券）一律使用資料庫 view `member_ticket_effective`，不得各自重寫條件，避免與 Python 函式不一致 |
 | 停權中 | `compliance.active_suspension(member_id, now)`：依 `suspension` 表（`start_date ≤ today ≤ end_date` 且未取消） |
-| 違規點數 | 最近一次停權開始後、未撤銷的 `violation` 筆數；`Member` 表**不存**停權結束日（刻意偏離 PRD §7，改由 suspension 表為準） |
+| 違規點數 | 最近一次停權開始後、未撤銷的 `violation` 筆數；計入某次停權門檻點數的紀錄，指該次停權開始前、上一次未取消的停權之後，未撤銷的 `violation`；`Member` 表**不存**停權結束日（刻意偏離 PRD §7，改由 suspension 表為準） |
 
 ### AD-9 — 規則參數集中，程式不寫死
 
