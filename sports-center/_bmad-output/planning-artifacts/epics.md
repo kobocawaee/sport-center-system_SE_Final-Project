@@ -16,7 +16,7 @@ inputDocuments:
 本文件把定稿的 PRD 與架構脊柱，拆成期中（第 12 週）可實作的 Epic 與 Story。範圍只含 PRD 標 `[期中]` 的 25 項功能；期末功能不切 Story，僅在文末列清單。
 
 - 無 UX 設計文件（PRD §1.4 與架構未要求獨立 UX 契約），故無 UX-DR 區段。
-- 架構輸入採 `architecture-sports-center_SE-2026-11-01`（final）。同層另有 `…2026-10-31` 資料夾（未追蹤、為較早版本），**不納入**。
+- 架構輸入採 `architecture-sports-center_SE-2026-11-01`（final）。較早的 `…2026-10-31` 版本已從 repo 移除（仍保留在 git 紀錄中），**不納入**。
 - 命名：PRD 以「FR 1.1」「NFR-1」「R1」稱呼；本文件沿用，不另編 FR1、FR2 流水號。
 
 ## Requirements Inventory
