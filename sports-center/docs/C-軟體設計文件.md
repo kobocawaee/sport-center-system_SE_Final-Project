@@ -128,22 +128,22 @@ PRD §7 的 12 張資料表為起點，加上 PRD §7「另外需要保存的資
 
 | 範圍 | 資料表數 | 屬性總數 | 平均每表屬性數 |
 | --- | --: | --: | --: |
-| 全系統 | 20 | 150 | 7.5 |
+| 全系統 | 20 | 151 | 7.6 |
 | 期中需建立 | 13 | 101 | 7.8 |
-| 期末新增 | 7 | 49 | 7.0 |
+| 期末新增 | 7 | 50 | 7.1 |
 
-課程規定：至少 6 張資料表、平均每表約 6 個屬性。本設計共 20 張、平均 7.5 個屬性（含 id 與外鍵），符合規定。
+課程規定：至少 6 張資料表、平均每表約 6 個屬性。本設計共 20 張、平均 7.6 個屬性（含 id 與外鍵），符合規定。
 
 | 模組 | 資料表 | 表數 | 屬性數 |
 | --- | --- | --: | --: |
 | 1.0 會員與身分管理 | member、staff、category_application、category_discount、notification | 5 | 35 |
 | 2.0 場地預約 | venue、price_rule、reservation | 3 | 24 |
 | 3.0 票券與入場管理 | ticket_type、member_ticket、entry | 3 | 24 |
-| 4.0 團體課程與候補 | course、course_session、enrollment | 3 | 22 |
+| 4.0 團體課程與候補 | course、course_session、enrollment | 3 | 23 |
 | 5.0 付款與退費 | payment | 1 | 10 |
 | 6.0 違規管理 | violation、suspension | 2 | 16 |
 | 橫切：規則參數與稽核 | rule_parameter、rule_parameter_log、audit_log | 3 | 19 |
-| **合計** | | **20** | **150** |
+| **合計** | | **20** | **151** |
 
 
 
@@ -456,6 +456,7 @@ erDiagram
     VARCHAR status
     timestamptz enrolled_at
     INTEGER amount_payable
+    timestamptz payment_deadline
   }
   STAFF ||--o{ COURSE : "coach_id"
   VENUE ||--o{ COURSE : "classroom_id"
@@ -484,12 +485,13 @@ erDiagram
 |  | start_at | TIMESTAMPTZ |  |  |
 |  | end_at | TIMESTAMPTZ |  |  |
 |  | status | VARCHAR(10) |  | open／cancelled |
-| **enrollment** 課程報名（期末，6 欄） | id | BIGINT | PK |  |
+| **enrollment** 課程報名（期末，7 欄） | id | BIGINT | PK |  |
 |  | member_id | BIGINT | FK→member |  |
 |  | session_id | BIGINT | FK→course_session |  |
-|  | status | VARCHAR(12) |  | enrolled／waitlisted／cancelled／attended／absent |
+|  | status | VARCHAR(20) |  | enrolled／waitlisted／pending_payment／cancelled／attended／absent |
 |  | enrolled_at | TIMESTAMPTZ |  | 報名時間，候補順位依此推算 |
-|  | amount_payable | INTEGER |  |  |
+|  | amount_payable | INTEGER | 可空 | 實付金額快照；候補時為 NULL |
+|  | payment_deadline | TIMESTAMPTZ | 可空 | 繳費期限（遞補為待繳費時） |
 
 #### 5.0 付款與退費
 
@@ -637,12 +639,12 @@ erDiagram
 | --- | --- | --- |
 | reservation | `EXCLUDE USING gist (venue_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&) WHERE (status IN ('pending_payment','confirmed','used'))` | R1 時段不重疊，頭尾相接不算衝突；R9 同一時段只有一人成功；已使用的預約仍占用時段 |
 | reservation | `CHECK (end_at > start_at)`；`CHECK (use_date = (start_at AT TIME ZONE 'Asia/Taipei')::date)`；`CHECK (status IN (…))` | `use_date` 與開始時間不會不一致；時段整點與營業時間內由 Service 檢查 |
-| course_session | `EXCLUDE USING gist (classroom_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&) WHERE (status = 'open')`；同樣一條作用於 `coach_id` | FR 4.2 同一教室、同一教練的課程場次不重疊；課程改教練或教室時須同步更新其未來場次；場次須落在教室開閉館時間內由 Service 檢查 |
+| course_session | `EXCLUDE USING gist (classroom_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&) WHERE (status = 'open')`；同樣一條作用於 `coach_id` | FR 4.2 同一教室、同一教練的課程場次不重疊；課程改教練或教室時須同步更新其未來場次，有衝突時整筆拒絕；場次須落在教室開閉館時間內由 Service 檢查 |
 | payment | unique `(member_id, idempotency_key)` | 雙擊送出不會重複購買會員票券或重複報名 |
 | member_ticket（view） | `member_ticket_effective`：依 `status`、`remaining_uses`、`end_date` 與傳入日期算出有效／失效／已退費 | 所有 SQL 篩選共用同一套有效條件（AD-8） |
 | payment | partial unique `(source_type, source_id) WHERE type = 'payment'` | 同一來源不可重複付款成功（FR 5.1） |
 | payment | trigger 拒絕 UPDATE 與 DELETE；`CHECK (amount > 0)` | NFR-7 付款紀錄只能新增 |
-| enrollment | partial unique `(member_id, session_id) WHERE status IN ('enrolled','waitlisted')` | 同一會員對同一場次只有一筆有效報名（FR 4.3） |
+| enrollment | partial unique `(member_id, session_id) WHERE status IN ('enrolled','waitlisted','pending_payment')` | 同一會員對同一場次只有一筆有效報名（FR 4.3） |
 | entry | partial unique `(member_id, venue_id) WHERE exit_at IS NULL` | 已在場內不可重複入場（FR 3.4） |
 | member_ticket | `CHECK (remaining_uses IS NULL OR remaining_uses >= 0)` | 次數不為負 |
 | ticket_type | `CHECK ((kind = 'punch_card' AND uses IS NOT NULL) OR (kind <> 'punch_card' AND uses IS NULL))` | 只有計次卡記錄次數 |
@@ -663,6 +665,7 @@ erDiagram
 | entry | `(venue_id) WHERE exit_at IS NULL` | 在場人數、閉館自動離場 |
 | member_ticket | `(member_id, status)` | 刷卡選票、我的會員票券 |
 | enrollment | `(session_id, status, enrolled_at)` | 名額計算、候補順位 |
+| enrollment | `(payment_deadline) WHERE status = 'pending_payment'` | 逾期取消排程只掃待繳費列 |
 | payment | `(member_id, created_at)`、`(source_type, source_id)` | 付款紀錄查詢、退款合計 |
 | audit_log | `(target_type, target_id)` | 依對象查稽核紀錄 |
 
@@ -693,10 +696,10 @@ erDiagram
 | 場地預約時段重疊（R1） | `reservation` 上的 EXCLUDE 約束（`btree_gist`）：`(venue_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&) WHERE status IN ('pending_payment','confirmed','used')`（`used` 必須納入，否則點交後時段會被重複預約）。違反時轉為 `RESERVATION_OVERLAP`（409）。 |
 | 每日預約上限（R11） | 先 `SELECT … FOR UPDATE` 鎖定該 member 列，再統計同使用日、同場地類型的待繳費＋已確認＋已使用時數，再 INSERT。**INSERT reservation 前都必須先鎖定該會員列**。 |
 | 入場人數上限（R5／R16） | `SELECT … FOR UPDATE` 鎖定該 venue 列，再計算 `exit_at IS NULL` 的 entry 數，再 INSERT。 |
-| 課程名額（FR 4.3） | 鎖定該 course_session 列，計算有效名額，在同一交易內完成「付款＋建立已報名」。額滿時回滾，不產生 Payment。 |
+| 課程名額（FR 4.3） | 鎖定該 course_session 列，計算已占用名額（已報名、出席、缺席與待繳費），在同一交易內完成「付款＋建立已報名」。額滿時回滾，不產生 Payment。 |
 | 會員票券扣次 | 鎖定該 member_ticket 列後再讀剩餘次數並扣除。 |
 | 重複付款 | `payment` 的 partial unique index：`(source_type, source_id) WHERE type='payment'`。 |
-| 同一會員重複報名同場次 | partial unique index：`(member_id, session_id) WHERE status IN ('enrolled','waitlisted')`。 |
+| 同一會員重複報名同場次 | partial unique index：`(member_id, session_id) WHERE status IN ('enrolled','waitlisted','pending_payment')`。 |
 
 **鎖順序（防死結）：** 一個交易需要多把鎖時，固定依 `member → venue／course_session → 來源列（reservation／member_ticket／enrollment）→ 寫入 payment` 的順序取得，不得倒序。
 
@@ -718,7 +721,7 @@ erDiagram
 
 - **Binds:** FR 2.5, 3.6, 4.4, 6.1, R6, R8, R17, R18, NFR-10
 - **Prevents:** 排程漏跑就永遠漏處理；排程與使用者操作同時處理同一筆；測試必須真的等時間。
-- **Rule:** 系統只有一個排程入口 `run_due_jobs(now)`。每個 job 是一個函式 `job(now)`，**依資料狀態與 `now` 判斷是否到期**（例如「狀態為 pending_payment 且 payment_deadline ≤ now」），而不是「在某個時刻觸發一次」，因此補跑安全、重複跑無副作用。取待處理項目時使用 `FOR UPDATE SKIP LOCKED`，處理前在鎖內重新檢查狀態。`APScheduler`（3.x）只負責每 30 秒呼叫一次 `run_due_jobs(Clock.now())`；整合測試直接呼叫 `run_due_jobs(fixed_now)`。手動觸發的 `/api/dev/scheduler/tick` 與其受 AD-4 的三層機制同步開關；正式環境只剩 APScheduler 自動計時一條入口。job 清單：`expire_pending_reservations`（R18）、`auto_exit_at_closing`（R17）、`mark_no_show`（R8）、`cancel_waitlist_at_cutoff`（R6）。排程行程以 PostgreSQL advisory lock 確保同時只有一個實例執行 tick。**逾期待繳費的即時釋出（FR 2.5）：** tick 有最多 30 秒延遲，而 EXCLUDE 約束不能使用 `now()`；因此預約建立流程在 INSERT 之前，於同一交易內先取消與目標時段重疊、且 `payment_deadline ≤ now` 的待繳費預約（惰性逾期），讓時段在期限一到就可被預約。
+- **Rule:** 系統只有一個排程入口 `run_due_jobs(now)`。每個 job 是一個函式 `job(now)`，**依資料狀態與 `now` 判斷是否到期**（例如「狀態為 pending_payment 且 payment_deadline ≤ now」），而不是「在某個時刻觸發一次」，因此補跑安全、重複跑無副作用。取待處理項目時使用 `FOR UPDATE SKIP LOCKED`，處理前在鎖內重新檢查狀態。`APScheduler`（3.x）只負責每 30 秒呼叫一次 `run_due_jobs(Clock.now())`；整合測試直接呼叫 `run_due_jobs(fixed_now)`。手動觸發的 `/api/dev/scheduler/tick` 與其受 AD-4 的三層機制同步開關；正式環境只剩 APScheduler 自動計時一條入口。job 清單：`expire_pending_reservations`（R18）、`auto_exit_at_closing`（R17）、`mark_no_show`（R8）、`expire_pending_enrollments`（R6）、`cancel_waitlist_at_cutoff`（R6）。排程行程以 PostgreSQL advisory lock 確保同時只有一個實例執行 tick。**逾期待繳費的即時釋出（FR 2.5）：** tick 有最多 30 秒延遲，而 EXCLUDE 約束不能使用 `now()`；因此預約建立流程在 INSERT 之前，於同一交易內先取消與目標時段重疊、且 `payment_deadline ≤ now` 的待繳費預約（惰性逾期），讓時段在期限一到就可被預約。
 
 ### AD-6 — 付款：單一 Payment 帳本，來源以協定接入 `[ADOPTED: NFR-7]`
 
@@ -727,7 +730,7 @@ erDiagram
 - **Rule:**
   - `payments` 是唯一寫入 `payment` 的模組。來源模組（booking／access／courses）實作 `PayableSource` 協定（`prepare(uow, payer, target) → PreparedPayable`、`apply_paid(uow, prepared) → source_id`、`apply_refunded(uow, source_id, payment)`），於啟動時註冊到 payments 的 registry；`payments` 只依賴該協定，不 import 來源模組。
   - 付款流程：`payments.pay(payer, source_type, target, method)` 在同一交易內依序：`prepare`（鎖定來源或前置列、驗證可付款、算出金額）→ `apply_paid`（既有來源改為已付款，或建立來源列，回傳 `source_id`）→ INSERT 付款紀錄。任何一步拋 `DomainError` 即整筆回滾。
-  - 會員票券與報名在付款成功時才建立（FR 3.2、4.3）：它們的建立動作發生在 `apply_paid`，與付款紀錄同一交易，不先建立「待付款」列。場地預約則先建立 `pending_payment` 列再付款（FR 2.4）。
+  - 會員票券與直接報名在付款成功時才建立（FR 3.2、4.3）：它們的建立動作發生在 `apply_paid`，與付款紀錄同一交易，不先建立「待付款」列。場地預約與候補遞補則先有 `pending_payment` 列再付款（FR 2.4、4.6）；加入候補不經過付款（FR 4.4）。
   - `payment` 只新增：資料庫 trigger 拒絕 UPDATE 與 DELETE。退款是 `type='refund'` 的新列，來源欄位與原付款相同；`payments.refund(...)` 在鎖定來源列後確認「該來源退款合計 + 本次 ≤ 付款合計」。
   - 付款失敗（使用者選「付款失敗」）不寫入任何列。
   - **防重複送出：** `pay` 要求 `Idempotency-Key`（前端每次開啟付款畫面產生一個 UUID）；`payment` 以 `(member_id, idempotency_key)` 唯一，重複送出回傳第一次的結果。這是會員票券與報名「付款時才建立來源」的情況下，唯一能擋雙擊重複購買的機制（來源尚不存在，`(source_type, source_id)` 約束無從發揮）。
@@ -824,7 +827,7 @@ erDiagram
 | 實體 | 值 |
 | --- | --- |
 | reservation.status | `pending_payment` `confirmed` `used` `no_show` `cancelled`；`cancel_reason`：`payment_timeout` `member_cancelled` `staff_cancelled` `venue_closed` |
-| enrollment.status | `enrolled` `waitlisted` `cancelled` `attended` `absent` |
+| enrollment.status | `enrolled` `waitlisted` `pending_payment` `cancelled` `attended` `absent` |
 | member_ticket.status（落欄位） | `active` `refunded`（`expired`／`exhausted` 為派生，見 AD-8） |
 | venue.status／usage_mode | `open` `maintenance` `disabled`；`reservation` `entry` `course` |
 | payment.type／source_type／method | `payment` `refund`；`reservation` `member_ticket` `enrollment`；`online_sim` `counter` |
@@ -936,3 +939,5 @@ erDiagram
 | G3 | FR 3.4 沒有說閉館後或開館前能不能刷卡入場 | 拒絕，錯誤碼 `VENUE_CLOSED`；否則閉館自動離場會補出早於入場時間的離場時間 | FR 3.4、Q13 |
 | G4 | FR 4.2 沒有說課程場次是否必須在教室開放時間內 | 拒絕超出 `open_time`～`close_time` 的場次，錯誤碼 `OUTSIDE_OPENING_HOURS` | FR 4.2 |
 | G5 | FR 3.1 沒有限制票種的適用場地 | 只能選入場制場地（`usage_mode = entry`），否則拒絕，錯誤碼 `TICKET_VENUE_NOT_ENTRY` | FR 3.1 |
+| G6 | FR 4.1 沒有限制課程的教室 | 只能選課程制場地（`usage_mode = course`），否則拒絕，錯誤碼 `COURSE_VENUE_NOT_CLASSROOM` | FR 4.1 |
+| G7 | 課程改教練或教室時，未來場次可能與其他場次衝突 | 整筆修改拒絕並列出衝突的場次，錯誤碼 `COURSE_SCHEDULE_CONFLICT` | FR 4.1 |
