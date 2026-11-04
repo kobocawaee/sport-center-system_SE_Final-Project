@@ -128,22 +128,22 @@ PRD §7 的 12 張資料表為起點，加上 PRD §7「另外需要保存的資
 
 | 範圍 | 資料表數 | 屬性總數 | 平均每表屬性數 |
 | --- | --: | --: | --: |
-| 全系統 | 20 | 151 | 7.6 |
-| 期中需建立 | 13 | 102 | 7.8 |
+| 全系統 | 20 | 150 | 7.5 |
+| 期中需建立 | 13 | 101 | 7.8 |
 | 期末新增 | 7 | 49 | 7.0 |
 
-課程規定：至少 6 張資料表、平均每表約 6 個屬性。本設計共 20 張、平均 7.6 個屬性（含 id 與外鍵），符合規定。
+課程規定：至少 6 張資料表、平均每表約 6 個屬性。本設計共 20 張、平均 7.5 個屬性（含 id 與外鍵），符合規定。
 
 | 模組 | 資料表 | 表數 | 屬性數 |
 | --- | --- | --: | --: |
 | 1.0 會員與身分管理 | member、staff、category_application、category_discount、notification | 5 | 35 |
 | 2.0 場地預約 | venue、price_rule、reservation | 3 | 24 |
-| 3.0 票券與入場管理 | ticket_type、member_ticket、entry | 3 | 25 |
+| 3.0 票券與入場管理 | ticket_type、member_ticket、entry | 3 | 24 |
 | 4.0 團體課程與候補 | course、course_session、enrollment | 3 | 22 |
 | 5.0 付款與退費 | payment | 1 | 10 |
 | 6.0 違規管理 | violation、suspension | 2 | 16 |
 | 橫切：規則參數與稽核 | rule_parameter、rule_parameter_log、audit_log | 3 | 19 |
-| **合計** | | **20** | **151** |
+| **合計** | | **20** | **150** |
 
 
 
@@ -389,7 +389,6 @@ erDiagram
     BIGINT venue_id FK
     timestamptz entry_at
     timestamptz exit_at
-    BOOLEAN auto_exit
   }
   VENUE ||--o{ TICKET_TYPE : "venue_id"
   MEMBER ||--o{ MEMBER_TICKET : "member_id"
@@ -419,13 +418,12 @@ erDiagram
 |  | status | VARCHAR(10) |  | active／refunded |
 |  | amount_payable | INTEGER |  | 實付金額快照 |
 |  | created_at | TIMESTAMPTZ |  |  |
-| **entry** 入場紀錄（期中，7 欄） | id | BIGINT | PK |  |
+| **entry** 入場紀錄（期中，6 欄） | id | BIGINT | PK |  |
 |  | member_id | BIGINT | FK→member |  |
 |  | member_ticket_id | BIGINT | FK→member_ticket |  |
 |  | venue_id | BIGINT | FK→venue |  |
 |  | entry_at | TIMESTAMPTZ |  |  |
 |  | exit_at | TIMESTAMPTZ | 可空 | NULL＝在場 |
-|  | auto_exit | BOOLEAN |  | 是否閉館自動離場 |
 
 #### 4.0 團體課程與候補
 
