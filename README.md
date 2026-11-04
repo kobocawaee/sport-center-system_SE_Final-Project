@@ -3,6 +3,8 @@
 中央大學碩一「軟體工程」期末分組專案。我們用 [BMAD](https://github.com/bmad-code-org/BMAD-METHOD) 搭配 Claude Code 產生需求、架構等文件，組員輪流接續使用。
 
 > **目前進度與下一步要輸入的指令** 👉 [`sports-center/交接說明.md`](sports-center/交接說明.md)
+>
+> **GitHub 通知**（PR、push、留言）會自動發到 Discord 的 `#github更新區` 頻道，發完 PR 不用另外通知審核者。
 
 ## 資料夾結構
 
@@ -86,7 +88,7 @@
    git commit -m "完成 XXX（姓名）"
    git push -u origin 帳號/在做什麼
    ```
-6. **發 PR**：打開 GitHub 的 repo 頁面，按上方黃色提示列的 **Compare & pull request**，寫一下做了什麼，按 **Create pull request**，再到群組通知大家。
+6. **發 PR**：打開 GitHub 的 repo 頁面，按上方黃色提示列的 **Compare & pull request**，寫一下做了什麼，按 **Create pull request**。Discord 的 `#github更新區` 會自動通知，不用另外說。
 7. **等 kobocawaee 審核**：
    - 審核者在 PR 的 **Files changed** 分頁逐檔檢查，有問題會直接在那一行留言。
    - 要修改的話，在**同一個分支**上繼續改、commit、`git push`，PR 會自動更新，不用重開。
