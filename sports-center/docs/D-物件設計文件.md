@@ -132,13 +132,14 @@ class PaymentService:
 
 | 函式 | 輸入 → 輸出 | 規則 |
 | --- | --- | --- |
-| `time_slots.time_type(start_at)` | 時段起點 → weekday／holiday／night | FR 2.2 |
+| `time_slots.time_type(start_at)` | 時段起點 → weekday／holiday | FR 2.2 |
 | `pricing.reservation_amount(slots, price_rules, discount_rate)` | → 整數元（最後只四捨五入一次） | R3、R13 |
 | `pricing.simple_amount(price, discount_rate)` | → 整數元 | R13 |
 | `CategoryService.discount_rate(uow, category, on_date)` | `on_date` 必須是建立交易當天（`taipei_date(clock.now())`），不是使用日 | FR 2.2 |
 | `time_slots.payment_deadline(created_at, start_at)` | → `min(created_at + 24h, start_at)` | R18 |
 | `time_slots.in_booking_window(use_date, today)` | → bool（今天至第 14 天） | R10 |
 | `time_slots.within_opening_hours(start_at, end_at, open_time, close_time)` | → bool（整點、同一天、落在營業時間內） | FR 2.4 |
+| `time_slots.within_venue_hours(start_at, end_at, open_time, close_time)` | → bool（同一天、落在開閉館時間內，不要求整點） | FR 4.2 |
 | `refund.reservation_refund(amount, use_date, now)` | → 退款金額 | R7 |
 | `refund.punch_card_refund(paid, remaining, total, fee_rate)` | → 退款金額 | R4 |
 | `refund.single_or_monthly_refund(paid, ever_entered)` | → 退款金額 | R15 |
