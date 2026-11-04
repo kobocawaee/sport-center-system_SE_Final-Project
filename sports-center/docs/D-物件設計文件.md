@@ -142,7 +142,6 @@ class PaymentService:
 | `refund.reservation_refund(amount, use_date, now)` | → 退款金額 | R7 |
 | `refund.punch_card_refund(paid, remaining, total, fee_rate)` | → 退款金額 | R4 |
 | `refund.single_or_monthly_refund(paid, ever_entered)` | → 退款金額 | R15 |
-| `lottery.draw_order(seed, entry_ids)` | → 依 SHA-256(seed:entry_id) 遞增排序的 id 清單 | R2、NFR-6 |
 
 ## 參、各模組類別圖
 
@@ -170,7 +169,6 @@ classDiagram
     +update_me(principal, cmd) MemberView
     +search(actor, query) list
     +update_by_staff(actor, id, cmd) MemberView
-    +disable(actor, id) void
     +find_by_member_no(member_no) Member
     +lock_member(uow, id) Member
   }
@@ -193,7 +191,6 @@ classDiagram
   }
   class NotificationService {
     +list(principal) list
-    +mark_read(principal, id) void
   }
   class MemberRepository
   class StaffRepository
@@ -213,7 +210,7 @@ classDiagram
   NotificationService --> NotificationRepository
 ```
 
-### 二、booking（2.0 場地預約與抽籤）
+### 二、booking（2.0 場地預約）
 
 ```mermaid
 classDiagram
@@ -226,8 +223,6 @@ classDiagram
     +POST /reservations/id/cancel
     +GET POST PATCH /venues (admin)
     +GET POST /price-rules
-    +POST /lottery-entries
-    +GET POST /lottery-slot-rules
   }
   class VenueService {
     +list_open(venue_type) list
@@ -255,38 +250,27 @@ classDiagram
     +apply_paid(uow, prepared) int
     +apply_refunded(uow, id, payment) void
   }
-  class LotteryService {
-    +register(principal, cmd) EntryView
-    +cancel_entry(principal, id) void
-    +draw_due(now) int
-    +promote_next(uow, slot) void
-  }
   class ReservationChecks {
     +venue_open()
     +within_opening_hours()
     +not_suspended() 期末
     +in_window()
     +slot_not_in_past()
-    +regular_slot() 期末
     +no_overlap()
     +daily_cap()
   }
   class VenueRepository
   class PriceRuleRepository
   class ReservationRepository
-  class LotteryRepository
   BookingRouter --> VenueService
   BookingRouter --> ReservationService
   BookingRouter --> AvailabilityService
-  BookingRouter --> LotteryService
   BookingRouter --> PriceRuleService
   ReservationService --> ReservationChecks
   ReservationService --> ReservationRepository
   ReservationService --> VenueRepository
   ReservationService --> PriceRuleRepository
   ReservationPayable --> ReservationRepository
-  LotteryService --> LotteryRepository
-  LotteryService --> ReservationRepository
   VenueService --> VenueRepository
   PriceRuleService --> PriceRuleRepository
   ReservationService ..> MemberService : 鎖會員、取身分別
@@ -295,7 +279,7 @@ classDiagram
   ReservationPayable ..|> PayableSource
 ```
 
-`ReservationChecks` 是依 FR 2.4 順序執行的檢查清單，期中不含 `not_suspended`、`regular_slot`；期末加入即可（(c) AD-15）。`within_opening_hours` 與 `slot_not_in_past` 已於 2026-11-01 確認並納入 PRD（FR 2.4 條件 2、5；(c) 玖 G1、G2）。
+`ReservationChecks` 是依 FR 2.4 順序執行的檢查清單，期中不含 `not_suspended`；期末加入即可（(c) AD-15）。`within_opening_hours` 與 `slot_not_in_past` 已於 2026-11-01 確認並納入 PRD（FR 2.4 條件 2、5；(c) 玖 G1、G2）。
 
 ### 三、access（3.0 票券與入場管理）
 
@@ -499,7 +483,7 @@ classDiagram
 
 ## 肆、關鍵流程循序圖
 
-### 一、預約一般時段（FR 2.4、R1／R9／R11）
+### 一、預約場地（FR 2.4、R1／R9／R11）
 
 重點：先鎖會員列，再依序檢查；R1 的最終防線是資料庫 EXCLUDE 約束，不是前面的查詢。
 
@@ -519,7 +503,7 @@ sequenceDiagram
   S->>ID: lock_member(uow, member_id)
   ID->>DB: SELECT … FROM member WHERE id=? FOR UPDATE
   S->>RP: cancel_expired_overlapping(uow, venue, start, end, now)（惰性逾期，FR 2.5）
-  S->>C: venue_open → within_opening_hours → in_window(R10) → slot_not_in_past →（期末：停權、一般時段）
+  S->>C: venue_open → within_opening_hours → in_window(R10) → slot_not_in_past →（期末：停權）
   C-->>S: 通過，否則拋 DomainError
   S->>RP: count_hours(member, use_date, venue_type)
   RP->>DB: SELECT sum(hours) …（會員列已鎖，同會員請求排隊）
@@ -539,7 +523,7 @@ sequenceDiagram
   end
 ```
 
-付款是另一個請求：會員按「前往付款」→ `POST /payments`，見循序圖（五）。
+付款是另一個請求：會員按「前往付款」→ `POST /payments`，見循序圖（四）。
 
 ### 二、刷卡入場（FR 3.4、R4／R5／R14／R16）
 
@@ -547,7 +531,7 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-  actor F as 櫃台人員
+  actor F as 工作人員
   participant R as AccessRouter
   participant S as EntryService
   participant MS as MemberService
@@ -560,7 +544,7 @@ sequenceDiagram
   R->>S: scan_in(actor, venue_id, member_no)
   S->>S: BEGIN
   S->>MS: find_by_member_no(member_no)
-  MS-->>S: Member（停用 → DomainError MEMBER_DISABLED）
+  MS-->>S: Member（查無會員 → DomainError NOT_FOUND）
   S->>VS: get(uow, venue_id)（須為 open 且 usage_mode=entry；閉館時間外 → VENUE_CLOSED，FR 3.4）
   S->>DB: SELECT … FROM venue WHERE id=? FOR UPDATE
   S->>ER: find_open_entry(member, venue)
@@ -620,51 +604,7 @@ sequenceDiagram
 
 100 人搶最後一個名額：全部在 `course_session` 列鎖上排隊，第一個 COMMIT 後，其餘人讀到名額已滿，各自回滾，沒有人被扣款（NFR-1）。
 
-### 四、抽籤開獎與備取遞補（FR 2.10、R2／R12／R18，期末）
-
-重點：開獎由排程觸發，每個抽籤時段一個交易；排序是種子的純函式，可重現。
-
-```mermaid
-sequenceDiagram
-  participant T as Scheduler.run_due_jobs(now)
-  participant LS as LotteryService
-  participant LR as LotteryRepository
-  participant D as domain.lottery
-  participant CS as ComplianceService
-  participant RS as ReservationRepository
-  participant N as Notifier
-  participant DB as PostgreSQL
-  T->>LS: draw_due(now)
-  LS->>LR: find_due_slots(now)（由 lottery_slot_rule 展開成具體時段：使用日前 3 天 00:00 已到、尚無 lottery_draw；無人登記的時段也會產生 lottery_draw，released = true）
-  loop 每個抽籤時段（各自一個交易）
-    LS->>LS: BEGIN
-    LS->>LR: insert lottery_draw(seed = secrets.token_hex)，UNIQUE 防重複開獎
-    LS->>LR: load registered entries（FOR UPDATE SKIP LOCKED）
-    LS->>LS: 依 member_id 遞增順序鎖定這些會員列（AD-3：寫入 reservation 前必先鎖會員，且固定順序防死結）
-    LS->>D: draw_order(seed, entry_ids)
-    D-->>LS: 依 SHA-256(seed:entry_id) 遞增的順序
-    loop 依序檢查資格
-      LS->>CS: 是否停權中？
-      LS->>RS: 中籤後會超過每日上限 R11？
-      LS->>LS: 合格者依序為 won（1 位）、waitlisted（至多 5 位，記 draw_rank）；其餘 lost
-    end
-    alt 沒有合格者
-      LS->>LR: lottery_draw.released = true（轉為一般時段）
-    else 有中籤者
-      LS->>RS: insert reservation(pending_payment, deadline=min(now+24h, start), lottery_entry_id)
-      LS->>N: 通知中籤、備取（含順位）、未中
-    end
-    LS->>LS: COMMIT
-  end
-  Note over T,DB: 中籤者逾時由 expire_pending 取消（FR 2.5）
-  T->>LS: promote_next(uow, slot)
-  LS->>LR: 原中籤改 forfeited；鎖定下一位備取的會員列，取仍合格者（draw_rank 最小）
-  LS->>RS: 為其 insert 新的 pending_payment 預約，新的繳費期限
-  LS->>N: 通知遞補
-  Note over LS: 備取用完或到達使用開始時間 → released = true；有人付款 → 其餘備取改 lost
-```
-
-### 五、模擬付款（既有場地預約）與待繳費逾時取消
+### 四、模擬付款（既有場地預約）與待繳費逾時取消
 
 ```mermaid
 sequenceDiagram
@@ -691,7 +631,7 @@ sequenceDiagram
 
 ## 伍、期中與期末的分工標記
 
-類別圖中標「期末」的方法、整個 `courses`、`compliance`、`reporting` 與 `LotteryService` 都是期末內容。期中不需實作，但 `payments` 的 `refund`、`PayableSource.apply_refunded` 須保留介面（可先拋 `NotImplementedError`），避免期末改動協定。
+類別圖中標「期末」的方法、整個 `courses`、`compliance`、`reporting` 都是期末內容。期中不需實作，但 `payments` 的 `refund`、`PayableSource.apply_refunded` 須保留介面（可先拋 `NotImplementedError`），避免期末改動協定。
 
 ## 陸、錯誤碼與端點約定
 
@@ -708,7 +648,6 @@ sequenceDiagram
 | (c) 章節 | 本文件對應 |
 | --- | --- |
 | 貳、模組劃分 | 參、各模組類別圖 |
-| 伍、AD-2、AD-3 | 肆、循序圖（一）至（四） |
-| 伍、AD-4、AD-5 | 貳.一 Clock；肆.四 與 肆.五 的排程 |
-| 伍、AD-6 | 貳.二 PayableSource；肆.三 與 肆.五 |
-| 伍、AD-13 | 貳.四 lottery.draw_order；肆.四 |
+| 伍、AD-2、AD-3 | 肆、循序圖（一）至（三） |
+| 伍、AD-4、AD-5 | 貳.一 Clock；肆.四 的排程 |
+| 伍、AD-6 | 貳.二 PayableSource；肆.三 與 肆.四 |
