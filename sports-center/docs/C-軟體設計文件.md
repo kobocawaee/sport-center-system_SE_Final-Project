@@ -404,7 +404,7 @@ erDiagram
 |  | name | VARCHAR(50) |  |  |
 |  | venue_id | BIGINT | FK→venue | 適用場地 |
 |  | kind | VARCHAR(12) |  | single／punch_card／monthly |
-|  | uses | INTEGER | 可空 | 次數（計次卡必填） |
+|  | uses | INTEGER | 可空 | 次數（計次卡必填，其他類型為 NULL） |
 |  | valid_days | INTEGER |  | 有效天數 |
 |  | price | INTEGER |  | 價格（元） |
 |  | status | VARCHAR(10) |  | active／inactive |
@@ -645,6 +645,7 @@ erDiagram
 | enrollment | partial unique `(member_id, session_id) WHERE status IN ('enrolled','waitlisted')` | 同一會員對同一場次只有一筆有效報名（FR 4.3） |
 | entry | partial unique `(member_id, venue_id) WHERE exit_at IS NULL` | 已在場內不可重複入場（FR 3.4） |
 | member_ticket | `CHECK (remaining_uses IS NULL OR remaining_uses >= 0)` | 次數不為負 |
+| ticket_type | `CHECK ((kind = 'punch_card' AND uses IS NOT NULL) OR (kind <> 'punch_card' AND uses IS NULL))` | 只有計次卡記錄次數 |
 | category_application | partial unique `(member_id) WHERE status = 'pending'` | FR 1.4 同時只能有一筆審核中的申請 |
 | price_rule | unique `(venue_id, time_type, effective_date)` | 同場地、同時段類型、同生效日只有一筆 |
 | category_discount | unique `(category, effective_date)` | 同身分別同生效日只有一筆 |
@@ -934,3 +935,4 @@ erDiagram
 | G2 | FR 2.4 沒有說時段是否必須在場地開放時間內 | 拒絕超出 `open_time`～`close_time` 的時段，錯誤碼 `OUTSIDE_OPENING_HOURS` | FR 2.4 條件 2、Q12 |
 | G3 | FR 3.4 沒有說閉館後或開館前能不能刷卡入場 | 拒絕，錯誤碼 `VENUE_CLOSED`；否則閉館自動離場會補出早於入場時間的離場時間 | FR 3.4、Q13 |
 | G4 | FR 4.2 沒有說課程場次是否必須在教室開放時間內 | 拒絕超出 `open_time`～`close_time` 的場次，錯誤碼 `OUTSIDE_OPENING_HOURS` | FR 4.2 |
+| G5 | FR 3.1 沒有限制票種的適用場地 | 只能選入場制場地（`usage_mode = entry`），否則拒絕，錯誤碼 `TICKET_VENUE_NOT_ENTRY` | FR 3.1 |
