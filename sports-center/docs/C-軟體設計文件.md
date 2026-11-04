@@ -34,7 +34,7 @@ graph TD
   S --> D[Domain 純函式]
   S --> REPO[Repository]
   S -->|公開 Service 介面| S2[其他模組 Service]
-  S --> P[Platform: clock・rule_params・audit・notify・auth]
+  S --> P[Platform: clock・rule_params・notify・auth]
   REPO --> DB[(PostgreSQL)]
 ```
 
@@ -67,7 +67,7 @@ graph TD
 | payments | 5.0 付款與退費 | payment | 無（只認 PayableSource 協定） |
 | compliance | 6.0 違規管理 | violation, suspension | identity |
 | reporting | 6.0 營運儀表板 | 無（唯讀報表，可讀任何資料表） | 全部（唯讀） |
-| platform | 橫切 | rule_parameter, rule_parameter_log, audit_log；另含 clock、auth、permissions、scheduler，以及 `Notifier` 協定（由 identity 實作） | 無 |
+| platform | 橫切 | rule_parameter, rule_parameter_log；另含 clock、auth、permissions、scheduler，以及 `Notifier` 協定（由 identity 實作） | 無 |
 
 依賴方向必須無環：
 
@@ -124,15 +124,15 @@ graph LR
 
 ### 一、資料表總覽與統計
 
-PRD §7 的 12 張資料表為起點，加上 PRD §7「另外需要保存的資料」與架構需要的表，共 20 張。
+PRD §7 的 12 張資料表為起點，加上 PRD §7「另外需要保存的資料」與架構需要的表，共 19 張。
 
 | 範圍 | 資料表數 | 屬性總數 | 平均每表屬性數 |
 | --- | --: | --: | --: |
-| 全系統 | 20 | 151 | 7.6 |
-| 期中需建立 | 13 | 101 | 7.8 |
+| 全系統 | 19 | 143 | 7.5 |
+| 期中需建立 | 12 | 93 | 7.8 |
 | 期末新增 | 7 | 50 | 7.1 |
 
-課程規定：至少 6 張資料表、平均每表約 6 個屬性。本設計共 20 張、平均 7.6 個屬性（含 id 與外鍵），符合規定。
+課程規定：至少 6 張資料表、平均每表約 6 個屬性。本設計共 19 張、平均 7.5 個屬性（含 id 與外鍵），符合規定。
 
 | 模組 | 資料表 | 表數 | 屬性數 |
 | --- | --- | --: | --: |
@@ -142,8 +142,8 @@ PRD §7 的 12 張資料表為起點，加上 PRD §7「另外需要保存的資
 | 4.0 團體課程與候補 | course、course_session、enrollment | 3 | 23 |
 | 5.0 付款與退費 | payment | 1 | 10 |
 | 6.0 違規管理 | violation、suspension | 2 | 16 |
-| 橫切：規則參數與稽核 | rule_parameter、rule_parameter_log、audit_log | 3 | 19 |
-| **合計** | | **20** | **151** |
+| 橫切：規則參數 | rule_parameter、rule_parameter_log | 2 | 11 |
+| **合計** | | **19** | **143** |
 
 
 
@@ -157,7 +157,7 @@ PRD §7 的 12 張資料表為起點，加上 PRD §7「另外需要保存的資
 | Payment 增加 `idempotency_key` | 新增 | 擋雙擊重複送出（AD-6） |
 | CourseSession 增加 `classroom_id`、`coach_id` | 新增 | 由課程複製，供 FR 4.2 的不重疊 EXCLUDE 約束使用 |
 | Payment 的「來源編號」 | 多型參照，不建外鍵 | 一欄對應三張來源表；由 Service 在交易內驗證來源存在 |
-| 新增 category_discount 等 8 張表 | 新增 | 對應 PRD §7「另外需要保存的資料」 |
+| 新增 category_discount 等 7 張表 | 新增 | 對應 PRD §7「另外需要保存的資料」 |
 
 ### 三、關聯圖與屬性（含型別）
 
@@ -574,7 +574,7 @@ erDiagram
 |  | cancelled | BOOLEAN |  | 撤銷違規後取消 |
 |  | created_at | TIMESTAMPTZ |  |  |
 
-#### 橫切：規則參數與稽核
+#### 橫切：規則參數
 
 ```mermaid
 erDiagram
@@ -593,16 +593,6 @@ erDiagram
     BIGINT changed_by FK
     timestamptz changed_at
   }
-  AUDIT_LOG {
-    BIGINT id PK
-    VARCHAR actor_type
-    BIGINT actor_id
-    VARCHAR action
-    VARCHAR target_type
-    BIGINT target_id
-    JSONB detail
-    timestamptz created_at
-  }
   RULE_PARAMETER ||--o{ RULE_PARAMETER_LOG : "param_key"
   STAFF ||--o{ RULE_PARAMETER_LOG : "changed_by"
 ```
@@ -620,14 +610,7 @@ erDiagram
 |  | new_value | TEXT |  |  |
 |  | changed_by | BIGINT | FK→staff |  |
 |  | changed_at | TIMESTAMPTZ |  |  |
-| **audit_log** 稽核紀錄（期中，8 欄） | id | BIGINT | PK |  |
-|  | actor_type | VARCHAR(10) |  | member／staff／system |
-|  | actor_id | BIGINT | 可空 | system 時為 NULL |
-|  | action | VARCHAR(50) |  |  |
-|  | target_type | VARCHAR(30) |  |  |
-|  | target_id | BIGINT | 可空 |  |
-|  | detail | JSONB |  |  |
-|  | created_at | TIMESTAMPTZ |  |  |
+
 
 
 
@@ -656,7 +639,6 @@ erDiagram
 | price_rule | unique `(venue_id, time_type, effective_date)` | 同場地、同時段類型、同生效日只有一筆 |
 | category_discount | unique `(category, effective_date)` | 同身分別同生效日只有一筆 |
 | member、staff | unique `email`／`member_no`／`username` | 帳號與會員編號唯一 |
-| audit_log | trigger 拒絕 UPDATE 與 DELETE | NFR-9 稽核紀錄不可改寫 |
 | 全部列舉欄位 | `CHECK (col IN (…))`，值見「陸、一致性慣例」 | 狀態值只有一套寫法 |
 
 主要索引（唯一索引已列於上表；以下為效能與排程查詢用）：
@@ -671,7 +653,6 @@ erDiagram
 | enrollment | `(session_id, status, enrolled_at)` | 名額計算、候補順位 |
 | enrollment | `(payment_deadline) WHERE status = 'pending_payment'` | 逾期取消排程只掃待繳費列 |
 | payment | `(member_id, created_at)`、`(source_type, source_id)` | 付款紀錄查詢、退款合計 |
-| audit_log | `(target_type, target_id)` | 依對象查稽核紀錄 |
 
 ## 伍、架構決策（AD）
 
@@ -686,8 +667,8 @@ erDiagram
 ### AD-2 — 一個請求一個交易，副作用同交易
 
 - **Binds:** FR 2.4, 3.2, 3.4, 4.3, 5.1, 5.3, 5.4, NFR-1, NFR-9
-- **Prevents:** 付款成功但來源狀態沒更新；名額已滿卻已扣款；操作成功但沒有稽核紀錄。
-- **Rule:** Service 的每個公開寫入函式在單一資料庫交易內完成全部變更，包括：來源狀態、Payment、audit_log、notification、違規紀錄。Router 與 Repository 不得 commit。排程對每個待處理項目各開一個交易，單一項目失敗不影響其他項目。隔離等級維持 PostgreSQL 預設 READ COMMITTED，正確性靠 AD-3 的顯式鎖與約束，不依賴 SERIALIZABLE。**跨模組呼叫規則：** 凡是會被其他模組在寫入流程中呼叫的公開 Service 函式，第一個參數一律是呼叫者的 `uow`，函式內不得自行開新交易；只有直接由 Router 或排程呼叫的入口函式才開交易。這避免同一請求占用兩條連線造成鎖等待死結。
+- **Prevents:** 付款成功但來源狀態沒更新；名額已滿卻已扣款；操作成功但沒有留下經手人員。
+- **Rule:** Service 的每個公開寫入函式在單一資料庫交易內完成全部變更，包括：來源狀態、Payment、notification、違規紀錄。Router 與 Repository 不得 commit。排程對每個待處理項目各開一個交易，單一項目失敗不影響其他項目。隔離等級維持 PostgreSQL 預設 READ COMMITTED，正確性靠 AD-3 的顯式鎖與約束，不依賴 SERIALIZABLE。**跨模組呼叫規則：** 凡是會被其他模組在寫入流程中呼叫的公開 Service 函式，第一個參數一律是呼叫者的 `uow`，函式內不得自行開新交易；只有直接由 Router 或排程呼叫的入口函式才開交易。這避免同一請求占用兩條連線造成鎖等待死結。
 
 ### AD-3 — 併發正確性由資料庫保證（R9／NFR-1） `[ADOPTED: addendum §C]`
 
@@ -768,7 +749,7 @@ erDiagram
 
 - **Binds:** R1–R18 的可調數值, FR 6.5, NFR-9, NFR-10
 - **Prevents:** 每日上限、窗口天數、停權天數等數字散落在多處程式碼，測試無法調整。
-- **Rule:** 可調數值（預約窗口 14 天、每日上限 2 小時、停權門檻 3 點、停權天數 30、手續費 10%、在場容量由 venue 欄位而非參數、候補截止 2 小時、繳費期限 24 小時、點交提前 15 分鐘等）存在 `rule_parameter`（key／value／型別），預設值由 migration 植入。只能經 `RuleParams.get(key)` 讀取，寫入須同交易寫 `rule_parameter_log` 與 `audit_log`。期中即建表與讀取層；調整畫面（FR 6.5）期末才做。身分別折扣不是規則參數，存 `category_discount`（Q6）。
+- **Rule:** 可調數值（預約窗口 14 天、每日上限 2 小時、停權門檻 3 點、停權天數 30、手續費 10%、在場容量由 venue 欄位而非參數、候補截止 2 小時、繳費期限 24 小時、點交提前 15 分鐘等）存在 `rule_parameter`（key／value／型別），預設值由 migration 植入。只能經 `RuleParams.get(key)` 讀取，寫入須同交易寫 `rule_parameter_log`。期中即建表與讀取層；調整畫面（FR 6.5）期末才做。身分別折扣不是規則參數，存 `category_discount`（Q6）。
 
 ### AD-10 — 認證與授權
 
@@ -781,11 +762,11 @@ erDiagram
   - Cookie 設 `HttpOnly`、`SameSite=Lax`；所有狀態變更只用 POST／PUT／PATCH／DELETE，GET 不得有副作用；前端與 API 以同源方式提供（Vite dev proxy、正式以反向代理），因此不開 CORS。
   - 系統第一個系統管理員帳號由 CLI `python -m app.cli create-admin` 建立（FR 1.6 需要既有管理員才能新增員工），示範資料由 `python -m app.cli seed-demo` 植入；兩者不是 HTTP 端點。
 
-### AD-11 — 稽核與通知與交易同生共死 `[ADOPTED: NFR-9]`
+### AD-11 — 通知與交易同生共死
 
-- **Binds:** NFR-9, FR 1.5, 1.6, 2.2, 3.3, 5.3, 5.4, 6.3, 6.5, FR 1.9
-- **Prevents:** 操作成功卻查不到是誰做的；通知寄出但交易回滾。
-- **Rule:** 需稽核的操作（NFR-9 清單）由 Service 呼叫 `audit.record(actor, action, target_type, target_id, detail)`，與業務變更同一交易。`actor` 為 `(actor_type: member|staff|system, actor_id)`。站內通知由事件擁有者的 Service 呼叫 `Notifier.notify(uow, member_id, event_type, payload)`，同交易寫入。`Notifier` 是 platform 內的協定，由 identity 的 `NotificationService` 實作並在啟動時註冊（`notification` 表仍只由 identity 寫入，platform 不依賴 identity）。
+- **Binds:** FR 1.9
+- **Prevents:** 通知寄出但交易回滾。
+- **Rule:** 站內通知由事件擁有者的 Service 呼叫 `Notifier.notify(uow, member_id, event_type, payload)`，同交易寫入。`Notifier` 是 platform 內的協定，由 identity 的 `NotificationService` 實作並在啟動時註冊（`notification` 表仍只由 identity 寫入，platform 不依賴 identity）。
 
 ### AD-12 — API 契約與詞彙
 
@@ -807,7 +788,7 @@ erDiagram
 
 - **Binds:** FR 2.4, 2.5, 4.x, 6.x
 - **Prevents:** 期末加停權時需要重寫期中的預約流程。
-- **Rule:** 預約建立的規則檢查是一條依 FR 2.4 順序（場地開放 → 營業時間內 → 停權 R8 → 窗口 R10 → 時段尚未開始 → 重疊 R1 → 每日上限 R11）執行的 check 清單，第一個失敗者決定回傳的錯誤。「營業時間內」（時段須整點、同一天、落在 venue 開閉館時間內）與「時段尚未開始」（`start_at > now`）已於 2026-11-01 確認並納入 PRD（FR 2.4 條件 2、5；§10 Q11、Q12）。期中清單不含 R8；期末加入只是新增 check，不改流程。期中寫入的表（`reservation`、`payment`、`entry`、`member_ticket`、`rule_parameter`、`audit_log` 等）欄位依 PRD §7 一次到位，包含期末才用到的欄位（如 `cancel_reason` 的 `venue_closed`），避免期末改欄位型別或 CHECK；期末專用的表可延後建立（見 Deferred）。
+- **Rule:** 預約建立的規則檢查是一條依 FR 2.4 順序（場地開放 → 營業時間內 → 停權 R8 → 窗口 R10 → 時段尚未開始 → 重疊 R1 → 每日上限 R11）執行的 check 清單，第一個失敗者決定回傳的錯誤。「營業時間內」（時段須整點、同一天、落在 venue 開閉館時間內）與「時段尚未開始」（`start_at > now`）已於 2026-11-01 確認並納入 PRD（FR 2.4 條件 2、5；§10 Q11、Q12）。期中清單不含 R8；期末加入只是新增 check，不改流程。期中寫入的表（`reservation`、`payment`、`entry`、`member_ticket`、`rule_parameter` 等）欄位依 PRD §7 一次到位，包含期末才用到的欄位（如 `cancel_reason` 的 `venue_closed`），避免期末改欄位型別或 CHECK；期末專用的表可延後建立（見 Deferred）。
 
 ## 陸、一致性慣例
 
@@ -852,13 +833,13 @@ erDiagram
 | 1.2 | 登入與登出 | 期中 | identity | member, staff | 10 |
 | 1.3 | 個人資料與會員 QR code | 期中 | identity | member | 8, 10 |
 | 1.4 | 身分別申請 | 期中 | identity | category_application | 10 |
-| 1.5 | 身分別審核 | 期中 | identity | category_application, member, audit_log | 11 |
-| 1.6 | 員工帳號管理 | 期中 | identity | staff, audit_log | 10, 11 |
+| 1.5 | 身分別審核 | 期中 | identity | category_application, member | — |
+| 1.6 | 員工帳號管理 | 期中 | identity | staff | 10 |
 | 1.7 | 角色權限控管 | 期中 | platform | （permissions 對照表） | 10 |
-| 1.8 | 會員資料維護 | 期中 | identity | member | 10, 11 |
+| 1.8 | 會員資料維護 | 期中 | identity | member | 10 |
 | 1.9 | 站內通知 | 期末 | identity | notification | 11 |
 | 2.1 | 場地維護 | 期中 | booking | venue | 1 |
-| 2.2 | 價格規則與身分別折扣維護 | 期中 | booking（價格）、identity（折扣） | price_rule, category_discount, audit_log | 7, 11 |
+| 2.2 | 價格規則與身分別折扣維護 | 期中 | booking（價格）、identity（折扣） | price_rule, category_discount | 7 |
 | 2.3 | 查詢場地空檔 | 期中 | booking | venue, price_rule, reservation | 4, 7 |
 | 2.4 | 預約場地 | 期中 | booking | reservation, member | 2, 3, 7, 15 |
 | 2.5 | 待繳費逾時取消 | 期中 | booking＋scheduler | reservation | 4, 5 |
@@ -867,7 +848,7 @@ erDiagram
 | 2.11 | 場地停用時取消既有場地預約 | 期末 | booking | reservation, payment | 2, 6 |
 | 3.1 | 票種維護 | 期中 | access | ticket_type | 1 |
 | 3.2 | 線上購買會員票券 | 期中 | access＋payments | member_ticket, payment | 6, 7 |
-| 3.3 | 櫃台售票 | 期中 | access＋payments | member_ticket, payment, audit_log | 6, 11 |
+| 3.3 | 櫃台售票 | 期中 | access＋payments | member_ticket, payment | 6 |
 | 3.4 | 刷卡入場 | 期中 | access | entry, member_ticket, venue | 3, 8 |
 | 3.5 | 刷卡離場 | 期中 | access | entry | 8 |
 | 3.6 | 閉館自動離場 | 期中 | access＋scheduler | entry | 4, 5 |
@@ -889,9 +870,9 @@ erDiagram
 | 5.5 | 退款紀錄 | 期末 | payments | payment | 6 |
 | 6.1 | 未到場判定與記點 | 期末 | booking／courses 的排程 job 呼叫 compliance | violation, reservation, enrollment | 5 |
 | 6.2 | 自動停權 | 期末 | compliance | suspension | 8 |
-| 6.3 | 違規紀錄查詢與撤銷 | 期末 | compliance | violation, suspension | 8, 11 |
+| 6.3 | 違規紀錄查詢與撤銷 | 期末 | compliance | violation, suspension | 8 |
 | 6.4 | 營運儀表板 | 期末 | reporting | （唯讀） | 1 |
-| 6.5 | 規則參數設定 | 期末 | platform | rule_parameter, rule_parameter_log | 9, 11 |
+| 6.5 | 規則參數設定 | 期末 | platform | rule_parameter, rule_parameter_log | 9 |
 
 ### 二、NFR 對照表
 
@@ -904,7 +885,7 @@ erDiagram
 | NFR-5 | 權限於伺服器端 | `require(permission)` ＋ Service 本人檢查 | 10 |
 | NFR-7 | 付款紀錄不可改 | trigger ＋ 退款合計檢查 | 6 |
 | NFR-8 | 台北時間 | Clock ＋ timestamptz ＋ 台北日期 | 4 |
-| NFR-9 | 可稽核 | audit_log 同交易 | 11 |
+| NFR-9 | 可稽核 | 各表記錄經手人員：reviewer_id、staff_id、revoked_by、changed_by | — |
 | NFR-10 | 可模擬時間 | Clock 埠 ＋ tick 排程 ＋ 開發用路由（三層關閉機制） | 4, 5 |
 
 ### 三、商業規則落點
