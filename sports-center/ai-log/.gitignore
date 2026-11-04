@@ -1,0 +1,5 @@
+# Claude Code 原始對話紀錄（檔案大、含系統細節），只留在本機，不推上 GitHub
+*.jsonl
+*.meta.json
+bc466d01-*/
+_conv_tmp.json

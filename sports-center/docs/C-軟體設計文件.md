@@ -771,7 +771,7 @@ erDiagram
 | 競爭點 | 機制 |
 | --- | --- |
 | 場地預約時段重疊（R1） | `reservation` 上的 EXCLUDE 約束（`btree_gist`）：`(venue_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&) WHERE status IN ('pending_payment','confirmed','used')`（`used` 必須納入，否則點交後時段會被重複預約）。違反時轉為 `RESERVATION_OVERLAP`（409）。 |
-| 每日預約上限（R11） | 先 `SELECT … FOR UPDATE` 鎖定該 member 列，再統計同使用日、同場地類型的待繳費＋已確認時數，再 INSERT。**所有會 INSERT reservation 的路徑（一般預約、開獎建立預約、備取遞補）都必須先鎖定該會員列**，不得只有一般預約路徑遵守。 |
+| 每日預約上限（R11） | 先 `SELECT … FOR UPDATE` 鎖定該 member 列，再統計同使用日、同場地類型的待繳費＋已確認＋已使用時數，再 INSERT。**所有會 INSERT reservation 的路徑（一般預約、開獎建立預約、備取遞補）都必須先鎖定該會員列**，不得只有一般預約路徑遵守。 |
 | 入場人數上限（R5／R16） | `SELECT … FOR UPDATE` 鎖定該 venue 列，再計算 `exit_at IS NULL` 的 entry 數，再 INSERT。 |
 | 課程名額（FR 4.3） | 鎖定該 course_session 列，計算有效名額，在同一交易內完成「付款＋建立已報名」。額滿時回滾，不產生 Payment。 |
 | 會員票券扣次 | 鎖定該 member_ticket 列後再讀剩餘次數並扣除。 |

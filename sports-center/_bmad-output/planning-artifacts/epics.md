@@ -66,7 +66,7 @@ inputDocuments:
 | R5 | 即時人數上限 |
 | R9 | 僅「實作正確性」；壓力測試屬期末 |
 | R10 | 預約窗口（今天～第 14 天，共 15 個使用日） |
-| R11 | 每日預約上限（同會員、同使用日、同場地類型，待繳費＋已確認合計 ≤ 2 小時） |
+| R11 | 每日預約上限（同會員、同使用日、同場地類型，待繳費＋已確認＋已使用合計 ≤ 2 小時） |
 | R13 | 身分別折扣適用票券（報名部分期末） |
 | R14 | 月票不扣次、到期日當天仍可入場 |
 | R16 | 人數上限適用泳池，各場地各自容量 |
@@ -1183,7 +1183,7 @@ I want 同一會員在同一使用日、同一場地類型最多預約 2 小時,
 So that 熱門場地不被少數人包場。
 
 **對應：** FR 2.4（條件 8）｜R11｜AD-3、AD-9、AD-15
-**分工：** 後端：`BookingService.create` 的檢查 ⑧：INSERT 前先 `SELECT … FOR UPDATE` 鎖定該 `member` 列，再統計同 `use_date`、同 `venue_type`、狀態 `pending_payment`＋`confirmed` 的時數；上限讀 `RuleParams`；錯誤 `DAILY_CAP_EXCEEDED`（422）。鎖順序固定 member → venue → reservation。前端：預約確認步驟顯示「今日此類場地已預約 N 小時／上限 2 小時」。
+**分工：** 後端：`BookingService.create` 的檢查 ⑧：INSERT 前先 `SELECT … FOR UPDATE` 鎖定該 `member` 列，再統計同 `use_date`、同 `venue_type`、狀態 `pending_payment`＋`confirmed`＋`used` 的時數；上限讀 `RuleParams`；錯誤 `DAILY_CAP_EXCEEDED`（422）。鎖順序固定 member → venue → reservation。前端：預約確認步驟顯示「今日此類場地已預約 N 小時／上限 2 小時」。
 
 **Acceptance Criteria:**
 
@@ -1198,6 +1198,10 @@ So that 熱門場地不被少數人包場。
 **Given** 已有 2 小時（pending 與 confirmed 混合）
 **When** 再預約 1 小時
 **Then** 失敗 `DAILY_CAP_EXCEEDED`
+
+**Given** 已點交（`used`）1 小時＋已確認 1 小時
+**When** 再預約 1 小時
+**Then** 失敗 `DAILY_CAP_EXCEEDED`（`used` 也計入 R11，2026-11-03 全組決定）
 
 **Given** 已有 2 小時羽球場
 **When** 預約同日的桌球室 1 小時／預約隔日羽球場 1 小時
@@ -2030,7 +2034,7 @@ So that SM-1 能被證明，期中報告 (g) 有現成的證據。
 
 ## 附錄 B：待確認事項（需組員決定）
 
-1. **R11 是否計入 `used` 狀態：** PRD 只計「待繳費與已確認」，因此會員點交（變 `used`）後同日還能再多預約。Story 4.6 依 PRD 實作；若要避免請改 PRD 與 AD。
+1. ~~**R11 是否計入 `used` 狀態**~~ ✅ **已決定（2026-11-03）：計入。** 否則點交後同日可再訂而超過上限，且 EXCLUDE 約束已納入 `used`。PRD §3 R11、ARCHITECTURE-SPINE AD-3、C 文件已同步修改，Story 4.6 已加對應測試。
 2. **點交與繳費期限的端點是否含邊界：** Story 4.9（開始前 15 分鐘與結束時間皆含）、Story 4.7（`now == payment_deadline` 視為逾期）為 `[ASSUMPTION]`。
 3. **同時違反多項入場規則的錯誤優先序：** Story 5.6 暫定「開放時間 → 已在場內 → 票券 → 容量」。
 4. **會員 A 以 `member=B` 查付款紀錄：** Story 3.3 要求固定為「忽略參數」或「403」其中之一，請定案。
