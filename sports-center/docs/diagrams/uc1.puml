@@ -15,9 +15,9 @@ skinparam ArrowColor #333333
 actor 訪客
 actor 會員
 actor 員工
-actor 櫃台人員
+actor 工作人員
 actor 系統管理員
-員工 <|-- 櫃台人員
+員工 <|-- 工作人員
 員工 <|-- 系統管理員
 rectangle "1.0 會員與身分管理" {
   usecase "UC-01 註冊會員" as UC01
@@ -37,8 +37,8 @@ rectangle "1.0 會員與身分管理" {
 會員 --> UC05
 會員 --> UC09
 員工 --> UC02
-櫃台人員 --> UC01
-櫃台人員 --> UC06
-櫃台人員 --> UC07
+工作人員 --> UC01
+工作人員 --> UC06
+工作人員 --> UC07
 系統管理員 --> UC08
 @enduml

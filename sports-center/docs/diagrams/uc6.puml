@@ -11,7 +11,7 @@ skinparam usecaseBorderColor #333333
 skinparam actorBorderColor #333333
 skinparam ArrowColor #333333
 
-actor 櫃台人員
+actor 工作人員
 actor 營運主管
 actor 系統排程
 rectangle "6.0 違規管理與營運儀表板" {
@@ -21,7 +21,7 @@ rectangle "6.0 違規管理與營運儀表板" {
   usecase "UC-36 設定規則參數" as UC36
 }
 usecase "UC-28 課程點名\n--\n延伸點：標記缺席\n（4.0 團體課程與候補）" as UC28 #F2F2F2
-櫃台人員 --> UC34
+工作人員 --> UC34
 營運主管 --> UC34
 營運主管 --> UC35
 營運主管 --> UC36

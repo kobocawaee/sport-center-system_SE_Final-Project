@@ -12,7 +12,7 @@ skinparam actorBorderColor #333333
 skinparam ArrowColor #333333
 
 actor 會員
-actor 櫃台人員
+actor 工作人員
 actor 營運主管
 actor 系統管理員
 actor 系統排程
@@ -29,7 +29,7 @@ rectangle "2.0 場地預約與抽籤" {
 usecase "UC-29 模擬付款\n（5.0 付款與退費）" as UC29 #F2F2F2
 會員 --> UC12
 會員 --> UC16
-櫃台人員 --> UC13
+工作人員 --> UC13
 營運主管 --> UC11
 營運主管 --> UC15
 系統管理員 --> UC10

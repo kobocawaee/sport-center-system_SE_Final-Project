@@ -12,7 +12,7 @@ skinparam actorBorderColor #333333
 skinparam ArrowColor #333333
 
 actor 會員
-actor 櫃台人員
+actor 工作人員
 actor 營運主管
 rectangle "5.0 付款與退費" {
   usecase "UC-29 模擬付款" as UC29
@@ -27,10 +27,10 @@ usecase "UC-25 報名課程\n（4.0 團體課程與候補）" as UC25 #F2F2F2
 會員 --> UC30
 會員 --> UC31
 會員 --> UC32
-櫃台人員 --> UC29
-櫃台人員 --> UC30
-櫃台人員 --> UC31
-櫃台人員 --> UC32
+工作人員 --> UC29
+工作人員 --> UC30
+工作人員 --> UC31
+工作人員 --> UC32
 營運主管 --> UC30
 UC19 ..> UC29 : <<include>>
 UC25 ..> UC29 : <<include>>
