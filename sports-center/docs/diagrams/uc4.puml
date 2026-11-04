@@ -21,7 +21,7 @@ rectangle "4.0 團體課程與候補" {
   usecase "UC-26 取消報名\n--\n延伸點：名額釋出" as UC26
   usecase "UC-27 候補自動遞補" as UC27
   usecase "UC-28 課程點名\n--\n延伸點：標記缺席" as UC28
-  usecase "UC-37 候補截止退款" as UC37
+  usecase "UC-37 候補截止取消" as UC37
 }
 usecase "UC-29 模擬付款\n（5.0 付款與退費）" as UC29 #F2F2F2
 usecase "UC-33 未到場記點與停權\n（6.0 違規管理與營運儀表板）" as UC33 #F2F2F2
