@@ -24,7 +24,7 @@ sources:
 | Router（API） | 驗證輸入格式、檢查角色權限、呼叫 Service、將例外轉為統一錯誤格式 | 商業規則、直接查 DB |
 | Service | 商業規則、開啟與結束交易、本人資料檢查、協調 Repository 與其他模組 | 組 SQL、回傳 ORM 物件給 Router |
 | Repository | 唯一存取 SQL／ORM 的層，只存取自己模組的資料表 | 商業規則判斷 |
-| Domain（純函式） | 計價、時段類型、退費計算、抽籤排序、R 規則判斷 | 讀 DB、取系統時間 |
+| Domain（純函式） | 計價、時段類型、退費計算、R 規則判斷 | 讀 DB、取系統時間 |
 
 ```mermaid
 graph TD
@@ -61,7 +61,7 @@ graph TD
 | 模組 | 對應 PRD | 擁有的資料表 | 可依賴的模組 |
 | --- | --- | --- | --- |
 | identity | 1.0 會員與身分管理 | member, staff, category_application, category_discount, notification | platform |
-| booking | 2.0 場地預約與抽籤 | venue, price_rule, reservation, lottery_slot_rule, lottery_draw, lottery_entry | identity, payments, compliance |
+| booking | 2.0 場地預約 | venue, price_rule, reservation | identity, payments, compliance |
 | access | 3.0 票券與入場管理 | ticket_type, member_ticket, entry | identity, booking（僅讀 venue）, payments |
 | courses | 4.0 團體課程與候補 | course, course_session, enrollment | identity, booking（僅讀 venue）, payments, compliance |
 | payments | 5.0 付款與退費 | payment | 無（只認 PayableSource 協定） |
@@ -124,26 +124,26 @@ graph LR
 
 ### 一、資料表總覽與統計
 
-PRD §7 的 13 張資料表為起點，加上 PRD §7「另外需要保存的資料」與架構需要的表，共 23 張。
+PRD §7 的 12 張資料表為起點，加上 PRD §7「另外需要保存的資料」與架構需要的表，共 20 張。
 
 | 範圍 | 資料表數 | 屬性總數 | 平均每表屬性數 |
 | --- | --: | --: | --: |
-| 全系統 | 23 | 179 | 7.8 |
-| 期中需建立 | 13 | 105 | 8.1 |
-| 期末新增 | 10 | 74 | 7.4 |
+| 全系統 | 20 | 151 | 7.6 |
+| 期中需建立 | 13 | 102 | 7.8 |
+| 期末新增 | 7 | 49 | 7.0 |
 
-課程規定：至少 6 張資料表、平均每表約 6 個屬性。本設計共 23 張、平均 7.8 個屬性（含 id 與外鍵），符合規定。
+課程規定：至少 6 張資料表、平均每表約 6 個屬性。本設計共 20 張、平均 7.6 個屬性（含 id 與外鍵），符合規定。
 
 | 模組 | 資料表 | 表數 | 屬性數 |
 | --- | --- | --: | --: |
-| 1.0 會員與身分管理 | member、staff、category_application、category_discount、notification | 5 | 38 |
-| 2.0 場地預約與抽籤 | venue、price_rule、reservation、lottery_slot_rule、lottery_draw、lottery_entry | 6 | 49 |
+| 1.0 會員與身分管理 | member、staff、category_application、category_discount、notification | 5 | 35 |
+| 2.0 場地預約 | venue、price_rule、reservation | 3 | 24 |
 | 3.0 票券與入場管理 | ticket_type、member_ticket、entry | 3 | 25 |
 | 4.0 團體課程與候補 | course、course_session、enrollment | 3 | 22 |
 | 5.0 付款與退費 | payment | 1 | 10 |
 | 6.0 違規管理 | violation、suspension | 2 | 16 |
 | 橫切：規則參數與稽核 | rule_parameter、rule_parameter_log、audit_log | 3 | 19 |
-| **合計** | | **23** | **179** |
+| **合計** | | **20** | **151** |
 
 
 
@@ -154,13 +154,10 @@ PRD §7 的 13 張資料表為起點，加上 PRD §7「另外需要保存的資
 | Member 的「停權結束日」 | 移除，改由 `suspension` 表為唯一來源（已同步修改 PRD §7 與 §10 Q10） | 避免會員表與停權表兩處資料不一致（AD-8） |
 | Enrollment 的「候補順位」 | 不存欄位，依 `(enrolled_at, id)` 推算 | 有人取消時順位自動前移，不需逐筆更新（AD-8） |
 | Entry 的「在場人數」 | 不存計數，由 `exit_at IS NULL` 計算 | 避免計數與紀錄漂移（AD-8） |
-| LotteryEntry 增加 `venue_type`、`draw_rank`、`draw_id` | 新增 | `venue_type` 供 R12 的唯一約束；`draw_rank` 記錄不可變的抽出順序 |
-| Reservation 增加 `lottery_entry_id` | 新增 | 追蹤由中籤產生的預約，逾時時回頭把抽籤結果改為放棄 |
 | Payment 增加 `idempotency_key` | 新增 | 擋雙擊重複送出（AD-6） |
 | CourseSession 增加 `classroom_id`、`coach_id` | 新增 | 由課程複製，供 FR 4.2 的不重疊 EXCLUDE 約束使用 |
-| LotteryDraw 增加 `released` | 新增 | 記錄抽籤時段是否轉為一般時段（R12） |
 | Payment 的「來源編號」 | 多型參照，不建外鍵 | 一欄對應三張來源表；由 Service 在交易內驗證來源存在 |
-| 新增 category_discount 等 10 張表 | 新增 | 對應 PRD §7「另外需要保存的資料」 |
+| 新增 category_discount 等 8 張表 | 新增 | 對應 PRD §7「另外需要保存的資料」 |
 
 ### 三、關聯圖與屬性（含型別）
 
@@ -174,12 +171,6 @@ erDiagram
   VENUE ||--o{ PRICE_RULE : "venue_id"
   MEMBER ||--o{ RESERVATION : "member_id"
   VENUE ||--o{ RESERVATION : "venue_id"
-  LOTTERY_ENTRY ||--o{ RESERVATION : "lottery_entry_id"
-  VENUE ||--o{ LOTTERY_SLOT_RULE : "venue_id"
-  VENUE ||--o{ LOTTERY_DRAW : "venue_id"
-  MEMBER ||--o{ LOTTERY_ENTRY : "member_id"
-  VENUE ||--o{ LOTTERY_ENTRY : "venue_id"
-  LOTTERY_DRAW ||--o{ LOTTERY_ENTRY : "draw_id"
   VENUE ||--o{ TICKET_TYPE : "venue_id"
   MEMBER ||--o{ MEMBER_TICKET : "member_id"
   TICKET_TYPE ||--o{ MEMBER_TICKET : "ticket_type_id"
@@ -220,8 +211,6 @@ erDiagram
     VARCHAR phone
     VARCHAR email UK
     TEXT password_hash
-    VARCHAR status
-    BOOLEAN must_change_password
     timestamptz created_at
   }
   STAFF {
@@ -256,7 +245,6 @@ erDiagram
     BIGINT member_id FK
     VARCHAR event_type
     TEXT content
-    BOOLEAN is_read
     timestamptz created_at
   }
   MEMBER ||--o{ CATEGORY_APPLICATION : "member_id"
@@ -266,7 +254,7 @@ erDiagram
 
 | 資料表 | 屬性 | 型別 | 鍵／可空 | 說明 |
 | --- | --- | --- | --- | --- |
-| **member** 會員（期中，11 欄） | id | BIGINT | PK | 主鍵 |
+| **member** 會員（期中，9 欄） | id | BIGINT | PK | 主鍵 |
 |  | member_no | VARCHAR(7) | UNIQUE | 會員編號，M+6 位數字，QR code 內容 |
 |  | name | VARCHAR(50) |  | 姓名 |
 |  | category | VARCHAR(20) |  | 身分別，預設 general |
@@ -274,8 +262,6 @@ erDiagram
 |  | phone | VARCHAR(20) |  | 電話 |
 |  | email | VARCHAR(254) | UNIQUE | Email，登入帳號 |
 |  | password_hash | TEXT |  | argon2 雜湊 |
-|  | status | VARCHAR(10) |  | active／disabled |
-|  | must_change_password | BOOLEAN |  | 首次登入須改密碼 |
 |  | created_at | TIMESTAMPTZ |  | 建立時間 |
 | **staff** 員工（期中，8 欄） | id | BIGINT | PK |  |
 |  | name | VARCHAR(50) |  | 姓名 |
@@ -298,14 +284,13 @@ erDiagram
 |  | category | VARCHAR(20) |  | 身分別 |
 |  | discount_rate | NUMERIC(3,2) |  | 折扣率，例 0.50 |
 |  | effective_date | DATE |  | 生效日 |
-| **notification** 站內通知（期末，6 欄） | id | BIGINT | PK |  |
+| **notification** 站內通知（期末，5 欄） | id | BIGINT | PK |  |
 |  | member_id | BIGINT | FK→member |  |
 |  | event_type | VARCHAR(40) |  | 事件類型 |
 |  | content | TEXT |  |  |
-|  | is_read | BOOLEAN |  |  |
 |  | created_at | TIMESTAMPTZ |  |  |
 
-#### 2.0 場地預約與抽籤
+#### 2.0 場地預約
 
 ```mermaid
 erDiagram
@@ -337,48 +322,11 @@ erDiagram
     INTEGER amount_payable
     timestamptz payment_deadline
     VARCHAR cancel_reason
-    BIGINT lottery_entry_id FK
     timestamptz created_at
-  }
-  LOTTERY_SLOT_RULE {
-    BIGINT id PK
-    BIGINT venue_id FK
-    SMALLINT weekday
-    SMALLINT start_hour
-    SMALLINT end_hour
-    DATE effective_from
-  }
-  LOTTERY_DRAW {
-    BIGINT id PK
-    BIGINT venue_id FK
-    DATE use_date
-    SMALLINT slot_hour
-    VARCHAR seed
-    timestamptz drawn_at
-    BOOLEAN released
-  }
-  LOTTERY_ENTRY {
-    BIGINT id PK
-    BIGINT member_id FK
-    BIGINT venue_id FK
-    VARCHAR venue_type
-    DATE use_date
-    SMALLINT slot_hour
-    timestamptz registered_at
-    VARCHAR status
-    VARCHAR result
-    SMALLINT draw_rank
-    BIGINT draw_id FK
   }
   VENUE ||--o{ PRICE_RULE : "venue_id"
   MEMBER ||--o{ RESERVATION : "member_id"
   VENUE ||--o{ RESERVATION : "venue_id"
-  LOTTERY_ENTRY ||--o{ RESERVATION : "lottery_entry_id"
-  VENUE ||--o{ LOTTERY_SLOT_RULE : "venue_id"
-  VENUE ||--o{ LOTTERY_DRAW : "venue_id"
-  MEMBER ||--o{ LOTTERY_ENTRY : "member_id"
-  VENUE ||--o{ LOTTERY_ENTRY : "venue_id"
-  LOTTERY_DRAW ||--o{ LOTTERY_ENTRY : "draw_id"
 ```
 
 | 資料表 | 屬性 | 型別 | 鍵／可空 | 說明 |
@@ -396,7 +344,7 @@ erDiagram
 |  | time_type | VARCHAR(10) |  | weekday／holiday／night |
 |  | price_per_hour | INTEGER |  | 每小時價格（元） |
 |  | effective_date | DATE |  | 生效日 |
-| **reservation** 場地預約（期中，12 欄） | id | BIGINT | PK |  |
+| **reservation** 場地預約（期中，11 欄） | id | BIGINT | PK |  |
 |  | member_id | BIGINT | FK→member |  |
 |  | venue_id | BIGINT | FK→venue |  |
 |  | use_date | DATE |  | 使用日（台北） |
@@ -406,32 +354,7 @@ erDiagram
 |  | amount_payable | INTEGER |  | 實付金額快照 |
 |  | payment_deadline | TIMESTAMPTZ | 可空 | 繳費期限（待繳費時） |
 |  | cancel_reason | VARCHAR(20) | 可空 | 取消原因 |
-|  | lottery_entry_id | BIGINT | FK→lottery_entry、可空 | 由中籤產生時 |
 |  | created_at | TIMESTAMPTZ |  |  |
-| **lottery_slot_rule** 抽籤時段設定（期末，6 欄） | id | BIGINT | PK |  |
-|  | venue_id | BIGINT | FK→venue |  |
-|  | weekday | SMALLINT |  | 1–7 |
-|  | start_hour | SMALLINT |  | 起（含） |
-|  | end_hour | SMALLINT |  | 迄（不含） |
-|  | effective_from | DATE |  | 生效起日 |
-| **lottery_draw** 開獎紀錄（期末，7 欄） | id | BIGINT | PK |  |
-|  | venue_id | BIGINT | FK→venue |  |
-|  | use_date | DATE |  |  |
-|  | slot_hour | SMALLINT |  | 時段起始小時 |
-|  | seed | VARCHAR(64) |  | 亂數種子 |
-|  | drawn_at | TIMESTAMPTZ |  | 開獎時間 |
-|  | released | BOOLEAN |  | 無人合格或備取用完仍無人付款→轉為一般時段 |
-| **lottery_entry** 抽籤登記（期末，11 欄） | id | BIGINT | PK |  |
-|  | member_id | BIGINT | FK→member |  |
-|  | venue_id | BIGINT | FK→venue |  |
-|  | venue_type | VARCHAR(30) |  | 登記時場地類型快照，供 R12 唯一約束 |
-|  | use_date | DATE |  |  |
-|  | slot_hour | SMALLINT |  |  |
-|  | registered_at | TIMESTAMPTZ |  |  |
-|  | status | VARCHAR(12) |  | registered／cancelled |
-|  | result | VARCHAR(12) | 可空 | won／waitlisted／lost／forfeited |
-|  | draw_rank | SMALLINT | 可空 | 開獎抽出順序，不可變 |
-|  | draw_id | BIGINT | FK→lottery_draw、可空 |  |
 
 #### 3.0 票券與入場管理
 
@@ -724,8 +647,6 @@ erDiagram
 | enrollment | partial unique `(member_id, session_id) WHERE status IN ('enrolled','waitlisted')` | 同一會員對同一場次只有一筆有效報名（FR 4.3） |
 | entry | partial unique `(member_id, venue_id) WHERE exit_at IS NULL` | 已在場內不可重複入場（FR 3.4） |
 | member_ticket | `CHECK (remaining_uses IS NULL OR remaining_uses >= 0)` | 次數不為負 |
-| lottery_entry | partial unique `(member_id, use_date, slot_hour, venue_type) WHERE status = 'registered'` | R12 同一使用日、同一小時、同一場地類型只能登記 1 次 |
-| lottery_draw | unique `(venue_id, use_date, slot_hour)` | 每個抽籤時段只開獎一次 |
 | category_application | partial unique `(member_id) WHERE status = 'pending'` | FR 1.4 同時只能有一筆審核中的申請 |
 | price_rule | unique `(venue_id, time_type, effective_date)` | 同場地、同時段類型、同生效日只有一筆 |
 | category_discount | unique `(category, effective_date)` | 同身分別同生效日只有一筆 |
@@ -748,7 +669,7 @@ erDiagram
 
 ## 伍、架構決策（AD）
 
-下列 15 條決策是跨模組一致性的契約。`[ADOPTED]` 表示 PRD 或附錄已定。
+下列 14 條決策是跨模組一致性的契約。`[ADOPTED]` 表示 PRD 或附錄已定。
 
 ### AD-1 — 模組擁有資料，跨模組只走公開 Service `[ADOPTED: PRD §4.1 模組劃分]`
 
@@ -771,7 +692,7 @@ erDiagram
 | 競爭點 | 機制 |
 | --- | --- |
 | 場地預約時段重疊（R1） | `reservation` 上的 EXCLUDE 約束（`btree_gist`）：`(venue_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&) WHERE status IN ('pending_payment','confirmed','used')`（`used` 必須納入，否則點交後時段會被重複預約）。違反時轉為 `RESERVATION_OVERLAP`（409）。 |
-| 每日預約上限（R11） | 先 `SELECT … FOR UPDATE` 鎖定該 member 列，再統計同使用日、同場地類型的待繳費＋已確認＋已使用時數，再 INSERT。**所有會 INSERT reservation 的路徑（一般預約、開獎建立預約、備取遞補）都必須先鎖定該會員列**，不得只有一般預約路徑遵守。 |
+| 每日預約上限（R11） | 先 `SELECT … FOR UPDATE` 鎖定該 member 列，再統計同使用日、同場地類型的待繳費＋已確認＋已使用時數，再 INSERT。**INSERT reservation 前都必須先鎖定該會員列**。 |
 | 入場人數上限（R5／R16） | `SELECT … FOR UPDATE` 鎖定該 venue 列，再計算 `exit_at IS NULL` 的 entry 數，再 INSERT。 |
 | 課程名額（FR 4.3） | 鎖定該 course_session 列，計算有效名額，在同一交易內完成「付款＋建立已報名」。額滿時回滾，不產生 Payment。 |
 | 會員票券扣次 | 鎖定該 member_ticket 列後再讀剩餘次數並扣除。 |
@@ -782,7 +703,7 @@ erDiagram
 
 ### AD-4 — 時間只經 Clock，業務時區為台北（NFR-8／NFR-10） `[ADOPTED]`
 
-- **Binds:** R2, R6, R8, R10, R12, R17, R18, FR 2.5, 3.6, 4.4, 6.1, NFR-8, NFR-10
+- **Binds:** R6, R8, R10, R17, R18, FR 2.5, 3.6, 4.4, 6.1, NFR-8, NFR-10
 - **Prevents:** 測試無法固定時間；程式裡混用 UTC、本地時間與 SQL `now()` 造成跨日錯誤。
 - **Rule:**
   - `platform/clock.py` 提供 `Clock.now()`，回傳帶 `Asia/Taipei` 的 aware datetime。Service、Domain、排程**不得**呼叫 `datetime.now()`／`date.today()`／SQL `now()`／`CURRENT_DATE`；需要「現在」一律由呼叫端傳入或取自注入的 Clock。
@@ -796,9 +717,9 @@ erDiagram
 
 ### AD-5 — 排程採 tick 模型，job 冪等
 
-- **Binds:** FR 2.5, 2.10, 3.6, 4.4, 6.1, R2, R6, R8, R12, R17, R18, NFR-10
+- **Binds:** FR 2.5, 3.6, 4.4, 6.1, R6, R8, R17, R18, NFR-10
 - **Prevents:** 排程漏跑就永遠漏處理；排程與使用者操作同時處理同一筆；測試必須真的等時間。
-- **Rule:** 系統只有一個排程入口 `run_due_jobs(now)`。每個 job 是一個函式 `job(now)`，**依資料狀態與 `now` 判斷是否到期**（例如「狀態為 pending_payment 且 payment_deadline ≤ now」），而不是「在某個時刻觸發一次」，因此補跑安全、重複跑無副作用。取待處理項目時使用 `FOR UPDATE SKIP LOCKED`，處理前在鎖內重新檢查狀態。`APScheduler`（3.x）只負責每 30 秒呼叫一次 `run_due_jobs(Clock.now())`；整合測試直接呼叫 `run_due_jobs(fixed_now)`。手動觸發的 `/api/dev/scheduler/tick` 與其受 AD-4 的三層機制同步開關；正式環境只剩 APScheduler 自動計時一條入口。job 清單：`expire_pending_reservations`（R18）、`auto_exit_at_closing`（R17）、`lottery_draw`（R12）、`mark_no_show`（R8）、`cancel_waitlist_at_cutoff`（R6）。排程行程以 PostgreSQL advisory lock 確保同時只有一個實例執行 tick。**逾期待繳費的即時釋出（FR 2.5）：** tick 有最多 30 秒延遲，而 EXCLUDE 約束不能使用 `now()`；因此預約建立流程在 INSERT 之前，於同一交易內先取消與目標時段重疊、且 `payment_deadline ≤ now` 的待繳費預約（惰性逾期），讓時段在期限一到就可被預約。
+- **Rule:** 系統只有一個排程入口 `run_due_jobs(now)`。每個 job 是一個函式 `job(now)`，**依資料狀態與 `now` 判斷是否到期**（例如「狀態為 pending_payment 且 payment_deadline ≤ now」），而不是「在某個時刻觸發一次」，因此補跑安全、重複跑無副作用。取待處理項目時使用 `FOR UPDATE SKIP LOCKED`，處理前在鎖內重新檢查狀態。`APScheduler`（3.x）只負責每 30 秒呼叫一次 `run_due_jobs(Clock.now())`；整合測試直接呼叫 `run_due_jobs(fixed_now)`。手動觸發的 `/api/dev/scheduler/tick` 與其受 AD-4 的三層機制同步開關；正式環境只剩 APScheduler 自動計時一條入口。job 清單：`expire_pending_reservations`（R18）、`auto_exit_at_closing`（R17）、`mark_no_show`（R8）、`cancel_waitlist_at_cutoff`（R6）。排程行程以 PostgreSQL advisory lock 確保同時只有一個實例執行 tick。**逾期待繳費的即時釋出（FR 2.5）：** tick 有最多 30 秒延遲，而 EXCLUDE 約束不能使用 `now()`；因此預約建立流程在 INSERT 之前，於同一交易內先取消與目標時段重疊、且 `payment_deadline ≤ now` 的待繳費預約（惰性逾期），讓時段在期限一到就可被預約。
 
 ### AD-6 — 付款：單一 Payment 帳本，來源以協定接入 `[ADOPTED: NFR-7]`
 
@@ -836,25 +757,23 @@ erDiagram
 | 會員票券是否失效 | `member_ticket.effective_status(today)`：`refunded` 為落欄位；其餘依剩餘次數與到期日於讀取時判定（到期日當天仍有效）。SQL 篩選（刷卡選票、會員資料維護的有效票券）一律使用資料庫 view `member_ticket_effective`，不得各自重寫條件，避免與 Python 函式不一致 |
 | 停權中 | `compliance.active_suspension(member_id, now)`：依 `suspension` 表（`start_date ≤ today ≤ end_date` 且未取消） |
 | 違規點數 | 最近一次停權開始後、未撤銷的 `violation` 筆數；`Member` 表**不存**停權結束日（刻意偏離 PRD §7，改由 suspension 表為準） |
-| 抽籤備取有效順位 | 開獎時寫入固定的 `draw_rank`（不可變）；有效順位由仍在等待者的 `draw_rank` 排序導出 |
 
 ### AD-9 — 規則參數集中，程式不寫死
 
 - **Binds:** R1–R18 的可調數值, FR 6.5, NFR-9, NFR-10
 - **Prevents:** 每日上限、窗口天數、停權天數等數字散落在多處程式碼，測試無法調整。
-- **Rule:** 可調數值（預約窗口 14 天、每日上限 2 小時、備取上限 5、停權門檻 3 點、停權天數 30、手續費 10%、在場容量由 venue 欄位而非參數、候補截止 2 小時、繳費期限 24 小時、點交提前 15 分鐘等）存在 `rule_parameter`（key／value／型別），預設值由 migration 植入。只能經 `RuleParams.get(key)` 讀取，寫入須同交易寫 `rule_parameter_log` 與 `audit_log`。期中即建表與讀取層；調整畫面（FR 6.5）期末才做。身分別折扣不是規則參數，存 `category_discount`（Q6）。
+- **Rule:** 可調數值（預約窗口 14 天、每日上限 2 小時、停權門檻 3 點、停權天數 30、手續費 10%、在場容量由 venue 欄位而非參數、候補截止 2 小時、繳費期限 24 小時、點交提前 15 分鐘等）存在 `rule_parameter`（key／value／型別），預設值由 migration 植入。只能經 `RuleParams.get(key)` 讀取，寫入須同交易寫 `rule_parameter_log` 與 `audit_log`。期中即建表與讀取層；調整畫面（FR 6.5）期末才做。身分別折扣不是規則參數，存 `category_discount`（Q6）。
 
 ### AD-10 — 認證與授權
 
 - **Binds:** FR 1.1–1.8, NFR-3, NFR-5
-- **Prevents:** 只靠前端隱藏按鈕；會員讀到他人資料；停用的帳號仍可操作；員工與會員身分混淆。
+- **Prevents:** 只靠前端隱藏按鈕；會員讀到他人資料；停用的員工帳號仍可操作；員工與會員身分混淆。
 - **Rule:**
   - 會員與員工分表（member、staff），登入端點分開；`Principal = {kind: member|staff, id, role}`。角色固定為 `front_desk | coach | ops_manager | sys_admin`（會員無角色）。
-  - 以簽章 token 放在 HttpOnly cookie 傳遞；**每個請求**都重新查 DB 的帳號狀態，停用即時失效（FR 1.6）。密碼以 argon2 雜湊（NFR-3），不記錄明文。
+  - 以簽章 token 放在 HttpOnly cookie 傳遞；**每個請求**都重新查 DB 確認帳號存在；員工另查 `staff.status`，停用即時失效（FR 1.6）。密碼以 argon2 雜湊（NFR-3），不記錄明文。
   - 權限表（FR 1.7）只存在 `platform/permissions.py` 一處，以 `require(permission)` 依賴套用在 Router。**本人資料檢查在 Service 層**（`member_id == principal.id`），不在 Router。未授權一律回 403 且不帶資料；查他人資源回 404。
   - Cookie 設 `HttpOnly`、`SameSite=Lax`；所有狀態變更只用 POST／PUT／PATCH／DELETE，GET 不得有副作用；前端與 API 以同源方式提供（Vite dev proxy、正式以反向代理），因此不開 CORS。
   - 系統第一個系統管理員帳號由 CLI `python -m app.cli create-admin` 建立（FR 1.6 需要既有管理員才能新增員工），示範資料由 `python -m app.cli seed-demo` 植入；兩者不是 HTTP 端點。
-  - 「首次登入須改密碼」旗標為 `member.must_change_password`；為 true 時只允許改密碼端點。
 
 ### AD-11 — 稽核與通知與交易同生共死 `[ADOPTED: NFR-9]`
 
@@ -872,12 +791,6 @@ erDiagram
   - DB、API、程式中的列舉值一律英文 snake_case；中文只出現在前端字典。PRD 術語對應的英文識別碼見下表「Consistency Conventions」。
   - 日期時間以 ISO 8601 帶 `+08:00` 輸出；純日期為 `YYYY-MM-DD`（台北日期）。
 
-### AD-13 — 抽籤可重現（NFR-6，期末）
-
-- **Binds:** R2, R12, FR 2.10, NFR-6
-- **Prevents:** 換 Python／Node 版本或換語言後，同一種子抽出不同結果。
-- **Rule:** 抽出順序＝對每筆有效登記計算 `SHA-256(seed || ":" || entry_id)`，依雜湊值遞增排序；前 1 名為中籤候選，其後最多 5 名備取，其餘未中；資格不符者跳過並順延。此排序是 `domain/lottery.py` 的純函式，輸入（種子、登記名單）相同則輸出完全相同。每次開獎寫入 `lottery_draw`（時段、種子、開獎時間）。種子由 `secrets` 產生。
-
 ### AD-14 — Schema 只經 migration，約束寫在 DB，測試打真 PostgreSQL
 
 - **Binds:** all, NFR-1, NFR-7
@@ -887,8 +800,8 @@ erDiagram
 ### AD-15 — 期中先做，期末可插入
 
 - **Binds:** FR 2.4, 2.5, 4.x, 6.x
-- **Prevents:** 期末加抽籤、停權時需要重寫期中的預約流程。
-- **Rule:** 預約建立的規則檢查是一條依 FR 2.4 順序（場地開放 → 營業時間內 → 停權 R8 → 窗口 R10 → 時段尚未開始 → 一般時段 R12 → 重疊 R1 → 每日上限 R11）執行的 check 清單，第一個失敗者決定回傳的錯誤。「營業時間內」（時段須整點、同一天、落在 venue 開閉館時間內）與「時段尚未開始」（`start_at > now`）已於 2026-11-01 確認並納入 PRD（FR 2.4 條件 2、5；§10 Q11、Q12）。期中清單不含 R8、R12；期末加入只是新增 check，不改流程。期中寫入的表（`reservation`、`payment`、`entry`、`member_ticket`、`rule_parameter`、`audit_log` 等）欄位依 PRD §7 一次到位，包含期末才用到的欄位（如 `cancel_reason` 的 `venue_closed`、`lottery_forfeit`），避免期末改欄位型別或 CHECK；期末專用的表可延後建立（見 Deferred）。
+- **Prevents:** 期末加停權時需要重寫期中的預約流程。
+- **Rule:** 預約建立的規則檢查是一條依 FR 2.4 順序（場地開放 → 營業時間內 → 停權 R8 → 窗口 R10 → 時段尚未開始 → 重疊 R1 → 每日上限 R11）執行的 check 清單，第一個失敗者決定回傳的錯誤。「營業時間內」（時段須整點、同一天、落在 venue 開閉館時間內）與「時段尚未開始」（`start_at > now`）已於 2026-11-01 確認並納入 PRD（FR 2.4 條件 2、5；§10 Q11、Q12）。期中清單不含 R8；期末加入只是新增 check，不改流程。期中寫入的表（`reservation`、`payment`、`entry`、`member_ticket`、`rule_parameter`、`audit_log` 等）欄位依 PRD §7 一次到位，包含期末才用到的欄位（如 `cancel_reason` 的 `venue_closed`），避免期末改欄位型別或 CHECK；期末專用的表可延後建立（見 Deferred）。
 
 ## 陸、一致性慣例
 
@@ -896,14 +809,14 @@ erDiagram
 | --- | --- |
 | 主鍵 | 各表 `id BIGINT GENERATED ALWAYS AS IDENTITY`；對外識別碼只有 `member_no`（`M` + 6 位數字，唯一，QR code 內容） |
 | 欄位命名 | snake_case；時間 `*_at`（timestamptz）、日期 `*_date`；外鍵 `<entity>_id`；金額 `amount_*`（整數元） |
-| 表名 | 單數 snake_case（`member_ticket`、`course_session`）；ORM 類別 PascalCase；與 PRD §7 的對應：Member→member、Staff→staff、Venue→venue、PriceRule→price_rule、Reservation→reservation、LotteryEntry→lottery_entry、TicketType→ticket_type、MemberTicket→member_ticket、Entry→entry、Course→course、CourseSession→course_session、Enrollment→enrollment、Payment→payment |
+| 表名 | 單數 snake_case（`member_ticket`、`course_session`）；ORM 類別 PascalCase；與 PRD §7 的對應：Member→member、Staff→staff、Venue→venue、PriceRule→price_rule、Reservation→reservation、TicketType→ticket_type、MemberTicket→member_ticket、Entry→entry、Course→course、CourseSession→course_session、Enrollment→enrollment、Payment→payment |
 | 狀態列舉 | 見下表 |
 | 路由 | 資源複數 kebab-case：`/reservations`、`/member-tickets`；動作以子資源動詞：`POST /reservations/{id}/cancel`、`POST /payments`；員工專屬路徑前綴 `/staff/…` 僅用於員工視角的集合 |
 | 前端 | `frontend/src/features/<module>/`；與後端模組同名；API 呼叫經 TanStack Query；頁面不直接 fetch |
 | 錯誤 | Service 丟 `DomainError(code, details)`；Router 層統一轉成 AD-12 格式；不吞例外、不回傳 200 帶錯誤 |
 | 日誌 | JSON 結構化日誌輸出到 stdout，欄位含 `request_id`、`principal`、`now`（Clock 時間）；不記錄密碼與 token |
 | 設定 | 環境變數經單一 `Settings`（pydantic-settings）；`APP_ENV` ∈ `dev|test|demo|production`，缺省 `production` |
-| 場地類型 | `venue_type` 存入前做 trim 與全形半形正規化，並建立正規化後的唯一性比對；前端新增場地時優先從既有類型選擇，避免打字差異讓 R11、R12 的計算單位分裂 |
+| 場地類型 | `venue_type` 存入前做 trim 與全形半形正規化，並建立正規化後的唯一性比對；前端新增場地時優先從既有類型選擇，避免打字差異讓 R11 的計算單位分裂 |
 | 檔案上傳 | 證明文件存 `storage/certificates/`，DB 只存相對路徑；僅 JPG／PNG／PDF，≤ 5 MB，檔名以 UUID 命名；不以靜態目錄對外提供，只能經需登入的端點讀取（櫃台人員可讀全部、會員只能讀自己的） |
 | 測試 | `tests/unit`（domain，純函式）、`tests/integration`（真 DB＋固定 Clock）、`tests/concurrency`；規則測試以 `R<n>` 命名檔或標記，對應 SM-1 |
 
@@ -911,10 +824,9 @@ erDiagram
 
 | 實體 | 值 |
 | --- | --- |
-| reservation.status | `pending_payment` `confirmed` `used` `no_show` `cancelled`；`cancel_reason`：`payment_timeout` `member_cancelled` `staff_cancelled` `venue_closed` `lottery_forfeit` |
+| reservation.status | `pending_payment` `confirmed` `used` `no_show` `cancelled`；`cancel_reason`：`payment_timeout` `member_cancelled` `staff_cancelled` `venue_closed` |
 | enrollment.status | `enrolled` `waitlisted` `cancelled` `attended` `absent` |
 | member_ticket.status（落欄位） | `active` `refunded`（`expired`／`exhausted` 為派生，見 AD-8） |
-| lottery_entry.status／result | status：`registered` `cancelled`；result：`won` `waitlisted` `lost` `forfeited` |
 | venue.status／usage_mode | `open` `maintenance` `disabled`；`reservation` `entry` `course` |
 | payment.type／source_type／method | `payment` `refund`；`reservation` `member_ticket` `enrollment`；`online_sim` `counter` |
 | ticket_type.kind | `single` `punch_card` `monthly` |
@@ -942,13 +854,10 @@ erDiagram
 | 2.1 | 場地維護 | 期中 | booking | venue | 1 |
 | 2.2 | 價格規則與身分別折扣維護 | 期中 | booking（價格）、identity（折扣） | price_rule, category_discount, audit_log | 7, 11 |
 | 2.3 | 查詢場地空檔 | 期中 | booking | venue, price_rule, reservation | 4, 7 |
-| 2.4 | 預約一般時段 | 期中 | booking | reservation, member | 2, 3, 7, 15 |
+| 2.4 | 預約場地 | 期中 | booking | reservation, member | 2, 3, 7, 15 |
 | 2.5 | 待繳費逾時取消 | 期中 | booking＋scheduler | reservation | 4, 5 |
 | 2.6 | 場地點交 | 期中 | booking | reservation | 4, 10 |
-| 2.7 | 我的場地預約 | 期中 | booking | reservation, lottery_entry | 10 |
-| 2.8 | 抽籤時段設定 | 期末 | booking | lottery_slot_rule | 1 |
-| 2.9 | 抽籤登記 | 期末 | booking | lottery_entry | 3 |
-| 2.10 | 自動開獎與備取遞補 | 期末 | booking＋scheduler | lottery_draw, lottery_entry, reservation | 5, 8, 13 |
+| 2.7 | 我的場地預約 | 期中 | booking | reservation | 10 |
 | 2.11 | 場地停用時取消既有場地預約 | 期末 | booking | reservation, payment | 2, 6 |
 | 3.1 | 票種維護 | 期中 | access | ticket_type | 1 |
 | 3.2 | 線上購買會員票券 | 期中 | access＋payments | member_ticket, payment | 6, 7 |
@@ -987,19 +896,17 @@ erDiagram
 | NFR-3 | 密碼規則與雜湊 | argon2；Pydantic 驗證密碼格式 | 10 |
 | NFR-4 | 瀏覽器相容 | React SPA；QR 頁面響應式 | — |
 | NFR-5 | 權限於伺服器端 | `require(permission)` ＋ Service 本人檢查 | 10 |
-| NFR-6 | 抽籤可重現 | SHA-256 排序純函式＋種子紀錄 | 13 |
 | NFR-7 | 付款紀錄不可改 | trigger ＋ 退款合計檢查 | 6 |
 | NFR-8 | 台北時間 | Clock ＋ timestamptz ＋ 台北日期 | 4 |
 | NFR-9 | 可稽核 | audit_log 同交易 | 11 |
 | NFR-10 | 可模擬時間 | Clock 埠 ＋ tick 排程 ＋ 開發用路由（三層關閉機制） | 4, 5 |
 
-### 三、商業規則（R1～R18）落點
+### 三、商業規則落點
 
 | 規則 | 落點 | 規則 | 落點 |
 | --- | --- | --- | --- |
 | R1 | reservation EXCLUDE 約束 | R10 | booking 預約檢查 pipeline ＋ rule_parameter |
-| R2 | booking 抽籤；AD-13 | R11 | booking：鎖 member 列後統計 |
-| R3 | domain/pricing | R12 | booking 抽籤；lottery_entry 唯一約束 |
+| R3 | domain/pricing | R11 | booking：鎖 member 列後統計 |
 | R4 | access 扣次；domain/refund（期末） | R13 | domain/pricing（折扣）；單一入口 |
 | R5 | access：鎖 venue 後計數 | R14 | access 票券選用與扣次 |
 | R6 | courses 候補截止；scheduler | R15 | domain/refund（期末） |
@@ -1012,8 +919,8 @@ erDiagram
 | 項目 | 為何可延後 |
 | --- | --- |
 | 前端 UI 元件庫、路由守衛細節、表單函式庫 | 不影響跨單元一致性；由前端負責人於開工時選定 |
-| 期末表的欄位細節（lottery_slot_rule、lottery_draw、violation、suspension、notification） | 期中不會寫入；期末開工前依 PRD §7「另外需要保存的資料」補 migration |
-| 抽籤中籤者遞補的完整狀態機、場地停用批次取消流程 | 期末功能；已被 AD-5、AD-6、AD-13 限制 |
+| 期末表的欄位細節（violation、suspension、notification） | 期中不會寫入；期末開工前依 PRD §7「另外需要保存的資料」補 migration |
+| 場地停用批次取消流程 | 期末功能；已被 AD-5、AD-6 限制 |
 | 營運儀表板的查詢與圖表 | 唯讀，遵守 AD-1 的 reporting 例外即可 |
 | 雲端部署、CI/CD、備份、監控 | 專案為課程展示，單機 compose 足夠；若需線上展示再決定 |
 | 證明文件的正式儲存（物件儲存）與掃毒 | 本機磁碟即可；超出課程範圍 |
