@@ -122,7 +122,6 @@ class PaymentService:
 | `Principal` | platform/auth | `kind`、`id`、`role` |
 | `UnitOfWork` | platform/db | 交易範圍，提供 `session` 與 `lock_row(model, id)` |
 | `RuleParams` | platform/rule_params | `get(key) -> int／Decimal／str`；預設值由 migration 植入 |
-| `Audit` | platform/audit | `record(uow, actor, action, target_type, target_id, detail)` |
 | `Notifier` | platform/notify（協定）；實作在 identity 的 `NotificationService` | `notify(uow, member_id, event_type, payload)`；啟動時註冊，platform 不依賴 identity |
 | `DomainError` | platform/errors | `code`、`details`；各模組 `errors.py` 定義錯誤碼常數 |
 | `Permission` | platform/permissions | 權限對照表（FR 1.7）與 `require(permission)` 相依 |
@@ -452,7 +451,6 @@ classDiagram
   ComplianceService --> ViolationRepository
   ComplianceService --> SuspensionRepository
   ComplianceService ..> Notifier : 記點與停權通知
-  ComplianceService ..> Audit : 撤銷稽核
 ```
 
 `revoke_by_source` 供教練更正點名（缺席改出席）時由 courses 呼叫，操作者為該教練，不經過 `ComplianceRouter` 的員工撤銷權限（FR 1.7、6.3）。`record_violation` 在同一交易內完成：INSERT 違規紀錄 → 重新計算點數 → 點數達門檻且目前不在停權中，INSERT 停權紀錄 → 通知。`revoke` 後依 FR 6.3 重算點數；被撤銷的紀錄計入目前停權的門檻點數時，取消停權。
