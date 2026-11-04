@@ -629,6 +629,7 @@ erDiagram
 | member_ticket（view） | `member_ticket_effective`：依 `status`、`remaining_uses`、`end_date` 與傳入日期算出有效／失效／已退費 | 所有 SQL 篩選共用同一套有效條件（AD-8） |
 | payment | partial unique `(source_type, source_id) WHERE type = 'payment'` | 同一來源不可重複付款成功（FR 5.1） |
 | payment | trigger 拒絕 UPDATE 與 DELETE；`CHECK (amount > 0)` | NFR-7 付款紀錄只能新增 |
+| rule_parameter_log | trigger 拒絕 UPDATE 與 DELETE | NFR-9 規則參數修改紀錄不可改寫 |
 | enrollment | partial unique `(member_id, session_id) WHERE status IN ('enrolled','waitlisted','pending_payment')` | 同一會員對同一場次只有一筆有效報名（FR 4.3） |
 | violation | partial unique `(source_type, source_id) WHERE revoked = false` | 同一來源同時只有一筆未撤銷的違規紀錄（FR 6.1） |
 | violation | `CHECK ((revoked AND revoke_reason IS NOT NULL AND revoked_by IS NOT NULL AND revoked_at IS NOT NULL) OR (NOT revoked AND revoke_reason IS NULL AND revoked_by IS NULL AND revoked_at IS NULL))` | 撤銷原因、撤銷員工、撤銷時間與 `revoked` 一致（FR 6.3） |
@@ -749,7 +750,7 @@ erDiagram
 
 - **Binds:** R1–R18 的可調數值, FR 6.5, NFR-9, NFR-10
 - **Prevents:** 每日上限、窗口天數、停權天數等數字散落在多處程式碼，測試無法調整。
-- **Rule:** 可調數值（預約窗口 14 天、每日上限 2 小時、停權門檻 3 點、停權天數 30、手續費 10%、在場容量由 venue 欄位而非參數、候補截止 2 小時、繳費期限 24 小時、點交提前 15 分鐘等）存在 `rule_parameter`（key／value／型別），預設值由 migration 植入。只能經 `RuleParams.get(key)` 讀取，寫入須同交易寫 `rule_parameter_log`。期中即建表與讀取層；調整畫面（FR 6.5）期末才做。身分別折扣不是規則參數，存 `category_discount`（Q6）。
+- **Rule:** 可調數值（預約窗口 14 天、每日上限 2 小時、停權門檻 3 點、停權天數 30、手續費 10%、在場容量由 venue 欄位而非參數、候補截止 2 小時、繳費期限 24 小時（場地預約與候補遞補共用）、點交提前 15 分鐘等）存在 `rule_parameter`（key／value／型別），預設值由 migration 植入。只能經 `RuleParams.get(key)` 讀取，寫入前由 Service 檢查範圍（比例介於 0 到 1 之間；天數、小時與點數都是大於 0 的整數），超出時回傳 `RULE_PARAMETER_OUT_OF_RANGE`；寫入須同交易寫 `rule_parameter_log`。期中即建表與讀取層；調整畫面（FR 6.5）期末才做。身分別折扣不是規則參數，存 `category_discount`（Q6）。
 
 ### AD-10 — 認證與授權
 
