@@ -82,7 +82,7 @@ class PreparedPayable:
     source_type: str          # 'reservation' | 'member_ticket' | 'enrollment'
     member_id: int            # 付款會員
     amount: int               # 實付金額（整數元），由 domain.pricing 算出
-    context: dict             # 來源自己在 apply_paid 要用的資料（如 session_id、是否候補、既有 source_id）
+    context: dict             # 來源自己在 apply_paid 要用的資料（如 session_id、既有 source_id）
 
 class PayableSource(Protocol):
     source_type: ClassVar[str]
@@ -91,14 +91,14 @@ class PayableSource(Protocol):
         """鎖定必要的列、驗證可以付款，回傳應付金額。
         - reservation：target = {'reservation_id'}，來源已存在，須為 pending_payment 且未過期。
         - member_ticket：target = {'ticket_type_id'}，來源尚不存在。
-        - enrollment：target = {'session_id', 'join_waitlist'}，來源尚不存在。
+        - enrollment：target = {'session_id'}（直接報名，來源尚不存在）或 {'enrollment_id'}（遞補，須為本人、pending_payment 且未過期）。
         不符規則時拋 DomainError，此時尚未寫入任何付款紀錄。"""
 
     def apply_paid(self, uow: "UnitOfWork", prepared: PreparedPayable) -> int:
         """付款紀錄寫入『之前』呼叫：既有來源改為已付款狀態，或建立來源列。回傳 source_id。
         reservation：pending_payment → confirmed。
         member_ticket：建立 active 的會員票券。
-        enrollment：建立 enrolled 或 waitlisted 的報名。"""
+        enrollment：建立 enrolled 的報名，或將既有的 pending_payment 改為 enrolled。"""
 
     def apply_refunded(self, uow: "UnitOfWork", source_id: int, payment: "PaymentRecord") -> None:
         """退款紀錄寫入後呼叫（期末使用）。只處理退款專屬的來源標記（如 member_ticket → refunded）；
@@ -348,6 +348,7 @@ classDiagram
     +POST /courses/id/sessions
     +POST /sessions/id/cancel
     +GET /sessions
+    +POST /sessions/id/waitlist
     +GET /sessions/id/roster
     +POST /enrollments/id/cancel
     +GET /enrollments/me
@@ -366,8 +367,10 @@ classDiagram
     +roster(principal, session_id) RosterView
   }
   class EnrollmentService {
+    +join_waitlist(principal, session_id) EnrollmentView
     +cancel(principal, id) void
     +promote_waitlist(uow, session_id, now) void
+    +expire_pending(now) int
     +cancel_waitlist_at_cutoff(now) int
     +roll_call(principal, session_id, marks) void
     +list_mine(principal) list
@@ -580,29 +583,28 @@ sequenceDiagram
   participant CS as ComplianceService
   participant PR as PaymentRepository
   participant DB as PostgreSQL
-  M->>R: POST /payments {source_type: enrollment, session_id, join_waitlist, outcome: success}
+  M->>R: POST /payments {source_type: enrollment, session_id, outcome: success}
   R->>PS: pay(principal, 'enrollment', target, 'online_sim', 'success')
   PS->>PS: BEGIN
   PS->>EP: prepare(uow, payer, target)
   EP->>DB: SELECT … FROM course_session WHERE id=? FOR UPDATE
   EP->>CS: assert_not_suspended(member, today)
   EP->>EP: 場次開課、課程上架、尚未開始；無有效報名
-  EP->>DB: SELECT count(*) 已報名＋出席＋缺席 vs 名額
-  alt 額滿且未選候補
+  EP->>DB: SELECT count(*) 已報名＋出席＋缺席＋待繳費 vs 名額
+  alt 額滿
     EP-->>PS: DomainError SESSION_FULL
     PS->>PS: ROLLBACK（無付款紀錄）
-    PS-->>M: 409，前端詢問是否加入候補
-  else 額滿且距開始不足 2 小時
-    EP-->>PS: DomainError WAITLIST_CLOSED
-  else 可報名或可候補
+    PS-->>M: 409，前端詢問是否加入候補（POST /sessions/id/waitlist，不需付款）
+  else 有名額
     EP-->>PS: PreparedPayable(amount = pricing.simple_amount(price, discount))
     PS->>EP: apply_paid(uow, prepared)
-    EP->>DB: INSERT INTO enrollment(status = enrolled 或 waitlisted)
+    EP->>DB: INSERT INTO enrollment(status = enrolled)
     EP-->>PS: enrollment_id
     PS->>PR: insert(payment, source_id = enrollment_id)
     PS->>PS: COMMIT
-    PS-->>M: 付款成功，報名狀態與（候補）順位
+    PS-->>M: 付款成功，報名狀態為已報名
   end
+  Note over M,DB: 候補遞補者改以 enrollment_id 付款：鎖定報名列，確認待繳費且未逾期後改為 enrolled
 ```
 
 100 人搶最後一個名額：全部在 `course_session` 列鎖上排隊，第一個 COMMIT 後，其餘人讀到名額已滿，各自回滾，沒有人被扣款（NFR-1）。
@@ -640,7 +642,7 @@ sequenceDiagram
 
 | 項目 | 約定 |
 | --- | --- |
-| 錯誤碼 | 各模組 `errors.py` 定義，UPPER_SNAKE，例：`RESERVATION_OVERLAP`、`DAILY_CAP_EXCEEDED`、`OUT_OF_WINDOW`、`VENUE_FULL`、`ALREADY_INSIDE`、`NO_VALID_TICKET`、`TICKET_VENUE_NOT_ENTRY`、`TICKET_EXPIRED`、`TICKET_EXHAUSTED`、`SESSION_FULL`、`WAITLIST_CLOSED`、`SUSPENDED`、`PAYMENT_DEADLINE_PASSED`、`ALREADY_PAID`、`SLOT_IN_PAST`、`OUTSIDE_OPENING_HOURS`、`VENUE_CLOSED`、`FORBIDDEN`、`NOT_FOUND` |
+| 錯誤碼 | 各模組 `errors.py` 定義，UPPER_SNAKE，例：`RESERVATION_OVERLAP`、`DAILY_CAP_EXCEEDED`、`OUT_OF_WINDOW`、`VENUE_FULL`、`ALREADY_INSIDE`、`NO_VALID_TICKET`、`TICKET_VENUE_NOT_ENTRY`、`COURSE_VENUE_NOT_CLASSROOM`、`COURSE_SCHEDULE_CONFLICT`、`TICKET_EXPIRED`、`TICKET_EXHAUSTED`、`SESSION_FULL`、`WAITLIST_CLOSED`、`SUSPENDED`、`PAYMENT_DEADLINE_PASSED`、`ALREADY_PAID`、`SLOT_IN_PAST`、`OUTSIDE_OPENING_HOURS`、`VENUE_CLOSED`、`FORBIDDEN`、`NOT_FOUND` |
 | HTTP 狀態 | 400 格式、401 未登入、403 無權限、404 不存在、409 衝突（重疊、額滿、重複）、422 違反商業規則 |
 | 路由 | `/api/v1` 前綴；資源複數 kebab-case；動作為子資源動詞 |
 | 權限鍵 | `reserve`、`entry_scan`、`sell_ticket`、`review_category`、`manage_staff`、`manage_venue`、`manage_price`、`manage_ticket_type`、`view_all_payments` 等，單一對照表在 `platform/permissions.py` |
