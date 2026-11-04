@@ -341,7 +341,7 @@ erDiagram
 |  | status | VARCHAR(15) |  | open／maintenance／disabled |
 | **price_rule** 價格規則（期中，5 欄） | id | BIGINT | PK |  |
 |  | venue_id | BIGINT | FK→venue |  |
-|  | time_type | VARCHAR(10) |  | weekday／holiday／night |
+|  | time_type | VARCHAR(10) |  | weekday／holiday |
 |  | price_per_hour | INTEGER |  | 每小時價格（元） |
 |  | effective_date | DATE |  | 生效日 |
 | **reservation** 場地預約（期中，11 欄） | id | BIGINT | PK |  |
@@ -639,7 +639,7 @@ erDiagram
 | --- | --- | --- |
 | reservation | `EXCLUDE USING gist (venue_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&) WHERE (status IN ('pending_payment','confirmed','used'))` | R1 時段不重疊，頭尾相接不算衝突；R9 同一時段只有一人成功；已使用的預約仍占用時段 |
 | reservation | `CHECK (end_at > start_at)`；`CHECK (use_date = (start_at AT TIME ZONE 'Asia/Taipei')::date)`；`CHECK (status IN (…))` | `use_date` 與開始時間不會不一致；時段整點與營業時間內由 Service 檢查 |
-| course_session | `EXCLUDE USING gist (classroom_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&) WHERE (status = 'open')`；同樣一條作用於 `coach_id` | FR 4.2 同一教室、同一教練的課程場次不重疊；課程改教練或教室時須同步更新其未來場次 |
+| course_session | `EXCLUDE USING gist (classroom_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&) WHERE (status = 'open')`；同樣一條作用於 `coach_id` | FR 4.2 同一教室、同一教練的課程場次不重疊；課程改教練或教室時須同步更新其未來場次；場次須落在教室開閉館時間內由 Service 檢查 |
 | payment | unique `(member_id, idempotency_key)` | 雙擊送出不會重複購買會員票券或重複報名 |
 | member_ticket（view） | `member_ticket_effective`：依 `status`、`remaining_uses`、`end_date` 與傳入日期算出有效／失效／已退費 | 所有 SQL 篩選共用同一套有效條件（AD-8） |
 | payment | partial unique `(source_type, source_id) WHERE type = 'payment'` | 同一來源不可重複付款成功（FR 5.1） |
@@ -740,7 +740,7 @@ erDiagram
 - **Prevents:** 同一筆交易在預約、購票、報名三處各自四捨五入，結果差 1 元；時段類型判定不一致。
 - **Rule:**
   - 金額一律為整數新台幣（`INTEGER`）；折扣率 `NUMERIC(3,2)`；程式中不使用浮點數計算金額。
-  - `domain/pricing.py` 是唯一的計價入口：`reservation_amount(slots, rules, discount)`、`simple_amount(price, discount)`；先把所有項目價格 × 折扣加總，**最後只四捨五入一次**（FR 2.2）。時段類型判定（週六日＝假日、平日 18:00 起＝夜間，國定假日不特別處理）只在此檔實作。價格規則取「使用日已生效且生效日最晚」一筆；**身分別折扣率取「建立交易當天（Clock）已生效且生效日最晚」一筆**（修改折扣只影響之後建立的交易，FR 2.2），兩者的基準日不同，不可共用同一個 `on_date` 參數。
+  - `domain/pricing.py` 是唯一的計價入口：`reservation_amount(slots, rules, discount)`、`simple_amount(price, discount)`；先把所有項目價格 × 折扣加總，**最後只四捨五入一次**（FR 2.2）。時段類型判定（週六日＝假日、其餘＝平日，國定假日不特別處理）只在此檔實作。價格規則取「使用日已生效且生效日最晚」一筆；**身分別折扣率取「建立交易當天（Clock）已生效且生效日最晚」一筆**（修改折扣只影響之後建立的交易，FR 2.2），兩者的基準日不同，不可共用同一個 `on_date` 參數。
   - 計算出的實付金額在建立交易時寫入該列（`amount_payable`）；之後身分別或折扣變動不改寫既有交易。
   - 計次卡退款公式與取整只在 `domain/refund.py` 實作。
 
@@ -830,7 +830,7 @@ erDiagram
 | venue.status／usage_mode | `open` `maintenance` `disabled`；`reservation` `entry` `course` |
 | payment.type／source_type／method | `payment` `refund`；`reservation` `member_ticket` `enrollment`；`online_sim` `counter` |
 | ticket_type.kind | `single` `punch_card` `monthly` |
-| time_type | `weekday` `holiday` `night` |
+| time_type | `weekday` `holiday` |
 | category | `general` `senior` `disability` `local_resident` |
 | role | `front_desk` `coach` `ops_manager` `sys_admin` |
 
@@ -935,3 +935,4 @@ erDiagram
 | G1 | FR 2.4 沒有說已開始或已過去的時段能不能預約 | 拒絕 `start_at ≤ 現在` 的時段，錯誤碼 `SLOT_IN_PAST` | FR 2.4 條件 5、Q11 |
 | G2 | FR 2.4 沒有說時段是否必須在場地開放時間內 | 拒絕超出 `open_time`～`close_time` 的時段，錯誤碼 `OUTSIDE_OPENING_HOURS` | FR 2.4 條件 2、Q12 |
 | G3 | FR 3.4 沒有說閉館後或開館前能不能刷卡入場 | 拒絕，錯誤碼 `VENUE_CLOSED`；否則閉館自動離場會補出早於入場時間的離場時間 | FR 3.4、Q13 |
+| G4 | FR 4.2 沒有說課程場次是否必須在教室開放時間內 | 拒絕超出 `open_time`～`close_time` 的場次，錯誤碼 `OUTSIDE_OPENING_HOURS` | FR 4.2 |
