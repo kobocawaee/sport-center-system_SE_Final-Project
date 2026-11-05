@@ -8,7 +8,7 @@
 
 繪圖規則與 §5.2 相同：圖上只連接直接操作系統或觸發 Use Case 的參與者。
 
-全系統圖共有 37 個 Use Case，印成一頁時字可能過小，因此建議 (b) 文件放入兩種圖：
+全系統圖共有 34 個 Use Case，印成一頁時字可能過小，因此建議 (b) 文件放入兩種圖：
 - 一張全系統總圖，只畫參與者與六個模組 package。
 - 六張模組分圖，將下方原始碼依 package 拆開即可。
 
@@ -42,15 +42,12 @@ rectangle 運動中心整合管理系統 {
     usecase "UC-08 管理員工帳號" as UC08
     usecase "UC-09 查看站內通知" as UC09
   }
-  package "2.0 場地預約與抽籤" {
+  package "2.0 場地預約" {
     usecase "UC-10 維護場地" as UC10
     usecase "UC-11 維護價格規則與身分別折扣" as UC11
     usecase "UC-12 預約場地\n--\n延伸點：立即付款" as UC12
     usecase "UC-13 場地點交" as UC13
     usecase "UC-14 逾時未繳費取消" as UC14
-    usecase "UC-15 設定抽籤時段" as UC15
-    usecase "UC-16 登記抽籤" as UC16
-    usecase "UC-17 抽籤開獎與備取遞補" as UC17
   }
   package "3.0 票券與入場管理" {
     usecase "UC-18 維護票種" as UC18
@@ -66,7 +63,7 @@ rectangle 運動中心整合管理系統 {
     usecase "UC-26 取消報名\n--\n延伸點：名額釋出" as UC26
     usecase "UC-27 候補自動遞補" as UC27
     usecase "UC-28 課程點名\n--\n延伸點：標記缺席" as UC28
-    usecase "UC-37 候補截止退款" as UC37
+    usecase "UC-37 候補截止取消" as UC37
   }
   package "5.0 付款與退費" {
     usecase "UC-29 模擬付款" as UC29
@@ -90,7 +87,6 @@ rectangle 運動中心整合管理系統 {
 會員 --> UC05
 會員 --> UC09
 會員 --> UC12
-會員 --> UC16
 會員 --> UC19
 會員 --> UC23
 會員 --> UC25
@@ -115,7 +111,6 @@ rectangle 運動中心整合管理系統 {
 櫃台人員 --> UC34
 教練 --> UC28
 營運主管 --> UC11
-營運主管 --> UC15
 營運主管 --> UC18
 營運主管 --> UC24
 營運主管 --> UC30
@@ -125,7 +120,6 @@ rectangle 運動中心整合管理系統 {
 系統管理員 --> UC08
 系統管理員 --> UC10
 系統排程 --> UC14
-系統排程 --> UC17
 系統排程 --> UC22
 系統排程 --> UC33
 系統排程 --> UC37
