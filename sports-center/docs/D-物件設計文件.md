@@ -140,6 +140,7 @@ class PaymentService:
 | `time_slots.within_opening_hours(start_at, end_at, open_time, close_time)` | → bool（整點、同一天、落在營業時間內） | FR 2.4 |
 | `time_slots.within_venue_hours(start_at, end_at, open_time, close_time)` | → bool（同一天、落在開閉館時間內，不要求整點） | FR 4.2 |
 | `refund.reservation_refund(amount, use_date, now)` | → 退款金額 | R7 |
+| `entry_hours.billable_hours(entry_at, exit_at)` | → 計費時數（不滿 1 小時以 1 小時計） | R4 |
 | `refund.punch_card_refund(paid, remaining, total, fee_rate)` | → 退款金額 | R4 |
 | `refund.single_or_monthly_refund(paid, ever_entered)` | → 退款金額 | R15 |
 
@@ -553,16 +554,16 @@ sequenceDiagram
   S->>DB: SELECT … FROM venue WHERE id=? FOR UPDATE
   S->>ER: find_open_entry(member, venue)
   ER-->>S: 已在場內 → DomainError ALREADY_INSIDE
-  S->>TS: pick_ticket(uow, member, venue, today)
-  TS->>DB: 篩選可用票券（月票→到期日最早計次卡→單次票）FOR UPDATE
-  TS-->>S: 無票/過期/次數用完 → DomainError（分別的 code）
   S->>ER: count_open(venue)
   ER->>DB: SELECT count(*) FROM entry WHERE venue_id=? AND exit_at IS NULL
   alt 在場人數 ≥ 容量
     S-->>R: DomainError VENUE_FULL（附人數與容量）
-  else 允許
+  else 有名額
+    S->>TS: pick_ticket(uow, member, venue, today)
+    TS->>DB: 篩選可用票券（月票→到期日最早計次卡→單次票）FOR UPDATE
+    TS-->>S: 無票/過期/次數用完 → DomainError（分別的 code）
     S->>ER: insert(entry)
-    S->>TS: 計次卡/單次票 remaining_uses −1，減到 0 視為失效；月票不扣
+    S->>TS: 計次卡/單次票 remaining_uses −1；月票不扣
     S->>S: COMMIT
     S-->>R: EntryResult（目前人數/容量）
   end
