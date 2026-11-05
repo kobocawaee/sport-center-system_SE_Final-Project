@@ -15,7 +15,7 @@ sources:
 
 ### 一、架構範式
 
-本系統採用**模組化單體（Modular Monolith）加分層架構**：一個後端行程、一個 PostgreSQL 資料庫、一個 React 單頁應用。後端依 PRD 的六個模組切分，每個模組擁有自己的資料表，模組內部再分為 Router、Service、Repository 三層，商業計算放在無 I/O 的 Domain 純函式。
+本系統採用**模組化單體（Modular Monolith）加分層架構**：一個後端行程、一個 PostgreSQL 資料庫、一個 React 單頁應用。後端依需求文件的六個模組切分，每個模組擁有自己的資料表，模組內部再分為 Router、Service、Repository 三層，商業計算放在無 I/O 的 Domain 純函式。
 
 選擇單體而非微服務的理由：四人小組、單一場館、期中即要展示；而併發正確性（R9）需要跨資料表的單一資料庫交易，單體最容易做對。
 
@@ -56,9 +56,9 @@ graph TD
 
 ## 貳、模組劃分
 
-對應 PRD §1.4，共六個模組，加上一個唯讀的報表模組與橫切的 platform。
+對應需求文件「壹、四（一）」，共六個模組，加上一個唯讀的報表模組與橫切的 platform。
 
-| 模組 | 對應 PRD | 擁有的資料表 | 可依賴的模組 |
+| 模組 | 對應需求 | 擁有的資料表 | 可依賴的模組 |
 | --- | --- | --- | --- |
 | identity | 1.0 會員與身分管理 | member, staff, category_application, category_discount, notification | platform |
 | booking | 2.0 場地預約 | venue, price_rule, reservation | identity, payments, compliance |
@@ -124,7 +124,7 @@ graph LR
 
 ### 一、資料表總覽與統計
 
-PRD §7 的 12 張資料表為起點，加上 PRD §7「另外需要保存的資料」與架構需要的表，共 19 張。
+需求文件「伍、資料需求概述」的 12 張資料表為起點，加上其中「另外需要保存的資料」與架構需要的表，共 19 張。
 
 | 範圍 | 資料表數 | 屬性總數 | 平均每表屬性數 |
 | --- | --: | --: | --: |
@@ -147,17 +147,17 @@ PRD §7 的 12 張資料表為起點，加上 PRD §7「另外需要保存的資
 
 
 
-### 二、與 PRD §7 的差異
+### 二、與需求文件資料設計的差異
 
 | 項目 | 差異 | 理由 |
 | --- | --- | --- |
-| Member 的「停權結束日」 | 移除，改由 `suspension` 表為唯一來源（已同步修改 PRD §7 與 §10 Q10） | 避免會員表與停權表兩處資料不一致（AD-8） |
+| Member 的「停權結束日」 | 移除，改由 `suspension` 表為唯一來源（已同步修改需求文件） | 避免會員表與停權表兩處資料不一致（AD-8） |
 | Enrollment 的「候補順位」 | 不存欄位，依 `(enrolled_at, id)` 推算 | 有人取消時順位自動前移，不需逐筆更新（AD-8） |
 | Entry 的「在場人數」 | 不存計數，由 `exit_at IS NULL` 計算 | 避免計數與紀錄漂移（AD-8） |
 | Payment 增加 `idempotency_key` | 新增 | 擋雙擊重複送出（AD-6） |
 | CourseSession 增加 `classroom_id`、`coach_id` | 新增 | 由課程複製，供 FR 4.2 的不重疊 EXCLUDE 約束使用 |
 | Payment 的「來源編號」 | 多型參照，不建外鍵 | 一欄對應三張來源表；由 Service 在交易內驗證來源存在 |
-| 新增 category_discount 等 7 張表 | 新增 | 對應 PRD §7「另外需要保存的資料」 |
+| 新增 category_discount 等 7 張表 | 新增 | 對應需求文件「另外需要保存的資料」 |
 
 ### 三、關聯圖與屬性（含型別）
 
@@ -744,13 +744,13 @@ erDiagram
 | 課程候補順位 | 同場次、狀態 `waitlisted` 的報名依 `(enrolled_at, id)` 排序的名次 |
 | 會員票券是否失效 | `member_ticket.effective_status(today)`：`refunded` 為落欄位；其餘依剩餘次數與到期日於讀取時判定（到期日當天仍有效）。SQL 篩選（刷卡選票、會員資料維護的有效票券）一律使用資料庫 view `member_ticket_effective`，不得各自重寫條件，避免與 Python 函式不一致 |
 | 停權中 | `compliance.active_suspension(member_id, now)`：依 `suspension` 表（`start_date ≤ today ≤ end_date` 且未取消） |
-| 違規點數 | 最近一次停權開始後、未撤銷的 `violation` 筆數；計入某次停權門檻點數的紀錄，指該次停權開始前、上一次未取消的停權之後，未撤銷的 `violation`；`Member` 表**不存**停權結束日（刻意偏離 PRD §7，改由 suspension 表為準） |
+| 違規點數 | 最近一次停權開始後、未撤銷的 `violation` 筆數；計入某次停權門檻點數的紀錄，指該次停權開始前、上一次未取消的停權之後，未撤銷的 `violation`；`Member` 表**不存**停權結束日（刻意偏離需求文件的資料需求，改由 suspension 表為準） |
 
 ### AD-9 — 規則參數集中，程式不寫死
 
 - **Binds:** R1–R18 的可調數值, FR 6.5, NFR-9, NFR-10
 - **Prevents:** 每日上限、窗口天數、停權天數等數字散落在多處程式碼，測試無法調整。
-- **Rule:** 可調數值（預約窗口 14 天、每日上限 2 小時、停權門檻 3 點、停權天數 30、手續費 10%、在場容量由 venue 欄位而非參數、候補截止 2 小時、繳費期限 24 小時（場地預約與候補遞補共用）、點交提前 15 分鐘等）存在 `rule_parameter`（key／value／型別），預設值由 migration 植入。只能經 `RuleParams.get(key)` 讀取，寫入前由 Service 檢查範圍（比例介於 0 到 1 之間；天數、小時與點數都是大於 0 的整數），超出時回傳 `RULE_PARAMETER_OUT_OF_RANGE`；寫入須同交易寫 `rule_parameter_log`。期中即建表與讀取層；調整畫面（FR 6.5）期末才做。身分別折扣不是規則參數，存 `category_discount`（Q6）。
+- **Rule:** 可調數值（預約窗口 14 天、每日上限 2 小時、停權門檻 3 點、停權天數 30、手續費 10%、在場容量由 venue 欄位而非參數、候補截止 2 小時、繳費期限 24 小時（場地預約與候補遞補共用）、點交前後 15 分鐘等）存在 `rule_parameter`（key／value／型別），預設值由 migration 植入。只能經 `RuleParams.get(key)` 讀取，寫入前由 Service 檢查範圍（比例介於 0 到 1 之間；天數、小時與點數都是大於 0 的整數），超出時回傳 `RULE_PARAMETER_OUT_OF_RANGE`；寫入須同交易寫 `rule_parameter_log`。期中即建表與讀取層；調整畫面（FR 6.5）期末才做。身分別折扣不是規則參數，存 `category_discount`（Q6）。
 
 ### AD-10 — 認證與授權
 
@@ -776,7 +776,7 @@ erDiagram
 - **Rule:**
   - REST + JSON，前綴 `/api/v1`，OpenAPI 為契約的唯一來源；前端型別由 OpenAPI 產生，不手寫重複型別。
   - 錯誤回傳 `{"error": {"code": "UPPER_SNAKE", "message": "<繁中>", "details": {}}}`；`code` 定義在各模組 `errors.py`，前端依 `code` 分支，不比對 `message`。狀態碼：400 格式錯誤、401 未登入、403 無權限、404 不存在、409 衝突（重疊、額滿、重複）、422 違反商業規則。
-  - DB、API、程式中的列舉值一律英文 snake_case；中文只出現在前端字典。PRD 術語對應的英文識別碼見下表「Consistency Conventions」。
+  - DB、API、程式中的列舉值一律英文 snake_case；中文只出現在前端字典。需求文件術語對應的英文識別碼見下表「Consistency Conventions」。
   - 日期時間以 ISO 8601 帶 `+08:00` 輸出；純日期為 `YYYY-MM-DD`（台北日期）。
 
 ### AD-14 — Schema 只經 migration，約束寫在 DB，測試打真 PostgreSQL
@@ -789,7 +789,7 @@ erDiagram
 
 - **Binds:** FR 2.4, 2.5, 4.x, 6.x
 - **Prevents:** 期末加停權時需要重寫期中的預約流程。
-- **Rule:** 預約建立的規則檢查是一條依 FR 2.4 順序（場地開放 → 營業時間內 → 停權 R8 → 窗口 R10 → 時段尚未開始 → 重疊 R1 → 每日上限 R11）執行的 check 清單，第一個失敗者決定回傳的錯誤。「營業時間內」（時段須整點、同一天、落在 venue 開閉館時間內）與「時段尚未開始」（`start_at > now`）已於 2026-11-01 確認並納入 PRD（FR 2.4 條件 2、5；§10 Q11、Q12）。期中清單不含 R8；期末加入只是新增 check，不改流程。期中寫入的表（`reservation`、`payment`、`entry`、`member_ticket`、`rule_parameter` 等）欄位依 PRD §7 一次到位，包含期末才用到的欄位（如 `cancel_reason` 的 `venue_closed`），避免期末改欄位型別或 CHECK；期末專用的表可延後建立（見 Deferred）。
+- **Rule:** 預約建立的規則檢查是一條依 FR 2.4 順序（場地開放 → 營業時間內 → 停權 R8 → 窗口 R10 → 時段尚未開始 → 重疊 R1 → 每日上限 R11）執行的 check 清單，第一個失敗者決定回傳的錯誤。「營業時間內」（時段須整點、同一天、落在 venue 開閉館時間內）與「時段尚未開始」（`start_at > now`）已納入需求文件（FR 2.4 條件 2、5）。期中清單不含 R8；期末加入只是新增 check，不改流程。期中寫入的表（`reservation`、`payment`、`entry`、`member_ticket`、`rule_parameter` 等）欄位依需求文件一次到位，包含期末才用到的欄位（如 `cancel_reason` 的 `venue_closed`），避免期末改欄位型別或 CHECK；期末專用的表可延後建立（見 Deferred）。
 
 ## 陸、一致性慣例
 
@@ -797,7 +797,7 @@ erDiagram
 | --- | --- |
 | 主鍵 | 各表 `id BIGINT GENERATED ALWAYS AS IDENTITY`；對外識別碼只有 `member_no`（`M` + 6 位數字，唯一，QR code 內容） |
 | 欄位命名 | snake_case；時間 `*_at`（timestamptz）、日期 `*_date`；外鍵 `<entity>_id`；金額 `amount_*`（整數元） |
-| 表名 | 單數 snake_case（`member_ticket`、`course_session`）；ORM 類別 PascalCase；與 PRD §7 的對應：Member→member、Staff→staff、Venue→venue、PriceRule→price_rule、Reservation→reservation、TicketType→ticket_type、MemberTicket→member_ticket、Entry→entry、Course→course、CourseSession→course_session、Enrollment→enrollment、Payment→payment |
+| 表名 | 單數 snake_case（`member_ticket`、`course_session`）；ORM 類別 PascalCase；與需求文件的對應：Member→member、Staff→staff、Venue→venue、PriceRule→price_rule、Reservation→reservation、TicketType→ticket_type、MemberTicket→member_ticket、Entry→entry、Course→course、CourseSession→course_session、Enrollment→enrollment、Payment→payment |
 | 狀態列舉 | 見下表 |
 | 路由 | 資源複數 kebab-case：`/reservations`、`/member-tickets`；動作以子資源動詞：`POST /reservations/{id}/cancel`、`POST /payments`；員工專屬路徑前綴 `/staff/…` 僅用於員工視角的集合 |
 | 前端 | `frontend/src/features/<module>/`；與後端模組同名；API 呼叫經 TanStack Query；頁面不直接 fetch |
@@ -907,23 +907,23 @@ erDiagram
 | 項目 | 為何可延後 |
 | --- | --- |
 | 前端 UI 元件庫、路由守衛細節、表單函式庫 | 不影響跨單元一致性；由前端負責人於開工時選定 |
-| 期末表的欄位細節（violation、suspension、notification） | 期中不會寫入；期末開工前依 PRD §7「另外需要保存的資料」補 migration |
+| 期末表的欄位細節（violation、suspension、notification） | 期中不會寫入；期末開工前依需求文件「另外需要保存的資料」補 migration |
 | 場地停用批次取消流程 | 期末功能；已被 AD-5、AD-6 限制 |
 | 營運儀表板的查詢與圖表 | 唯讀，遵守 AD-1 的 reporting 例外即可 |
 | 雲端部署、CI/CD、備份、監控 | 專案為課程展示，單機 compose 足夠；若需線上展示再決定 |
 | 證明文件的正式儲存（物件儲存）與掃毒 | 本機磁碟即可；超出課程範圍 |
-| QR 掃描的實作（相機掃描 vs 手動輸入會員編號） | PRD 允許以輸入模擬；前端自行決定，後端只認 `member_no` |
+| QR 掃描的實作（相機掃描 vs 手動輸入會員編號） | 需求文件允許以輸入模擬；前端自行決定，後端只認 `member_no` |
 
-## 玖、設計審查發現的規則缺口（已確認並納入 PRD）
+## 玖、設計階段確認的補充規則
 
-審查時發現 PRD 原本未規範的三個情況，全組已於 2026-11-01 同意下列設計，並寫入 PRD 的 FR 2.3、2.4、3.4、UC-12、UC-20，以及 §10 的 Q11～Q13。
+下列規則補充需求文件的功能需求，說明系統遇到這些情況時的行為與錯誤碼。
 
-| 編號 | 缺口 | 確認的行為 | 對應 PRD |
+| 編號 | 情況 | 系統行為 | 對應需求 |
 | --- | --- | --- | --- |
-| G1 | FR 2.4 沒有說已開始或已過去的時段能不能預約 | 拒絕 `start_at ≤ 現在` 的時段，錯誤碼 `SLOT_IN_PAST` | FR 2.4 條件 5、Q11 |
-| G2 | FR 2.4 沒有說時段是否必須在場地開放時間內 | 拒絕超出 `open_time`～`close_time` 的時段，錯誤碼 `OUTSIDE_OPENING_HOURS` | FR 2.4 條件 2、Q12 |
-| G3 | FR 3.4 沒有說閉館後或開館前能不能刷卡入場 | 拒絕，錯誤碼 `VENUE_CLOSED`；否則閉館自動離場會補出早於入場時間的離場時間 | FR 3.4、Q13 |
-| G4 | FR 4.2 沒有說課程場次是否必須在教室開放時間內 | 拒絕超出 `open_time`～`close_time` 的場次，錯誤碼 `OUTSIDE_OPENING_HOURS` | FR 4.2 |
-| G5 | FR 3.1 沒有限制票種的適用場地 | 只能選入場制場地（`usage_mode = entry`），否則拒絕，錯誤碼 `TICKET_VENUE_NOT_ENTRY` | FR 3.1 |
-| G6 | FR 4.1 沒有限制課程的教室 | 只能選課程制場地（`usage_mode = course`），否則拒絕，錯誤碼 `COURSE_VENUE_NOT_CLASSROOM` | FR 4.1 |
-| G7 | 課程改教練或教室時，未來場次可能與其他場次衝突 | 整筆修改拒絕並列出衝突的場次，錯誤碼 `COURSE_SCHEDULE_CONFLICT` | FR 4.1 |
+| G1 | 預約已開始或已過去的時段 | 拒絕 `start_at ≤ 現在` 的時段，錯誤碼 SLOT_IN_PAST | FR 2.4 條件 5 |
+| G2 | 預約超出場地開放時間的時段 | 拒絕超出 open_time～close_time 的時段，錯誤碼 OUTSIDE_OPENING_HOURS | FR 2.4 條件 2 |
+| G3 | 閉館後或開館前刷卡入場 | 拒絕，錯誤碼 VENUE_CLOSED；否則閉館自動離場會補出早於入場時間的離場時間 | FR 3.4 |
+| G4 | 排定超出教室開放時間的課程場次 | 拒絕超出 open_time～close_time 的場次，錯誤碼 OUTSIDE_OPENING_HOURS | FR 4.2 |
+| G5 | 票種選擇非入場制場地 | 只能選入場制場地（usage_mode = entry），否則拒絕，錯誤碼 TICKET_VENUE_NOT_ENTRY | FR 3.1 |
+| G6 | 課程選擇非課程制場地 | 只能選課程制場地（usage_mode = course），否則拒絕，錯誤碼 COURSE_VENUE_NOT_CLASSROOM | FR 4.1 |
+| G7 | 課程改教練或教室後，未來場次與其他場次衝突 | 整筆修改拒絕並列出衝突的場次，錯誤碼 COURSE_SCHEDULE_CONFLICT | FR 4.1 |
