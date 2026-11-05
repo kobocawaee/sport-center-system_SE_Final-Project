@@ -880,7 +880,7 @@ erDiagram
 | NFR | 需求 | 設計對應 | AD |
 | --- | --- | --- | --- |
 | NFR-1 | 併發正確性 | EXCLUDE 約束、列鎖、partial unique index | 3, 14 |
-| NFR-2 | 效能（30 人 p95 < 2 秒） | 單體加索引；派生值即時計算但範圍小；期末以負載測試驗證 | 8 |
+| NFR-2 | 效能（300 人同時使用） | 單體加索引；派生值即時計算但範圍小；期末以 hey 工具進行負載測試驗證 | 8 |
 | NFR-3 | 密碼規則與雜湊 | argon2；Pydantic 驗證密碼格式 | 10 |
 | NFR-4 | 瀏覽器相容 | React SPA；QR 頁面響應式 | — |
 | NFR-5 | 權限於伺服器端 | `require(permission)` ＋ Service 本人檢查 | 10 |
