@@ -307,7 +307,7 @@ graph LR
 | 欄位命名 | snake_case；時間 `*_at`（timestamptz）、日期 `*_date`；外鍵 `<entity>_id`；金額 `amount_*`（整數元） |
 | 表名 | 單數 snake_case（`member_ticket`、`course_session`）；ORM 類別 PascalCase；與需求文件的對應：Member→member、Staff→staff、Venue→venue、PriceRule→price_rule、Reservation→reservation、TicketType→ticket_type、MemberTicket→member_ticket、Entry→entry、Course→course、CourseSession→course_session、Enrollment→enrollment、Payment→payment |
 | 狀態列舉 | 見下表 |
-| 路由 | 資源複數 kebab-case：`/reservations`、`/member-tickets`；動作以子資源動詞：`POST /reservations/{id}/cancel`、`POST /payments`；員工專屬路徑前綴 `/staff/…` 僅用於員工視角的集合 |
+| 路由 | 資源複數 kebab-case：`/reservations`、`/member-tickets`；動作以子資源動詞：`POST /reservations/{id}/cancel`、`POST /payments`；路徑不帶角色，權限一律由 `require(permission)` 檢查；只有同一種資料需要另一個員工視角的集合時，才以角色作前綴：`/counter/…`（工作人員，例如 `/counter/tickets`）、`/coach/…`（教練，例如 `/coach/sessions`）；`/staff` 專指員工帳號資源（FR 1.6） |
 | 前端 | `frontend/src/features/<module>/`；與後端模組同名；API 呼叫經 TanStack Query；頁面不直接 fetch |
 | 錯誤 | Service 丟 `DomainError(code, details)`；Router 層統一轉成 AD-12 格式；不吞例外、不回傳 200 帶錯誤 |
 | 日誌 | JSON 結構化日誌輸出到 stdout，欄位含 `request_id`、`principal`、`now`（Clock 時間）；不記錄密碼與 token |
@@ -388,14 +388,14 @@ graph LR
 | NFR | 需求 | 設計對應 | AD |
 | --- | --- | --- | --- |
 | NFR-1 | 併發正確性 | EXCLUDE 約束、列鎖、partial unique index | 3, 14 |
-| NFR-2 | 效能（300 人同時使用） | 單體加索引；派生值即時計算但範圍小；以 hey 工具進行負載測試驗證 | 8 |
-| NFR-3 | 密碼規則與雜湊 | argon2；Pydantic 驗證密碼格式 | 10 |
-| NFR-4 | 瀏覽器相容 | React SPA；QR 頁面響應式 | — |
-| NFR-5 | 權限於伺服器端 | `require(permission)` ＋ Service 本人檢查 | 10 |
-| NFR-7 | 付款紀錄不可改 | trigger ＋ 退款合計檢查 | 6 |
-| NFR-8 | 台北時間 | Clock ＋ timestamptz ＋ 台北日期 | 4 |
-| NFR-9 | 可稽核 | 各表記錄經手人員：reviewer_id、staff_id、revoked_by、changed_by | — |
-| NFR-10 | 可模擬時間 | Clock 埠 ＋ tick 排程 ＋ 開發用路由（三層關閉機制） | 4, 5 |
+| NFR-2 | 效能 | 單體加索引；派生值即時計算但範圍小；以 hey 工具進行負載測試驗證 | 8 |
+| NFR-3 | 安全：密碼 | argon2；Pydantic 驗證密碼格式 | 10 |
+| NFR-4 | 相容性 | React SPA；QR 頁面響應式 | — |
+| NFR-5 | 安全：權限 | `require(permission)` ＋ Service 本人檢查 | 10 |
+| NFR-7 | 資料一致性 | trigger ＋ 退款合計檢查 | 6 |
+| NFR-8 | 時間 | Clock ＋ timestamptz ＋ 台北日期 | 4 |
+| NFR-9 | 可稽核性 | 各表記錄經手人員：reviewer_id、staff_id、revoked_by、changed_by | — |
+| NFR-10 | 可測試性 | Clock 埠 ＋ tick 排程 ＋ 開發用路由（三層關閉機制） | 4, 5 |
 
 ### 三、商業規則落點
 
