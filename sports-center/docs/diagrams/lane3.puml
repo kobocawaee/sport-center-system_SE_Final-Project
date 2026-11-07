@@ -9,7 +9,7 @@ skinparam SwimlaneTitleFontStyle bold
 skinparam ArrowColor #333333
 |營運主管|
 start
-:開設課程並排定場次與名額;
+:開設課程（含名額）並排定場次;
 |會員|
 :瀏覽課程場次並報名;
 |系統|

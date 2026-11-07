@@ -25,7 +25,7 @@ else (否)
   stop
 endif
 |會員|
-if (使用時段內到場？) then (是)
+if (可點交時間內到場？) then (是)
   :出示會員 QR code;
   |工作人員|
   :場地點交;
