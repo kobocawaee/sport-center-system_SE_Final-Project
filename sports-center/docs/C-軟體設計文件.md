@@ -17,7 +17,7 @@ sources:
 
 本系統採用**模組化單體（Modular Monolith）加分層架構**：一個後端行程、一個 PostgreSQL 資料庫、一個 React 單頁應用。後端依需求文件的六個模組切分，每個模組擁有自己的資料表，模組內部再分為 Router、Service、Repository 三層，商業計算放在無 I/O 的 Domain 純函式。
 
-選擇單體而非微服務的理由：四人小組、單一場館、開發時程短；而併發正確性（R8）需要跨資料表的單一資料庫交易，單體最容易做對。
+選擇單體而非微服務的理由：四人小組、單一場館、開發時程短；而並行正確性（R8）需要跨資料表的單一資料庫交易，單體最容易做對。
 
 | 層 | 責任 | 禁止 |
 | --- | --- | --- |
@@ -124,11 +124,11 @@ graph LR
 
 本系統共 19 張資料表，各表的欄位、型別與實體關聯圖見 (b) 軟體需求分析文件「參、六、實體關聯圖」。本章說明資料庫層級的約束與索引。
 
-下列約束是併發正確性與資料一致性的根據，必須由 Alembic migration 建立，不能只在應用程式檢查。
+下列約束是並行正確性與資料一致性的根據，必須由 Alembic migration 建立，不能只在應用程式檢查。
 
 | 資料表 | 約束 | 保證 |
 | --- | --- | --- |
-| reservation | `EXCLUDE USING gist (venue_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&) WHERE (status IN ('pending_payment','confirmed','used'))` | R1 時段不重疊，頭尾相接不算衝突；R8 同一時段只有一人成功；已使用的預約仍占用時段 |
+| reservation | `EXCLUDE USING gist (venue_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&) WHERE (status IN ('pending_payment','confirmed','in_use','completed'))` | R1 時段不重疊，頭尾相接不算衝突；R8 同一時段只有一人成功；使用中與已完成的預約仍占用時段 |
 | reservation | `CHECK (end_at > start_at)`；`CHECK (use_date = (start_at AT TIME ZONE 'Asia/Taipei')::date)`；`CHECK (status IN (…))` | `use_date` 與開始時間不會不一致；時段整點與營業時間內由 Service 檢查 |
 | course_session | `EXCLUDE USING gist (classroom_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&) WHERE (status = 'open')`；同樣一條作用於 `coach_id` | FR 4.2 同一教室、同一教練的課程場次不重疊；課程改教練或教室時須同步更新其未來場次，有衝突時整筆拒絕；場次須落在教室開閉館時間內由 Service 檢查 |
 | payment | partial unique `(member_id, idempotency_key) WHERE idempotency_key IS NOT NULL` | 雙擊送出不會重複購買會員票券或重複報名 |
@@ -179,7 +179,7 @@ graph LR
 - **避免的問題：** 付款成功但來源狀態沒更新；名額已滿卻已扣款；操作成功但沒有留下經手人員。
 - **規則：** Service 的每個公開寫入函式在單一資料庫交易內完成全部變更，包括：來源狀態、Payment、notification、違規紀錄。Router 與 Repository 不得 commit。排程對每個待處理項目各開一個交易，單一項目失敗不影響其他項目。隔離等級維持 PostgreSQL 預設 READ COMMITTED，正確性靠 AD-3 的顯式鎖與約束，不依賴 SERIALIZABLE。**跨模組呼叫規則：** 凡是會被其他模組在寫入流程中呼叫的公開 Service 函式，第一個參數一律是呼叫者的 `uow`，函式內不得自行開新交易；只有直接由 Router 或排程呼叫的入口函式才開交易。這避免同一請求占用兩條連線造成鎖等待死結。
 
-### AD-3 — 併發正確性由資料庫保證（R8／NFR-1）
+### AD-3 — 並行正確性由資料庫保證（R8／NFR-1）
 
 - **適用範圍：** FR 2.4, 3.4, 4.3, 5.1, R1, R8, R10, R4, R14, NFR-1
 - **避免的問題：** 「先查再寫」的競態：重疊預約、超額報名、在場人數超過容量、重複付款。
@@ -187,8 +187,8 @@ graph LR
 
 | 競爭點 | 機制 |
 | --- | --- |
-| 場地預約時段重疊（R1） | `reservation` 上的 EXCLUDE 約束（`btree_gist`）：`(venue_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&) WHERE status IN ('pending_payment','confirmed','used')`（`used` 必須納入，否則點交後時段會被重複預約）。違反時轉為 `RESERVATION_OVERLAP`（409）。 |
-| 每日預約上限（R10） | 先 `SELECT … FOR UPDATE` 鎖定該 member 列，再統計同使用日、同場地類型的待繳費＋已確認＋已使用時數，再 INSERT。**INSERT reservation 前都必須先鎖定該會員列**。 |
+| 場地預約時段重疊（R1） | `reservation` 上的 EXCLUDE 約束（`btree_gist`）：`(venue_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&) WHERE status IN ('pending_payment','confirmed','in_use','completed')`（`in_use` 與 `completed` 必須納入，否則點交後時段會被重複預約）。違反時轉為 `RESERVATION_OVERLAP`（409）。 |
+| 每日預約上限（R10） | 先 `SELECT … FOR UPDATE` 鎖定該 member 列，再統計同使用日、同場地類型的待繳費＋已確認＋使用中＋已完成時數，再 INSERT。**INSERT reservation 前都必須先鎖定該會員列**。 |
 | 入場人數上限（R4／R14） | `SELECT … FOR UPDATE` 鎖定該 venue 列，再計算 `exit_at IS NULL` 的 entry 數，再 INSERT。 |
 | 課程名額（FR 4.3） | 鎖定該 course_session 列，計算已占用名額（已報名、出席、缺席與待繳費），在同一交易內完成「付款＋建立已報名」。額滿時回滾，不產生 Payment。 |
 | 會員票券扣次 | 鎖定該 member_ticket 列後再讀剩餘次數並扣除。 |
@@ -213,9 +213,9 @@ graph LR
 
 ### AD-5 — 排程採 tick 模型，job 冪等
 
-- **適用範圍：** FR 2.5, 3.6, 4.4, 6.1, R5, R7, R15, R16, NFR-10
+- **適用範圍：** FR 2.5, 2.6, 3.6, 4.4, 6.1, R5, R7, R15, R16, NFR-10
 - **避免的問題：** 排程漏跑就永遠漏處理；排程與使用者操作同時處理同一筆；測試必須真的等時間。
-- **規則：** 系統只有一個排程入口 `run_due_jobs(now)`。每個 job 是一個函式 `job(now)`，**依資料狀態與 `now` 判斷是否到期**（例如「狀態為 pending_payment 且 payment_deadline ≤ now」），而不是「在某個時刻觸發一次」，因此補跑安全、重複跑無副作用。取待處理項目時使用 `FOR UPDATE SKIP LOCKED`，處理前在鎖內重新檢查狀態。`APScheduler`（3.x）只負責每 30 秒呼叫一次 `run_due_jobs(Clock.now())`；整合測試直接呼叫 `run_due_jobs(fixed_now)`。手動觸發的 `/api/dev/scheduler/tick` 與其受 AD-4 的三層機制同步開關；正式環境只剩 APScheduler 自動計時一條入口。job 清單：`expire_pending_reservations`（R16）、`auto_exit_at_closing`（R15）、`mark_no_show`（R7）、`expire_pending_enrollments`（R5）、`cancel_waitlist_at_cutoff`（R5）。排程行程以 PostgreSQL advisory lock 確保同時只有一個實例執行 tick。**逾期待繳費的即時釋出（FR 2.5）：** tick 有最多 30 秒延遲，而 EXCLUDE 約束不能使用 `now()`；因此預約建立流程在 INSERT 之前，於同一交易內先取消與目標時段重疊、且 `payment_deadline ≤ now` 的待繳費預約（惰性逾期），讓時段在期限一到就可被預約。
+- **規則：** 系統只有一個排程入口 `run_due_jobs(now)`。每個 job 是一個函式 `job(now)`，**依資料狀態與 `now` 判斷是否到期**（例如「狀態為 pending_payment 且 payment_deadline ≤ now」），而不是「在某個時刻觸發一次」，因此補跑安全、重複跑無副作用。取待處理項目時使用 `FOR UPDATE SKIP LOCKED`，處理前在鎖內重新檢查狀態。`APScheduler`（3.x）只負責每 30 秒呼叫一次 `run_due_jobs(Clock.now())`；整合測試直接呼叫 `run_due_jobs(fixed_now)`。手動觸發的 `/api/dev/scheduler/tick` 與其受 AD-4 的三層機制同步開關；正式環境只剩 APScheduler 自動計時一條入口。job 清單：`expire_pending_reservations`（R16）、`complete_finished_reservations`（FR 2.6）、`auto_exit_at_closing`（R15）、`mark_no_show`（R7）、`expire_pending_enrollments`（R5）、`cancel_waitlist_at_cutoff`（R5）。排程行程以 PostgreSQL advisory lock 確保同時只有一個實例執行 tick。**逾期待繳費的即時釋出（FR 2.5）：** tick 有最多 30 秒延遲，而 EXCLUDE 約束不能使用 `now()`；因此預約建立流程在 INSERT 之前，於同一交易內先取消與目標時段重疊、且 `payment_deadline ≤ now` 的待繳費預約（惰性逾期），讓時段在期限一到就可被預約。
 
 ### AD-6 — 付款：單一 Payment 帳本，來源以協定接入
 
@@ -290,8 +290,8 @@ graph LR
 ### AD-14 — Schema 只經 migration，約束寫在 DB，測試打真 PostgreSQL
 
 - **適用範圍：** 全部模組, NFR-1, NFR-7
-- **避免的問題：** 各人本機 schema 不同；以 SQLite 測試時漏掉 EXCLUDE／trigger／部分索引，導致併發測試無意義。
-- **規則：** 所有 schema 變更（含 extension、EXCLUDE、trigger、partial index、預設參數資料）只能由 Alembic migration 產生，不使用 `create_all`。狀態值以 CHECK 約束限制。測試一律連真 PostgreSQL（docker compose 的 test 資料庫），不使用 SQLite。併發測試用多執行緒、各自獨立連線。
+- **避免的問題：** 各人本機 schema 不同；以 SQLite 測試時漏掉 EXCLUDE／trigger／部分索引，導致並行測試無意義。
+- **規則：** 所有 schema 變更（含 extension、EXCLUDE、trigger、partial index、預設參數資料）只能由 Alembic migration 產生，不使用 `create_all`。狀態值以 CHECK 約束限制。測試一律連真 PostgreSQL（docker compose 的 test 資料庫），不使用 SQLite。並行測試用多執行緒、各自獨立連線。
 
 ### AD-15 — 規則檢查可擴充，資料表欄位一次到位
 
@@ -320,7 +320,7 @@ graph LR
 
 | 實體 | 值 |
 | --- | --- |
-| reservation.status | `pending_payment` `confirmed` `used` `no_show` `cancelled`；`cancel_reason`：`payment_timeout` `member_cancelled` `staff_cancelled` `venue_closed` |
+| reservation.status | `pending_payment` `confirmed` `in_use` `completed` `no_show` `cancelled`；`cancel_reason`：`payment_timeout` `member_cancelled` `staff_cancelled` `venue_closed` |
 | enrollment.status | `enrolled` `waitlisted` `pending_payment` `cancelled` `attended` `absent` |
 | member_ticket.status（落欄位） | `active` `refunded`（`expired`／`exhausted` 為派生，見 AD-8） |
 | venue.status／usage_mode | `open` `maintenance` `disabled`；`reservation` `entry` `course` |
@@ -352,9 +352,9 @@ graph LR
 | 2.3 | 查詢場地空檔 | booking | venue, price_rule, reservation | 4, 7 |
 | 2.4 | 預約場地 | booking | reservation, member | 2, 3, 7, 15 |
 | 2.5 | 待繳費逾時取消 | booking＋scheduler | reservation | 4, 5 |
-| 2.6 | 場地點交 | booking | reservation | 4, 10 |
+| 2.6 | 場地點交 | booking＋scheduler | reservation | 4, 5, 10 |
 | 2.7 | 我的場地預約 | booking | reservation | 10 |
-| 2.11 | 場地停用時取消既有場地預約 | booking | reservation, payment | 2, 6 |
+| 2.8 | 場地停用時取消既有場地預約 | booking | reservation, payment | 2, 6 |
 | 3.1 | 票種維護 | access | ticket_type | 1 |
 | 3.2 | 線上購買會員票券 | access＋payments | member_ticket, payment | 6, 7 |
 | 3.3 | 櫃台售票 | access＋payments | member_ticket, payment | 6 |
@@ -387,7 +387,7 @@ graph LR
 
 | NFR | 需求 | 設計對應 | AD |
 | --- | --- | --- | --- |
-| NFR-1 | 併發正確性 | EXCLUDE 約束、列鎖、partial unique index | 3, 14 |
+| NFR-1 | 並行正確性 | EXCLUDE 約束、列鎖、partial unique index | 3, 14 |
 | NFR-2 | 效能 | 單體加索引；派生值即時計算但範圍小；以 hey 工具進行負載測試驗證 | 8 |
 | NFR-3 | 安全：密碼 | argon2；Pydantic 驗證密碼格式 | 10 |
 | NFR-4 | 相容性 | React SPA；QR 頁面響應式 | — |
