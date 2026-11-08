@@ -17,7 +17,7 @@ sources:
 
 本系統採用**模組化單體（Modular Monolith）加分層架構**：一個後端行程、一個 PostgreSQL 資料庫、一個 React 單頁應用。後端依需求文件的六個模組切分，每個模組擁有自己的資料表，模組內部再分為 Router、Service、Repository 三層，商業計算放在無 I/O 的 Domain 純函式。
 
-選擇單體而非微服務的理由：四人小組、單一場館、開發時程短；而並行正確性（R8）需要跨資料表的單一資料庫交易，單體最容易做對。
+選擇單體而非微服務的理由：四人小組、單一運動中心、開發時程短；而並行正確性（R8）需要跨資料表的單一資料庫交易，單體最容易做對。
 
 | 層 | 責任 | 禁止 |
 | --- | --- | --- |
@@ -122,7 +122,7 @@ graph LR
 
 ## 肆、資料庫約束與索引
 
-本系統共 19 張資料表，各表的欄位、型別與實體關聯圖見 (b) 軟體需求分析文件「參、六、實體關聯圖」。本章說明資料庫層級的約束與索引。
+本系統共 19 張資料表，各表的欄位、型別與實體關聯圖見 (b) 軟體需求分析文件「參、五、實體關聯圖」。本章說明資料庫層級的約束與索引。
 
 下列約束是並行正確性與資料一致性的根據，必須由 Alembic migration 建立，不能只在應用程式檢查。
 
@@ -154,11 +154,11 @@ graph LR
 
 | 資料表 | 索引 | 用途 |
 | --- | --- | --- |
-| reservation | `(member_id, use_date)` | R10 統計、我的場地預約 |
+| reservation | `(member_id, use_date)` | R10 統計、查詢場地預約紀錄 |
 | reservation | `(payment_deadline) WHERE status = 'pending_payment'` | 逾時取消排程只掃待繳費列 |
 | reservation | `(venue_id, use_date)` | 查詢場地空檔 |
 | entry | `(venue_id) WHERE exit_at IS NULL` | 在場人數、閉館自動離場 |
-| member_ticket | `(member_id, status)` | 刷卡選票、我的會員票券 |
+| member_ticket | `(member_id, status)` | 刷卡選票、查詢會員票券與入場紀錄 |
 | enrollment | `(session_id, status, enrolled_at)` | 名額計算、候補順位 |
 | enrollment | `(payment_deadline) WHERE status = 'pending_payment'` | 逾期取消排程只掃待繳費列 |
 | payment | `(member_id, created_at)`、`(source_type, source_id)` | 付款紀錄查詢、退款合計 |
@@ -258,7 +258,7 @@ graph LR
 
 - **適用範圍：** R1–R16 的可調數值, FR 6.5, NFR-9, NFR-10
 - **避免的問題：** 每日上限、窗口天數、停權天數等數字散落在多處程式碼，測試無法調整。
-- **規則：** 可調數值（預約窗口 14 天、每日上限 2 小時、停權門檻 3 點、停權天數 30、手續費 10%、在場容量由 venue 欄位而非參數、候補截止 2 小時、繳費期限 24 小時（場地預約與候補遞補共用）、點交前後 15 分鐘等）存在 `rule_parameter`（key／value／型別），預設值由 migration 植入。只能經 `RuleParams.get(key)` 讀取，寫入前由 Service 檢查範圍（比例介於 0 到 1 之間；天數、小時與點數都是大於 0 的整數），超出時回傳 `RULE_PARAMETER_OUT_OF_RANGE`；寫入須同交易寫 `rule_parameter_log`。身分別折扣不是規則參數，存 `category_discount`（Q6）。
+- **規則：** 可調數值（預約窗口 14 天、每日上限 2 小時、停權門檻 3 點、停權天數 30、手續費 10%、在場容量由 venue 欄位而非參數、候補截止 2 小時、繳費期限 24 小時（場地預約與候補遞補共用）、點交前後 15 分鐘等）存在 `rule_parameter`（key／value／型別），預設值由 migration 植入。只能經 `RuleParams.get(key)` 讀取，寫入前由 Service 檢查範圍（比例介於 0 到 1 之間；天數、小時與點數都是大於 0 的整數），超出時回傳 `RULE_PARAMETER_OUT_OF_RANGE`；寫入須同交易寫 `rule_parameter_log`。身分別折扣不是規則參數，存 `category_discount`。
 
 ### AD-10 — 認證與授權
 
@@ -314,7 +314,7 @@ graph LR
 | 設定 | 環境變數經單一 `Settings`（pydantic-settings）；`APP_ENV` ∈ `dev|test|demo|production`，缺省 `production` |
 | 場地類型 | `venue_type` 存入前做 trim 與全形半形正規化，並建立正規化後的唯一性比對；前端新增場地時優先從既有類型選擇，避免打字差異讓 R10 的計算單位分裂 |
 | 檔案上傳 | 證明文件存 `storage/certificates/`，DB 只存相對路徑；僅 JPG／PNG／PDF，≤ 5 MB，檔名以 UUID 命名；不以靜態目錄對外提供，只能經需登入的端點讀取（櫃台人員可讀全部、會員只能讀自己的） |
-| 測試 | `tests/unit`（domain，純函式）、`tests/integration`（真 DB＋固定 Clock）、`tests/concurrency`；規則測試以 `R<n>` 命名檔或標記，對應 SM-1 |
+| 測試 | `tests/unit`（domain，純函式）、`tests/integration`（真 DB＋固定 Clock）、`tests/concurrency`；規則測試以 `R<n>` 命名檔或標記 |
 
 **狀態列舉（DB／API 值）**
 
@@ -346,14 +346,14 @@ graph LR
 | 1.6 | 員工帳號管理 | identity | staff | 10 |
 | 1.7 | 角色權限控管 | platform | （permissions 對照表） | 10 |
 | 1.8 | 會員資料維護 | identity | member | 10 |
-| 1.9 | 站內通知 | identity | notification | 11 |
-| 2.1 | 場地維護 | booking | venue | 1 |
+| 1.9 | 查看站內通知 | identity | notification | 11 |
+| 2.1 | 維護場地 | booking | venue | 1 |
 | 2.2 | 價格規則與身分別折扣維護 | booking（價格）、identity（折扣） | price_rule, category_discount | 7 |
 | 2.3 | 查詢場地空檔 | booking | venue, price_rule, reservation | 4, 7 |
 | 2.4 | 預約場地 | booking | reservation, member | 2, 3, 7, 15 |
 | 2.5 | 待繳費逾時取消 | booking＋scheduler | reservation | 4, 5 |
 | 2.6 | 場地點交 | booking＋scheduler | reservation | 4, 5, 10 |
-| 2.7 | 我的場地預約 | booking | reservation | 10 |
+| 2.7 | 查詢場地預約紀錄 | booking | reservation | 10 |
 | 2.8 | 場地停用時取消既有場地預約 | booking | reservation, payment | 2, 6 |
 | 3.1 | 票種維護 | access | ticket_type | 1 |
 | 3.2 | 線上購買會員票券 | access＋payments | member_ticket, payment | 6, 7 |
@@ -362,7 +362,7 @@ graph LR
 | 3.5 | 刷卡離場 | access | entry | 8 |
 | 3.6 | 閉館自動離場 | access＋scheduler | entry | 4, 5 |
 | 3.7 | 即時在場人數查詢 | access | entry, venue | 8 |
-| 3.8 | 我的會員票券 | access | member_ticket, entry | 8 |
+| 3.8 | 查詢會員票券與入場紀錄 | access | member_ticket, entry | 8 |
 | 4.1 | 課程維護 | courses | course | 1 |
 | 4.2 | 課程場次排定與停課 | courses | course_session, enrollment, payment | 2, 6 |
 | 4.3 | 瀏覽與報名課程 | courses＋payments | enrollment, payment | 3, 6 |
@@ -371,7 +371,7 @@ graph LR
 | 4.6 | 候補自動遞補 | courses | enrollment | 8 |
 | 4.7 | 教練課表與報名名單 | courses | course_session, enrollment | 10 |
 | 4.8 | 課程點名 | courses | enrollment, violation | 4 |
-| 4.9 | 我的報名 | courses | enrollment | 8 |
+| 4.9 | 查詢報名紀錄 | courses | enrollment | 8 |
 | 5.1 | 模擬付款 | payments | payment | 2, 6 |
 | 5.2 | 付款紀錄查詢 | payments | payment | 10 |
 | 5.3 | 取消場地預約與退費 | booking＋payments | reservation, payment | 6, 7 |
@@ -380,7 +380,7 @@ graph LR
 | 6.1 | 未到場判定與記點 | booking／courses 的排程 job 呼叫 compliance | violation, reservation, enrollment | 5 |
 | 6.2 | 自動停權 | compliance | suspension | 8 |
 | 6.3 | 違規紀錄查詢與撤銷 | compliance | violation, suspension | 8 |
-| 6.4 | 營運儀表板 | reporting | （唯讀） | 1 |
+| 6.4 | 檢視營運儀表板 | reporting | （唯讀） | 1 |
 | 6.5 | 規則參數設定 | platform | rule_parameter, rule_parameter_log | 9 |
 
 ### 二、NFR 對照表
