@@ -82,7 +82,7 @@ class PreparedPayable:
     source_type: str          # 'reservation' | 'member_ticket' | 'enrollment'
     member_id: int            # 付款會員
     amount: int               # 實付金額（整數元），由 domain.pricing 算出
-    context: dict             # 來源自己在 apply_paid 要用的資料（如 session_id、是否候補、既有 source_id）
+    context: dict             # 來源自己在 apply_paid 要用的資料（如 session_id、既有 source_id）
 
 class PayableSource(Protocol):
     source_type: ClassVar[str]
@@ -91,14 +91,14 @@ class PayableSource(Protocol):
         """鎖定必要的列、驗證可以付款，回傳應付金額。
         - reservation：target = {'reservation_id'}，來源已存在，須為 pending_payment 且未過期。
         - member_ticket：target = {'ticket_type_id'}，來源尚不存在。
-        - enrollment：target = {'session_id', 'join_waitlist'}，來源尚不存在。
+        - enrollment：target = {'session_id'}（直接報名，來源尚不存在）或 {'enrollment_id'}（遞補，須為本人、pending_payment 且未過期）。
         不符規則時拋 DomainError，此時尚未寫入任何付款紀錄。"""
 
     def apply_paid(self, uow: "UnitOfWork", prepared: PreparedPayable) -> int:
         """付款紀錄寫入『之前』呼叫：既有來源改為已付款狀態，或建立來源列。回傳 source_id。
         reservation：pending_payment → confirmed。
         member_ticket：建立 active 的會員票券。
-        enrollment：建立 enrolled 或 waitlisted 的報名。"""
+        enrollment：建立 enrolled 的報名，或將既有的 pending_payment 改為 enrolled。"""
 
     def apply_refunded(self, uow: "UnitOfWork", source_id: int, payment: "PaymentRecord") -> None:
         """退款紀錄寫入後呼叫（期末使用）。只處理退款專屬的來源標記（如 member_ticket → refunded）；
@@ -113,7 +113,7 @@ class PaymentService:
                amount: int) -> "PaymentView": ...                              # 期末
 ```
 
-`pay` 的順序固定：以 `(member_id, idempotency_key)` 查是否已處理過，有就直接回傳第一次的結果 → `outcome == 'failed'` 直接回傳失敗、不寫任何列 → `prepare` → `apply_paid` → INSERT `payment`。後三步在同一個 UnitOfWork 內。
+`pay` 的順序固定：以 `(member_id, idempotency_key)` 查是否已處理過，有就直接回傳第一次的結果 → `outcome == 'failed'` 直接回傳失敗、不寫任何列 → `prepare` → `apply_paid` → INSERT `payment`。後三步在同一個 UnitOfWork 內。`refund` 新增的退款列沿用原付款的 `method`，`idempotency_key` 為 NULL。
 
 ### 三、其他共用物件
 
@@ -122,7 +122,6 @@ class PaymentService:
 | `Principal` | platform/auth | `kind`、`id`、`role` |
 | `UnitOfWork` | platform/db | 交易範圍，提供 `session` 與 `lock_row(model, id)` |
 | `RuleParams` | platform/rule_params | `get(key) -> int／Decimal／str`；預設值由 migration 植入 |
-| `Audit` | platform/audit | `record(uow, actor, action, target_type, target_id, detail)` |
 | `Notifier` | platform/notify（協定）；實作在 identity 的 `NotificationService` | `notify(uow, member_id, event_type, payload)`；啟動時註冊，platform 不依賴 identity |
 | `DomainError` | platform/errors | `code`、`details`；各模組 `errors.py` 定義錯誤碼常數 |
 | `Permission` | platform/permissions | 權限對照表（FR 1.7）與 `require(permission)` 相依 |
@@ -132,17 +131,18 @@ class PaymentService:
 
 | 函式 | 輸入 → 輸出 | 規則 |
 | --- | --- | --- |
-| `time_slots.time_type(start_at)` | 時段起點 → weekday／holiday／night | FR 2.2 |
+| `time_slots.time_type(start_at)` | 時段起點 → weekday／holiday | FR 2.2 |
 | `pricing.reservation_amount(slots, price_rules, discount_rate)` | → 整數元（最後只四捨五入一次） | R3、R13 |
 | `pricing.simple_amount(price, discount_rate)` | → 整數元 | R13 |
 | `CategoryService.discount_rate(uow, category, on_date)` | `on_date` 必須是建立交易當天（`taipei_date(clock.now())`），不是使用日 | FR 2.2 |
 | `time_slots.payment_deadline(created_at, start_at)` | → `min(created_at + 24h, start_at)` | R18 |
 | `time_slots.in_booking_window(use_date, today)` | → bool（今天至第 14 天） | R10 |
 | `time_slots.within_opening_hours(start_at, end_at, open_time, close_time)` | → bool（整點、同一天、落在營業時間內） | FR 2.4 |
+| `time_slots.within_venue_hours(start_at, end_at, open_time, close_time)` | → bool（同一天、落在開閉館時間內，不要求整點） | FR 4.2 |
 | `refund.reservation_refund(amount, use_date, now)` | → 退款金額 | R7 |
+| `entry_hours.billable_hours(entry_at, exit_at)` | → 計費時數（不滿 1 小時以 1 小時計） | R4 |
 | `refund.punch_card_refund(paid, remaining, total, fee_rate)` | → 退款金額 | R4 |
 | `refund.single_or_monthly_refund(paid, ever_entered)` | → 退款金額 | R15 |
-| `lottery.draw_order(seed, entry_ids)` | → 依 SHA-256(seed:entry_id) 遞增排序的 id 清單 | R2、NFR-6 |
 
 ## 參、各模組類別圖
 
@@ -170,7 +170,6 @@ classDiagram
     +update_me(principal, cmd) MemberView
     +search(actor, query) list
     +update_by_staff(actor, id, cmd) MemberView
-    +disable(actor, id) void
     +find_by_member_no(member_no) Member
     +lock_member(uow, id) Member
   }
@@ -193,7 +192,6 @@ classDiagram
   }
   class NotificationService {
     +list(principal) list
-    +mark_read(principal, id) void
   }
   class MemberRepository
   class StaffRepository
@@ -213,7 +211,7 @@ classDiagram
   NotificationService --> NotificationRepository
 ```
 
-### 二、booking（2.0 場地預約與抽籤）
+### 二、booking（2.0 場地預約）
 
 ```mermaid
 classDiagram
@@ -226,8 +224,6 @@ classDiagram
     +POST /reservations/id/cancel
     +GET POST PATCH /venues (admin)
     +GET POST /price-rules
-    +POST /lottery-entries
-    +GET POST /lottery-slot-rules
   }
   class VenueService {
     +list_open(venue_type) list
@@ -255,38 +251,27 @@ classDiagram
     +apply_paid(uow, prepared) int
     +apply_refunded(uow, id, payment) void
   }
-  class LotteryService {
-    +register(principal, cmd) EntryView
-    +cancel_entry(principal, id) void
-    +draw_due(now) int
-    +promote_next(uow, slot) void
-  }
   class ReservationChecks {
     +venue_open()
     +within_opening_hours()
     +not_suspended() 期末
     +in_window()
     +slot_not_in_past()
-    +regular_slot() 期末
     +no_overlap()
     +daily_cap()
   }
   class VenueRepository
   class PriceRuleRepository
   class ReservationRepository
-  class LotteryRepository
   BookingRouter --> VenueService
   BookingRouter --> ReservationService
   BookingRouter --> AvailabilityService
-  BookingRouter --> LotteryService
   BookingRouter --> PriceRuleService
   ReservationService --> ReservationChecks
   ReservationService --> ReservationRepository
   ReservationService --> VenueRepository
   ReservationService --> PriceRuleRepository
   ReservationPayable --> ReservationRepository
-  LotteryService --> LotteryRepository
-  LotteryService --> ReservationRepository
   VenueService --> VenueRepository
   PriceRuleService --> PriceRuleRepository
   ReservationService ..> MemberService : 鎖會員、取身分別
@@ -295,7 +280,7 @@ classDiagram
   ReservationPayable ..|> PayableSource
 ```
 
-`ReservationChecks` 是依 FR 2.4 順序執行的檢查清單，期中不含 `not_suspended`、`regular_slot`；期末加入即可（(c) AD-15）。`within_opening_hours` 與 `slot_not_in_past` 已於 2026-11-01 確認並納入 PRD（FR 2.4 條件 2、5；(c) 玖 G1、G2）。
+`ReservationChecks` 是依 FR 2.4 順序執行的檢查清單，期中不含 `not_suspended`；期末加入即可（(c) AD-15）。`within_opening_hours` 與 `slot_not_in_past` 已於 2026-11-01 確認並納入 PRD（FR 2.4 條件 2、5；(c) 玖 G1、G2）。
 
 ### 三、access（3.0 票券與入場管理）
 
@@ -352,6 +337,8 @@ classDiagram
   MemberTicketPayable ..|> PayableSource
 ```
 
+新增或修改票種時，`TicketTypeService` 檢查適用場地為入場制（`usage_mode = entry`），否則拋出 `TICKET_VENUE_NOT_ENTRY`。
+
 ### 四、courses（4.0 團體課程與候補，期末）
 
 ```mermaid
@@ -361,6 +348,7 @@ classDiagram
     +POST /courses/id/sessions
     +POST /sessions/id/cancel
     +GET /sessions
+    +POST /sessions/id/waitlist
     +GET /sessions/id/roster
     +POST /enrollments/id/cancel
     +GET /enrollments/me
@@ -379,8 +367,10 @@ classDiagram
     +roster(principal, session_id) RosterView
   }
   class EnrollmentService {
+    +join_waitlist(principal, session_id) EnrollmentView
     +cancel(principal, id) void
     +promote_waitlist(uow, session_id, now) void
+    +expire_pending(now) int
     +cancel_waitlist_at_cutoff(now) int
     +roll_call(principal, session_id, marks) void
     +list_mine(principal) list
@@ -462,10 +452,9 @@ classDiagram
   ComplianceService --> ViolationRepository
   ComplianceService --> SuspensionRepository
   ComplianceService ..> Notifier : 記點與停權通知
-  ComplianceService ..> Audit : 撤銷稽核
 ```
 
-`revoke_by_source` 供教練更正點名（缺席改出席）時由 courses 呼叫，操作者為該教練，不經過 `ComplianceRouter` 的員工撤銷權限（FR 1.7、6.3）。`record_violation` 在同一交易內完成：INSERT 違規紀錄 → 重新計算點數 → 點數達門檻且目前不在停權中，INSERT 停權紀錄 → 通知。`revoke` 後依 FR 6.3 重算點數，必要時取消停權。
+`revoke_by_source` 供教練更正點名（缺席改出席）時由 courses 呼叫，操作者為該教練，不經過 `ComplianceRouter` 的員工撤銷權限（FR 1.7、6.3）。`record_violation` 在同一交易內完成：INSERT 違規紀錄 → 重新計算點數 → 點數達門檻且目前不在停權中，INSERT 停權紀錄 → 通知。`revoke` 後依 FR 6.3 重算點數；被撤銷的紀錄計入目前停權的門檻點數時，取消停權。
 
 ### 七、reporting（營運儀表板，期末）與 platform
 
@@ -499,7 +488,7 @@ classDiagram
 
 ## 肆、關鍵流程循序圖
 
-### 一、預約一般時段（FR 2.4、R1／R9／R11）
+### 一、預約場地（FR 2.4、R1／R9／R11）
 
 重點：先鎖會員列，再依序檢查；R1 的最終防線是資料庫 EXCLUDE 約束，不是前面的查詢。
 
@@ -519,7 +508,7 @@ sequenceDiagram
   S->>ID: lock_member(uow, member_id)
   ID->>DB: SELECT … FROM member WHERE id=? FOR UPDATE
   S->>RP: cancel_expired_overlapping(uow, venue, start, end, now)（惰性逾期，FR 2.5）
-  S->>C: venue_open → within_opening_hours → in_window(R10) → slot_not_in_past →（期末：停權、一般時段）
+  S->>C: venue_open → within_opening_hours → in_window(R10) → slot_not_in_past →（期末：停權）
   C-->>S: 通過，否則拋 DomainError
   S->>RP: count_hours(member, use_date, venue_type)
   RP->>DB: SELECT sum(hours) …（會員列已鎖，同會員請求排隊）
@@ -539,7 +528,7 @@ sequenceDiagram
   end
 ```
 
-付款是另一個請求：會員按「前往付款」→ `POST /payments`，見循序圖（五）。
+付款是另一個請求：會員按「前往付款」→ `POST /payments`，見循序圖（四）。
 
 ### 二、刷卡入場（FR 3.4、R4／R5／R14／R16）
 
@@ -547,7 +536,7 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-  actor F as 櫃台人員
+  actor F as 工作人員
   participant R as AccessRouter
   participant S as EntryService
   participant MS as MemberService
@@ -560,21 +549,21 @@ sequenceDiagram
   R->>S: scan_in(actor, venue_id, member_no)
   S->>S: BEGIN
   S->>MS: find_by_member_no(member_no)
-  MS-->>S: Member（停用 → DomainError MEMBER_DISABLED）
+  MS-->>S: Member（查無會員 → DomainError NOT_FOUND）
   S->>VS: get(uow, venue_id)（須為 open 且 usage_mode=entry；閉館時間外 → VENUE_CLOSED，FR 3.4）
   S->>DB: SELECT … FROM venue WHERE id=? FOR UPDATE
   S->>ER: find_open_entry(member, venue)
   ER-->>S: 已在場內 → DomainError ALREADY_INSIDE
-  S->>TS: pick_ticket(uow, member, venue, today)
-  TS->>DB: 篩選可用票券（月票→到期日最早計次卡→單次票）FOR UPDATE
-  TS-->>S: 無票/過期/次數用完 → DomainError（分別的 code）
   S->>ER: count_open(venue)
   ER->>DB: SELECT count(*) FROM entry WHERE venue_id=? AND exit_at IS NULL
   alt 在場人數 ≥ 容量
     S-->>R: DomainError VENUE_FULL（附人數與容量）
-  else 允許
+  else 有名額
+    S->>TS: pick_ticket(uow, member, venue, today)
+    TS->>DB: 篩選可用票券（月票→到期日最早計次卡→單次票）FOR UPDATE
+    TS-->>S: 無票/過期/次數用完 → DomainError（分別的 code）
     S->>ER: insert(entry)
-    S->>TS: 計次卡/單次票 remaining_uses −1，減到 0 視為失效；月票不扣
+    S->>TS: 計次卡/單次票 remaining_uses −1；月票不扣
     S->>S: COMMIT
     S-->>R: EntryResult（目前人數/容量）
   end
@@ -593,78 +582,33 @@ sequenceDiagram
   participant CS as ComplianceService
   participant PR as PaymentRepository
   participant DB as PostgreSQL
-  M->>R: POST /payments {source_type: enrollment, session_id, join_waitlist, outcome: success}
+  M->>R: POST /payments {source_type: enrollment, session_id, outcome: success}
   R->>PS: pay(principal, 'enrollment', target, 'online_sim', 'success')
   PS->>PS: BEGIN
   PS->>EP: prepare(uow, payer, target)
   EP->>DB: SELECT … FROM course_session WHERE id=? FOR UPDATE
   EP->>CS: assert_not_suspended(member, today)
   EP->>EP: 場次開課、課程上架、尚未開始；無有效報名
-  EP->>DB: SELECT count(*) 已報名＋出席＋缺席 vs 名額
-  alt 額滿且未選候補
+  EP->>DB: SELECT count(*) 已報名＋出席＋缺席＋待繳費 vs 名額
+  alt 額滿
     EP-->>PS: DomainError SESSION_FULL
     PS->>PS: ROLLBACK（無付款紀錄）
-    PS-->>M: 409，前端詢問是否加入候補
-  else 額滿且距開始不足 2 小時
-    EP-->>PS: DomainError WAITLIST_CLOSED
-  else 可報名或可候補
+    PS-->>M: 409，前端詢問是否加入候補（POST /sessions/id/waitlist，不需付款）
+  else 有名額
     EP-->>PS: PreparedPayable(amount = pricing.simple_amount(price, discount))
     PS->>EP: apply_paid(uow, prepared)
-    EP->>DB: INSERT INTO enrollment(status = enrolled 或 waitlisted)
+    EP->>DB: INSERT INTO enrollment(status = enrolled)
     EP-->>PS: enrollment_id
     PS->>PR: insert(payment, source_id = enrollment_id)
     PS->>PS: COMMIT
-    PS-->>M: 付款成功，報名狀態與（候補）順位
+    PS-->>M: 付款成功，報名狀態為已報名
   end
+  Note over M,DB: 候補遞補者改以 enrollment_id 付款：鎖定報名列，確認待繳費且未逾期後改為 enrolled
 ```
 
 100 人搶最後一個名額：全部在 `course_session` 列鎖上排隊，第一個 COMMIT 後，其餘人讀到名額已滿，各自回滾，沒有人被扣款（NFR-1）。
 
-### 四、抽籤開獎與備取遞補（FR 2.10、R2／R12／R18，期末）
-
-重點：開獎由排程觸發，每個抽籤時段一個交易；排序是種子的純函式，可重現。
-
-```mermaid
-sequenceDiagram
-  participant T as Scheduler.run_due_jobs(now)
-  participant LS as LotteryService
-  participant LR as LotteryRepository
-  participant D as domain.lottery
-  participant CS as ComplianceService
-  participant RS as ReservationRepository
-  participant N as Notifier
-  participant DB as PostgreSQL
-  T->>LS: draw_due(now)
-  LS->>LR: find_due_slots(now)（由 lottery_slot_rule 展開成具體時段：使用日前 3 天 00:00 已到、尚無 lottery_draw；無人登記的時段也會產生 lottery_draw，released = true）
-  loop 每個抽籤時段（各自一個交易）
-    LS->>LS: BEGIN
-    LS->>LR: insert lottery_draw(seed = secrets.token_hex)，UNIQUE 防重複開獎
-    LS->>LR: load registered entries（FOR UPDATE SKIP LOCKED）
-    LS->>LS: 依 member_id 遞增順序鎖定這些會員列（AD-3：寫入 reservation 前必先鎖會員，且固定順序防死結）
-    LS->>D: draw_order(seed, entry_ids)
-    D-->>LS: 依 SHA-256(seed:entry_id) 遞增的順序
-    loop 依序檢查資格
-      LS->>CS: 是否停權中？
-      LS->>RS: 中籤後會超過每日上限 R11？
-      LS->>LS: 合格者依序為 won（1 位）、waitlisted（至多 5 位，記 draw_rank）；其餘 lost
-    end
-    alt 沒有合格者
-      LS->>LR: lottery_draw.released = true（轉為一般時段）
-    else 有中籤者
-      LS->>RS: insert reservation(pending_payment, deadline=min(now+24h, start), lottery_entry_id)
-      LS->>N: 通知中籤、備取（含順位）、未中
-    end
-    LS->>LS: COMMIT
-  end
-  Note over T,DB: 中籤者逾時由 expire_pending 取消（FR 2.5）
-  T->>LS: promote_next(uow, slot)
-  LS->>LR: 原中籤改 forfeited；鎖定下一位備取的會員列，取仍合格者（draw_rank 最小）
-  LS->>RS: 為其 insert 新的 pending_payment 預約，新的繳費期限
-  LS->>N: 通知遞補
-  Note over LS: 備取用完或到達使用開始時間 → released = true；有人付款 → 其餘備取改 lost
-```
-
-### 五、模擬付款（既有場地預約）與待繳費逾時取消
+### 四、模擬付款（既有場地預約）與待繳費逾時取消
 
 ```mermaid
 sequenceDiagram
@@ -691,13 +635,13 @@ sequenceDiagram
 
 ## 伍、期中與期末的分工標記
 
-類別圖中標「期末」的方法、整個 `courses`、`compliance`、`reporting` 與 `LotteryService` 都是期末內容。期中不需實作，但 `payments` 的 `refund`、`PayableSource.apply_refunded` 須保留介面（可先拋 `NotImplementedError`），避免期末改動協定。
+類別圖中標「期末」的方法、整個 `courses`、`compliance`、`reporting` 都是期末內容。期中不需實作，但 `payments` 的 `refund`、`PayableSource.apply_refunded` 須保留介面（可先拋 `NotImplementedError`），避免期末改動協定。
 
 ## 陸、錯誤碼與端點約定
 
 | 項目 | 約定 |
 | --- | --- |
-| 錯誤碼 | 各模組 `errors.py` 定義，UPPER_SNAKE，例：`RESERVATION_OVERLAP`、`DAILY_CAP_EXCEEDED`、`OUT_OF_WINDOW`、`VENUE_FULL`、`ALREADY_INSIDE`、`NO_VALID_TICKET`、`TICKET_EXPIRED`、`TICKET_EXHAUSTED`、`SESSION_FULL`、`WAITLIST_CLOSED`、`SUSPENDED`、`PAYMENT_DEADLINE_PASSED`、`ALREADY_PAID`、`SLOT_IN_PAST`、`OUTSIDE_OPENING_HOURS`、`VENUE_CLOSED`、`FORBIDDEN`、`NOT_FOUND` |
+| 錯誤碼 | 各模組 `errors.py` 定義，UPPER_SNAKE，例：`RESERVATION_OVERLAP`、`DAILY_CAP_EXCEEDED`、`OUT_OF_WINDOW`、`VENUE_FULL`、`ALREADY_INSIDE`、`NO_VALID_TICKET`、`TICKET_VENUE_NOT_ENTRY`、`COURSE_VENUE_NOT_CLASSROOM`、`COURSE_SCHEDULE_CONFLICT`、`TICKET_EXPIRED`、`TICKET_EXHAUSTED`、`SESSION_FULL`、`WAITLIST_CLOSED`、`RULE_PARAMETER_OUT_OF_RANGE`、`SUSPENDED`、`PAYMENT_DEADLINE_PASSED`、`ALREADY_PAID`、`SLOT_IN_PAST`、`OUTSIDE_OPENING_HOURS`、`VENUE_CLOSED`、`FORBIDDEN`、`NOT_FOUND` |
 | HTTP 狀態 | 400 格式、401 未登入、403 無權限、404 不存在、409 衝突（重疊、額滿、重複）、422 違反商業規則 |
 | 路由 | `/api/v1` 前綴；資源複數 kebab-case；動作為子資源動詞 |
 | 權限鍵 | `reserve`、`entry_scan`、`sell_ticket`、`review_category`、`manage_staff`、`manage_venue`、`manage_price`、`manage_ticket_type`、`view_all_payments` 等，單一對照表在 `platform/permissions.py` |
@@ -708,7 +652,6 @@ sequenceDiagram
 | (c) 章節 | 本文件對應 |
 | --- | --- |
 | 貳、模組劃分 | 參、各模組類別圖 |
-| 伍、AD-2、AD-3 | 肆、循序圖（一）至（四） |
-| 伍、AD-4、AD-5 | 貳.一 Clock；肆.四 與 肆.五 的排程 |
-| 伍、AD-6 | 貳.二 PayableSource；肆.三 與 肆.五 |
-| 伍、AD-13 | 貳.四 lottery.draw_order；肆.四 |
+| 伍、AD-2、AD-3 | 肆、循序圖（一）至（三） |
+| 伍、AD-4、AD-5 | 貳.一 Clock；肆.四 的排程 |
+| 伍、AD-6 | 貳.二 PayableSource；肆.三 與 肆.四 |

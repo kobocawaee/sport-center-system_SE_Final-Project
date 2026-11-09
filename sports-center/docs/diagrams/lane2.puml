@@ -1,0 +1,46 @@
+@startuml
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam defaultFontSize 15
+skinparam dpi 200
+skinparam shadowing false
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #333333
+skinparam SwimlaneTitleFontStyle bold
+skinparam ArrowColor #333333
+|會員|
+start
+if (購票方式？) then (線上)
+  :選擇票種並模擬付款;
+else (現場)
+  |工作人員|
+  :櫃台售票並現場收款;
+endif
+|系統|
+:建立會員票券;
+|會員|
+:到場出示會員 QR code;
+|工作人員|
+:選擇場地並刷卡入場;
+|系統|
+if (票券有效且未額滿？) then (是)
+  :扣次並建立入場紀錄，
+  在場人數加 1;
+else (否)
+  :拒絕入場並顯示原因;
+  stop
+endif
+|會員|
+if (離場時刷卡？) then (是)
+  :出示會員 QR code;
+  |工作人員|
+  :刷卡離場;
+  |系統|
+  :補登離場時間、依時數扣次，
+  在場人數減 1;
+else (否)
+  |系統排程|
+  :閉館時自動補登離場時間，
+  依時數扣次;
+endif
+stop
+@enduml
