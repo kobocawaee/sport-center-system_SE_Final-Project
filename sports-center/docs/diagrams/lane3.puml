@@ -1,0 +1,63 @@
+@startuml
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam defaultFontSize 15
+skinparam dpi 200
+skinparam shadowing false
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #333333
+skinparam SwimlaneTitleFontStyle bold
+skinparam ArrowColor #333333
+|營運主管|
+start
+:開設課程（含名額）並排定場次;
+|會員|
+:瀏覽課程場次並報名;
+|系統|
+if (尚有名額？) then (是)
+  |會員|
+  :模擬付款;
+  |系統|
+  :改為已報名;
+else (否)
+  :加入候補並顯示順位
+  （不需付款）;
+  if (候補截止前有名額釋出？) then (是)
+    :依順位改為待繳費、
+    保留名額並通知會員;
+    if (24 小時內付款？) then (是)
+      |會員|
+      :模擬付款;
+      |系統|
+      :改為已報名;
+    else (否)
+      |系統排程|
+      :取消報名，遞補下一位;
+      stop
+    endif
+  else (否)
+    |系統排程|
+    :開始前 2 小時取消候補;
+    stop
+  endif
+endif
+|會員|
+if (開始前取消報名？) then (是)
+  :取消報名;
+  |系統|
+  :依規則退款，候補第一位
+  改為待繳費並保留名額;
+  stop
+else (否)
+  |會員|
+  :上課;
+endif
+|教練|
+:課程點名;
+|系統|
+if (缺席？) then (是)
+  :記 1 點違規;
+else (否)
+  :記為出席;
+endif
+stop
+@enduml

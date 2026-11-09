@@ -1,0 +1,33 @@
+sequenceDiagram
+  actor M as 會員
+  participant R as BookingRouter
+  participant S as ReservationService
+  participant C as ReservationChecks
+  participant ID as MemberService
+  participant RP as ReservationRepository
+  participant DB as PostgreSQL
+  M->>R: POST /reservations {venue_id, use_date, start, hours}
+  R->>R: require(reserve) ＋ 驗證格式
+  R->>S: create(principal, cmd)
+  S->>S: BEGIN (UnitOfWork)
+  S->>ID: lock_member(uow, member_id)
+  ID->>DB: SELECT … FROM member WHERE id=? FOR UPDATE
+  S->>RP: cancel_expired_overlapping(uow, venue, start, end, now)（惰性逾期，FR 2.5）
+  S->>C: venue_open → within_opening_hours → in_window(R9) → slot_not_in_past →（期末：停權）
+  C-->>S: 通過，否則拋 DomainError
+  S->>RP: count_hours(member, use_date, venue_type)
+  RP->>DB: SELECT sum(hours) …（會員列已鎖，同會員請求排隊）
+  S->>C: daily_cap(R10)：已預約＋本次 ≤ 2 小時
+  S->>S: pricing.reservation_amount(slots, rules, discount)
+  S->>RP: insert(reservation pending_payment, deadline=min(now+24h,start))
+  RP->>DB: INSERT INTO reservation …
+  alt 與他人時段重疊
+    DB-->>RP: ExclusionViolation
+    RP-->>S: 轉為 DomainError(RESERVATION_OVERLAP)
+    S->>S: ROLLBACK
+    S-->>R: 409
+  else 成功
+    S->>S: COMMIT
+    S-->>R: ReservationView（金額、繳費期限）
+    R-->>M: 201
+  end

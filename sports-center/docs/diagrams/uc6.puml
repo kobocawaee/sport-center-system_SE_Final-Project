@@ -1,0 +1,30 @@
+@startuml
+!pragma layout smetana
+left to right direction
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam defaultFontSize 15
+skinparam dpi 200
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam usecaseBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #333333
+skinparam actorBorderColor #333333
+skinparam ArrowColor #333333
+
+actor 工作人員
+actor 營運主管
+actor 系統排程
+rectangle "6.0 違規管理與營運儀表板" {
+  usecase "UC-33 未到場記點與停權" as UC33
+  usecase "UC-34 撤銷違規紀錄" as UC34
+  usecase "UC-35 檢視營運儀表板" as UC35
+  usecase "UC-36 設定規則參數" as UC36
+}
+usecase "UC-28 課程點名\n--\n延伸點：標記缺席\n（4.0 團體課程與候補）" as UC28 #F2F2F2
+工作人員 --> UC34
+營運主管 --> UC34
+營運主管 --> UC35
+營運主管 --> UC36
+系統排程 --> UC33
+UC33 ..> UC28 : <<extend>>\n(標記缺席)
+@enduml

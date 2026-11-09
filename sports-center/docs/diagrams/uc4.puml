@@ -1,0 +1,37 @@
+@startuml
+!pragma layout smetana
+left to right direction
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam defaultFontSize 15
+skinparam dpi 200
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam usecaseBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #333333
+skinparam actorBorderColor #333333
+skinparam ArrowColor #333333
+
+actor 會員
+actor 教練
+actor 營運主管
+actor 系統排程
+rectangle "4.0 團體課程與候補" {
+  usecase "UC-24 維護課程與課程場次" as UC24
+  usecase "UC-25 報名課程" as UC25
+  usecase "UC-26 取消報名\n--\n延伸點：名額釋出" as UC26
+  usecase "UC-27 候補自動遞補" as UC27
+  usecase "UC-28 課程點名\n--\n延伸點：標記缺席" as UC28
+  usecase "UC-37 候補截止取消" as UC37
+}
+usecase "UC-29 模擬付款\n（5.0 付款與退費）" as UC29 #F2F2F2
+usecase "UC-33 未到場記點與停權\n（6.0 違規管理與營運儀表板）" as UC33 #F2F2F2
+會員 --> UC25
+會員 --> UC26
+教練 --> UC28
+營運主管 --> UC24
+系統排程 --> UC27
+系統排程 --> UC37
+UC25 ..> UC29 : <<include>>
+UC27 ..> UC26 : <<extend>>\n(名額釋出：有候補且距開始>2小時)
+UC33 ..> UC28 : <<extend>>\n(標記缺席)
+@enduml
