@@ -50,6 +50,8 @@ register_errors(
         "FORBIDDEN": ErrorSpec(403, "沒有權限執行此操作"),
         "NOT_FOUND": ErrorSpec(404, "找不到指定的資源"),
         "METHOD_NOT_ALLOWED": ErrorSpec(405, "不支援此請求方法"),
+        # 其他 Starlette 4xx（如 413、429）：狀態碼取自原例外，此處的 400 僅為預設值
+        "HTTP_ERROR": ErrorSpec(400, "請求無法處理"),
         "INTERNAL_ERROR": ErrorSpec(500, "系統發生錯誤，請稍後再試"),
     }
 )
@@ -76,10 +78,15 @@ class ErrorResponse(BaseModel):
     error: ErrorBody
 
 
-def _response(code: str, details: dict[str, Any] | None = None, headers: dict[str, str] | None = None):
+def _response(
+    code: str,
+    details: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
+    status: int | None = None,
+):
     spec = _REGISTRY[code]
     body = {"error": {"code": code, "message": spec.message, "details": details or {}}}
-    return JSONResponse(status_code=spec.status, content=body, headers=headers)
+    return JSONResponse(status_code=status or spec.status, content=body, headers=headers)
 
 
 async def _domain_error(request: Request, exc: DomainError):
@@ -99,21 +106,44 @@ async def _validation_error(request: Request, exc: RequestValidationError):
 
 
 _HTTP_CODES = {401: "UNAUTHENTICATED", 403: "FORBIDDEN", 404: "NOT_FOUND", 405: "METHOD_NOT_ALLOWED"}
+_PASSTHROUGH_HEADERS = ("Allow", "Retry-After")
 
 
 async def _http_error(request: Request, exc: StarletteHTTPException):
-    code = _HTTP_CODES.get(exc.status_code, "INTERNAL_ERROR")
-    headers = {"Allow": exc.headers["Allow"]} if exc.headers and "Allow" in exc.headers else None
-    return _response(code, headers=headers)
+    """對應表內的狀態碼用專屬 code；其餘 4xx 回 HTTP_ERROR、5xx 回 INTERNAL_ERROR，皆保留原狀態碼。"""
+    status = exc.status_code
+    if status in _HTTP_CODES:
+        code, out_status = _HTTP_CODES[status], None
+    elif 400 <= status < 500:
+        code, out_status = "HTTP_ERROR", status
+    elif 500 <= status < 600:
+        code, out_status = "INTERNAL_ERROR", status
+    else:
+        code, out_status = "INTERNAL_ERROR", None
+    headers = {k: exc.headers[k] for k in _PASSTHROUGH_HEADERS if exc.headers and k in exc.headers} or None
+    return _response(code, headers=headers, status=out_status)
 
 
-async def _unhandled(request: Request, exc: Exception):
+def unhandled_response(exc: BaseException) -> JSONResponse:
+    """記錄未處理例外並回統一格式 500（不洩漏例外內容）。須在 request_id 仍有效時呼叫，日誌才帶得到。"""
     logger.error("未處理例外", exc_info=exc)
     return _response("INTERNAL_ERROR")
 
 
+async def _unhandled(request: Request, exc: Exception):
+    # 後備：中介層之外（如中介層本身出錯）的未處理例外
+    return unhandled_response(exc)
+
+
+def _is_auto_validation_422(resp: dict | None) -> bool:
+    content = (resp or {}).get("content") or {}
+    ref = (content.get("application/json") or {}).get("schema", {}).get("$ref", "")
+    return ref.endswith("/HTTPValidationError")
+
+
 def _patch_openapi(app: FastAPI) -> None:
-    """FastAPI 預設把驗證錯誤標成 422 HTTPValidationError；本專案為 400 ErrorResponse（422 保留給商業規則）。"""
+    """FastAPI 自動產生的驗證 422（引用 HTTPValidationError）改成 400 ErrorResponse；
+    模組以 `responses=` 明確宣告的 422（商業規則）原樣保留。"""
     original = app.openapi
 
     def custom() -> dict:
@@ -127,7 +157,7 @@ def _patch_openapi(app: FastAPI) -> None:
         for methods in schema.get("paths", {}).values():
             for op in methods.values():
                 responses = op.get("responses", {})
-                if "422" in responses:
+                if _is_auto_validation_422(responses.get("422")):
                     del responses["422"]
                     responses["400"] = {
                         "description": "請求格式錯誤（VALIDATION_ERROR）",

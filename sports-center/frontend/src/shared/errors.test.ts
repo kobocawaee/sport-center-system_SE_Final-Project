@@ -6,6 +6,10 @@ describe("錯誤處理", () => {
   it("已知 code 取對應中文", () => {
     expect(errorMessage("FORBIDDEN")).toBe("您沒有權限執行此操作");
   });
+  it("後端通用碼 METHOD_NOT_ALLOWED、HTTP_ERROR 都有中文訊息", () => {
+    expect(errorMessage("METHOD_NOT_ALLOWED")).not.toBe(GENERIC_ERROR_MESSAGE);
+    expect(errorMessage("HTTP_ERROR")).not.toBe(GENERIC_ERROR_MESSAGE);
+  });
   it("未知 code 顯示通用訊息且不拋例外", () => {
     expect(errorMessage("SOMETHING_NEW")).toBe(GENERIC_ERROR_MESSAGE);
     expect(errorMessage(undefined)).toBe(GENERIC_ERROR_MESSAGE);

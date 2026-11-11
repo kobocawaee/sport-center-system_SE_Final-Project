@@ -1,11 +1,15 @@
 """R 錯誤格式（AD-12）：所有錯誤同一格式、狀態碼正確、不洩漏內容。"""
+import logging
+
 import pytest
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.main import create_app
-from app.platform.errors import DomainError, ErrorSpec, register_errors
+from app.platform.errors import DomainError, ErrorResponse, ErrorSpec, register_errors
+from app.platform.logging import request_id_var
 from app.platform.settings import Settings
 
 pytestmark = pytest.mark.integration
@@ -49,6 +53,14 @@ def client():
 
     @r.post("/body")
     def body(b: Body):
+        return {"ok": True}
+
+    @r.get("/http/{status}")
+    def http_status(status: int):
+        raise StarletteHTTPException(status, headers={"Retry-After": "30"} if status == 429 else None)
+
+    @r.post("/rule", responses={422: {"description": "違反商業規則", "model": ErrorResponse}})
+    def rule(b: Body):
         return {"ok": True}
 
     app.include_router(r)
@@ -126,3 +138,44 @@ def test_openapi_documents_error_response_not_422(client):
     assert "HTTPValidationError" not in schema["components"]["schemas"]
     post = schema["paths"]["/api/v1/_test/body"]["post"]["responses"]
     assert "422" not in post and "400" in post
+
+
+@pytest.mark.parametrize("status,code", [(413, "HTTP_ERROR"), (429, "HTTP_ERROR"), (503, "INTERNAL_ERROR")])
+def test_other_http_statuses_keep_status_and_format(client, status, code):
+    r = client.get(f"/api/v1/_test/http/{status}")
+    err = assert_error(r, status, code)
+    assert err["details"] == {}
+
+
+def test_retry_after_header_passed_through(client):
+    assert client.get("/api/v1/_test/http/429").headers["Retry-After"] == "30"
+
+
+def test_openapi_keeps_module_declared_422(client):
+    paths = client.get("/openapi.json").json()["paths"]
+    rule = paths["/api/v1/_test/rule"]["post"]["responses"]
+    assert "422" in rule and rule["422"]["description"] == "違反商業規則"
+    assert "400" not in rule
+    assert "400" in paths["/api/v1/_test/body"]["post"]["responses"]  # 自動產生的仍改寫
+
+
+def test_unhandled_500_carries_request_id_header_and_log(client):
+    seen = []
+
+    class Capture(logging.Handler):
+        def emit(self, record):
+            seen.append((record.getMessage(), request_id_var.get()))
+
+    handler = Capture()
+    logging.getLogger("app.errors").addHandler(handler)
+    try:
+        r = client.get("/api/v1/_test/boom", headers={"X-Request-ID": "rid-500"})
+    finally:
+        logging.getLogger("app.errors").removeHandler(handler)
+    assert_error(r, 500, "INTERNAL_ERROR")
+    assert r.headers["X-Request-ID"] == "rid-500"
+    assert ("未處理例外", "rid-500") in seen
+
+
+def test_unhandled_500_generates_request_id_when_absent(client):
+    assert client.get("/api/v1/_test/boom").headers["X-Request-ID"]

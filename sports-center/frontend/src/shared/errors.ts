@@ -17,6 +17,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   UNAUTHENTICATED: "請先登入",
   FORBIDDEN: "您沒有權限執行此操作",
   NOT_FOUND: "找不到指定的資料",
+  METHOD_NOT_ALLOWED: "不支援此操作",
+  HTTP_ERROR: "請求無法處理，請稍後再試",
   INTERNAL_ERROR: "系統發生錯誤，請稍後再試",
 };
 

@@ -68,6 +68,7 @@ docker/     資料庫初始化 SQL
 
 - 錯誤一律為 `{"error":{"code","message","details"}}`；Service 丟 `DomainError(code, details)`，狀態碼與繁中訊息由註冊表決定。
   各模組在 `backend/app/modules/<name>/errors.py` 以 `register_errors({"CODE": ErrorSpec(409, "訊息")})` 註冊，並於 `app/main.py` 匯入；前端依 `code` 分支，不比對 `message`，並在 `frontend/src/shared/errors.ts` 補中文訊息。
+- 自訂 validator 的錯誤訊息不可包含使用者輸入值（驗證錯誤回應的 `reason` 會原樣帶出該訊息，輸入可能含密碼等敏感資料）。
 - 時間輸出用 `app.platform.schemas.TaipeiDatetime`（`+08:00`）；純日期用 `date`（`YYYY-MM-DD`）。
 - 後端 API 有變時，在 api 容器啟動的狀態下執行 `docker compose exec web npm run gen:api` 重新產生 `frontend/src/api/schema.d.ts` 並提交。
 - 檢查型別是否過期：在主機的 `frontend/` 執行 `npm run check:api`（重新產生後 `git diff --exit-code`；web 容器內沒有 git，也需先 `git add` 新檔才會被偵測）。
