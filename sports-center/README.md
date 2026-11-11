@@ -103,3 +103,10 @@ docker/     資料庫初始化 SQL
 - production 必須設定環境變數 `SECRET_KEY`（未設定則無法簽發 token）；dev／test／demo 未設時用固定開發金鑰。
 - 權限表只存在 `backend/app/platform/permissions.py`；路由以 `Depends(require("權限鍵"))` 套用；本人檢查用 `platform/ownership.ensure_self`（Service 層）。
 - 前端以 `/auth/me` 回傳的權限鍵決定顯示（`features/auth`），不複製權限表，也不是安全邊界。
+
+## 交易、規則參數與通知（Story 1.7）
+
+- 直接被 Router 或排程呼叫的入口 Service 以 `with open_uow(engine, clock) as uow:` 開交易（`app/platform/uow.py`）：正常離開 commit，任何例外 rollback 並原樣重拋。`uow` 提供 `session`、`now`（開啟時取一次 Clock）、`rules`、`notifier`。
+- 被跨模組呼叫的函式第一參數收 `uow`，不得自行開交易或 commit。Router 與 Repository 內不得出現 `commit(`（`tests/unit/test_no_commit_in_router_repository.py` 守門）。
+- 規則參數：`uow.rules.get("reservation_daily_cap_hours")` 依 `value_type` 回 `int`／`Decimal`／`str`，每次讀資料庫、不快取；key 不存在拋 `RuleParameterNotFound`（程式錯誤）。本層只讀，寫入與範圍檢查屬 Story 9.2。
+- 通知：`uow.notifier.notify(uow, member_id, event_type, payload)`，預設 no-op；啟動時以 `register_notifier(impl)` 替換，測試以 `reset_notifier()` 復原。
