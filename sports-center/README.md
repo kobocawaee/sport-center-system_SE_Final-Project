@@ -33,6 +33,24 @@ integration 測試需要 `db` 主機名，請在容器內執行；在主機直�
 
 compose 的 5432、8000、5173 都只綁定 `127.0.0.1`（僅本機可連，避免同網段他人以預設密碼連入）。若本機已有 PostgreSQL 佔用 5432，在 `.env` 設 `DB_HOST_PORT=5433`。
 
+## 資料庫 migration（Alembic）
+
+schema 只經 Alembic 產生，不使用 `create_all`。api 容器啟動時會先自動執行 `alembic upgrade head`（升級 `sports_dev`）。
+
+```bash
+docker compose exec api alembic upgrade head                 # 升級到最新
+docker compose exec api alembic downgrade base               # 全部降級
+docker compose exec api alembic revision -m "說明"           # 新增 revision（手寫，不用 autogenerate）
+```
+
+連線字串取自 `DATABASE_URL`（`migrations/env.py` 經 `Settings` 讀取）。revision `0001` 建立 `btree_gist` extension 與 `rule_parameter`（含預設規則參數）。
+
+### 測試夾具（`backend/tests/conftest.py`）
+
+- `migrated_engine`：測試 session 開始時對 `sports_test` 執行 `alembic upgrade head`。
+- `db_session`：每個測試包在外層交易，結束時 rollback，測試之間互不可見。
+- `independent_connections(n)`：產生 n 條獨立連線供多執行緒並行測試；teardown 會關閉連線並清空業務表（保留 `rule_parameter`）。PostgreSQL 預設 `max_connections=100`，100 執行緒情境需先調高。
+
 ## 目錄
 
 ```text

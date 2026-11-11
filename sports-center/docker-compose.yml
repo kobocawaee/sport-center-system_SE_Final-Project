@@ -31,9 +31,14 @@ services:
       db:
         condition: service_healthy
     # dev 路由啟用時只能單 worker（AD-4），故不加 --workers
-    command: >-
-      uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-      --no-access-log --log-config log_config.json
+    # 啟動時先把 sports_dev 升級到最新 schema（schema 只經 Alembic）
+    command:
+      - sh
+      - -c
+      - >-
+        alembic upgrade head &&
+        exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+        --no-access-log --log-config log_config.json
 
   web:
     build: ./frontend
