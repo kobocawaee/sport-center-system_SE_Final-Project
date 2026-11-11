@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request
 
 from app.health import router as health_router
 from app.platform.db import make_engine
+from app.platform.errors import install_error_handlers
 from app.platform.logging import request_id_var, setup_logging
 from app.platform.settings import Settings, get_settings
 
@@ -18,6 +19,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="運動中心整合管理系統")
     app.state.settings = settings
     app.state.engine = make_engine(settings.database_url)
+    install_error_handlers(app)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):
@@ -41,8 +43,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             log_access(response.status_code)
             return response
         except Exception:
-            # 未處理例外：仍記錄 500 存取日誌（帶 request_id）再往外拋，
-            # 統一的錯誤回應格式由 Story 1.3 處理
+            # 未處理例外：記錄 500 存取日誌（帶 request_id）再往外拋，
+            # 由全域 Exception handler（ServerErrorMiddleware）轉成統一的 500 回應
             log_access(500)
             raise
         finally:

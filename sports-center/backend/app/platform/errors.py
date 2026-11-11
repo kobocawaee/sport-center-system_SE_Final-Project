@@ -1,0 +1,149 @@
+"""統一錯誤格式（AD-12）：`{"error": {"code", "message", "details"}}`。
+
+慣例：
+- Service 層只丟 `DomainError(code, details)`，不碰 HTTP；狀態碼與繁中訊息由註冊表依 `code` 查出。
+- 各模組在 `modules/<name>/errors.py` 以 `register_errors({...})` 註冊自己的 code，
+  並由 `app/main.py` 匯入該檔（匯入即註冊）。`code` 為 UPPER_SNAKE，前端依 `code` 分支，不比對 `message`。
+- 狀態碼：400 格式錯誤、401 未登入、403 無權限、404 不存在、409 衝突、422 違反商業規則。
+
+範例（modules/booking/errors.py）::
+
+    register_errors({
+        "RESERVATION_OVERLAP": ErrorSpec(409, "該時段已被預約"),
+    })
+"""
+import logging
+from dataclasses import dataclass
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+logger = logging.getLogger("app.errors")
+
+
+@dataclass(frozen=True)
+class ErrorSpec:
+    status: int
+    message: str
+
+
+_REGISTRY: dict[str, ErrorSpec] = {}
+
+
+def register_errors(specs: dict[str, ErrorSpec]) -> None:
+    """註冊錯誤碼。重複註冊相同內容視為無動作；內容不同則拋錯，避免兩個模組搶同一個 code。"""
+    for code, spec in specs.items():
+        existing = _REGISTRY.get(code)
+        if existing is not None and existing != spec:
+            raise ValueError(f"錯誤碼 {code} 已以不同內容註冊")
+        _REGISTRY[code] = spec
+
+
+register_errors(
+    {
+        "VALIDATION_ERROR": ErrorSpec(400, "請求格式不正確"),
+        "UNAUTHENTICATED": ErrorSpec(401, "請先登入"),
+        "FORBIDDEN": ErrorSpec(403, "沒有權限執行此操作"),
+        "NOT_FOUND": ErrorSpec(404, "找不到指定的資源"),
+        "METHOD_NOT_ALLOWED": ErrorSpec(405, "不支援此請求方法"),
+        "INTERNAL_ERROR": ErrorSpec(500, "系統發生錯誤，請稍後再試"),
+    }
+)
+
+
+class DomainError(Exception):
+    """領域錯誤。`details` 一律為物件（無內容時 `{}`）。"""
+
+    def __init__(self, code: str, details: dict[str, Any] | None = None):
+        super().__init__(code)
+        self.code = code
+        self.details = details or {}
+
+
+class ErrorBody(BaseModel):
+    code: str
+    message: str
+    details: dict[str, Any]
+
+
+class ErrorResponse(BaseModel):
+    """所有錯誤回應的格式（出現在 OpenAPI，供前端產生型別）。"""
+
+    error: ErrorBody
+
+
+def _response(code: str, details: dict[str, Any] | None = None, headers: dict[str, str] | None = None):
+    spec = _REGISTRY[code]
+    body = {"error": {"code": code, "message": spec.message, "details": details or {}}}
+    return JSONResponse(status_code=spec.status, content=body, headers=headers)
+
+
+async def _domain_error(request: Request, exc: DomainError):
+    if exc.code not in _REGISTRY:
+        logger.error("未註冊的錯誤碼：%s", exc.code)
+        return _response("INTERNAL_ERROR")
+    return _response(exc.code, exc.details)
+
+
+async def _validation_error(request: Request, exc: RequestValidationError):
+    # 只回欄位名稱與原因，不回輸入值（可能含密碼）
+    fields = [
+        {"field": ".".join(str(p) for p in err["loc"][1:]) or str(err["loc"][0]), "reason": err["msg"]}
+        for err in exc.errors()
+    ]
+    return _response("VALIDATION_ERROR", {"fields": fields})
+
+
+_HTTP_CODES = {401: "UNAUTHENTICATED", 403: "FORBIDDEN", 404: "NOT_FOUND", 405: "METHOD_NOT_ALLOWED"}
+
+
+async def _http_error(request: Request, exc: StarletteHTTPException):
+    code = _HTTP_CODES.get(exc.status_code, "INTERNAL_ERROR")
+    headers = {"Allow": exc.headers["Allow"]} if exc.headers and "Allow" in exc.headers else None
+    return _response(code, headers=headers)
+
+
+async def _unhandled(request: Request, exc: Exception):
+    logger.error("未處理例外", exc_info=exc)
+    return _response("INTERNAL_ERROR")
+
+
+def _patch_openapi(app: FastAPI) -> None:
+    """FastAPI 預設把驗證錯誤標成 422 HTTPValidationError；本專案為 400 ErrorResponse（422 保留給商業規則）。"""
+    original = app.openapi
+
+    def custom() -> dict:
+        if app.openapi_schema:
+            return app.openapi_schema
+        schema = original()
+        schemas = schema.setdefault("components", {}).setdefault("schemas", {})
+        for name in ("HTTPValidationError", "ValidationError"):
+            schemas.pop(name, None)
+        err_ref = {"$ref": "#/components/schemas/ErrorResponse"}
+        for methods in schema.get("paths", {}).values():
+            for op in methods.values():
+                responses = op.get("responses", {})
+                if "422" in responses:
+                    del responses["422"]
+                    responses["400"] = {
+                        "description": "請求格式錯誤（VALIDATION_ERROR）",
+                        "content": {"application/json": {"schema": err_ref}},
+                    }
+        schemas["ErrorResponse"] = ErrorResponse.model_json_schema(ref_template="#/components/schemas/{model}")
+        body_schema = schemas["ErrorResponse"].pop("$defs", {})
+        schemas.update(body_schema)
+        return schema
+
+    app.openapi = custom
+
+
+def install_error_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(DomainError, _domain_error)
+    app.add_exception_handler(RequestValidationError, _validation_error)
+    app.add_exception_handler(StarletteHTTPException, _http_error)
+    app.add_exception_handler(Exception, _unhandled)
+    _patch_openapi(app)

@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import { ApiError, errorMessage, GENERIC_ERROR_MESSAGE, parseApiError } from "./errors";
+import { statusLabel } from "./statusLabels";
+
+describe("錯誤處理", () => {
+  it("已知 code 取對應中文", () => {
+    expect(errorMessage("FORBIDDEN")).toBe("您沒有權限執行此操作");
+  });
+  it("未知 code 顯示通用訊息且不拋例外", () => {
+    expect(errorMessage("SOMETHING_NEW")).toBe(GENERIC_ERROR_MESSAGE);
+    expect(errorMessage(undefined)).toBe(GENERIC_ERROR_MESSAGE);
+  });
+  it("依 code 解析、忽略 message", () => {
+    const e = parseApiError(409, { error: { code: "RESERVATION_OVERLAP", message: "任意文字", details: { a: 1 } } });
+    expect(e).toBeInstanceOf(ApiError);
+    expect([e.code, e.status, e.details]).toEqual(["RESERVATION_OVERLAP", 409, { a: 1 }]);
+  });
+  it("body 格式不符時退為 INTERNAL_ERROR", () => {
+    expect(parseApiError(502, "<html>").code).toBe("INTERNAL_ERROR");
+    expect(parseApiError(500, null).code).toBe("INTERNAL_ERROR");
+  });
+  it("狀態字典查不到回原值", () => {
+    expect(statusLabel("reservation", "unknown_state")).toBe("unknown_state");
+  });
+});
