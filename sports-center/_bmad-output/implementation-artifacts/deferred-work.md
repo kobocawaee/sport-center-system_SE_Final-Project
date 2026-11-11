@@ -5,3 +5,30 @@
 - **`check:api` 對尚未 `git add` 的新產生檔不會失敗**：比對對象為工作樹與 index，新檔未加入 index 時 `git diff --exit-code -- src/api` 不會偵測到。
   目前以 README 註明「需先 `git add` 新檔」處理；若要根治，可改為比對 `git status --porcelain -- src/api`，或在 CI 以乾淨 checkout 執行。
   延後原因：`src/api/` 已提交，僅「新增檔案」時才受影響，風險低；待 CI 建立（或 `src/api/` 拆成多檔）時再處理。
+
+## Story 1.6 審查（2026-11-11）
+
+- source_spec: `spec-1-6-認證與權限骨架.md`
+  summary: 會員 email 登入比對區分大小寫，唯一約束亦然。
+  evidence: `A@x.com` 與 `a@x.com` 可並存且互相登入不了；Story 2.1 註冊時須正規化為小寫（或改 lower(email) 唯一索引）。
+- source_spec: `spec-1-6-認證與權限骨架.md`
+  summary: demo 等非 production 環境未設 SECRET_KEY 時使用公開開發金鑰，可偽造 sys_admin token。
+  evidence: `auth._secret` 只對 production 擋；對外展示的 demo 部署應設 SECRET_KEY，或改為任何非 dev/test 環境都要求金鑰。
+- source_spec: `spec-1-6-認證與權限骨架.md`
+  summary: 登入無限速／鎖定；token 無伺服器端撤銷（登出與改密碼後舊 token 8 小時內仍有效）。
+  evidence: 無失敗計數與 token 版本欄位；Story 2.2（登入／改密碼）應補 `password_changed_at` 檢查與限速。
+- source_spec: `spec-1-6-認證與權限骨架.md`
+  summary: `member_no_seq` 超過 999999 會違反 CHECK；前端 `/auth/me` 遇 5xx 會被當成未登入；`RequireAuth`／`Can` 尚無路由使用與元件測試。
+  evidence: 專案規模不會觸及 6 位數上限；首個受保護路由出現時（Epic 2）補元件測試並區分錯誤與未登入。
+
+## Story 1.6 走查（2026-11-11）
+
+- source_spec: `spec-1-6-認證與權限骨架.md`
+  summary: Story 3.3 的 `GET /api/v1/payments` 需同時服務會員（`view_own_payments`）與工作人員／營運主管（`view_all_payments`），但 `require()` 一次只收一個權限鍵；須在 Story 3.3 開工前決定用 `require_any`，或只要求登入、改在 Service 層依角色分流。
+  evidence: `permissions.py:68` 的 `require(permission)` 為單鍵；走查時決定本 Story 先不做 `require_any`。選 Service 層分流時要自行檢查權限並對無權者回 403，不能漏掉。
+- source_spec: `spec-1-6-認證與權限骨架.md`
+  summary: 本人檢查只涵蓋會員；FR 1.7「自己的課表、報名名單、點名」的教練本人檢查尚無輔助。
+  evidence: `ownership.py:6` 的 `ensure_self` 對員工一律回 404，教練不能用；Epic 7 實作課程相關端點時須補教練版本人檢查（例如 `ensure_own_course`）。
+- source_spec: `spec-1-6-認證與權限骨架.md`
+  summary: 「權限表只出現在 `permissions.py`」的守門測試防護力弱。
+  evidence: `test_permissions.py:40` 只檢查同一檔案是否同時含 `front_desk` 與 `manage_venue`；他處另寫權限表只要不同時含這兩個字串就繞得過。規格要求以 grep 斷言，故依規格實作；若要加強可改為檢查 `frozenset({` 與角色常數同時出現，或以 AST 掃描。

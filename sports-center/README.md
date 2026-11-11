@@ -95,3 +95,11 @@ docker/     資料庫初始化 SQL
 - 後端 API 有變時，在 api 容器啟動的狀態下執行 `docker compose exec web npm run gen:api` 重新產生 `frontend/src/api/schema.d.ts` 並提交。
 - 檢查型別是否過期：在主機的 `frontend/` 執行 `npm run check:api`（重新產生後 `git diff --exit-code`；web 容器內沒有 git，也需先 `git add` 新檔才會被偵測）。
 - 前端測試：`docker compose exec web npm test`。
+
+## 認證與權限（Story 1.6）
+
+- 會員與員工分表；登入端點 `POST /api/v1/auth/member/login`（Email）、`/auth/staff/login`（員工帳號）、`/auth/logout`、`GET /auth/me`。
+- token 以簽章放 HttpOnly＋SameSite=Lax cookie（`session`），每個請求重查資料庫；員工停用立即失效。
+- production 必須設定環境變數 `SECRET_KEY`（未設定則無法簽發 token）；dev／test／demo 未設時用固定開發金鑰。
+- 權限表只存在 `backend/app/platform/permissions.py`；路由以 `Depends(require("權限鍵"))` 套用；本人檢查用 `platform/ownership.ensure_self`（Service 層）。
+- 前端以 `/auth/me` 回傳的權限鍵決定顯示（`features/auth`），不複製權限表，也不是安全邊界。

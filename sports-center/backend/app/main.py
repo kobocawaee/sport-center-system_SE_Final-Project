@@ -6,11 +6,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 
 from app.health import router as health_router
+from app.platform.auth import auth_router
 from app.platform.clock import build_clock
 from app.platform.dev import dev_router
 from app.platform.db import make_engine
 from app.platform.errors import install_error_handlers, unhandled_response
-from app.platform.logging import clock_var, request_id_var, setup_logging
+from app.platform.logging import clock_var, principal_var, request_id_var, setup_logging
 from app.platform.scheduler import build_scheduler
 from app.platform.settings import Settings, get_settings
 
@@ -45,6 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         clock_token = clock_var.set(request.app.state.clock)
         start = time.perf_counter()
         def log_access(status: int) -> None:
+            principal_var.set(getattr(request.state, "principal", "anonymous"))
             access_log.info(
                 "request",
                 extra={
@@ -72,6 +74,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             clock_var.reset(clock_token)
 
     app.include_router(health_router, prefix="/api/v1")
+    app.include_router(auth_router, prefix="/api/v1")
     # 三層機制之一：dev tools 未啟用時不註冊，請求得到 404
     if settings.dev_tools_enabled:
         app.include_router(dev_router)

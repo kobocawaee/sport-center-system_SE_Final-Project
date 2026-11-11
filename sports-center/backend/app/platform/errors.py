@@ -47,6 +47,7 @@ register_errors(
     {
         "VALIDATION_ERROR": ErrorSpec(400, "請求格式不正確"),
         "UNAUTHENTICATED": ErrorSpec(401, "請先登入"),
+        "INVALID_CREDENTIALS": ErrorSpec(401, "帳號或密碼錯誤"),
         "FORBIDDEN": ErrorSpec(403, "沒有權限執行此操作"),
         "NOT_FOUND": ErrorSpec(404, "找不到指定的資源"),
         "METHOD_NOT_ALLOWED": ErrorSpec(405, "不支援此請求方法"),

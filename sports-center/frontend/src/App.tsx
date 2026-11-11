@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Route, Routes } from "react-router-dom";
+import { Link, Route, Routes } from "react-router-dom";
 import { api } from "./api/client";
 import ClockPanel from "./features/devtools/ClockPanel";
+import LoginPage from "./features/auth/LoginPage";
+import { useAuth } from "./features/auth/AuthProvider";
 import { parseApiError } from "./shared/errors";
 
 // 型別與 client 由 OpenAPI 產生（src/api/）
@@ -9,6 +11,16 @@ async function fetchHealth() {
   const { data, error, response } = await api.GET("/api/v1/health");
   if (error || !data) throw parseApiError(response.status, error);
   return data;
+}
+
+function AccountBar() {
+  const { me, logout } = useAuth();
+  if (!me) return <p><Link to="/login">登入</Link></p>;
+  return (
+    <p>
+      已登入：{me.kind === "member" ? "會員" : `員工（${me.role}）`} <button onClick={logout}>登出</button>
+    </p>
+  );
 }
 
 function Home() {
@@ -26,6 +38,7 @@ function Home() {
           </p>
         )}
       </section>
+      <AccountBar />
       <ClockPanel />
     </main>
   );
@@ -35,6 +48,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/login" element={<LoginPage />} />
     </Routes>
   );
 }

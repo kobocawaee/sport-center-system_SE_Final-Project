@@ -2,5 +2,5 @@
 import createClient from "openapi-fetch";
 import type { paths } from "./schema";
 
-export const api = createClient<paths>({ baseUrl: "" });
+export const api = createClient<paths>({ baseUrl: "", credentials: "include" });
 export type { components, paths } from "./schema";

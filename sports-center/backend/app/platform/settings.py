@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     # uvicorn 認得的 worker 數環境變數（--workers 旗標在行程內不可見，故讀環境變數）
     web_concurrency: int = 1
     uvicorn_workers: int = 1
+    # token 簽章金鑰：非 production 未設定時用固定開發金鑰；production 未設定則簽發 token 時拋錯
+    secret_key: str | None = None
+    auth_token_hours: int = 8
 
     @property
     def dev_tools_enabled(self) -> bool:
