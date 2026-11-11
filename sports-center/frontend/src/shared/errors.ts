@@ -15,6 +15,7 @@ export class ApiError extends Error {
 export const ERROR_MESSAGES: Record<string, string> = {
   VALIDATION_ERROR: "輸入的資料格式不正確",
   UNAUTHENTICATED: "請先登入",
+  INVALID_CREDENTIALS: "帳號或密碼錯誤",
   FORBIDDEN: "您沒有權限執行此操作",
   NOT_FOUND: "找不到指定的資料",
   METHOD_NOT_ALLOWED: "不支援此操作",
