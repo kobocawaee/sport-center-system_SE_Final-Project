@@ -21,10 +21,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dev/clock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Clock Now */
+        get: operations["get_clock_now_api_dev_clock_get"];
+        put?: never;
+        /** Control Clock */
+        post: operations["control_clock_api_dev_clock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ClockRequest */
+        ClockRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "set" | "advance" | "reset";
+            /** At */
+            at?: string | null;
+            /** Minutes */
+            minutes?: number | null;
+        };
+        /** ClockResponse */
+        ClockResponse: {
+            /** Now */
+            now: string;
+        };
         /** HealthResponse */
         HealthResponse: {
             /** Status */
@@ -84,6 +119,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    get_clock_now_api_dev_clock_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClockResponse"];
+                };
+            };
+        };
+    };
+    control_clock_api_dev_clock_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClockRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClockResponse"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

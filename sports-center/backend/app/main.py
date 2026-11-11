@@ -5,9 +5,11 @@ import uuid
 from fastapi import FastAPI, Request
 
 from app.health import router as health_router
+from app.platform.clock import build_clock
+from app.platform.dev import dev_router
 from app.platform.db import make_engine
 from app.platform.errors import install_error_handlers, unhandled_response
-from app.platform.logging import request_id_var, setup_logging
+from app.platform.logging import clock_var, request_id_var, setup_logging
 from app.platform.settings import Settings, get_settings
 
 access_log = logging.getLogger("app.access")
@@ -19,12 +21,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="運動中心整合管理系統")
     app.state.settings = settings
     app.state.engine = make_engine(settings.database_url)
+    app.state.clock = build_clock(settings)
     install_error_handlers(app)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):
         rid = request.headers.get("X-Request-ID") or uuid.uuid4().hex
         token = request_id_var.set(rid)
+        clock_token = clock_var.set(request.app.state.clock)
         start = time.perf_counter()
         def log_access(status: int) -> None:
             access_log.info(
@@ -51,8 +55,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return response
         finally:
             request_id_var.reset(token)
+            clock_var.reset(clock_token)
 
     app.include_router(health_router, prefix="/api/v1")
+    # 三層機制之一：dev tools 未啟用時不註冊，請求得到 404
+    if settings.dev_tools_enabled:
+        app.include_router(dev_router)
     return app
 
 

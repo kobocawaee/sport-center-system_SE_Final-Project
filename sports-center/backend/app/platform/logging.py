@@ -2,18 +2,19 @@
 import json
 import logging
 from contextvars import ContextVar
-from datetime import datetime
-from zoneinfo import ZoneInfo
+
+from app.platform.clock import Clock, SystemClock
 
 request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 principal_var: ContextVar[str] = ContextVar("principal", default="anonymous")
 
-_TAIPEI = ZoneInfo("Asia/Taipei")
+# 由請求中介層設定為應用的 Clock；請求之外（啟動、測試）退回 SystemClock
+clock_var: ContextVar[Clock | None] = ContextVar("clock", default=None)
+_fallback_clock = SystemClock()
 
 
 def _now_iso() -> str:
-    # Story 1.4 起改接 Clock；此處暫以台北時區 aware 時間產生
-    return datetime.now(_TAIPEI).isoformat()
+    return (clock_var.get() or _fallback_clock).now().isoformat()
 
 
 class JsonFormatter(logging.Formatter):

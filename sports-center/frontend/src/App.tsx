@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Route, Routes } from "react-router-dom";
 import { api } from "./api/client";
+import ClockPanel from "./features/devtools/ClockPanel";
 import { parseApiError } from "./shared/errors";
 
 // 型別與 client 由 OpenAPI 產生（src/api/）
@@ -25,6 +26,7 @@ function Home() {
           </p>
         )}
       </section>
+      <ClockPanel />
     </main>
   );
 }

@@ -20,6 +20,8 @@ services:
     build: ./backend
     environment:
       APP_ENV: ${APP_ENV:-dev}
+      # 空字串＝未設定（交給 APP_ENV 決定）；demo 展示時設 true
+      ENABLE_DEV_TOOLS: ${ENABLE_DEV_TOOLS:-}
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://sports:sports_dev_pw@db:5432/sports_dev}
       TEST_DATABASE_URL: ${TEST_DATABASE_URL:-postgresql+psycopg://sports:sports_dev_pw@db:5432/sports_test}
     volumes:
