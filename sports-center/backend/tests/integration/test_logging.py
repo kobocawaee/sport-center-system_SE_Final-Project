@@ -33,6 +33,29 @@ def test_request_logs_are_json_with_request_id_and_now(app):
     assert entry["status"] == 200
 
 
+def test_unhandled_exception_still_writes_500_access_log(app):
+    def boom():
+        raise RuntimeError("boom")
+
+    app.add_api_route("/boom", boom)
+    buf = io.StringIO()
+    handler = logging.StreamHandler(buf)
+    handler.setFormatter(JsonFormatter())
+    app_logger = logging.getLogger("app")
+    app_logger.addHandler(handler)
+    try:
+        with TestClient(app, raise_server_exceptions=False) as client:
+            r = client.get("/boom", headers={"X-Request-ID": "rid-500"})
+    finally:
+        app_logger.removeHandler(handler)
+    assert r.status_code == 500
+    lines = [json.loads(line) for line in buf.getvalue().splitlines() if line]
+    entries = [e for e in lines if e["logger"] == "app.access"]
+    assert entries, "未處理例外也應有存取日誌"
+    assert entries[-1]["status"] == 500
+    assert entries[-1]["request_id"] == "rid-500"
+
+
 def test_response_has_generated_request_id(app):
     with TestClient(app) as client:
         r = client.get("/api/v1/health")

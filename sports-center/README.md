@@ -29,6 +29,10 @@ docker compose exec api pytest -q
 
 測試連 `sports_test`（真 PostgreSQL，不使用 SQLite）。
 
+integration 測試需要 `db` 主機名，請在容器內執行；在主機直接跑 pytest 會因無法解析 `db` 而失敗。
+
+compose 的 5432、8000、5173 都只綁定 `127.0.0.1`（僅本機可連，避免同網段他人以預設密碼連入）。若本機已有 PostgreSQL 佔用 5432，在 `.env` 設 `DB_HOST_PORT=5433`。
+
 ## 目錄
 
 ```text

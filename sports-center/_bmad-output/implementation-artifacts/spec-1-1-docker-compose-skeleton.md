@@ -74,7 +74,7 @@ context:
 - 加 `@types/node`（vite.config.ts 用 `process.env`）與 `frontend/package-lock.json`。
 - 日誌另提供 `backend/log_config.json`，讓 uvicorn 自身日誌也是 JSON；compose 以 `--no-access-log` 關閉 uvicorn 原生存取日誌，改由 middleware 輸出。
 - 驗證：compose 三容器 running、`sports_dev`／`sports_test` 存在、經 web proxy `GET /api/v1/health` 為 `{"status":"ok","db":"ok"}`、pytest 10 passed、`tsc --noEmit` 通過。
-- 尚未做：手機寬度版面的 DevTools 手動確認（AC 5）。
+- AC 5 已由人工在 DevTools 手機寬度手動確認，版面正常（2026-11-11）。
 
 ## Spec Change Log
 
@@ -89,6 +89,15 @@ context:
 | db 的 5432 對主機公開、預設密碼 | low | 僅限本機開發，`.env` 不提交；README 已說明為開發環境 → 不修 |
 | `app = create_app()` 於 import 時建立 engine | false | `create_engine` 為延遲連線，import 不會連 DB；測試與 compose 啟動皆驗證可行 |
 | I/O 矩陣五列是否都有測試 | false | 健康檢查、DB 不通、APP_ENV 缺省、APP_ENV 非法、日誌各有測試，皆在 10 passed 內執行 |
+
+### 走查後修正（2026-11-11，人工走查後追加）
+
+- 已修：compose 的 5432／8000／5173 改綁 `127.0.0.1`；middleware 補 `except Exception` 記錄 500 存取日誌（含 `request_id`）後再 raise，並新增測試；README 補 integration 測試須在容器內執行的說明。上表前兩項與第三項的「不修」判定因此被取代。
+
+### Deferred（後續追蹤）
+
+- **→ Story 1.3**：`X-Request-ID` 未限制長度與字元。對外上線前改為 `^[A-Za-z0-9-]{1,64}$`，不符則由伺服器自行產生；Story 1.3 實作時須納入。
+- **→ Story 1.3**：未處理例外目前僅記錄日誌並往外拋，統一錯誤回應格式與 `X-Request-ID` 回帶於 500 回應由 1.3 處理。
 
 ## Design Notes
 
