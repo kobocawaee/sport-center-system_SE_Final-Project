@@ -21,6 +21,22 @@ docker compose up --build
 
 見 `.env.example`。`APP_ENV` 只接受 `dev|test|demo|production`，**未設定時後端視為 `production`**，其他值啟動失敗。
 
+## 時間（Clock）與 dev 路由
+
+時間只經 `app/platform/clock.py` 的 `Clock.now()`（台北時區 aware）；Service／Domain／排程不得直接取系統時間（有守門測試）。
+
+- `FixedClock`：固定時間，自動測試用。
+- `OffsetClock`：真實時間 ＋ 偏移量，只在 dev tools 啟用時建立，給 demo／手動測試快轉用。
+- `SystemClock`：唯讀真實時間，production 只用它。
+
+`POST /api/dev/clock`（`{"action":"set","at":"2026-11-05T10:00:00+08:00"}`、`{"action":"advance","minutes":90}`、`{"action":"reset"}`）與 `GET /api/dev/clock` 只在 dev tools 啟用時存在，三層關閉機制：
+
+1. **不註冊**：`ENABLE_DEV_TOOLS` 有設就依它，否則 `dev|test|demo` 開、`production` 關；關閉時路由不存在（404）。
+2. **啟動即擋**：`production` 且 `ENABLE_DEV_TOOLS=true` 啟動失敗；啟用 dev tools 時 `WEB_CONCURRENCY`／`UVICORN_WORKERS` 大於 1 也會失敗（時鐘狀態在記憶體，只能單 worker）。
+3. **時鐘不可被改**：production 只建立唯讀 `SystemClock`。
+
+展示（demo）：`APP_ENV=demo ENABLE_DEV_TOOLS=true docker compose up`，首頁會出現時間控制面板，時間會隨現實流動。
+
 ## 測試
 
 ```bash
