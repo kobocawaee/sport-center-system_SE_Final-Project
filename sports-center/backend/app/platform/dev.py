@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from app.platform.clock import OffsetClock
 from app.platform.errors import DomainError
+from app.platform.scheduler import run_due_jobs
 from app.platform.schemas import TaipeiDatetime
 
 dev_router = APIRouter(prefix="/api/dev", tags=["dev"])
@@ -27,6 +28,30 @@ def _offset_clock(request: Request) -> OffsetClock:
     if not isinstance(clock, OffsetClock):
         raise DomainError("NOT_FOUND")
     return clock
+
+
+class JobResultOut(BaseModel):
+    name: str
+    processed: int
+    failed: int
+
+
+class TickResponse(BaseModel):
+    now: TaipeiDatetime
+    skipped: bool
+    jobs: list[JobResultOut]
+
+
+@dev_router.post("/scheduler/tick", response_model=TickResponse)
+def scheduler_tick(request: Request):
+    """手動觸發一次 tick，等同排程器的一次自動執行（以目前 Clock 為 now）。"""
+    clock = request.app.state.clock
+    result = run_due_jobs(clock.now(), request.app.state.engine)
+    return {
+        "now": result.now,
+        "skipped": result.skipped,
+        "jobs": [{"name": j.name, "processed": j.processed, "failed": j.failed} for j in result.jobs],
+    }
 
 
 @dev_router.get("/clock", response_model=ClockResponse)

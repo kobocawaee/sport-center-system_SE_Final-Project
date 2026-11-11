@@ -21,6 +21,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dev/scheduler/tick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scheduler Tick
+         * @description 手動觸發一次 tick，等同排程器的一次自動執行（以目前 Clock 為 now）。
+         */
+        post: operations["scheduler_tick_api_dev_scheduler_tick_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/clock": {
         parameters: {
             query?: never;
@@ -66,6 +86,24 @@ export interface components {
             status: string;
             /** Db */
             db: string;
+        };
+        /** JobResultOut */
+        JobResultOut: {
+            /** Name */
+            name: string;
+            /** Processed */
+            processed: number;
+            /** Failed */
+            failed: number;
+        };
+        /** TickResponse */
+        TickResponse: {
+            /** Now */
+            now: string;
+            /** Skipped */
+            skipped: boolean;
+            /** Jobs */
+            jobs: components["schemas"]["JobResultOut"][];
         };
         /**
          * ErrorResponse
@@ -119,6 +157,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    scheduler_tick_api_dev_scheduler_tick_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TickResponse"];
                 };
             };
         };

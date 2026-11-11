@@ -37,6 +37,12 @@ docker compose up --build
 
 展示（demo）：`APP_ENV=demo ENABLE_DEV_TOOLS=true docker compose up`，首頁會出現時間控制面板，時間會隨現實流動。
 
+## 排程
+
+排程採 tick 模型（`app/platform/scheduler.py`）：單一入口 `run_due_jobs(now, engine)`，job 依資料狀態與 `now` 判斷到期、重複執行無副作用。每個待處理項目各一個交易（單項失敗只回滾該項）；以 PostgreSQL advisory lock 確保同時只有一個實例執行；取列時用 `lock_due_rows`（`FOR UPDATE SKIP LOCKED`）。APScheduler 每 30 秒以 `Clock.now()` 呼叫一次，不受 dev tools 開關影響。
+
+新增 job：建立 `Job(name, find_due, handle)` 並 `registry.register(...)`（三個預設空殼 job 由後續 Story 以同名 job 取代）。測試直接呼叫 `run_due_jobs(fixed_now, engine, registry)`，不需 APScheduler。dev tools 啟用時可用 `POST /api/dev/scheduler/tick`（或首頁面板「觸發 tick」）手動觸發一次，production 回 404。
+
 ## 測試
 
 ```bash
