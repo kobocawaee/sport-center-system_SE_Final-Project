@@ -77,7 +77,7 @@ context:
 | Blind／Gap | `uow.now`「只取一次」用 FixedClock 看不出來 | low → patch | 新增 advance 後 `now` 不變的測試 |
 | Blind／Edge | 只測 `DomainError` 回滾 | low → patch | 新增 `RuntimeError` 回滾測試 |
 | Blind／Edge | 守門比對 `commit(` 抓不到 `commit ()` | low → patch | 改 `commit\s*\(` 並補測試 |
-| Blind／Edge | 未知 `value_type` 被當文字 | false | DB CHECK 只允許 int／decimal／text |
+| Blind／Edge | 未知 `value_type` 被當文字 | patch（人工審查時決定） | `RuleParams.get` 改為未知型別拋 `ValueError`（訊息含 key）；`test_rule_params.py` 新增替身 session 測試 |
 | Edge | `notify` 失敗使整個交易回滾 | false | AD-11 要求通知與交易同生共死 |
 | Blind／Edge | rollback 本身失敗遮蔽原例外、KeyboardInterrupt 路徑、`register_notifier` 驗證、探針 key 碰撞、其他檔名、掃描 service 內 commit、損壞資料訊息缺 key、巢狀 `open_uow` | low → reject | 不太會遇到且修法需加防護分支；檔名與範圍規格已限定 |
 | Blind | 規格狀態與任務勾選不一致 | false | 流程中暫態 |

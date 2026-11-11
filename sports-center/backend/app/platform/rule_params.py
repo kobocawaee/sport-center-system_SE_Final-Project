@@ -32,4 +32,6 @@ class RuleParams:
             return int(value)
         if value_type == "decimal":
             return Decimal(value)
-        return value
+        if value_type == "text":
+            return value
+        raise ValueError(f"規則參數 {key} 的 value_type 未知：{value_type}")

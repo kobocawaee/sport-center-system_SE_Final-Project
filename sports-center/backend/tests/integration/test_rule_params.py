@@ -34,6 +34,20 @@ def test_讀文字(db_session):
     assert v == "hello" and isinstance(v, str)
 
 
+def test_未知_value_type_拋錯(db_session):
+    # DB CHECK 擋住未知型別，故以替身 session 模擬損壞資料
+    class _Result:
+        def one_or_none(self):
+            return ("1", "bogus")
+
+    class _Session:
+        def execute(self, *_a, **_k):
+            return _Result()
+
+    with pytest.raises(ValueError, match="x_bogus.*bogus"):
+        RuleParams(_Session()).get("x_bogus")
+
+
 def test_不存在的_key(db_session):
     with pytest.raises(RuleParameterNotFound, match="no_such_key"):
         RuleParams(db_session).get("no_such_key")
