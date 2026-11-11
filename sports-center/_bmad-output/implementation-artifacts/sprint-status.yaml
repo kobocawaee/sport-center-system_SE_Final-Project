@@ -42,7 +42,7 @@ development_status:
   1-4-clock-與-dev-路由: done
   1-5-排程-tick-骨架: done
   1-6-認證與權限骨架: done
-  1-7-規則參數讀取層與交易骨架: backlog
+  1-7-規則參數讀取層與交易骨架: review
   1-8-cli-create-admin-與-seed-demo: backlog
   epic-1-retrospective: optional
 
