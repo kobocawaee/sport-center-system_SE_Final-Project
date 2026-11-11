@@ -4,6 +4,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import inspect, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from app.main import create_app
@@ -26,9 +27,24 @@ def app():
     return create_app(Settings(app_env="test", database_url=Settings().test_database_url))
 
 
+def assert_safe_test_database_url(url: str) -> None:
+    """防呆：資料庫名稱必須以 _test 結尾，否則中止整個 pytest session。
+
+    測試會 downgrade／TRUNCATE，若 TEST_DATABASE_URL 誤指向 dev 或正式庫會清掉資料。
+    """
+    name = make_url(url).database or ""
+    if not name.endswith("_test"):
+        pytest.exit(
+            f"拒絕執行：測試資料庫名稱 {name!r} 不是以 _test 結尾，疑似誤指向非測試庫。",
+            returncode=2,
+        )
+
+
 @pytest.fixture(scope="session")
 def test_database_url() -> str:
-    return Settings().test_database_url
+    url = Settings().test_database_url
+    assert_safe_test_database_url(url)
+    return url
 
 
 @pytest.fixture(scope="session")

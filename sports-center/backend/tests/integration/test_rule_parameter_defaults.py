@@ -43,6 +43,10 @@ def test_invalid_value_type_rejected(db_session):
     assert isinstance(exc.value.orig, psycopg.errors.CheckViolation)
 
 
-def test_updated_at_filled(db_session):
-    n = db_session.execute(text("SELECT count(*) FROM rule_parameter WHERE updated_at IS NULL")).scalar_one()
-    assert n == 0
+def test_updated_at_defaults_to_now(db_session):
+    """省略 updated_at 時，DB 預設值必須等於交易時間 now()（不是 NULL、也不是固定值）。"""
+    db_session.execute(text(INSERT), {"k": "x_probe", "t": "int"})
+    ok = db_session.execute(
+        text("SELECT updated_at = now() FROM rule_parameter WHERE param_key = 'x_probe'")
+    ).scalar_one()
+    assert ok is True
