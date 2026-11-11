@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { createContext, useContext, type ReactNode } from "react";
 import { api } from "../../api/client";
 import { parseApiError } from "../../shared/errors";
@@ -13,6 +13,12 @@ type AuthState = {
 
 const AuthContext = createContext<AuthState | null>(null);
 const ME_KEY = ["auth", "me"];
+
+// 換人登入或登出時，清掉身分以外的快取。不可用 qc.clear()：它會把 ME_KEY 的 query 一併移除，
+// useQuery 的 observer 因而失聯，之後 setQueryData 寫入的新值不會通知畫面更新。
+function resetOtherQueries(qc: QueryClient) {
+  qc.removeQueries({ predicate: (q) => q.queryKey[0] !== ME_KEY[0] || q.queryKey[1] !== ME_KEY[1] });
+}
 
 async function fetchMe(): Promise<Me | null> {
   const { data, error, response } = await api.GET("/api/v1/auth/me");
@@ -32,7 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ? await api.POST("/api/v1/auth/member/login", { body: { email: account, password } })
         : await api.POST("/api/v1/auth/staff/login", { body: { username: account, password } });
     if (res.error || !res.data) throw parseApiError(res.response.status, res.error);
-    qc.clear(); // 換人登入時不可殘留前一位使用者的快取
+    resetOtherQueries(qc); // 換人登入時不可殘留前一位使用者的快取
     qc.setQueryData(ME_KEY, res.data as Me);
   }
 
@@ -40,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.POST("/api/v1/auth/logout");
     } finally {
-      qc.clear();
+      resetOtherQueries(qc);
       qc.setQueryData(ME_KEY, null);
     }
   }
