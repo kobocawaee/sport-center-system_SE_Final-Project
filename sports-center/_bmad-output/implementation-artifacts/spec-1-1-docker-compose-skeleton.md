@@ -99,6 +99,8 @@ context:
 - **→ Story 1.3**：`X-Request-ID` 未限制長度與字元。對外上線前改為 `^[A-Za-z0-9-]{1,64}$`，不符則由伺服器自行產生；Story 1.3 實作時須納入。
 - **→ Story 1.3**：未處理例外目前僅記錄日誌並往外拋，統一錯誤回應格式與 `X-Request-ID` 回帶於 500 回應由 1.3 處理。
 
+- **後續追蹤（人工驗證觀察到）**：DB 停止時，每次 `/api/v1/health` 約 4 秒才回 503，加上 TanStack Query 預設重試 3 次，前端約 20 秒才顯示「無法連線後端」。建議：後端為 DB 連線設定逾時（`connect_timeout`）；前端 health 查詢設 `retry: false`。不影響本 Story 驗收。
+
 ## Design Notes
 
 health 的 DB 檢查以 `SELECT 1` 實作，不建立任何資料表。`now` 欄位暫由日誌模組內的台北時區時間產生；AD-4 守門測試（Story 1.4）屆時需改接 Clock，並以 `logging.py` 為例外或一併改寫。
