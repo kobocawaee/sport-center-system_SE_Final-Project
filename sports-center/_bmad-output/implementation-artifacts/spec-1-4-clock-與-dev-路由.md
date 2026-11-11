@@ -98,6 +98,12 @@ context:
 
 `OffsetClock` 採「基準時鐘＋偏移量」：內部只存一個 `offset`，`now()`＝基準時鐘現在時間＋offset，`set` 之後時間從目標時刻隨現實繼續流動，`advance` 累加偏移，`reset` 歸零回真實時間。基準時鐘以注入傳入（預設 `SystemClock`），單元測試可傳 `FixedClock` 取得固定、可重現的結果。理由：`OffsetClock` 主要給人手動操作（demo、手動測試），跟著現實流動較直覺，也符合 Offset 之名；可重現性交給 `FixedClock`，需要時間完全固定的自動測試一律用它。`SystemClock` 無任何可改方法，production 路徑只建它。多 worker 偵測讀 uvicorn 認得的 `WEB_CONCURRENCY`／`UVICORN_WORKERS`，因為 `--workers` 旗標在行程內不可見。
 
+**已決定的設計取捨（2026-11-11 走查後補記）：**
+- **demo 預設開啟 dev tools：** demo 只在本機執行、不會公開部署，因此 `APP_ENV=demo` 時 `dev_tools_enabled` 預設為真（與 dev、test 相同）；只有 `production` 預設關閉，且 production 明確設旗標為真會啟動即失敗。
+- **`advance` 允許負數：** `minutes` 不限正負，demo 時調過頭可以往回退。
+- **時間控制面板暫放首頁：** `ClockPanel` 目前只掛在 `App.tsx` 首頁；之後有需要再移到全站可見的位置（例如共用版面）。
+- **已知限制：** 日誌只有在 HTTP 請求中才會讀 `Clock`（經中介層設定 ContextVar），請求以外（例如 Story 1.5 的排程）的日誌會落到備援的真實時間 `SystemClock`，與 dev 時鐘不一致。留待 Story 1.5 處理。
+
 ## Verification
 
 **Commands:**
