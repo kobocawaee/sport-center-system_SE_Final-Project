@@ -1,6 +1,7 @@
 import logging
 import time
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 
@@ -10,18 +11,31 @@ from app.platform.dev import dev_router
 from app.platform.db import make_engine
 from app.platform.errors import install_error_handlers, unhandled_response
 from app.platform.logging import clock_var, request_id_var, setup_logging
+from app.platform.scheduler import build_scheduler
 from app.platform.settings import Settings, get_settings
 
 access_log = logging.getLogger("app.access")
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # 排程器只在應用真正啟動（lifespan）時才開始計時；測試用 TestClient 不進入 with 則不會啟動
+    app.state.scheduler.start()
+    try:
+        yield
+    finally:
+        app.state.scheduler.shutdown(wait=False)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     setup_logging()
-    app = FastAPI(title="運動中心整合管理系統")
+    app = FastAPI(title="運動中心整合管理系統", lifespan=lifespan)
     app.state.settings = settings
     app.state.engine = make_engine(settings.database_url)
     app.state.clock = build_clock(settings)
+    # 自動計時不受 dev tools 開關影響（production 也要註冊）
+    app.state.scheduler = build_scheduler(app)
     install_error_handlers(app)
 
     @app.middleware("http")

@@ -17,6 +17,7 @@ export default function ClockPanel() {
   const [target, setTarget] = useState("");
   const [minutes, setMinutes] = useState("60");
   const [message, setMessage] = useState("");
+  const [tickResult, setTickResult] = useState("");
 
   const sync = useCallback(async () => {
     const { data, response } = await api.GET("/api/dev/clock");
@@ -52,6 +53,21 @@ export default function ClockPanel() {
       return;
     }
     setAnchor({ serverNow: data.now, at: performance.now() });
+  }
+
+  async function triggerTick() {
+    setMessage("");
+    setTickResult("");
+    const { data, error } = await api.POST("/api/dev/scheduler/tick");
+    if (error || !data) {
+      setMessage("觸發 tick 失敗");
+      return;
+    }
+    if (data.skipped) {
+      setTickResult("tick 略過：已有其他實例執行中");
+      return;
+    }
+    setTickResult(data.jobs.map((j) => `${j.name}：處理 ${j.processed}、失敗 ${j.failed}`).join("；"));
   }
 
   if (!enabled || !anchor) return null;
@@ -93,6 +109,10 @@ export default function ClockPanel() {
         </button>
         <button onClick={() => void act({ action: "reset" })}>重設為真實時間</button>
       </div>
+      <div className="row">
+        <button onClick={() => void triggerTick()}>觸發 tick</button>
+      </div>
+      {tickResult && <p>{tickResult}</p>}
       {message && <p role="alert">{message}</p>}
     </section>
   );
