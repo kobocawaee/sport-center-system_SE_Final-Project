@@ -26,8 +26,17 @@ ADVISORY_LOCK_KEY = 0x53504F5254534348  # "SPORTSCH"
 
 @dataclass(frozen=True)
 class Job:
-    """find_due 只取待處理項目的識別（不持鎖）；handle 在各自的交易內處理單一項目，
-    並須用 lock_due_rows 重新鎖定、在鎖內再檢查狀態（查不到就直接返回）。"""
+    """find_due 只取待處理項目的識別（不持鎖）；handle 在各自的交易內處理單一項目。
+
+    【實作規範（必須遵守）】引擎本身不保證冪等，冪等與並發安全完全落在 handle：
+    1. handle 必須用 lock_due_rows 重新鎖定該項目，並在鎖內重新檢查「仍符合到期條件」的資料狀態；
+       查不到（已被別人處理或被鎖住）就直接返回，不得依賴 find_due 當時的判斷結果。
+    2. 每個填入實作的 job（如 expire_pending_reservations、complete_finished_reservations、
+       auto_exit_at_closing）所屬的 Story 必須同時包含：
+       - 「鎖內重查」的實作；
+       - 對應的並發測試（兩條連線同時處理同一到期項目，每項只被處理一次）與冪等測試
+         （連跑兩次，第二次 processed=0 且無副作用）。
+       缺少上述任一項，該 Story 不算完成。"""
 
     name: str
     find_due: Callable[[Session, datetime], list[Any]]

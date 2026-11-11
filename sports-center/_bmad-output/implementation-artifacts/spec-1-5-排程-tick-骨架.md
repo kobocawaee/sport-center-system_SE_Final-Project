@@ -71,6 +71,8 @@ context:
 - 直接實作（未派 subagent）。後端 `pytest` 100 passed；前端 `gen:api`、`typecheck`、`vitest`（9 passed）通過；實測 `curl POST /api/dev/scheduler/tick` 回三個空殼 job，api 日誌每 30 秒出現「tick 完成」。
 - 在執行中的容器以 `pip install` 臨時安裝 APScheduler 驗證；**映像需重建**才會永久包含（`docker compose build api && docker compose up -d api`）。
 - 每次自動 tick 會寫一行 info 日誌「tick 完成」（約每 30 秒一行），方便確認排程在跑。
+- **交接要求（後續 Story 必須遵守）：** 冪等與並發安全靠「`handle` 在鎖內重查」，引擎不會替 job 把關。凡填入 `expire_pending_reservations`、`complete_finished_reservations`、`auto_exit_at_closing` 等 job 實作的 Story（2.x／3.x／7.x），其驗收條件必須包含：(1) `handle` 以 `lock_due_rows` 重新鎖定並在鎖內重查狀態；(2) 並發測試（兩條連線同時處理同一到期項目，每項只處理一次）；(3) 冪等測試（連跑兩次，第二次 processed=0）。範例可參考 `tests/integration/test_scheduler.py` 的 SKIP LOCKED 與冪等測試。同樣的規範已寫入 `scheduler.py` 的 `Job` docstring。
+- **待後續 Story 評估（失敗項目的重試／告警）：** 目前單項處理失敗只回滾該項並寫 `logger.exception`，同一項目若永遠失敗，每 30 秒 tick 會重試一次，沒有退避、失敗計數或告警。本 Story 刻意不處理（現階段沒有真實 job）；實作 `expire_pending_reservations` 等真實 job 的 Story 須評估是否需要：退避或最大重試次數、持續失敗的告警或標記、避免單一毒藥項目每次都佔用 tick 時間。
 - 實作中發現測試檔初稿有多餘的 `if False else`／`__import__` 寫法，已改為 `table/column/select/update`。
 
 ## Spec Change Log
