@@ -1,0 +1,11 @@
+.env
+venv/
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+frontend/dist/
+# 證明文件只保留目錄，不提交內容
+storage/certificates/*
+!storage/certificates/.gitkeep
