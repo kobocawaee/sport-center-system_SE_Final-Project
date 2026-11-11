@@ -21,6 +21,12 @@
   summary: `member_no_seq` 超過 999999 會違反 CHECK；前端 `/auth/me` 遇 5xx 會被當成未登入；`RequireAuth`／`Can` 尚無路由使用與元件測試。
   evidence: 專案規模不會觸及 6 位數上限；首個受保護路由出現時（Epic 2）補元件測試並區分錯誤與未登入。
 
+## Story 1.8 走查（2026-11-11）
+
+- source_spec: `spec-1-8-cli-create-admin-與-seed-demo.md`
+  summary: **Story 2.1 開工前必讀**：重用 `validate_password` 時須補上密碼長度上限（例如 128 碼），避免超長密碼讓 argon2 雜湊耗費過多運算資源（DoS 風險）。
+  evidence: `backend/app/platform/password_policy.py:7` 只檢查最小長度（≥8）、無上限；`POST /api/v1/members` 為訪客可呼叫的公開端點。上限應加在 `validate_password`（超長拋 `ValueError`，對應 `WEAK_PASSWORD` 422），並補單元測試；Story 2.2 改密碼端點同樣會呼叫它，故一併受益。`create-admin` 亦共用，不需另外處理。
+
 ## Story 1.6 走查（2026-11-11）
 
 - source_spec: `spec-1-6-認證與權限骨架.md`
