@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Route, Routes } from "react-router-dom";
+import { api } from "./api/client";
+import { parseApiError } from "./shared/errors";
 
-type Health = { status: string; db: string };
-
-// 骨架階段暫以手寫型別；Story 1.3 起改由 OpenAPI 產生（src/api/）
-async function fetchHealth(): Promise<Health> {
-  const res = await fetch("/api/v1/health");
-  if (!res.ok) throw new Error(`health ${res.status}`);
-  return res.json();
+// 型別與 client 由 OpenAPI 產生（src/api/）
+async function fetchHealth() {
+  const { data, error, response } = await api.GET("/api/v1/health");
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
 }
 
 function Home() {

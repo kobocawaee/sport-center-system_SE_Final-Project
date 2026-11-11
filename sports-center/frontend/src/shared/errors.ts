@@ -1,0 +1,39 @@
+// 前端錯誤處理：依 error.code 分支，絕不比對 message 字串（AD-12）
+export type ApiErrorBody = { code: string; message: string; details: Record<string, unknown> };
+
+export class ApiError extends Error {
+  constructor(
+    public readonly code: string,
+    public readonly status: number,
+    public readonly details: Record<string, unknown> = {},
+  ) {
+    super(code);
+  }
+}
+
+// code → 中文訊息字典；各 Epic 在此補自己的錯誤碼
+export const ERROR_MESSAGES: Record<string, string> = {
+  VALIDATION_ERROR: "輸入的資料格式不正確",
+  UNAUTHENTICATED: "請先登入",
+  FORBIDDEN: "您沒有權限執行此操作",
+  NOT_FOUND: "找不到指定的資料",
+  METHOD_NOT_ALLOWED: "不支援此操作",
+  HTTP_ERROR: "請求無法處理，請稍後再試",
+  INTERNAL_ERROR: "系統發生錯誤，請稍後再試",
+};
+
+export const GENERIC_ERROR_MESSAGE = "發生未預期的錯誤，請稍後再試";
+
+/** 未知 code 回通用訊息，不拋例外 */
+export function errorMessage(code: string | undefined | null): string {
+  return (code && ERROR_MESSAGES[code]) || GENERIC_ERROR_MESSAGE;
+}
+
+/** 把回應 body 轉成 ApiError；格式不符（如代理回的 HTML）時退為 INTERNAL_ERROR */
+export function parseApiError(status: number, body: unknown): ApiError {
+  const err = (body as { error?: Partial<ApiErrorBody> } | null | undefined)?.error;
+  if (err && typeof err.code === "string") {
+    return new ApiError(err.code, status, (err.details as Record<string, unknown>) ?? {});
+  }
+  return new ApiError("INTERNAL_ERROR", status);
+}
