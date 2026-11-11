@@ -110,3 +110,26 @@ docker/     資料庫初始化 SQL
 - 被跨模組呼叫的函式第一參數收 `uow`，不得自行開交易或 commit。Router 與 Repository 內不得出現 `commit(`（`tests/unit/test_no_commit_in_router_repository.py` 守門）。
 - 規則參數：`uow.rules.get("reservation_daily_cap_hours")` 依 `value_type` 回 `int`／`Decimal`／`str`，每次讀資料庫、不快取；key 不存在拋 `RuleParameterNotFound`（程式錯誤）。本層只讀，寫入與範圍檢查屬 Story 9.2。
 - 通知：`uow.notifier.notify(uow, member_id, event_type, payload)`，預設 no-op；啟動時以 `register_notifier(impl)` 替換，測試以 `reset_notifier()` 復原。
+
+## CLI：create-admin 與 seed-demo（Story 1.8）
+
+非 HTTP 端點，在 api 容器內執行：
+
+```bash
+docker compose exec api python -m app.cli create-admin --username admin --name 管理員 --password Admin1234
+docker compose exec api python -m app.cli seed-demo
+```
+
+- `create-admin`：建立 `sys_admin`；密碼須 ≥8 碼且含英文與數字（`platform/password_policy.py`），帳號已存在或密碼不合規時退出碼 1、不建立帳號。
+- `seed-demo`：冪等，以員工 `username`、會員 `email` 判斷是否已存在，重複執行筆數不變；已存在的帳號只略過、不重設其密碼或角色（若先以 `create-admin` 建了同名帳號，其密碼以建立時為準）。後續 Epic 以 `app/cli/seed.py` 的 `@register_seed("名稱")` 註冊 `fn(uow)` 追加示範資料（依註冊順序執行，自行冪等、不 commit）。
+- `APP_ENV=production` 時 `seed-demo` 拒絕執行（退出碼 1）。
+
+示範帳密（僅供 dev／demo，密碼皆為 `Demo1234`）：
+
+| 身分 | 登入帳號 |
+| --- | --- |
+| 櫃台（front_desk） | `demo_front_desk` |
+| 教練（coach） | `demo_coach` |
+| 營運主管（ops_manager） | `demo_ops` |
+| 系統管理員（sys_admin） | `demo_admin` |
+| 會員 | `demo.member@example.com` |
