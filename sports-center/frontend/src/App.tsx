@@ -3,6 +3,7 @@ import { Link, Route, Routes } from "react-router-dom";
 import { api } from "./api/client";
 import ClockPanel from "./features/devtools/ClockPanel";
 import LoginPage from "./features/auth/LoginPage";
+import RegisterPage from "./features/identity/RegisterPage";
 import { useAuth } from "./features/auth/AuthProvider";
 import { parseApiError } from "./shared/errors";
 
@@ -15,7 +16,7 @@ async function fetchHealth() {
 
 function AccountBar() {
   const { me, logout } = useAuth();
-  if (!me) return <p><Link to="/login">登入</Link></p>;
+  if (!me) return <p><Link to="/register">註冊</Link>　<Link to="/login">登入</Link></p>;
   return (
     <p>
       已登入：{me.kind === "member" ? "會員" : `員工（${me.role}）`} <button onClick={logout}>登出</button>
@@ -49,6 +50,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
     </Routes>
   );
 }
