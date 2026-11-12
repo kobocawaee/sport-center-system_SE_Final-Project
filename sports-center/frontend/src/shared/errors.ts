@@ -59,6 +59,7 @@ export function messageForError(err: ApiError | null | undefined): string {
 // 失敗訊息的「建議行」（EXPERIENCE.md 錯誤碼節）；無可靠建議者不列
 export const ERROR_SUGGESTIONS: Record<string, string> = {
   USERNAME_TAKEN: "請改用其他帳號。",
+  EMAIL_TAKEN: "請改用其他 Email。", // 代註冊、個人頁；註冊頁另有自己的建議行（含登入連結）
   LAST_ADMIN: "請先新增另一位系統管理員。",
 };
 

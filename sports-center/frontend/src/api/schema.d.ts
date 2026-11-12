@@ -140,11 +140,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Search Members
+         * @description 工作人員查詢會員：會員編號完全比對、姓名部分比對、電話比對；最多 20 筆。
+         */
+        get: operations["search_members_api_v1_members_get"];
         put?: never;
         /**
          * Register Member
-         * @description 訪客線上註冊（公開端點）。
+         * @description 訪客自行註冊（密碼自填）；具 register_member 的工作人員代註冊（不收密碼，回傳僅顯示一次的初始密碼）。
          */
         post: operations["register_member_api_v1_members_post"];
         delete?: never;
@@ -195,6 +199,46 @@ export interface paths {
          * @description 會員修改自己的電話與 Email（姓名與生日不可改）。
          */
         patch: operations["update_me_api_v1_members_me_patch"];
+        trace?: never;
+    };
+    "/api/v1/members/{member_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Member
+         * @description 工作人員修改姓名、生日、電話；不能改 Email 與密碼，也沒有刪除或停用會員的端點。
+         */
+        patch: operations["update_member_api_v1_members__member_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/members/{member_id}/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Member Password
+         * @description 重設會員密碼：回傳新初始密碼（只顯示這一次）；該會員既有的登入立即失效。
+         */
+        post: operations["reset_member_password_api_v1_members__member_id__reset_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/dev/scheduler/tick": {
@@ -291,6 +335,14 @@ export interface components {
             /** Db */
             db: string;
         };
+        /**
+         * InitialPassword
+         * @description 重設會員密碼的回應：新初始密碼只出現這一次。
+         */
+        InitialPassword: {
+            /** Initial Password */
+            initial_password: string;
+        };
         /** JobResultOut */
         JobResultOut: {
             /** Name */
@@ -341,6 +393,31 @@ export interface components {
             /** Category */
             category: string;
         };
+        /**
+         * MemberProvisioned
+         * @description 代註冊的回應：多一個只出現這一次的初始密碼。
+         */
+        MemberProvisioned: {
+            /** Id */
+            id: number;
+            /** Member No */
+            member_no: string;
+            /** Name */
+            name: string;
+            /**
+             * Birth Date
+             * Format: date
+             */
+            birth_date: string;
+            /** Phone */
+            phone: string;
+            /** Email */
+            email: string;
+            /** Category */
+            category: string;
+            /** Initial Password */
+            initial_password: string;
+        };
         /** MemberRegister */
         MemberRegister: {
             /** Name */
@@ -355,7 +432,19 @@ export interface components {
             /** Email */
             email: string;
             /** Password */
-            password: string;
+            password?: string | null;
+        };
+        /**
+         * MemberStaffUpdate
+         * @description 工作人員修改會員：只收姓名、生日、電話；Email、密碼、身分別等一律 400。
+         */
+        MemberStaffUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Birth Date */
+            birth_date?: string | null;
+            /** Phone */
+            phone?: string | null;
         };
         /**
          * MemberUpdate
@@ -802,6 +891,55 @@ export interface operations {
             };
         };
     };
+    search_members_api_v1_members_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"][];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 maintain_member 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     register_member_api_v1_members_post: {
         parameters: {
             query?: never;
@@ -821,11 +959,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MemberOut"];
+                    "application/json": components["schemas"]["MemberProvisioned"] | components["schemas"]["MemberOut"];
                 };
             };
-            /** @description VALIDATION_ERROR：欄位缺漏或格式不正確 */
+            /** @description VALIDATION_ERROR：欄位缺漏或格式不正確；訪客缺密碼、代註冊帶密碼亦同 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：已登入的會員或無 register_member 的員工 */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -842,7 +989,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description WEAK_PASSWORD：密碼不符規則 */
+            /** @description WEAK_PASSWORD：密碼不符規則（訪客自註冊） */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -991,6 +1138,126 @@ export interface operations {
             };
             /** @description FIELD_NOT_EDITABLE：含姓名或生日 */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_member_api_v1_members__member_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberStaffUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 maintain_member 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：會員不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reset_member_password_api_v1_members__member_id__reset_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InitialPassword"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 maintain_member 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：會員不存在 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

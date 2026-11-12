@@ -70,3 +70,48 @@ def update_member_contact(
             return None
         raise
     return dict(row) if row else None
+
+
+def get_member_by_no(session: Session, member_no: str) -> dict | None:
+    row = session.execute(
+        text(f"SELECT {_MEMBER_COLUMNS} FROM member WHERE member_no = :no"), {"no": member_no}
+    ).mappings().first()
+    return dict(row) if row else None
+
+
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_")
+
+
+SEARCH_LIMIT = 20
+
+
+def search_members(session: Session, q: str) -> list[dict]:
+    """會員編號完全比對（不分大小寫）、姓名部分比對（不分大小寫）、電話部分比對（去除 `-` 後；僅當 q 只含數字、`+`、`-`）。
+
+    依 id 排序，最多 `SEARCH_LIMIT` 筆。`q` 已由呼叫端去頭尾空白。
+    """
+    conditions = ["member_no = upper(:q)", r"name ILIKE :name ESCAPE '\'"]
+    params: dict = {"q": q, "name": f"%{_escape_like(q)}%", "limit": SEARCH_LIMIT}
+    if all(c in "0123456789+-" for c in q):
+        digits = q.replace("-", "")
+        if digits:
+            conditions.append(r"replace(phone, '-', '') LIKE :phone ESCAPE '\'")
+            params["phone"] = f"%{_escape_like(digits)}%"
+    rows = session.execute(
+        text(f"SELECT {_MEMBER_COLUMNS} FROM member WHERE {' OR '.join(conditions)} ORDER BY id LIMIT :limit"),
+        params,
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def update_member_profile(session: Session, member_id: int, changes: dict) -> dict | None:
+    """工作人員修改姓名、生日、電話（只接受白名單欄位）。不碰 Email 與密碼。"""
+    allowed = {k: v for k, v in changes.items() if k in {"name", "birth_date", "phone"}}
+    if not allowed:
+        raise ValueError("沒有可更新的欄位")
+    sets = ", ".join(f"{k} = :{k}" for k in allowed)
+    row = session.execute(
+        text(f"UPDATE member SET {sets} WHERE id = :id RETURNING {_MEMBER_COLUMNS}"), {**allowed, "id": member_id}
+    ).mappings().first()
+    return dict(row) if row else None
