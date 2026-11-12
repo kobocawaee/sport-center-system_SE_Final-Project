@@ -19,6 +19,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   FORBIDDEN: "您沒有權限執行此操作",
   NOT_FOUND: "找不到指定的資料",
   METHOD_NOT_ALLOWED: "不支援此操作",
+  EMAIL_TAKEN: "此 Email 已被註冊",
+  WEAK_PASSWORD: "密碼須為 8～128 碼，且須包含英文字母與數字",
   HTTP_ERROR: "請求無法處理，請稍後再試",
   INTERNAL_ERROR: "系統發生錯誤，請稍後再試",
 };

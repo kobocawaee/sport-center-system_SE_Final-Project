@@ -89,6 +89,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register Member
+         * @description 訪客線上註冊（公開端點）。
+         */
+        post: operations["register_member_api_v1_members_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/scheduler/tick": {
         parameters: {
             query?: never;
@@ -148,6 +168,24 @@ export interface components {
             /** Now */
             now: string;
         };
+        /** ErrorBody */
+        ErrorBody: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * ErrorResponse
+         * @description 所有錯誤回應的格式（出現在 OpenAPI，供前端產生型別）。
+         */
+        ErrorResponse: {
+            error: components["schemas"]["ErrorBody"];
+        };
         /** HealthResponse */
         HealthResponse: {
             /** Status */
@@ -185,6 +223,42 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** MemberOut */
+        MemberOut: {
+            /** Id */
+            id: number;
+            /** Member No */
+            member_no: string;
+            /** Name */
+            name: string;
+            /**
+             * Birth Date
+             * Format: date
+             */
+            birth_date: string;
+            /** Phone */
+            phone: string;
+            /** Email */
+            email: string;
+            /** Category */
+            category: string;
+        };
+        /** MemberRegister */
+        MemberRegister: {
+            /** Name */
+            name: string;
+            /**
+             * Birth Date
+             * Format: date
+             */
+            birth_date: string;
+            /** Phone */
+            phone: string;
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+        };
         /** StaffLogin */
         StaffLogin: {
             /** Username */
@@ -200,24 +274,6 @@ export interface components {
             skipped: boolean;
             /** Jobs */
             jobs: components["schemas"]["JobResultOut"][];
-        };
-        /**
-         * ErrorResponse
-         * @description 所有錯誤回應的格式（出現在 OpenAPI，供前端產生型別）。
-         */
-        ErrorResponse: {
-            error: components["schemas"]["ErrorBody"];
-        };
-        /** ErrorBody */
-        ErrorBody: {
-            /** Code */
-            code: string;
-            /** Message */
-            message: string;
-            /** Details */
-            details: {
-                [key: string]: unknown;
-            };
         };
     };
     responses: never;
@@ -357,6 +413,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    register_member_api_v1_members_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberRegister"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：欄位缺漏或格式不正確 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMAIL_TAKEN：此 Email 已被註冊 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description WEAK_PASSWORD：密碼不符規則 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

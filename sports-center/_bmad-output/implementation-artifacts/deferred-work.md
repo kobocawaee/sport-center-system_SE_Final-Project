@@ -38,3 +38,19 @@
 - source_spec: `spec-1-6-認證與權限骨架.md`
   summary: 「權限表只出現在 `permissions.py`」的守門測試防護力弱。
   evidence: `test_permissions.py:40` 只檢查同一檔案是否同時含 `front_desk` 與 `manage_venue`；他處另寫權限表只要不同時含這兩個字串就繞得過。規格要求以 grep 斷言，故依規格實作；若要加強可改為檢查 `frozenset({` 與角色常數同時出現，或以 AST 掃描。
+
+## Story 2.1 實作（2026-11-12）
+
+- 處理結果（來自 Story 1.6、1.8 的兩項遺留）：
+  - Email 正規化：已處理。註冊時 `strip().lower()`，`uq_member_email` 即可擋住大小寫重複（未改為 `lower(email)` 索引）。
+  - 密碼長度上限：已處理。`validate_password` 加上 128 碼上限（`password_policy.py`），Story 2.2 改密碼與 `create-admin` 共用，自動受益。
+- source_spec: `spec-2-1-會員線上註冊.md`
+  summary: **Story 2.2 開工前必讀**：會員登入仍以原樣 Email 比對，使用者輸入 `A@X.com` 會登入失敗（註冊後存的是小寫）。
+  evidence: `auth.py` 的 `member_login` 用 `member_t.c.email == body.email`；Epic 1 檔案，本 Story 未改。Story 2.2 須在登入端點對 `body.email` 做 `strip().lower()`。註冊頁註冊成功後的自動登入已先用小寫 Email，不受影響。
+- source_spec: `spec-2-1-會員線上註冊.md`
+  summary: 生日未檢查是否為未來日期或不合理的過去日期。
+  evidence: AC 只要求必填；`birth_date` 為 `date` 型別，格式錯誤會回 400。若要擋，需經 `Clock` 比對今天。
+
+## Deferred from: code review of spec-2-1-會員線上註冊 (2026-11-12)
+
+- 公開註冊端點 `POST /api/v1/members` 無節流／驗證碼，每個有效請求都跑 argon2，且 `EMAIL_TAKEN` 可探測 Email 是否已註冊（規格要求回此錯誤）。嚴重度暫標中（未驗證）；需另訂防濫用策略。
