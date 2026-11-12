@@ -1,0 +1,99 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { NavLink } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { useAuth } from "../auth/AuthProvider";
+import { Can } from "../auth/RequireAuth";
+import { roleLabel } from "../../shared/roles";
+
+const navLink =
+  "flex min-h-9 items-center rounded-md px-3 text-sm text-sidebar-foreground no-underline outline-none " +
+  "hover:bg-sidebar-active hover:text-sidebar-active-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring";
+
+/**
+ * 員工殼（EXPERIENCE.md）：左側欄＋頂部細列。只放已存在的功能：員工帳號（manage_staff）、改密碼、登出；
+ * 尚未建立的頁面不放連結。員工頁路由前綴一律 `/s/`。
+ */
+export function StaffShell({ children }: { children: ReactNode }) {
+  const { me, logout } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+    const onClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onClick);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onClick);
+    };
+  }, [menuOpen]);
+
+  return (
+    <div data-theme="staff" className="flex min-h-screen flex-col bg-background text-sm leading-normal text-foreground md:flex-row">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-foreground focus:ring-2 focus:ring-ring"
+      >
+        跳到主要內容
+      </a>
+      <aside className="w-full shrink-0 bg-sidebar p-3 text-sidebar-foreground md:w-60">
+        <div className="mb-4 flex items-center gap-2 px-1">
+          <span className="grid size-8 place-items-center rounded-md bg-primary text-sm font-bold text-primary-foreground" aria-hidden="true">
+            運
+          </span>
+          <span className="font-bold">運動中心</span>
+        </div>
+        <nav aria-label="主選單">
+          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            <Can permission="manage_staff">
+              <li>
+                <NavLink to="/s/staff" className={({ isActive }) => cn(navLink, isActive && "bg-sidebar-active font-bold text-sidebar-active-foreground underline")}>
+                  員工帳號
+                </NavLink>
+              </li>
+            </Can>
+          </ul>
+        </nav>
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-12 items-center justify-end gap-3 border-b border-border bg-white px-4 md:px-6">
+          <span>{roleLabel(me?.role)}</span>
+          <div ref={menuRef} className="relative">
+            <Button variant="outline" size="sm" aria-expanded={menuOpen} aria-controls="account-menu" onClick={() => setMenuOpen((o) => !o)}>
+              帳號
+            </Button>
+            {menuOpen && (
+              <ul
+                id="account-menu"
+                className="absolute right-0 z-40 mt-1 flex w-36 list-none flex-col gap-1 rounded-md border border-border bg-white p-1 shadow-md"
+              >
+                <li>
+                  <NavLink to="/change-password" onClick={() => setMenuOpen(false)} className="flex min-h-9 items-center rounded-md px-3 text-foreground no-underline hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+                    改密碼
+                  </NavLink>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className="flex min-h-9 w-full cursor-pointer items-center rounded-md border-0 bg-transparent px-3 text-left text-sm text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={() => void logout()}
+                  >
+                    登出
+                  </button>
+                </li>
+              </ul>
+            )}
+          </div>
+        </header>
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1280px] flex-1 p-4 outline-none md:p-6">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}

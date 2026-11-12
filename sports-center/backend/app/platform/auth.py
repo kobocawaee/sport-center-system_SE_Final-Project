@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.platform import login_throttle
 from app.platform.errors import DomainError, ErrorResponse
 from app.platform.settings import Settings
+from app.platform.username_policy import normalize_username
 
 COOKIE_NAME = "session"
 _DEV_SECRET = "dev-only-insecure-secret"
@@ -233,17 +234,21 @@ def member_login(body: MemberLogin, request: Request, response: Response, sessio
 )
 def staff_login(body: StaffLogin, request: Request, response: Response, session: Session = Depends(get_session)):
     engine, clock = request.app.state.engine, request.app.state.clock
-    login_throttle.begin_attempt(engine, clock, "staff", body.username)  # 先預占計數；鎖定中直接 429
+    try:
+        username = normalize_username(body.username)  # 與建立帳號同一規則（含轉小寫）
+    except ValueError:
+        username = body.username.strip().lower()  # 格式不合者必查無此帳號，仍走一般的 401 與限速流程
+    login_throttle.begin_attempt(engine, clock, "staff", username)  # 先預占計數；鎖定中直接 429
     row = session.execute(
-        select(staff_t.c.id, staff_t.c.role, staff_t.c.status, staff_t.c.password_hash).where(staff_t.c.username == body.username)
+        select(staff_t.c.id, staff_t.c.role, staff_t.c.status, staff_t.c.password_hash).where(staff_t.c.username == username)
     ).first()
     ok = verify_password(body.password, row.password_hash if row else _DUMMY_HASH)
     if not row or not ok:
         raise DomainError("INVALID_CREDENTIALS")
     if row.status != "active":  # 密碼正確才揭露停用，且不算失敗（退回預占的計數）、不發 cookie
-        login_throttle.clear(engine, clock, "staff", body.username)
+        login_throttle.clear(engine, clock, "staff", username)
         raise DomainError("ACCOUNT_DISABLED")
-    login_throttle.clear(engine, clock, "staff", body.username)
+    login_throttle.clear(engine, clock, "staff", username)
     return _finish_login(request, response, Principal("staff", row.id, row.role))
 
 

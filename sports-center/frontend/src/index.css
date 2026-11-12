@@ -1,0 +1,93 @@
+/*
+ * Tailwind 4＋shadcn/ui 入口（Story 2.4）。
+ * - 刻意不載入 Tailwind 的 preflight（全域重置），避免改動 Story 2.1～2.3 既有頁面的外觀；
+ *   shadcn 元件需要的重置（按鈕邊框、表格 collapse 等）寫在 components/ui 內。
+ * - 既有的手寫樣式 layout.css 放進最低優先的 `legacy` layer，使員工新畫面的 Tailwind 工具類別不會被
+ *   `h1`、`.card` 之類的規則蓋掉；layout.css 內部的優先順序不變。
+ */
+@layer legacy, theme, base, components, utilities;
+@import "./shared/layout.css" layer(legacy);
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+
+/* 員工端主題 token（DESIGN.md staff 主題；shadcn 變數名）。Portal 內容掛在 body，故定義在 :root。 */
+:root {
+  --radius: 0.5rem; /* rounded.md = 8px */
+  --background: #f6f8fa; /* staff-background */
+  --foreground: #0f172a; /* ink */
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #0f766e; /* staff-primary */
+  --primary-hover: #115e59; /* staff-sidebar-active */
+  --primary-foreground: #ffffff;
+  --secondary: #e2e8f0; /* neutral-tint */
+  --secondary-foreground: #334155; /* neutral-on-tint */
+  --muted: #e2e8f0;
+  --muted-foreground: #475569; /* ink-muted */
+  --accent: #e2e8f0;
+  --accent-foreground: #0f172a;
+  --destructive: #b91c1c; /* danger */
+  --destructive-hover: #991b1b; /* danger-on-tint，hover 加深 */
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #64748b; /* border-input */
+  --ring: #1d4ed8; /* focus-ring */
+  --sidebar: #0f172a; /* staff-sidebar */
+  --sidebar-foreground: #e2e8f0;
+  --sidebar-active: #115e59;
+  --sidebar-active-foreground: #ffffff;
+  --sidebar-ring: #93c5fd; /* focus-ring-on-dark */
+  --neutral-tint: #e2e8f0;
+  --neutral-on-tint: #334155;
+  --success-tint: #dcfce7; /* success-tint */
+  --success-on-tint: #166534; /* success-on-tint */
+}
+
+@custom-variant dark (&:is(.dark *)); /* 不跟隨系統深色模式（DESIGN.md 未定義深色主題） */
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-active-foreground: var(--sidebar-active-foreground);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-neutral-tint: var(--neutral-tint);
+  --color-neutral-on-tint: var(--neutral-on-tint);
+  --color-success-tint: var(--success-tint);
+  --color-success-on-tint: var(--success-on-tint);
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+}
+
+/* shadcn 元件（皆帶 data-slot）的預設邊框色；放在 base layer，utilities（如 border-input）仍可覆寫。 */
+@layer base {
+  [data-slot] {
+    border-color: var(--border);
+  }
+}

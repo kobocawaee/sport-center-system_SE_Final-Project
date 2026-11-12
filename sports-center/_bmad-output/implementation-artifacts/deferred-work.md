@@ -101,3 +101,30 @@
 
 - 測試缺口（low）：`App` 層 `/m/profile` 的 `RequireAuth`（訪客導向 `/login`、員工顯示無權限）沒有測試；與 Story 2.2 記錄的 `/change-password` 守衛測試缺口同類，建議一起補。後端 401／403 已有整合測試。
 - `PATCH /members/me` 修改 Email（即登入帳號）不需重新輸入目前密碼，也不通知舊 Email（嚴重度約 low）。目前沒有以 Email 重設密碼的流程，被盜 session 仍須知道密碼才能完整接管；需決定是否改為要求目前密碼或加驗證信（Story 2.5 或之後）。
+
+## Story 2.4 實作（2026-11-13）
+
+- source_spec: `spec-2-4-員工帳號管理.md`
+  summary: Story 2.1～2.3 既有頁面（註冊、登入、個人頁、改密碼）改用 shadcn 元件與 Tailwind，並移除 `layout.css` 手寫樣式。
+  evidence: 本張導入 Tailwind 4＋shadcn/ui，但只用於員工新畫面；既有頁面不改寫。為保持既有頁面外觀不變，未載入 Tailwind preflight，且把 `layout.css` 放進最低優先的 `legacy` layer（`src/index.css`）；遷移完成後可改載入 preflight、移除 `legacy` layer 與 `layout.css`，並把 `components/ui/*` 內為了沒有 preflight 而補的重置（按鈕邊框、表格 collapse）一併檢視。
+- source_spec: `spec-2-4-員工帳號管理.md`
+  summary: 員工密碼重設尚無入口：員工忘記密碼，或要換掉被盜用的帳號密碼時，目前沒有任何路徑（只能自己改密碼）。
+  evidence: 本張依指示不做；若之後要做，改寫 `password_hash` 的路徑須同時寫 `password_changed_at`（可重用 `identity/repository.set_password`），並決定是由 `PATCH /staff/{id}` 還是 `POST /staff/{id}/reset-password` 提供。
+- source_spec: `spec-2-4-員工帳號管理.md`
+  summary: 員工殼只有「員工帳號」與帳號選單；在場人數、其他角色的側欄項目與落地頁待各功能 Story 補，補一項就在 `StaffShell.tsx` 加一個 `Can`；員工頁路由前綴一律 `/s/<頁名>`。
+  evidence: EXPERIENCE.md 角色與選單矩陣；其他角色登入後仍導向 `/`（已記於 Story 2.2 的「登入後導向」條目）。
+- source_spec: `spec-2-4-員工帳號管理.md`
+  summary: 員工清單無分頁與搜尋；停用員工後 token 以 `password_changed_at` 撤銷（沿用既有機制），因此「密碼變更時間」欄同時代表「最近一次 session 撤銷時間」。
+  evidence: 員工人數預期很少；若之後要區分「改密碼」與「停用撤銷」，需另加欄位（例如 `sessions_revoked_at`）並改 `auth.py` 的比對。
+- source_spec: `spec-2-4-員工帳號管理.md`
+  summary: 低嚴重度小項：帳號選單用 Esc 關閉後焦點未回到「帳號」按鈕；停用對話關閉動畫期間內文的姓名與帳號會先消失；`/s/staff` 的 `RequireAuth` 在 App 層只測了無權限與訪客，未測載入中。
+  evidence: 自行檢視（無子代理）；皆不影響功能。
+- source_spec: `spec-2-4-員工帳號管理.md`
+  summary: dev 環境的 web 容器在 Windows bind mount 下，vite 對新增或修改檔案常不重新載入（需 `docker compose restart web`），手動確認畫面前要先重啟。
+  evidence: 本張手動截圖時，修改 `StaffShell.tsx`、設定檔後畫面沒變，重啟 web 後才更新；與程式無關，屬開發環境。
+- source_spec: `spec-2-4-員工帳號管理.md`
+  summary: 既有的 demo 資料庫不會因 `seed.py` 改名而更新：已存在的 `demo_front_desk` 姓名仍是「示範櫃台」。
+  evidence: seed 以帳號判斷是否已存在，已存在即略過；要看到「示範工作人員」須重建資料庫，或在員工帳號頁手動編輯姓名。
+- source_spec: `spec-2-4-員工帳號管理.md`
+  summary: 前端的帳號、姓名、電話驗證規則（`staffRules.ts`）是後端規則的手寫副本，且與 Python 略有差異（`s` 涵蓋的空白字元、未擋 NUL 字元），也沒有測試保證兩邊一致。
+  evidence: Story 2.4 審查；之後既有頁面（註冊、個人頁）改用 shadcn 時，一併決定是否由後端錯誤訊息為準、或抽出共用規則並加對照測試。

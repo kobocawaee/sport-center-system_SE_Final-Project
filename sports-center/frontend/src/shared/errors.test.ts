@@ -46,3 +46,10 @@ describe("messageForError", () => {
     expect(messageForError(null)).toBe(GENERIC_ERROR_MESSAGE);
   });
 });
+
+describe("Story 2.4 員工帳號錯誤碼", () => {
+  it("USERNAME_TAKEN、LAST_ADMIN 有專屬中文訊息", () => {
+    expect(errorMessage("USERNAME_TAKEN")).toBe("此員工帳號已存在");
+    expect(errorMessage("LAST_ADMIN")).toBe("至少需保留一位啟用中的系統管理員");
+  });
+});

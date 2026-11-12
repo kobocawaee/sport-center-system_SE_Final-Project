@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -59,6 +59,16 @@ describe("會員頁首（走真實路由）", () => {
     expect(screen.getByRole("button", { name: "登出" })).toBeTruthy();
   });
 
+  it("帳號選單的「登出」會呼叫登出 API 並導回登入頁", async () => {
+    mockApi(staff);
+    vi.mocked(api.POST).mockResolvedValue(res(204) as never);
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: "帳號" }));
+    fireEvent.click(screen.getByRole("button", { name: "登出" }));
+    await waitFor(() => expect(api.POST).toHaveBeenCalledWith("/api/v1/auth/logout"));
+    expect(await screen.findByRole("link", { name: "登入" })).toBeTruthy();
+  });
+
   it("/m/profile：頁首與個人頁共用同一次 /members/me 請求", async () => {
     mockApi(member);
     renderAt("/m/profile");
@@ -90,15 +100,59 @@ describe("會員頁首（走真實路由）", () => {
   });
 });
 
-describe("非會員的帳號列", () => {
-  it("員工維持原本顯示，且不呼叫 /members/me", async () => {
+describe("員工殼", () => {
+  const admin: Me = { kind: "staff", id: 3, role: "sys_admin", permissions: ["manage_staff", "manage_venue"] };
+
+  it("員工看到員工殼（角色中文名），不呼叫 /members/me、無會員頁首", async () => {
     mockApi(staff);
     renderAt("/change-password");
-    expect(await screen.findByText(/員工（front_desk）/)).toBeTruthy();
+    expect(await screen.findByText("工作人員")).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "會員功能" })).toBeNull();
+    expect(screen.getByRole("link", { name: "跳到主要內容" })).toBeTruthy();
     expect(profileCalls()).toBe(0);
   });
 
+  it("側欄只放已存在的功能：無 manage_staff 者沒有任何連結；帳號選單有改密碼與登出", async () => {
+    mockApi(staff);
+    renderAt("/");
+    const nav = await screen.findByRole("navigation", { name: "主選單" });
+    expect(nav.querySelectorAll("a")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "帳號" }));
+    expect(screen.getByRole("link", { name: "改密碼" }).getAttribute("href")).toBe("/change-password");
+    expect(screen.getByRole("button", { name: "登出" })).toBeTruthy();
+  });
+
+  it("系統管理員的側欄只有「員工帳號」（連到 /s/staff）", async () => {
+    mockApi(admin);
+    renderAt("/");
+    const nav = await screen.findByRole("navigation", { name: "主選單" });
+    const links = Array.from(nav.querySelectorAll("a"));
+    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["員工帳號", "/s/staff"]]);
+  });
+
+  it("登入頁：系統管理員導向員工帳號頁 /s/staff，其他員工維持首頁", async () => {
+    mockApi(admin);
+    renderAt("/login");
+    expect(await screen.findByRole("heading", { name: "員工帳號", level: 1 })).toBeTruthy();
+    cleanup();
+    mockApi(staff);
+    renderAt("/login");
+    expect(await screen.findByRole("heading", { name: "運動中心整合管理系統" })).toBeTruthy();
+  });
+
+  it("/s/staff：無 manage_staff 者看到無權限，訪客導向登入", async () => {
+    mockApi(staff);
+    renderAt("/s/staff");
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("沒有權限");
+    cleanup();
+    mockApi(null);
+    renderAt("/s/staff");
+    expect(await screen.findByRole("heading", { name: "登入" })).toBeTruthy();
+  });
+});
+
+describe("非會員的帳號列", () => {
   it("訪客在首頁只有註冊與登入，且不呼叫 /members/me", async () => {
     mockApi(null);
     renderAt("/");
