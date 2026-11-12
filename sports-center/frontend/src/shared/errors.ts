@@ -21,6 +21,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   METHOD_NOT_ALLOWED: "不支援此操作",
   EMAIL_TAKEN: "此 Email 已被註冊",
   WEAK_PASSWORD: "密碼須為 8～128 碼，且須包含英文字母與數字",
+  WRONG_OLD_PASSWORD: "目前的密碼不正確",
+  ACCOUNT_DISABLED: "此帳號已停用",
+  TOO_MANY_ATTEMPTS: "嘗試次數過多，請稍後再試",
   HTTP_ERROR: "請求無法處理，請稍後再試",
   INTERNAL_ERROR: "系統發生錯誤，請稍後再試",
 };
@@ -39,4 +42,13 @@ export function parseApiError(status: number, body: unknown): ApiError {
     return new ApiError(err.code, status, (err.details as Record<string, unknown>) ?? {});
   }
   return new ApiError("INTERNAL_ERROR", status);
+}
+
+/** 依 code＋details 取訊息：TOO_MANY_ATTEMPTS 帶剩餘分鐘（由後端 details.retry_after_minutes 提供，不寫死） */
+export function messageForError(err: ApiError | null | undefined): string {
+  if (err?.code === "TOO_MANY_ATTEMPTS") {
+    const n = err.details.retry_after_minutes;
+    if (typeof n === "number" && Number.isFinite(n) && n > 0) return `嘗試次數過多，請 ${n} 分鐘後再試`;
+  }
+  return errorMessage(err?.code);
 }

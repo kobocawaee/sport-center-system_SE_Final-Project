@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, errorMessage, GENERIC_ERROR_MESSAGE, parseApiError } from "./errors";
+import { ApiError, errorMessage, GENERIC_ERROR_MESSAGE, messageForError, parseApiError } from "./errors";
 import { statusLabel } from "./statusLabels";
 
 describe("錯誤處理", () => {
@@ -25,5 +25,23 @@ describe("錯誤處理", () => {
   });
   it("狀態字典查不到回原值", () => {
     expect(statusLabel("reservation", "unknown_state")).toBe("unknown_state");
+  });
+});
+
+describe("messageForError", () => {
+  it("TOO_MANY_ATTEMPTS 帶 retry_after_minutes 時顯示剩餘分鐘", () => {
+    const e = new ApiError("TOO_MANY_ATTEMPTS", 429, { retry_after_minutes: 7 });
+    expect(messageForError(e)).toBe("嘗試次數過多，請 7 分鐘後再試");
+  });
+  it("缺少或不合法的 details 退為不含數字的訊息", () => {
+    expect(messageForError(new ApiError("TOO_MANY_ATTEMPTS", 429))).toBe("嘗試次數過多，請稍後再試");
+    expect(messageForError(new ApiError("TOO_MANY_ATTEMPTS", 429, { retry_after_minutes: "x" }))).toBe(
+      "嘗試次數過多，請稍後再試",
+    );
+  });
+  it("其他 code 走字典；null 為通用訊息", () => {
+    expect(messageForError(new ApiError("ACCOUNT_DISABLED", 403))).toBe("此帳號已停用");
+    expect(messageForError(new ApiError("WRONG_OLD_PASSWORD", 422))).toBe("目前的密碼不正確");
+    expect(messageForError(null)).toBe(GENERIC_ERROR_MESSAGE);
   });
 });

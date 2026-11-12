@@ -43,3 +43,10 @@ class MemberOut(BaseModel):
     phone: str
     email: str
     category: str
+
+
+class ChangePassword(BaseModel):
+    """新密碼長度由 `validate_password` 判斷（422 WEAK_PASSWORD）；舊密碼與登入端點同上限。"""
+
+    old_password: str = Field(max_length=128)
+    new_password: str

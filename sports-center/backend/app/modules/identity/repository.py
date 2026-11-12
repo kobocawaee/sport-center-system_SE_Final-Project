@@ -20,3 +20,22 @@ def insert_member(
         {"name": name, "birth_date": birth_date, "phone": phone, "email": email, "password_hash": password_hash},
     ).mappings().first()
     return dict(row) if row else None
+
+
+_PASSWORD_TABLES = {"member": "member", "staff": "staff"}  # 固定白名單，避免把輸入拼進 SQL
+
+
+def get_password_hash(session: Session, kind: str, ident: int) -> str | None:
+    table = _PASSWORD_TABLES[kind]
+    return session.execute(
+        text(f"SELECT password_hash FROM {table} WHERE id = :id"), {"id": ident}
+    ).scalar()
+
+
+def set_password(session: Session, kind: str, ident: int, password_hash: str, changed_at) -> None:
+    """更新密碼並記錄變更時間；早於 `changed_at` 簽發的 token 之後都會失效。"""
+    table = _PASSWORD_TABLES[kind]
+    session.execute(
+        text(f"UPDATE {table} SET password_hash = :h, password_changed_at = :t WHERE id = :id"),
+        {"h": password_hash, "t": changed_at, "id": ident},
+    )
