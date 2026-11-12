@@ -5,10 +5,12 @@ import ClockPanel from "./features/devtools/ClockPanel";
 import ChangePasswordPage from "./features/auth/ChangePasswordPage";
 import LoginPage from "./features/auth/LoginPage";
 import { RequireAuth } from "./features/auth/RequireAuth";
+import { ROUTE_PERMISSION } from "./features/auth/routeAccess";
 import ProfilePage from "./features/identity/ProfilePage";
 import RegisterPage from "./features/identity/RegisterPage";
 import { useMemberMe } from "./features/identity/useMemberMe";
 import { useAuth } from "./features/auth/AuthProvider";
+import MemberLookupPage from "./features/members/MemberLookupPage";
 import StaffAccountsPage from "./features/staff/StaffAccountsPage";
 import { StaffShell } from "./features/staff/StaffShell";
 import { parseApiError } from "./shared/errors";
@@ -83,15 +85,23 @@ export default function App() {
         <Route
           path="/m/profile"
           element={
-            <RequireAuth permission="edit_profile">
+            <RequireAuth permission={ROUTE_PERMISSION["/m/profile"]}>
               <ProfilePage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/members"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/members"]}>
+              <MemberLookupPage />
             </RequireAuth>
           }
         />
         <Route
           path="/s/staff"
           element={
-            <RequireAuth permission="manage_staff">
+            <RequireAuth permission={ROUTE_PERMISSION["/s/staff"]}>
               <StaffAccountsPage />
             </RequireAuth>
           }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation, type To } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { api } from "./api/client";
@@ -27,12 +27,17 @@ function mockApi(me: Me | null, profileRes: unknown = res(200, profile)) {
   }) as never);
 }
 
-function renderAt(path: string) {
+function LocationProbe() {
+  return <output data-testid="pathname">{useLocation().pathname}</output>;
+}
+
+function renderAt(path: string | { pathname: string; state: unknown }) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={[path as To]}>
         <AuthProvider>
+          <LocationProbe />
           <App />
         </AuthProvider>
       </MemoryRouter>
@@ -130,6 +135,37 @@ describe("員工殼", () => {
     expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["員工帳號", "/s/staff"]]);
   });
 
+  it("側欄只為具 maintain_member 的角色顯示「會員查詢」（連到 /s/members）", async () => {
+    const frontDesk: Me = { kind: "staff", id: 4, role: "front_desk", permissions: ["maintain_member", "register_member"] };
+    mockApi(frontDesk);
+    renderAt("/");
+    const nav = await screen.findByRole("navigation", { name: "主選單" });
+    expect(Array.from(nav.querySelectorAll("a")).map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["會員查詢", "/s/members"]]);
+    cleanup();
+    for (const other of [staff, admin, { ...staff, role: "coach" }, { ...staff, role: "ops_manager" }]) {
+      mockApi(other);
+      renderAt("/");
+      const n = await screen.findByRole("navigation", { name: "主選單" });
+      expect(screen.queryByRole("link", { name: "會員查詢" })).toBeNull();
+      expect(n).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it("/s/members：無 maintain_member 者看到無權限，訪客導向登入，工作人員看到會員查詢頁", async () => {
+    mockApi(admin);
+    renderAt("/s/members");
+    expect((await screen.findByRole("alert")).textContent).toContain("沒有權限");
+    cleanup();
+    mockApi(null);
+    renderAt("/s/members");
+    expect(await screen.findByRole("heading", { name: "登入" })).toBeTruthy();
+    cleanup();
+    mockApi({ kind: "staff", id: 4, role: "front_desk", permissions: ["maintain_member"] });
+    renderAt("/s/members");
+    expect(await screen.findByRole("heading", { name: "會員查詢", level: 1 })).toBeTruthy();
+  });
+
   it("登入頁：系統管理員導向員工帳號頁 /s/staff，其他員工維持首頁", async () => {
     mockApi(admin);
     renderAt("/login");
@@ -159,5 +195,62 @@ describe("非會員的帳號列", () => {
     expect(await screen.findByRole("link", { name: "登入" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "註冊" })).toBeTruthy();
     expect(profileCalls()).toBe(0);
+  });
+});
+
+describe("登入後導回來源頁（from）", () => {
+  const admin: Me = { kind: "staff", id: 3, role: "sys_admin", permissions: ["manage_staff"] };
+  const frontDesk: Me = { kind: "staff", id: 2, role: "front_desk", permissions: ["maintain_member", "register_member"] };
+  const at = (from: string) => ({ pathname: "/login", state: { from } });
+  const pathname = () => screen.getByTestId("pathname").textContent;
+
+  it("管理員頁（/s/staff）的 from 被工作人員登入：導到落地頁，不是無權限頁", async () => {
+    mockApi(frontDesk);
+    renderAt(at("/s/staff"));
+    await waitFor(() => expect(pathname()).toBe("/"));
+    expect(screen.queryByText("您沒有權限檢視此頁面")).toBeNull();
+  });
+
+  it("能進入該頁時仍導回 from（管理員回 /s/staff、工作人員回 /s/members）", async () => {
+    mockApi(admin);
+    renderAt(at("/s/staff"));
+    await waitFor(() => expect(pathname()).toBe("/s/staff"));
+    cleanup();
+    mockApi(frontDesk);
+    renderAt(at("/s/members"));
+    await waitFor(() => expect(pathname()).toBe("/s/members"));
+  });
+
+  it("會員不導到 /s/ 開頭的頁面、員工不導到 /m/ 開頭的頁面", async () => {
+    mockApi(member);
+    renderAt(at("/s/members"));
+    await waitFor(() => expect(pathname()).toBe("/"));
+    cleanup();
+    mockApi(frontDesk);
+    renderAt(at("/m/profile"));
+    await waitFor(() => expect(pathname()).toBe("/"));
+  });
+
+  it("沒有權限鍵要求的頁面（/change-password）任何登入者都導回", async () => {
+    mockApi(staff);
+    renderAt(at("/change-password"));
+    await waitFor(() => expect(pathname()).toBe("/change-password"));
+  });
+});
+
+describe("RequireAuth 無權限頁", () => {
+  it("顯示「回到首頁」連結，連到該身分的落地頁", async () => {
+    const admin: Me = { kind: "staff", id: 3, role: "sys_admin", permissions: ["manage_staff"] };
+    mockApi(admin);
+    renderAt("/s/members"); // 管理員沒有 maintain_member
+    expect(await screen.findByText("您沒有權限檢視此頁面")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "回到首頁" }).getAttribute("href")).toBe("/s/staff");
+  });
+
+  it("沒有管理權限的員工：回到首頁連到 /", async () => {
+    mockApi(staff);
+    renderAt("/s/staff");
+    expect(await screen.findByText("您沒有權限檢視此頁面")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "回到首頁" }).getAttribute("href")).toBe("/");
   });
 });

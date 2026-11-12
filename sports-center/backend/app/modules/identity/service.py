@@ -2,20 +2,40 @@
 from sqlalchemy import Engine
 
 from app.modules.identity import repository
-from app.modules.identity.schemas import MemberRegister, MemberUpdate
+from app.modules.identity.initial_password import generate_initial_password
+from app.modules.identity.schemas import MemberRegister, MemberStaffUpdate, MemberUpdate
 from app.platform.auth import Principal, hash_password, verify_password
 from app.platform.clock import Clock
 from app.platform.errors import DomainError
 from app.platform.password_policy import validate_password
+from app.platform.permissions import allows
 from app.platform.uow import open_uow
 
 
-def register_member(engine: Engine, clock: Clock, data: MemberRegister) -> dict:
-    """訪客自行註冊。先驗密碼再雜湊（超長密碼不進 argon2）；Email 重複回滾並拋 EMAIL_TAKEN。"""
-    try:
-        validate_password(data.password)
-    except ValueError:
-        raise DomainError("WEAK_PASSWORD") from None
+def register_member(engine: Engine, clock: Clock, principal: Principal | None, data: MemberRegister) -> dict:
+    """POST /members 依呼叫者分流。
+
+    - 訪客（principal 為 None）：自行註冊，密碼必填（Story 2.1）。沒送密碼只可能是登入已過期的工作人員
+      （註冊頁一定會送密碼），回 UNAUTHENTICATED 讓前端登出並導回登入頁。
+    - 具 `register_member` 的工作人員：代註冊，不收密碼，產生隨機初始密碼，回傳時附 `initial_password`（僅此一次）。
+    - 已登入的會員、或無 `register_member` 的員工：403。
+    Email 重複回滾並拋 EMAIL_TAKEN（資料庫唯一約束，並行安全）。
+    """
+    if principal is None:
+        if data.password is None:
+            raise DomainError("UNAUTHENTICATED")
+        password, by_staff = data.password, False
+        try:
+            validate_password(password)
+        except ValueError:
+            raise DomainError("WEAK_PASSWORD") from None
+    elif principal.kind == "staff" and allows(principal, "register_member"):
+        if data.password is not None:
+            raise DomainError("VALIDATION_ERROR", {"fields": [{"field": "password", "reason": "代註冊不可指定密碼"}]})
+        password, by_staff = generate_initial_password(), True
+    else:
+        raise DomainError("FORBIDDEN")
+    password_hash = hash_password(password)  # argon2 很慢，不佔著交易連線
     with open_uow(engine, clock) as uow:
         member = repository.insert_member(
             uow.session,
@@ -23,11 +43,37 @@ def register_member(engine: Engine, clock: Clock, data: MemberRegister) -> dict:
             birth_date=data.birth_date,
             phone=data.phone,
             email=data.email,
-            password_hash=hash_password(data.password),
+            password_hash=password_hash,
         )
         if member is None:
             raise DomainError("EMAIL_TAKEN")
+        return {**member, "initial_password": password} if by_staff else member
+
+
+def search_members(engine: Engine, clock: Clock, q: str) -> list[dict]:
+    with open_uow(engine, clock) as uow:
+        return repository.search_members(uow.session, q)
+
+
+def update_member(engine: Engine, clock: Clock, member_id: int, data: MemberStaffUpdate) -> dict:
+    """工作人員修改姓名、生日、電話。"""
+    changes = {f: getattr(data, f) for f in data.model_fields_set}
+    with open_uow(engine, clock) as uow:
+        member = repository.update_member_profile(uow.session, member_id, changes)
+        if member is None:
+            raise DomainError("NOT_FOUND")
         return member
+
+
+def reset_member_password(engine: Engine, clock: Clock, member_id: int) -> str:
+    """重設會員密碼：產生新初始密碼；經 `set_password` 同時寫 password_hash 與 password_changed_at，舊登入立即失效。"""
+    password = generate_initial_password()
+    password_hash = hash_password(password)
+    with open_uow(engine, clock) as uow:
+        if repository.get_member(uow.session, member_id) is None:
+            raise DomainError("NOT_FOUND")
+        repository.set_password(uow.session, "member", member_id, password_hash, uow.now)
+    return password
 
 
 def change_password(engine: Engine, clock: Clock, principal: Principal, old: str, new: str):

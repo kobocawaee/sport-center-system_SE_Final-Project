@@ -5,6 +5,7 @@ import { ApiError, messageForError } from "../../shared/errors";
 import { roleLabel } from "../../shared/roles";
 import { useAuth } from "./AuthProvider";
 import { landingPath } from "./landing";
+import { canEnter } from "./routeAccess";
 
 type Kind = "member" | "staff";
 
@@ -51,7 +52,11 @@ export default function LoginPage() {
     };
   }, []);
 
-  if (me) return <Navigate to={(location.state as { from?: string } | null)?.from ?? landingPath(me)} replace />;
+  if (me) {
+    // 只在新登入者進得去來源頁時才導回去；否則（例如管理員登出後換工作人員登入）導到自己的落地頁
+    const from = (location.state as { from?: string } | null)?.from;
+    return <Navigate to={from && canEnter(me, from) ? from : landingPath(me)} replace />;
+  }
 
   const tab = TABS.find((t) => t.kind === kind)!;
 

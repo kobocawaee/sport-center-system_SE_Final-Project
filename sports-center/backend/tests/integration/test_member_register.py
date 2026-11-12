@@ -71,7 +71,16 @@ def test_128_碼密碼可註冊(client):
     assert client.post(URL, json=body(password="Ab1" + "x" * 125)).status_code == 201
 
 
-@pytest.mark.parametrize("missing", ["name", "birth_date", "phone", "email", "password"])
+def test_缺密碼回_401(client):
+    # Story 2.5：沒送密碼只可能是登入過期的工作人員（註冊頁一定會送密碼），回 UNAUTHENTICATED
+    data = body()
+    del data["password"]
+    res = client.post(URL, json=data)
+    assert res.status_code == 401
+    assert res.json()["error"]["code"] == "UNAUTHENTICATED"
+
+
+@pytest.mark.parametrize("missing", ["name", "birth_date", "phone", "email"])
 def test_缺欄位回_400(client, missing):
     data = body()
     del data[missing]

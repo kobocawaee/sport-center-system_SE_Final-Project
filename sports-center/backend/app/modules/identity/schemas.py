@@ -6,7 +6,7 @@
 from datetime import date
 from typing import Annotated
 
-from pydantic import BaseModel, BeforeValidator, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 from app.platform.errors import DomainError
 
@@ -34,7 +34,7 @@ class MemberRegister(BaseModel):
     birth_date: date
     phone: Phone
     email: Email
-    password: str
+    password: str | None = None  # 訪客自註冊必填；工作人員代註冊不可帶（由 Service 檢查）
 
 
 class MemberOut(BaseModel):
@@ -71,3 +71,33 @@ class MemberUpdate(BaseModel):
         if isinstance(data, dict) and NOT_EDITABLE_FIELDS & set(data):
             raise DomainError("FIELD_NOT_EDITABLE")
         return data
+
+
+class MemberProvisioned(MemberOut):
+    """代註冊的回應：多一個只出現這一次的初始密碼。"""
+
+    initial_password: str
+
+
+class InitialPassword(BaseModel):
+    """重設會員密碼的回應：新初始密碼只出現這一次。"""
+
+    initial_password: str
+
+
+class MemberStaffUpdate(BaseModel):
+    """工作人員修改會員：只收姓名、生日、電話；Email、密碼、身分別等一律 400。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name | None = None
+    birth_date: date | None = None
+    phone: Phone | None = None
+
+    @model_validator(mode="after")
+    def _not_empty(self):
+        if not self.model_fields_set:
+            raise ValueError("須提供至少一個欄位")
+        if any(getattr(self, f) is None for f in self.model_fields_set):
+            raise ValueError("欄位不可為 null")
+        return self

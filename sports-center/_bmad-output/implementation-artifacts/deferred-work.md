@@ -54,6 +54,7 @@
 ## Deferred from: code review of spec-2-1-會員線上註冊 (2026-11-12)
 
 - 公開註冊端點 `POST /api/v1/members` 無節流／驗證碼，每個有效請求都跑 argon2，且 `EMAIL_TAKEN` 可探測 Email 是否已註冊（規格要求回此錯誤）。嚴重度暫標中（未驗證）；需另訂防濫用策略。
+- （Story 2.5 審查合併）同一套防濫用策略也要涵蓋 Story 2.5 的工作人員端點：`GET /members?q=` 可用短關鍵字（如 `0`）反覆撈會員清單（每次最多 20 筆）、`POST /members/{id}/reset-password` 與代註冊 `POST /members` 沒有頻率限制；兩位櫃台同時重設同一會員時，先顯示的密碼會立刻失效。嚴重度暫標中（未驗證）。
 
 ## Story 2.2 實作（2026-11-12）
 
@@ -128,3 +129,35 @@
 - source_spec: `spec-2-4-員工帳號管理.md`
   summary: 前端的帳號、姓名、電話驗證規則（`staffRules.ts`）是後端規則的手寫副本，且與 Python 略有差異（`s` 涵蓋的空白字元、未擋 NUL 字元），也沒有測試保證兩邊一致。
   evidence: Story 2.4 審查；之後既有頁面（註冊、個人頁）改用 shadcn 時，一併決定是否由後端錯誤訊息為準、或抽出共用規則並加對照測試。
+
+## Deferred from: code review of spec-2-5-工作人員代註冊與會員資料維護 (2026-11-13)
+
+- 新增的工作人員端點（代註冊 `POST /members`、`PATCH /members/{id}`、`POST /members/{id}/reset-password`）沒有稽核紀錄（誰在何時對哪位會員做了什麼）：重設密碼會回傳憑證，PATCH 會改身分資料。嚴重度暫標中（未驗證）；要先確認 epics／NFR 是否要求稽核，再決定是新增稽核表還是結構化日誌（不得記密碼）。
+- 頻率限制已併入上方「公開註冊端點無節流」條目（Story 2.1 審查），不另立。
+
+## Story 2.5 實作（2026-11-13）
+
+- source_spec: `spec-2-5-工作人員代註冊與會員資料維護.md`
+  summary: **各 Story 實作時，在會員查詢卡片加入對應操作按鈕**：Story 5.4「售票」（`sell_ticket`）、Story 6.3「代辦退費」（`refund_ticket_for_member`，列在有效票券各列尾）、Story 7.3「違規撤銷」（`revoke_violation`）、Story 6.2「代取消預約」（`cancel_reservation_for_member`，展開鈕，需先建 `GET /counter/members/{member_no}/reservations`）；各按鈕只為有對應權限鍵者顯示。
+  evidence: 本張只做卡片（基本資料、身分別）與「編輯」「重設密碼」；EXPERIENCE.md「會員卡片」規定的四個操作與端點分屬 Epic 5、6、7，尚不存在。卡片元件在 `frontend/src/features/members/MemberCard.tsx`，按鈕區已預留，加入時用 `can(me, <權限鍵>)` 判斷；同頁多顆同名按鈕須有可區分的 `aria-label`。
+- source_spec: `spec-2-5-工作人員代註冊與會員資料維護.md`
+  summary: 會員卡片的「有效票券」（Story 5.10）、「違規點數與停權結束日」（Epic 7）區塊，以及 `GET /members` 回應追加有效會員票券（epics 2.5／5.10 AC），尚未做。
+  evidence: 票券與違規資料表要到 Epic 5、7 才建立；`GET /members` 目前回 `MemberOut`（不含票券）。
+- source_spec: `spec-2-5-工作人員代註冊與會員資料維護.md`
+  summary: 代註冊完成後是否自動帶回售票模式並預填新會員，未規定；目前只顯示初始密碼，完成後在結果區顯示新會員卡片。
+  evidence: EXPERIENCE.md Flow 9 第 549 行；Story 5.4 開工時一併決定。
+- source_spec: `spec-2-5-工作人員代註冊與會員資料維護.md`
+  summary: `GET /members?q=` 固定最多 20 筆、無分頁與總筆數；前端以「回傳筆數＝20」判斷是否提示縮小條件（`memberApi.SEARCH_LIMIT` 為後端 `SEARCH_LIMIT` 的手寫副本）。電話只在 `q` 全為數字、`+`、`-` 時才比對，且為部分比對（不是完全比對）。
+  evidence: 會員數量預期不大；若之後需要分頁，改回傳 `{items, total}` 並同步前端。電話部分比對可能讓過短的數字（如 `09`）列出大量會員，目前靠 20 筆上限控制。
+- source_spec: `spec-2-5-工作人員代註冊與會員資料維護.md`
+  summary: 重設會員密碼不會清除該會員的登入限速（`login_throttle`）：被鎖定的會員重設後仍須等鎖定到期才能用新密碼登入。
+  evidence: `reset_member_password` 只經 `set_password` 寫 `password_hash` 與 `password_changed_at`；限速鍵為（端點，正規化 Email），要清除需在 identity 內呼叫 `login_throttle`（Epic 1 的 platform 模組，本張不動）。
+- source_spec: `spec-2-5-工作人員代註冊與會員資料維護.md`
+  summary: 工作人員（`front_desk`）登入後仍導向 `/`，不是 `/s/members`；員工殼側欄只有「會員查詢」「員工帳號」兩項。
+  evidence: `features/auth/landing.ts` 依權限鍵 `manage_staff` 導向，本張規格指定不改；櫃台工作台（Epic 5）建立後再決定工作人員的落地頁。
+- source_spec: `spec-2-5-工作人員代註冊與會員資料維護.md`
+  summary: 代註冊／編輯表單的驗證規則（`memberRules.ts`）又是後端規則的手寫副本，與 `staffRules.ts`、`registerForm.ts`、`profileForm.ts` 並列四份，沒有對照測試。
+  evidence: 延續 Story 2.4 的同類條目；既有頁面改用 shadcn 時一併抽出共用規則。
+- source_spec: `spec-2-5-工作人員代註冊與會員資料維護.md`
+  summary: 本張前端沒有做瀏覽器手動／截圖確認（員工殼新增「會員查詢」、會員查詢頁、代註冊 Dialog、初始密碼 AlertDialog 在 1280px 與 390px 的版面）；只有 jsdom 元件測試。
+  evidence: 在 Windows bind mount 下 dev 的 vite 對新檔不一定重新載入（見 Story 2.4 條目），需 `docker compose restart web` 後人工看一次；新增的 `components/ui/dialog.tsx`、`checkbox.tsx` 為手寫（未跑 shadcn CLI）。
