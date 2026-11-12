@@ -1447,7 +1447,7 @@ I want 查看自己的場地預約與狀態,
 So that 我知道哪些要付款、哪些已確認。
 
 **對應：** FR 2.7、1.7｜AD-10、AD-12｜NFR-5
-**分工：** 後端：`GET /api/v1/reservations/me`（依使用日排序，可 `status` 篩選）；回應含場地名稱、使用日、起訖時間、實付金額、狀態、`payment_deadline`（僅待繳費）、`cancel_reason`。`GET /reservations/me` 待繳費列附 `server_now`。前端：查詢場地預約紀錄頁（狀態中文字典、空狀態）；待繳費列「請於 {deadline} 前完成繳費（剩約 {remaining}）」＋「前往付款」；已確認列附點交白話說明（開始前 15 分鐘至開始後 15 分鐘，分鐘數取規則參數值）與未到場副行（開始後 15 分鐘仍未點交→未到場並記 1 點，與 Story 7.1 一致）。另含會員首頁「待繳費」區：涵蓋場地預約與課程報名（含候補遞補 `pending_payment`），取自 `GET /reservations/me`、`GET /enrollments/me` 的 `status`＋`payment_deadline`（不新增欄位），依期限由近到遠排序、最多 3 列＋「查看全部（N）」連到我的紀錄，每列＝名稱＋期限＋剩餘時間＋前往付款，無待繳費時不顯示。
+**分工：** 後端：`GET /api/v1/reservations/me`（依使用日排序，可 `status` 篩選）；回應含場地名稱、使用日、起訖時間、實付金額、狀態、`payment_deadline`（僅待繳費）、`cancel_reason`。`GET /reservations/me` 待繳費列附 `server_now`。前端：查詢場地預約紀錄頁（狀態中文字典、空狀態）；待繳費列「請於 {deadline} 前完成繳費（剩約 {remaining}）」＋「前往付款」；已確認列附點交白話說明（開始前 15 分鐘至開始後 15 分鐘，分鐘數取規則參數值）與未到場副行（開始後 15 分鐘仍未點交→未到場並記 1 點，與 Story 7.1 一致）。另含會員首頁「待繳費」區：本 Story 只取 `GET /reservations/me` 的場地預約（`status`＋`payment_deadline`，不新增欄位），課程報名於 Story 8.9 加入；依期限由近到遠排序、最多 3 列＋「查看全部（N）」連到我的紀錄，每列＝名稱＋期限＋剩餘時間＋前往付款，無待繳費時不顯示。
 
 **Acceptance Criteria:**
 
@@ -2713,7 +2713,7 @@ I want 查看自己的報名、候補順位與出缺席紀錄,
 So that 隨時掌握上課安排與候補進度。
 
 **對應：** FR 4.9、1.7｜AD-8、AD-10、AD-12｜NFR-5
-**分工：** 後端：`GET /api/v1/enrollments/me`（回課程、場次時間、狀態；`waitlisted` 另回即時計算的順位；`pending_payment` 另回 `payment_deadline` 與 `server_now`）。前端：查詢報名紀錄頁（狀態中文字典、待繳費列格式同 Story 4.10 並以 `server_now` 計算剩餘時間、「前往付款」按鈕；待繳費資料與會員首頁「待繳費」區同源，見 Story 4.10；候補順位、出缺席標示）。
+**分工：** 後端：`GET /api/v1/enrollments/me`（回課程、場次時間、狀態；`waitlisted` 另回即時計算的順位；`pending_payment` 另回 `payment_deadline` 與 `server_now`）。前端：查詢報名紀錄頁（狀態中文字典、待繳費列格式同 Story 4.10 並以 `server_now` 計算剩餘時間、「前往付款」按鈕；候補順位、出缺席標示）；並把 `GET /enrollments/me` 的待繳費報名（含候補遞補 `pending_payment`）併入 Story 4.10 建立的會員首頁「待繳費」區，與場地預約一起依期限由近到遠排序（最多 3 列＋「查看全部（N）」，列格式不變）。
 
 **Acceptance Criteria:**
 
@@ -2728,6 +2728,11 @@ So that 隨時掌握上課安排與候補進度。
 **Given** 候補者前面有人取消
 **When** 重新查詢
 **Then** 順位自動前移（派生值，無需排程更新）
+
+**Given** 會員同時有一筆場地預約待繳費（期限 12:00）與一筆課程報名待繳費（期限 11:00，含候補遞補）
+**When** 開啟會員首頁
+**Then** 「待繳費」區混合列出兩筆，依期限由近到遠排列（課程報名在前）
+**And** 超過 3 筆時只顯示 3 列並出現「查看全部（N）」
 
 **Given** 員工、訪客
 **When** 呼叫
