@@ -297,7 +297,9 @@ AD-15 — 規則檢查可擴充，資料表欄位一次到位	31
 | OUT_OF_WINDOW | 422 | 使用日不在預約窗口內（R9） |
 | SLOT_IN_PAST | 422 | 時段已開始或已過去 |
 | OUTSIDE_OPENING_HOURS | 422 | 時段或課程場次超出場地開放時間（FR 2.4、4.2） |
-| VENUE_CLOSED | 422 | 場地不在開放時間內，不能刷卡入場（FR 3.4） |
+| VENUE_CLOSED | 422 | 場地不在開放時間內、維修中或停用，不能刷卡入場或預約（FR 2.4、3.4）；details.reason 為 outside_hours、maintenance 或 disabled |
+| CHECKIN_WINDOW_CLOSED | 422 | 不在可點交時間內（FR 2.6）；details 含 window_start、window_end、reason（too_early 或 too_late） |
+| RESERVATION_NOT_CONFIRMED | 422 | 預約不是「已確認」狀態，不能點交（FR 2.6）；details 含 reservation_status |
 | VENUE_FULL | 409 | 在場人數已達容量（R4、R14） |
 | ALREADY_INSIDE | 409 | 會員已在場內 |
 | NO_VALID_TICKET | 422 | 沒有可用於該場地的會員票券（R3） |
@@ -506,16 +508,18 @@ AD-15 — 規則檢查可擴充，資料表欄位一次到位	31
 
 | 方法 | 路徑 | 用途 | 角色 | 對應 FR |
 |---|---|---|---|---|
-| GET | /venues | 查詢場地列表 | 已登入者 | FR 2.1、2.3 |
+| GET | /venues | 查詢場地列表；系統管理員可帶 include_inactive=true 回全部狀態（開放、維修中、停用），其他人帶此參數回 403 | 已登入者 | FR 2.1、2.3 |
 | POST | /venues | 新增場地 | 系統管理員 | FR 2.1 |
 | PATCH | /venues/{id} | 修改場地資料與狀態（開放、維修中、停用） | 系統管理員 | FR 2.1、2.8 |
 | GET | /price-rules | 查詢價格規則 | 營運主管 | FR 2.2 |
 | POST | /price-rules | 新增或調整價格規則 | 營運主管 | FR 2.2 |
-| GET | /venues/{id}/slots | 查詢場地空檔 | 會員 | FR 2.3 |
-| POST | /reservations | 預約場地 | 會員 | FR 2.4 |
-| GET | /reservations/me | 查詢場地預約紀錄 | 會員 | FR 2.7 |
+| GET | /venues/{id}/slots | 查詢場地空檔；回應含該會員同使用日同類型場地已預約時數（booked_hours）與每日上限時數（cap_hours） | 會員 | FR 2.3 |
+| POST | /reservations | 預約場地；回應含 payment_deadline 與 server_now | 會員 | FR 2.4 |
+| GET | /reservations/me | 查詢場地預約紀錄；待繳費列含 payment_deadline 與 server_now | 會員 | FR 2.7 |
 | POST | /reservations/{id}/check-in | 場地點交 | 工作人員 | FR 2.6 |
 | POST | /reservations/{id}/cancel | 取消場地預約並依規則退費 | 會員（本人）、工作人員 | FR 5.3 |
+| GET | /counter/members/{member_no}/reservations | 查詢會員未來與進行中預約（代取消用） | 工作人員 | FR 5.3 |
+| GET | /counter/checkin-candidates | 查詢會員當日可點交的預約 | 工作人員 | FR 2.6 |
 
 ## 三、票券與入場管理
 
@@ -538,15 +542,16 @@ AD-15 — 規則檢查可擴充，資料表欄位一次到位	31
 | GET | /courses | 查詢課程 | 營運主管 | FR 4.1 |
 | POST | /courses | 新增課程 | 營運主管 | FR 4.1 |
 | PATCH | /courses/{id} | 修改課程 | 營運主管 | FR 4.1 |
+| GET | /coaches | 查詢啟用中教練（id、姓名） | 營運主管 | FR 4.1 |
 | POST | /courses/{id}/sessions | 排定課程場次 | 營運主管 | FR 4.2 |
 | POST | /sessions/{id}/cancel | 課程場次停課 | 營運主管 | FR 4.2 |
-| GET | /sessions | 瀏覽可報名的課程場次 | 會員 | FR 4.3 |
+| GET | /sessions | 瀏覽可報名的課程場次 | 會員；營運主管（可帶 status、from、to、course_id 看全部場次與人數） | FR 4.2、4.3 |
 | POST | /sessions/{id}/waitlist | 加入候補（不需付款） | 會員 | FR 4.4 |
 | GET | /coach/sessions | 查看自己的課程場次 | 教練 | FR 4.7 |
-| GET | /sessions/{id}/roster | 教練查詢報名名單 | 教練 | FR 4.7 |
+| GET | /sessions/{id}/roster | 教練查詢報名名單；每列含 member_no、name、enrollment_id（出缺席），摘要含已報名人數、名額、候補人數 | 教練 | FR 4.7 |
 | POST | /sessions/{id}/roll-call | 課程點名 | 教練 | FR 4.8 |
 | POST | /enrollments/{id}/cancel | 取消報名 | 會員 | FR 4.5 |
-| GET | /enrollments/me | 查詢報名紀錄 | 會員 | FR 4.9 |
+| GET | /enrollments/me | 查詢報名紀錄；待繳費列含 payment_deadline 與 server_now | 會員 | FR 4.9 |
 
 ## 五、付款與退費
 
@@ -556,6 +561,7 @@ AD-15 — 規則檢查可擴充，資料表欄位一次到位	31
 | POST | /payments | 模擬付款（場地預約、會員票券、課程報名） | 會員 | FR 3.2、4.3、5.1 |
 | GET | /payments | 查詢付款與退款紀錄（會員指定其他會員時回 403） | 會員（本人）、工作人員、營運主管 | FR 5.2、5.5 |
 | POST | /payments/refund | 會員票券退費 | 會員（本人）、工作人員 | FR 5.4 |
+| GET | /payments/refund-preview | 退款試算（唯讀、不寫入資料；source_type 為場地預約或會員票券，取消與退費確認對話共用）。權限：預約＝會員 reserve／工作人員 cancel_reservation_for_member；票券＝會員 request_refund／工作人員 refund_ticket_for_member | 會員（本人）、工作人員 | FR 5.3、5.4 |
 
 ## 六、違規管理、營運儀表板與規則參數
 
@@ -784,7 +790,7 @@ AD-15 — 規則檢查可擴充，資料表欄位一次到位	31
 
 - REST + JSON，前綴 /api/v1，OpenAPI 為契約的唯一來源；前端型別由 OpenAPI 產生，不手寫重複型別。
 
-- 錯誤回傳 {"error": {"code": "UPPER_SNAKE", "message": "<繁中>", "details": {}}}；code 定義在各模組 errors.py，前端依 code 分支，不比對 message。狀態碼：400 格式錯誤、401 未登入、403 無權限、404 不存在、409 衝突（重疊、額滿、重複）、422 違反商業規則。
+- 錯誤回傳 {"error": {"code": "UPPER_SNAKE", "message": "<繁中>", "details": {}}}；code 定義在各模組 errors.py，前端依 code 分支，不比對 message。狀態碼：400 格式錯誤、401 未登入、403 無權限、404 不存在、409 衝突（重疊、額滿、重複）、422 違反商業規則。含 payment_deadline 的回應一律附 server_now（台北時間），供前端計算剩餘時間。
 
 - DB、API、程式中的列舉值一律英文 snake_case；中文只出現在前端字典。需求文件術語對應的英文識別碼見「柒、一致性慣例」。
 
