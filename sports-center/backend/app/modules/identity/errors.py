@@ -9,5 +9,7 @@ register_errors(
         "WRONG_OLD_PASSWORD": ErrorSpec(422, "目前的密碼不正確"),
         "ACCOUNT_DISABLED": ErrorSpec(403, "此帳號已停用"),
         "TOO_MANY_ATTEMPTS": ErrorSpec(429, "嘗試次數過多，請稍後再試"),
+        "USERNAME_TAKEN": ErrorSpec(409, "此員工帳號已存在"),
+        "LAST_ADMIN": ErrorSpec(422, "至少需保留一位啟用中的系統管理員"),
     }
 )

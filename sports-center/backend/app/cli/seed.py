@@ -17,7 +17,7 @@ _registry: list[tuple[str, SeedFn]] = []
 DEMO_PASSWORD = "Demo1234"
 
 DEMO_STAFF = [
-    ("demo_front_desk", "示範櫃台", "front_desk"),
+    ("demo_front_desk", "示範工作人員", "front_desk"),
     ("demo_coach", "示範教練", "coach"),
     ("demo_ops", "示範營運主管", "ops_manager"),
     ("demo_admin", "示範系統管理員", "sys_admin"),

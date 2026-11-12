@@ -46,6 +46,15 @@ def test_create_admin_弱密碼失敗(clean_engine, test_database_url, capsys):
     assert "密碼" in err and "weakpw" not in err
 
 
+def test_create_admin_帳號格式與API共用_去空白並拒絕含空白(clean_engine, test_database_url):
+    s = _settings(test_database_url)
+    assert main(["create-admin", "--username", "a b", "--name", "管理員", "--password", "Admin1234"], s) == 1
+    assert _count(clean_engine, "staff") == 0
+    assert main(["create-admin", "--username", " admin ", "--name", "管理員", "--password", "Admin1234"], s) == 0
+    with clean_engine.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM staff WHERE username='admin'")).scalar_one() == 1
+
+
 def test_create_admin_帳號重複失敗(clean_engine, test_database_url, capsys):
     args = ["create-admin", "--username", "admin", "--name", "管理員", "--password", "Admin1234"]
     assert main(args, _settings(test_database_url)) == 0

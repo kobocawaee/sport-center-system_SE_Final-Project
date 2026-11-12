@@ -114,4 +114,12 @@ describe("LoginPage", () => {
     expect((screen.getByLabelText("員工帳號") as HTMLInputElement).value).toBe("demo_admin");
     expect((screen.getByLabelText("密碼") as HTMLInputElement).value).toBe("");
   });
+
+  it("示範帳號清單用角色字典：front_desk 顯示「工作人員」而非「櫃台」", async () => {
+    mockGet(true);
+    setup();
+    fireEvent.click(await screen.findByText("示範帳號"));
+    expect(screen.getByRole("button", { name: "工作人員：demo_front_desk" })).toBeTruthy();
+    expect(screen.queryByText(/櫃台/)).toBeNull();
+  });
 });

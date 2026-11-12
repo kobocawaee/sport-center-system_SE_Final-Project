@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { api } from "../../api/client";
 import { ApiError, messageForError } from "../../shared/errors";
+import { roleLabel } from "../../shared/roles";
 import { useAuth } from "./AuthProvider";
+import { landingPath } from "./landing";
 
 type Kind = "member" | "staff";
 
@@ -13,10 +15,10 @@ const TABS: { kind: Kind; label: string; accountLabel: string; autoComplete: str
 
 // 與 seed-demo 的示範帳號一致（只帶入帳號，不帶密碼）
 const DEMO_ACCOUNTS: { kind: Kind; account: string; label: string }[] = [
-  { kind: "staff", account: "demo_front_desk", label: "櫃台" },
-  { kind: "staff", account: "demo_coach", label: "教練" },
-  { kind: "staff", account: "demo_ops", label: "營運主管" },
-  { kind: "staff", account: "demo_admin", label: "系統管理員" },
+  { kind: "staff", account: "demo_front_desk", label: roleLabel("front_desk") },
+  { kind: "staff", account: "demo_coach", label: roleLabel("coach") },
+  { kind: "staff", account: "demo_ops", label: roleLabel("ops_manager") },
+  { kind: "staff", account: "demo_admin", label: roleLabel("sys_admin") },
   { kind: "member", account: "demo.member@example.com", label: "會員" },
 ];
 
@@ -49,7 +51,7 @@ export default function LoginPage() {
     };
   }, []);
 
-  if (me) return <Navigate to={(location.state as { from?: string } | null)?.from ?? "/"} replace />;
+  if (me) return <Navigate to={(location.state as { from?: string } | null)?.from ?? landingPath(me)} replace />;
 
   const tab = TABS.find((t) => t.kind === kind)!;
 

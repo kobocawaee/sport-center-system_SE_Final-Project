@@ -128,7 +128,7 @@ docker compose exec api python -m app.cli seed-demo
 
 | 身分 | 登入帳號 |
 | --- | --- |
-| 櫃台（front_desk） | `demo_front_desk` |
+| 工作人員（front_desk） | `demo_front_desk` |
 | 教練（coach） | `demo_coach` |
 | 營運主管（ops_manager） | `demo_ops` |
 | 系統管理員（sys_admin） | `demo_admin` |

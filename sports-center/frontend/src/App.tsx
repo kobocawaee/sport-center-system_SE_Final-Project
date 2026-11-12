@@ -9,6 +9,8 @@ import ProfilePage from "./features/identity/ProfilePage";
 import RegisterPage from "./features/identity/RegisterPage";
 import { useMemberMe } from "./features/identity/useMemberMe";
 import { useAuth } from "./features/auth/AuthProvider";
+import StaffAccountsPage from "./features/staff/StaffAccountsPage";
+import { StaffShell } from "./features/staff/StaffShell";
 import { parseApiError } from "./shared/errors";
 
 // 型別與 client 由 OpenAPI 產生（src/api/）
@@ -22,25 +24,27 @@ export function AccountBar() {
   const { me, logout } = useAuth();
   const { data: member } = useMemberMe(); // 與個人頁共用快取（G-12）
   if (!me) return <p><Link to="/register">註冊</Link>　<Link to="/login">登入</Link></p>;
-  if (me.kind === "member") {
-    return (
-      <nav className="member-header" aria-label="會員功能">
-        <span>{member ? `${member.name}（${member.member_no}）` : "會員"}</span>
-        <Link to="/m/profile">我的 QR</Link>
-        <Link to="/change-password">改密碼</Link>
-        <button onClick={logout}>登出</button>
-      </nav>
-    );
-  }
+  if (me.kind !== "member") return null; // 員工走 StaffShell，不經此處
   return (
-    <p>
-      已登入：員工（{me.role}） <Link to="/change-password">改密碼</Link> <button onClick={logout}>登出</button>
-    </p>
+    <nav className="member-header" aria-label="會員功能">
+      <span>{member ? `${member.name}（${member.member_no}）` : "會員"}</span>
+      <Link to="/m/profile">我的 QR</Link>
+      <Link to="/change-password">改密碼</Link>
+      <button onClick={logout}>登出</button>
+    </nav>
   );
 }
 
 /** 共用版型：除 /login、/register 外，每一頁都帶帳號頁首（會員頁首；員工與訪客維持原本的帳號列）。 */
 function AppShell() {
+  const { me } = useAuth();
+  if (me?.kind === "staff") {
+    return (
+      <StaffShell>
+        <Outlet />
+      </StaffShell>
+    );
+  }
   return (
     <>
       <AccountBar />
@@ -81,6 +85,14 @@ export default function App() {
           element={
             <RequireAuth permission="edit_profile">
               <ProfilePage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/staff"
+          element={
+            <RequireAuth permission="manage_staff">
+              <StaffAccountsPage />
             </RequireAuth>
           }
         />

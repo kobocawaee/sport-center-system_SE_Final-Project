@@ -1,12 +1,14 @@
 from fastapi import APIRouter, Depends, Request, Response
 
 from app.modules.identity import service
+from app.modules.identity.staff_router import router as staff_router
 from app.modules.identity.schemas import ChangePassword, MemberOut, MemberRegister, MemberUpdate
 from app.platform.auth import Principal, issue_token, require_principal, set_session_cookie
 from app.platform.errors import ErrorResponse
 from app.platform.permissions import require
 
 router = APIRouter(tags=["identity"])
+router.include_router(staff_router)
 
 
 @router.post(

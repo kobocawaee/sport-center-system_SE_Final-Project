@@ -25,6 +25,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   FIELD_NOT_EDITABLE: "姓名與生日不可自行修改，請洽櫃檯",
   ACCOUNT_DISABLED: "此帳號已停用",
   TOO_MANY_ATTEMPTS: "嘗試次數過多，請稍後再試",
+  USERNAME_TAKEN: "此員工帳號已存在",
+  LAST_ADMIN: "至少需保留一位啟用中的系統管理員",
   HTTP_ERROR: "請求無法處理，請稍後再試",
   INTERNAL_ERROR: "系統發生錯誤，請稍後再試",
 };
@@ -52,4 +54,14 @@ export function messageForError(err: ApiError | null | undefined): string {
     if (typeof n === "number" && Number.isFinite(n) && n > 0) return `嘗試次數過多，請 ${n} 分鐘後再試`;
   }
   return errorMessage(err?.code);
+}
+
+// 失敗訊息的「建議行」（EXPERIENCE.md 錯誤碼節）；無可靠建議者不列
+export const ERROR_SUGGESTIONS: Record<string, string> = {
+  USERNAME_TAKEN: "請改用其他帳號。",
+  LAST_ADMIN: "請先新增另一位系統管理員。",
+};
+
+export function suggestionForError(code: string | undefined | null): string | null {
+  return (code && ERROR_SUGGESTIONS[code]) || null;
 }
