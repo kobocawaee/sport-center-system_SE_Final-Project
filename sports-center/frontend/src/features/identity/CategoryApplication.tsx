@@ -1,0 +1,142 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useRef, useState, type FormEvent } from "react";
+import { ApiError, messageForError, parseApiError, suggestionForError } from "../../shared/errors";
+import { statusLabel } from "../../shared/statusLabels";
+import { applicableCategories, validateCertificateFile } from "./applicationForm";
+import { MEMBER_ME_KEY, type LatestApplication, type MemberMe } from "./useMemberMe";
+
+/** 上傳申請：multipart 以 fetch 送出（openapi-fetch 不處理 FormData 本文）。成功回新申請，失敗拋 ApiError。 */
+async function submitApplication(category: string, file: File): Promise<LatestApplication> {
+  const body = new FormData();
+  body.append("category", category);
+  body.append("file", file);
+  const res = await fetch("/api/v1/category-applications", { method: "POST", body, credentials: "include" });
+  const json: unknown = await res.json().catch(() => null);
+  if (!res.ok) throw parseApiError(res.status, json);
+  return json as LatestApplication;
+}
+
+/** 個人頁的「身分別與申請」區塊：目前身分別、最近一筆申請的狀態與駁回原因、申請表單。 */
+export default function CategoryApplication({ member }: { member: MemberMe }) {
+  const qc = useQueryClient();
+  const latest = member.latest_application;
+  const pending = latest?.status === "pending";
+  const options = applicableCategories(member.category);
+  const [category, setCategory] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState<{ field?: "category" | "file"; message: string; hint?: string | null } | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!category) {
+      setError({ field: "category", message: "請選擇要申請的身分別" });
+      return;
+    }
+    const fileError = validateCertificateFile(file);
+    if (fileError) {
+      setError({ field: "file", message: fileError });
+      return;
+    }
+    setError(null);
+    setUploading(true);
+    try {
+      const created = await submitApplication(category, file as File);
+      qc.setQueryData<MemberMe>(MEMBER_ME_KEY, (old) => (old ? { ...old, latest_application: created } : old));
+      setCategory("");
+      setFile(null);
+      if (fileRef.current) fileRef.current.value = "";
+    } catch (err) {
+      const apiErr = err instanceof ApiError ? err : new ApiError("INTERNAL_ERROR", 0);
+      const isFile = apiErr.code === "FILE_TOO_LARGE" || apiErr.code === "FILE_TYPE_NOT_ALLOWED";
+      // 失敗時保留已選的身分別與檔案，方便重選
+      setError({
+        field: isFile ? "file" : undefined,
+        message: messageForError(apiErr),
+        hint: suggestionForError(apiErr.code),
+      });
+      if (apiErr.code === "APPLICATION_PENDING") void qc.invalidateQueries({ queryKey: MEMBER_ME_KEY });
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <section className="card form-card" aria-label="身分別與申請">
+      <h2>身分別與申請</h2>
+      <dl className="readonly-list">
+        <dt>目前身分別</dt>
+        <dd>{statusLabel("member_category", member.category)}</dd>
+        {latest && (
+          <>
+            <dt>最近申請</dt>
+            <dd>
+              {statusLabel("member_category", latest.category)}：
+              <span data-testid="application-status">{statusLabel("category_application", latest.status)}</span>
+            </dd>
+            <dt>申請時間</dt>
+            <dd>{latest.created_at.slice(0, 10)}</dd>
+          </>
+        )}
+      </dl>
+      {pending && <p role="status">審核中，計價仍以目前身分別為準；審核完成前無法再送出新的申請。</p>}
+      {latest?.status === "rejected" && (
+        <p role="status">
+          申請未通過{latest.reject_reason ? `：${latest.reject_reason}` : ""}。可重新申請。
+        </p>
+      )}
+
+      {!pending && (
+        <form onSubmit={submit} noValidate>
+          <div className="field">
+            <label htmlFor="ca-category">申請身分別</label>
+            <select
+              id="ca-category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              aria-invalid={error?.field === "category" ? "true" : undefined}
+              aria-describedby={error?.field === "category" ? "ca-error" : undefined}
+            >
+              <option value="">請選擇</option>
+              {options.map((c) => (
+                <option key={c} value={c}>
+                  {statusLabel("member_category", c)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="ca-file">證明文件</label>
+            <input
+              id="ca-file"
+              ref={fileRef}
+              type="file"
+              accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              aria-invalid={error?.field === "file" ? "true" : undefined}
+              aria-describedby={error?.field === "file" ? "ca-error" : "ca-help"}
+            />
+            <p id="ca-help" className="field-help">
+              JPG、PNG 或 PDF，5 MB 以內。
+            </p>
+          </div>
+          {error && (
+            <p id="ca-error" role="alert" className="field-error">
+              <strong>{error.message}</strong>
+              {error.hint && <span> {error.hint}</span>}
+            </p>
+          )}
+          {uploading && (
+            <p role="status">
+              <progress aria-label="上傳進度" /> 上傳中…
+            </p>
+          )}
+          <button type="submit" className="btn-member-primary" disabled={uploading}>
+            {uploading ? "上傳中…" : "送出申請"}
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}

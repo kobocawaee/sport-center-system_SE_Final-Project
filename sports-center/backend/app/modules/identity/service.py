@@ -1,4 +1,6 @@
 """identity 的入口 Service。"""
+from pathlib import Path
+
 from sqlalchemy import Engine
 
 from app.modules.identity import repository
@@ -9,6 +11,8 @@ from app.platform.clock import Clock
 from app.platform.errors import DomainError
 from app.platform.password_policy import validate_password
 from app.platform.permissions import allows
+from app.platform.ownership import ensure_self
+from app.platform.storage import MEDIA_TYPES, delete_file, resolve_path, save_certificate
 from app.platform.uow import open_uow
 
 
@@ -101,7 +105,7 @@ def get_me(engine: Engine, clock: Clock, principal: Principal) -> dict:
         member = repository.get_member(uow.session, principal.id)
         if member is None:
             raise DomainError("UNAUTHENTICATED")
-        return member
+        return {**member, "latest_application": repository.get_latest_application(uow.session, principal.id)}
 
 
 def update_me(engine: Engine, clock: Clock, principal: Principal, data: MemberUpdate) -> dict:
@@ -112,4 +116,56 @@ def update_me(engine: Engine, clock: Clock, principal: Principal, data: MemberUp
         member = repository.update_member_contact(uow.session, principal.id, phone=data.phone, email=data.email)
         if member is None:
             raise DomainError("EMAIL_TAKEN")
-        return member
+        return {**member, "latest_application": repository.get_latest_application(uow.session, principal.id)}
+
+
+APPLICABLE_CATEGORIES = frozenset({"senior", "disabled", "local_resident"})
+KNOWN_CATEGORIES = APPLICABLE_CATEGORIES | {"general"}
+
+
+def create_application(
+    engine: Engine, clock: Clock, principal: Principal, storage_root: Path, category: str, ext: str, data: bytes
+) -> dict:
+    """會員申請身分別。呼叫前檔案大小與格式已驗證（見 router）。
+
+    流程：檢查目標身分別 → 寫檔 → 寫資料庫。資料庫寫入失敗（已有 pending、並行衝突、其他例外）一律刪掉剛寫的檔案，不留孤兒檔。
+    審核前會員的 `category` 不變。
+    """
+    if category not in KNOWN_CATEGORIES:
+        raise DomainError("VALIDATION_ERROR", {"fields": [{"field": "category", "reason": "身分別不正確"}]})
+    saved: str | None = None
+    try:
+        with open_uow(engine, clock) as uow:
+            member = repository.get_member(uow.session, principal.id)
+            if member is None:
+                raise DomainError("UNAUTHENTICATED")
+            if category not in APPLICABLE_CATEGORIES or category == member["category"]:
+                raise DomainError("INVALID_TARGET_CATEGORY")
+            saved = save_certificate(storage_root, ext, data)
+            row = repository.insert_application(uow.session, member_id=principal.id, category=category, document_path=saved)
+            if row is None:
+                raise DomainError("APPLICATION_PENDING")
+            return row
+    except BaseException:
+        if saved is not None:
+            delete_file(storage_root, saved)
+        raise
+
+
+def get_certificate(
+    engine: Engine, clock: Clock, principal: Principal, storage_root: Path, application_id: int
+) -> tuple[Path, str]:
+    """取得證明文件的檔案路徑與 Content-Type。
+
+    權限由 router 的 `review_category` 判斷（員工）；會員只能取自己的，他人的與不存在一律 404。
+    """
+    with open_uow(engine, clock) as uow:
+        app = repository.get_application(uow.session, application_id)
+    if app is None:
+        raise DomainError("NOT_FOUND")
+    if principal.kind == "member":
+        ensure_self(principal, app["member_id"])
+    path = resolve_path(storage_root, app["document_path"])
+    if not path.is_file():
+        raise DomainError("NOT_FOUND")
+    return path, MEDIA_TYPES.get(path.suffix.lstrip("."), "application/octet-stream")

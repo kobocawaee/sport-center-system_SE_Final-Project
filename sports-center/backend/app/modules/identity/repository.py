@@ -115,3 +115,43 @@ def update_member_profile(session: Session, member_id: int, changes: dict) -> di
         text(f"UPDATE member SET {sets} WHERE id = :id RETURNING {_MEMBER_COLUMNS}"), {**allowed, "id": member_id}
     ).mappings().first()
     return dict(row) if row else None
+
+
+_APPLICATION_COLUMNS = "id, member_id, category, document_path, status, reject_reason, created_at"
+
+
+def get_latest_application(session: Session, member_id: int) -> dict | None:
+    """會員最近一筆身分別申請（依建立時間，同時間以 id 判定）。"""
+    row = session.execute(
+        text(
+            f"SELECT {_APPLICATION_COLUMNS} FROM category_application "
+            "WHERE member_id = :m ORDER BY created_at DESC, id DESC LIMIT 1"
+        ),
+        {"m": member_id},
+    ).mappings().first()
+    return dict(row) if row else None
+
+
+def get_application(session: Session, application_id: int) -> dict | None:
+    row = session.execute(
+        text(f"SELECT {_APPLICATION_COLUMNS} FROM category_application WHERE id = :id"), {"id": application_id}
+    ).mappings().first()
+    return dict(row) if row else None
+
+
+def insert_application(session: Session, *, member_id: int, category: str, document_path: str) -> dict | None:
+    """新增 pending 申請。該會員已有 pending 時回 None（由 partial unique `uq_category_application_pending` 判定，並行安全）。"""
+    try:
+        with session.begin_nested():
+            row = session.execute(
+                text(
+                    "INSERT INTO category_application (member_id, category, document_path) "
+                    f"VALUES (:m, :c, :p) RETURNING {_APPLICATION_COLUMNS}"
+                ),
+                {"m": member_id, "c": category, "p": document_path},
+            ).mappings().first()
+    except IntegrityError as exc:
+        if getattr(getattr(exc.orig, "diag", None), "constraint_name", None) == "uq_category_application_pending":
+            return None
+        raise
+    return dict(row)

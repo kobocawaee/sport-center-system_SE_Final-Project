@@ -3,9 +3,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 
 from app.modules.identity import service
+from app.modules.identity.application_router import router as application_router
 from app.modules.identity.staff_router import router as staff_router
 from app.modules.identity.schemas import (
-    ChangePassword, InitialPassword, MemberOut, MemberProvisioned, MemberRegister, MemberStaffUpdate, MemberUpdate,
+    ChangePassword, InitialPassword, MemberMeOut, MemberOut, MemberProvisioned, MemberRegister, MemberStaffUpdate, MemberUpdate,
 )
 from app.platform.auth import Principal, current_principal, issue_token, require_principal, set_session_cookie
 from app.platform.errors import DomainError, ErrorResponse
@@ -13,6 +14,7 @@ from app.platform.permissions import require
 
 router = APIRouter(tags=["identity"])
 router.include_router(staff_router)
+router.include_router(application_router)
 
 _AUTH = {
     401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
@@ -83,7 +85,7 @@ def change_password(
 
 @router.get(
     "/members/me",
-    response_model=MemberOut,
+    response_model=MemberMeOut,
     responses={
         401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
         403: {"model": ErrorResponse, "description": "FORBIDDEN：非會員"},
@@ -96,7 +98,7 @@ def get_me(request: Request, principal: Principal = Depends(require("edit_profil
 
 @router.patch(
     "/members/me",
-    response_model=MemberOut,
+    response_model=MemberMeOut,
     responses={
         400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：格式不正確或未提供任何欄位"},
         401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},

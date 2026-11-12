@@ -9,6 +9,7 @@ from typing import Annotated
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 from app.platform.errors import DomainError
+from app.platform.schemas import TaipeiDatetime
 
 
 def _normalize_email(value: object) -> object:
@@ -101,3 +102,19 @@ class MemberStaffUpdate(BaseModel):
         if any(getattr(self, f) is None for f in self.model_fields_set):
             raise ValueError("欄位不可為 null")
         return self
+
+
+class CategoryApplicationOut(BaseModel):
+    """身分別申請（不含證明文件路徑）。`reject_reason` 由 Story 2.7 的審核寫入，之前一律為 null。"""
+
+    id: int
+    category: str
+    status: str
+    reject_reason: str | None
+    created_at: TaipeiDatetime
+
+
+class MemberMeOut(MemberOut):
+    """會員自己的資料：多帶最近一筆身分別申請（沒申請過為 null）。"""
+
+    latest_application: CategoryApplicationOut | None = None

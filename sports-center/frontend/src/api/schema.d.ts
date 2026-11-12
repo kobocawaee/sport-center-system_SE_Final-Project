@@ -133,6 +133,46 @@ export interface paths {
         patch: operations["update_staff_api_v1_staff__staff_id__patch"];
         trace?: never;
     };
+    "/api/v1/category-applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Application
+         * @description 會員申請長者、身心障礙或在地居民身分別（multipart：`category`、`file`）。審核前身分別不變。
+         */
+        post: operations["create_application_api_v1_category_applications_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/category-applications/{application_id}/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Certificate
+         * @description 會員下載自己的證明文件；具 `review_category` 的工作人員可下載全部。回應不可被快取。
+         */
+        get: operations["download_certificate_api_v1_category_applications__application_id__certificate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/members": {
         parameters: {
             query?: never;
@@ -284,6 +324,22 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * CategoryApplicationOut
+         * @description 身分別申請（不含證明文件路徑）。`reject_reason` 由 Story 2.7 的審核寫入，之前一律為 null。
+         */
+        CategoryApplicationOut: {
+            /** Id */
+            id: number;
+            /** Category */
+            category: string;
+            /** Status */
+            status: string;
+            /** Reject Reason */
+            reject_reason: string | null;
+            /** Created At */
+            created_at: string;
+        };
+        /**
          * ChangePassword
          * @description 新密碼長度由 `validate_password` 判斷（422 WEAK_PASSWORD）；舊密碼與登入端點同上限。
          */
@@ -372,6 +428,30 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /**
+         * MemberMeOut
+         * @description 會員自己的資料：多帶最近一筆身分別申請（沒申請過為 null）。
+         */
+        MemberMeOut: {
+            /** Id */
+            id: number;
+            /** Member No */
+            member_no: string;
+            /** Name */
+            name: string;
+            /**
+             * Birth Date
+             * Format: date
+             */
+            birth_date: string;
+            /** Phone */
+            phone: string;
+            /** Email */
+            email: string;
+            /** Category */
+            category: string;
+            latest_application?: components["schemas"]["CategoryApplicationOut"] | null;
         };
         /** MemberOut */
         MemberOut: {
@@ -891,6 +971,140 @@ export interface operations {
             };
         };
     };
+    create_application_api_v1_category_applications_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @enum {string} */
+                    category: "senior" | "disabled" | "local_resident";
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryApplicationOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：缺欄位或不是 multipart */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：非會員 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description APPLICATION_PENDING：已有審核中的申請 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FILE_TOO_LARGE／FILE_TYPE_NOT_ALLOWED／INVALID_TARGET_CATEGORY */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    download_certificate_api_v1_category_applications__application_id__certificate_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 證明文件（不可快取） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                    "image/png": unknown;
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：員工但無 review_category 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：不存在，或不是自己的申請 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     search_members_api_v1_members_get: {
         parameters: {
             query: {
@@ -1055,7 +1269,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MemberOut"];
+                    "application/json": components["schemas"]["MemberMeOut"];
                 };
             };
             /** @description UNAUTHENTICATED：未登入 */
@@ -1097,7 +1311,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MemberOut"];
+                    "application/json": components["schemas"]["MemberMeOut"];
                 };
             };
             /** @description VALIDATION_ERROR：格式不正確或未提供任何欄位 */

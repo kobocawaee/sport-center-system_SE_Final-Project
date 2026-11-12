@@ -12,6 +12,7 @@ dependencies = [
     "tzdata>=2024.1",
     "apscheduler>=3.10,<4",
     "argon2-cffi>=25.1",
+    "python-multipart>=0.0.20",
 ]
 
 [project.optional-dependencies]
