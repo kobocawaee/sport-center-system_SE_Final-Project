@@ -191,3 +191,10 @@ sources:
 
 - DESIGN.md Components 內的行為與文案規則，是否搬到 EXPERIENCE.md（待決）。
 - 模擬付款與其他畫面維持只有 spine、不補草圖（使用者決定）。
+
+**來自草圖的待決項（2026-11-12 定稿時記入，使用者接受帶著這些項目定稿）**
+
+- 會員卡片動作鈕的樣式（次要按鈕）未在 DESIGN.md／EXPERIENCE.md 定義。來源：`mockups/mock-staff-member-lookup.html` 檔頭「仍待決定」第 1 項。
+- 待繳費預約的取消對話是否隱藏「實付金額」（未付款，spine 未定義該情境的金額欄位）；草圖暫不顯示。來源：`mockups/mock-staff-member-lookup.html` 檔頭「仍待決定」第 2 項。
+- 待繳費列同時有「前往付款」與「取消預約」時的按鈕先後順序（spine 只規定兩者都會出現）；草圖順序為提案。來源：`mockups/mock-member-records.html` 檔頭「仍待決定」第 1 項。
+- 退費確認對話內，預約／票券內容列（票種、剩餘次數）的欄位排版；草圖為提案。來源：`mockups/mock-member-records.html` 檔頭「仍待決定」第 2 項。
