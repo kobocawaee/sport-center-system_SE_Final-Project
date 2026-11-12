@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>個人頁（QR 在頂端，手機 390px）草圖｜運動中心</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* 草圖｜非最終｜與 DESIGN.md／EXPERIENCE.md 衝突時以 spine 為準。
+   對應：NFR-4（會員 QR 頁須在約 390px 手機 Chrome 正常顯示；390px 驗收見 Story 2.3、10.4）。
+   DESIGN.md：member 主題、qr-card（白底、radius xl、QR 靜區 ≥16px）、number-xl（會員編號大字 32px）、badge-*、member-bottom-tabs、occupancy-button-mobile、member-secondary-text、card-member。
+   EXPERIENCE.md：Responsive & Platform「會員 QR 頁（約 390px）規格」、Component Patterns「QR 卡」、Flow 7、狀態「停權中」。
+   QR 圖形只是佔位（不可掃描），實作為 QR 元件，內容＝會員編號（M＋6 碼）。QR 邊長 264px（≥240px），四周白色靜區 16px。
+   示範人物：阿杰 M000388。上方「示範：停權中」核取方塊只是草圖用控制，不屬於產品畫面。 */
+:root{
+--brand:#0F766E;--brand-foreground:#FFFFFF;--ink:#0F172A;--ink-muted:#475569;--border:#E2E8F0;--border-input:#64748B;--focus-ring:#1D4ED8;--surface-white:#FFFFFF;
+--success:#15803D;--success-tint:#DCFCE7;--success-on-tint:#166534;
+--warning:#F59E0B;--warning-tint:#FEF3C7;--warning-on-tint:#92400E;
+--danger:#B91C1C;--danger-tint:#FEE2E2;--danger-on-tint:#991B1B;
+--info-tint:#DBEAFE;--info-on-tint:#1E40AF;--neutral-tint:#E2E8F0;--neutral-on-tint:#334155;
+--member-primary:#C2410C;--member-primary-foreground:#FFFFFF;--member-primary-strong:#7C2D12;--member-background:#FFF7ED;--member-accent:#BEF264;--member-accent-foreground:#0F172A;--member-muted:#52525B;
+--r-sm:4px;--r-md:8px;--r-lg:16px;--r-xl:24px;--r-full:9999px;
+--font:'Noto Sans TC',Inter,system-ui,'Microsoft JhengHei',sans-serif;--font-num:Inter,'Noto Sans TC',sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-padding-bottom:72px;scroll-padding-top:72px}
+body{margin:0;font-family:var(--font);color:var(--ink);background:#E7E5E4;font-size:16px;line-height:1.6} /* body 背景 #E7E5E4：展示用背景，非產品 token */
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.skip{position:absolute;left:8px;top:-60px;background:#fff;color:var(--ink);padding:8px 16px;border-radius:var(--r-full);z-index:20;font-weight:700}
+.skip:focus{top:8px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.badge{display:inline-block;border-radius:var(--r-full);padding:2px 10px;font-size:14px;font-weight:500;line-height:1.4}
+.b-success{background:var(--success-tint);color:var(--success-on-tint)}.b-warning{background:var(--warning-tint);color:var(--warning-on-tint)}.b-danger{background:var(--danger-tint);color:var(--danger-on-tint)}.b-info{background:var(--info-tint);color:var(--info-on-tint)}.b-neutral{background:var(--neutral-tint);color:var(--neutral-on-tint)}
+.logo{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:18px}
+.logo i{width:28px;height:28px;border-radius:var(--r-md);background:var(--brand);display:inline-block}
+.demo{max-width:390px;margin:8px auto;padding:0 16px;font-size:13px;color:var(--ink-muted)}
+.phone{position:relative;max-width:390px;margin:0 auto;background:var(--member-background);min-height:760px;box-shadow:0 2px 12px rgba(0,0,0,.15)}
+.mtop{height:56px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+.occwrap{position:relative;display:inline-flex}
+.pbtn{font:inherit;font-weight:500;font-size:14px;border:1px solid var(--border-input);background:#fff;color:var(--ink);border-radius:var(--r-full);padding:6px 14px;cursor:pointer;min-height:44px}
+.pop{display:none;position:absolute;top:calc(100% + 8px);right:0;z-index:7;width:280px;background:#fff;border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;box-shadow:0 4px 16px rgba(15,23,42,.18)}
+.pop.open{display:block}
+.pop h4{margin:0 0 8px;font-size:14px;font-weight:700}
+.pop .pr{display:flex;justify-content:space-between;align-items:baseline;padding:6px 0;border-top:1px solid var(--border)}
+.pop .pr:first-of-type{border-top:0}
+.pop .pr b{font-size:20px;font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.pop .pr b.full{color:var(--danger)}
+.pop .upd{font-size:13px;color:var(--member-muted);margin-top:4px}
+.body{padding:16px 16px 96px}
+h1{font-size:26px;font-weight:800;line-height:1.2;margin:0 0 12px}
+.qr-card{background:var(--surface-white);border:1px solid var(--border);border-radius:var(--r-xl);padding:24px;box-shadow:0 1px 2px rgba(15,23,42,.06);text-align:center}
+.qrbox{display:inline-block;background:#fff;padding:16px;line-height:0} /* 靜區 16px */
+.qrbox svg{width:264px;height:264px;display:block}
+.mno{font-size:32px;font-weight:700;line-height:1.1;margin:12px 0 4px;letter-spacing:.04em} /* number-xl */
+.mname{font-size:18px;font-weight:700;margin:0}
+.bright{font-size:13px;color:var(--member-muted);margin:8px 0 0}
+.info{margin-top:16px;background:#fff;border:1px solid var(--border);border-radius:var(--r-xl);padding:16px 24px}
+.info dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 16px;align-items:center}
+.info dt{color:var(--member-muted);font-size:14px}
+.info dd{margin:0;font-weight:500;text-align:right}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:64px;background:#fff;border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(5,1fr);align-items:end;text-align:center}
+.tabs a,.tabs button{font:inherit;font-size:13px;color:var(--ink-muted);padding:8px 0;text-decoration:none;font-weight:500;min-height:44px;background:none;border:0;cursor:pointer}
+.tabs a.on{color:var(--member-primary);font-weight:700}
+.tabs a.qr{margin-bottom:12px;color:var(--member-primary);font-weight:700}
+.tabs a.qr:focus-visible{outline:none}.tabs a.qr:focus-visible span{outline:2px solid var(--focus-ring);outline-offset:3px}
+.tabs a.qr span{display:flex;width:60px;height:60px;border-radius:50%;background:var(--member-primary);color:#fff;font-weight:800;font-size:16px;align-items:center;justify-content:center;margin:-24px auto 2px;border:4px solid #fff}
+.sheetm{display:none;position:absolute;left:0;right:0;bottom:64px;z-index:6;background:#fff;border-top:1px solid var(--border);border-radius:var(--r-xl) var(--r-xl) 0 0;padding:16px;box-shadow:0 -4px 16px rgba(15,23,42,.18)}
+.sheetm.open{display:block}
+.sheetm ul{list-style:none;margin:0;padding:0}.sheetm li a{display:block;padding:12px 4px;border-top:1px solid var(--border);color:var(--ink);text-decoration:none;font-weight:500;min-height:44px}.sheetm li:first-child a{border-top:0}
+</style></head>
+<body data-theme="member">
+<a class="skip" href="#main">跳到主要內容</a>
+<div class="demo"><label><input type="checkbox" id="sus"> 示範：停權中（草圖用控制）</label></div>
+<div class="phone">
+  <header class="mtop"><span class="logo"><i></i>運動中心</span>
+    <span class="occwrap"><button class="pbtn" id="mocc" aria-expanded="false" aria-controls="mpop">在場人數 <span aria-hidden="true">▾</span></button>
+      <div class="pop" id="mpop" role="dialog" aria-modal="true" aria-label="各場地在場人數"><h4>各場地在場人數</h4><div class="pr"><span>健身房</span><b>12／60</b></div><div class="pr"><span>泳池</span><b>18／40</b></div><div class="upd">每 5 秒更新</div></div></span></header>
+  <main class="body" id="main" tabindex="-1">
+    <h1 tabindex="-1">個人頁</h1>
+    <!-- 頂部即為 QR 卡；不需捲動即可看到完整 QR -->
+    <section class="qr-card" aria-label="會員 QR 卡">
+      <div class="qrbox"><svg id="qr" viewBox="0 0 25 25" role="img" aria-label="會員 QR 碼" shape-rendering="crispEdges"></svg></div>
+      <p class="mno num" id="mno">M000388</p>
+      <p class="mname">劉阿杰</p>
+      <p class="bright">掃不到時，請口述上方編號。可先調高螢幕亮度。</p>
+    </section>
+    <section class="info" aria-label="會員狀態">
+      <dl>
+        <dt>身分別</dt><dd><span class="badge b-neutral">一般</span></dd>
+        <dt>違規點數</dt><dd class="num" id="pts">0 點</dd>
+        <dt>停權</dt><dd id="susv">目前沒有停權</dd>
+      </dl>
+    </section>
+  </main>
+  <div class="sheetm" id="sheetm" role="dialog" aria-modal="true" aria-label="更多"><nav aria-label="更多選單"><ul><li><a href="#">課程</a></li><li><a href="#">購買票券</a></li><li><a href="#">通知</a></li><li><a href="#">個人頁（資料、改密碼、登出）</a></li></ul></nav></div>
+  <nav class="tabs" aria-label="底部分頁"><a href="#">首頁</a><a href="#">預約</a><a class="qr on" href="#" aria-label="我的 QR 碼" aria-current="page"><span aria-hidden="true">QR</span></a><a href="#">我的紀錄</a><button type="button" id="morebtn" aria-expanded="false" aria-controls="sheetm">更多</button></nav>
+</div>
+<script>
+/* 佔位 QR：決定性圖樣＋三個定位方塊（不可掃描） */
+(function(){var s=document.getElementById('qr'),N=25,h='',seed=388;
+ function rnd(){seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff}
+ function finder(x,y){return (x<7&&y<7)||(x>=N-7&&y<7)||(x<7&&y>=N-7)}
+ function fv(x,y){var lx=x<7?x:x-(N-7),ly=y<7?y:y-(N-7);return lx==0||lx==6||ly==0||ly==6||(lx>=2&&lx<=4&&ly>=2&&ly<=4)}
+ for(var y=0;y<N;y++)for(var x=0;x<N;x++){var on=finder(x,y)?fv(x,y):rnd()>.5;if(on)h+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="#0F172A"/>'}
+ s.innerHTML=h})();
+document.getElementById('sus').onchange=function(){var on=this.checked;
+ document.getElementById('pts').textContent=on?'3 點':'0 點';
+ document.getElementById('susv').innerHTML=on?'<span class="badge b-danger">停權中</span> 停權至 2026/12/06；仍可入場與取消既有預約':'目前沒有停權'};
+function closeBox(b,x,re){x.classList.remove('open');b.setAttribute('aria-expanded','false');if(re)b.focus()}
+function tg(btn,box){btn.onclick=function(){var o=!box.classList.contains('open');if(!o){closeBox(btn,box,true);return}box.classList.add('open');btn.setAttribute('aria-expanded','true');var f=box.querySelector('a,h4');if(f.tagName==='H4')f.setAttribute('tabindex','-1');f.focus()};box._btn=btn}
+tg(document.getElementById('mocc'),document.getElementById('mpop'));tg(document.getElementById('morebtn'),document.getElementById('sheetm'));
+document.addEventListener('keydown',function(e){if(e.key==='Escape')[].forEach.call(document.querySelectorAll('.pop.open,.sheetm.open'),function(x){closeBox(x._btn,x,true)})});
+</script>
+</body></html>

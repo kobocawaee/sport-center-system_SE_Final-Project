@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<!--
+  UX Design Validation Report — skeleton template.
+
+  This file is a starter the synthesis pass fills in directly. There is no
+  substitution engine. The LLM:
+    1. Reads {doc_workspace}/review-rubric.md and every review-{slug}.md from
+       additional reviewers.
+    2. Copies this skeleton.
+    3. Replaces the placeholder content (everything between TEMPLATE markers)
+       with the consolidated review, preserving the structure and CSS.
+    4. Writes the result to {doc_workspace}/validation-report.html.
+    5. Writes a markdown twin to {doc_workspace}/validation-report.md.
+
+  Visual rules the LLM must preserve:
+    - The container width, the color tokens, the typography.
+    - One dimension = one collapsible <section class="dimension">.
+    - Verdict pill uses the verdict-* class matching its judgment.
+    - Severity badge uses the badge-sev-* class matching its level.
+    - Each extra reviewer (accessibility, adversarial, etc.) gets its own
+      collapsible section below the rubric dimensions.
+    - The footer always shows the artifact paths and timestamp.
+-->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>UX Design Validation: 運動中心整合管理系統</title>
+<style>
+  :root {
+    --bg: #fafaf9;
+    --surface: #ffffff;
+    --border: #e7e5e4;
+    --text: #1c1917;
+    --muted: #78716c;
+
+    --verdict-strong: #16a34a;
+    --verdict-adequate: #65a30d;
+    --verdict-thin: #d97706;
+    --verdict-broken: #dc2626;
+
+    --sev-low: #64748b;
+    --sev-medium: #ca8a04;
+    --sev-high: #ea580c;
+    --sev-critical: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    font-size: 15px;
+  }
+  .container { max-width: 960px; margin: 0 auto; padding: 32px 24px 64px; }
+
+  header.report-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+  .title h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  .title .subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+
+  .synthesis {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--muted);
+    border-radius: 8px;
+    padding: 18px 22px;
+    margin-bottom: 24px;
+    font-size: 15.5px;
+  }
+  .synthesis p { margin: 0 0 10px; }
+  .synthesis p:last-child { margin-bottom: 0; }
+
+  .dimension-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .dim-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .dim-card .dim-name { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .dim-card .dim-verdict { font-size: 14px; font-weight: 600; }
+
+  section.dimension, section.reviewer-section { margin-bottom: 14px; }
+  section.dimension details, section.reviewer-section details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  section summary {
+    padding: 14px 20px;
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  section summary::-webkit-details-marker { display: none; }
+  section summary::before {
+    content: "▸";
+    display: inline-block;
+    color: var(--muted);
+    transition: transform 0.15s ease;
+  }
+  section details[open] summary::before { transform: rotate(90deg); }
+  section summary h2 {
+    display: inline;
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    flex: 1;
+  }
+  .verdict-pill {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: white;
+  }
+  .verdict-strong { background: var(--verdict-strong); }
+  .verdict-adequate { background: var(--verdict-adequate); }
+  .verdict-thin { background: var(--verdict-thin); }
+  .verdict-broken { background: var(--verdict-broken); }
+
+  .dim-body { padding: 4px 20px 18px; }
+  .dim-judgment { color: var(--text); font-size: 14.5px; }
+  .dim-judgment p { margin: 0 0 10px; }
+
+  .findings-list { padding: 0 20px 4px; }
+  article.finding {
+    padding: 14px 0;
+    border-top: 1px solid var(--border);
+  }
+  article.finding:first-child { border-top: none; }
+  article.finding header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .badge {
+    font-size: 10.5px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+  }
+  .badge-sev-low { background: rgba(100, 116, 139, 0.12); color: var(--sev-low); }
+  .badge-sev-medium { background: rgba(202, 138, 4, 0.14); color: var(--sev-medium); }
+  .badge-sev-high { background: rgba(234, 88, 12, 0.14); color: var(--sev-high); }
+  .badge-sev-critical { background: rgba(220, 38, 38, 0.14); color: var(--sev-critical); }
+  .finding-title { margin: 0; font-size: 15px; font-weight: 500; flex: 1; min-width: 200px; }
+  .finding-location { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; color: var(--muted); }
+  .finding-note, .finding-fix { margin-top: 6px; font-size: 14px; }
+  .finding-fix strong { color: var(--muted); font-weight: 500; }
+
+  .reviewer-source {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+
+  .mechanical {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-top: 24px;
+    font-size: 14px;
+  }
+  .mechanical h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .mechanical ul { margin: 0; padding-left: 20px; }
+  .mechanical li { margin-bottom: 4px; color: var(--text); }
+
+  footer.report-footer {
+    margin-top: 40px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  footer .meta { display: flex; gap: 24px; flex-wrap: wrap; }
+  .badge-ids { background: rgba(120,113,108,0.12); color: var(--muted); font-family: ui-monospace, "SF Mono", Menlo, monospace; text-transform: none; }
+  .batch-list { margin: 0 0 8px; padding-left: 20px; font-size: 14px; }
+  .batch-list li { margin-bottom: 6px; }
+  .sevcount { color: var(--muted); font-size: 13px; margin-top: 6px; }
+</style>
+</head>
+<body>
+  <div class="container">
+    <header class="report-header">
+      <div class="title">
+        <h1>運動中心整合管理系統 — UX Design Validation Report</h1>
+        <div class="subtitle">_bmad-output/planning-artifacts/ux-designs/ux-sports-center_SE-2026-11-12</div>
+        <div class="sevcount">去重後 88 項：critical 1／high 11／medium 39／low 37（原始 107 條）</div>
+      </div>
+    </header>
+    <div class="synthesis">
+      <p>規格的承重決策（token、狀態詞、錯誤碼文案、流程骨架）大致完整且彼此可解析：兩份 YAML 皆可解析，所有 token 參照解析成功（0 個壞參照），35 個顏色全為 hex，對比重算與文件數值完全一致。主要缺口集中在：（1）示範流程 B、C（Flow 2、3）沒有完整涵蓋 Epic 10 的驗收步驟；（2）視覺參考尚未連結；（3）EXPERIENCE.md 約 21% 篇幅是決策歷程，與 G 表重複。</p>
+      <p>額外審閱把畫面從「文件完整度」推向「實作時會出事的地方」：無障礙審閱指出時段格鍵盤模型與焦點管理（critical，預約主流程對鍵盤使用者不可用）、焦點框在深色面板不及格、live region 寫法；一致性審閱找到一處與程式現況相反的權限鍵描述、DESIGN 與 EXPERIENCE 對 &lt;1 小時警示樣式的衝突；來源審閱確認規則數字全部對得上，但 Flow 4 候補人數、「逐字」表一列、規則參數寫死需修。多數問題屬「修一輪即可定稿」，其中約 10 項需要使用者先做決定（見「建議處理批次」B1）。</p>
+      <p>去重後共 88 項（critical 1／high 11／medium 39／low 37），由四份審閱檔共 107 條原始發現合併而成（R 32／C 29／A 30／S 16）。本報告不給總評等級。</p>
+    </div>
+    <div class="dimension-summary">
+      <div class="dim-card"><div class="dim-name">Flow coverage</div><div class="dim-verdict" style="color: var(--verdict-adequate)">adequate</div></div>
+      <div class="dim-card"><div class="dim-name">Token completeness</div><div class="dim-verdict" style="color: var(--verdict-adequate)">adequate</div></div>
+      <div class="dim-card"><div class="dim-name">Component coverage</div><div class="dim-verdict" style="color: var(--verdict-adequate)">adequate</div></div>
+      <div class="dim-card"><div class="dim-name">State coverage</div><div class="dim-verdict" style="color: var(--verdict-adequate)">adequate</div></div>
+      <div class="dim-card"><div class="dim-name">Visual reference coverage</div><div class="dim-verdict" style="color: var(--verdict-thin)">thin</div></div>
+      <div class="dim-card"><div class="dim-name">Bloat & overspecification</div><div class="dim-verdict" style="color: var(--verdict-thin)">thin</div></div>
+      <div class="dim-card"><div class="dim-name">Inheritance discipline</div><div class="dim-verdict" style="color: var(--verdict-adequate)">adequate</div></div>
+      <div class="dim-card"><div class="dim-name">Shape fit</div><div class="dim-verdict" style="color: var(--verdict-strong)">strong</div></div>
+    </div>
+    <section class="dimension">
+      <details>
+        <summary><h2>1. Flow coverage</h2><span class="verdict-pill verdict-adequate">adequate</span></summary>
+        <div class="dim-body"><div class="dim-judgment"><p>7 條 Flow 皆有具名主角、編號步驟、Climax 與失敗分支；缺口在 Flow 2、3 未涵蓋 Epic 10 驗收步驟。</p></div></div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-high">high</span>
+              <span class="badge badge-ids">R-1 · S-X3</span>
+              <h3 class="finding-title">Flow 2 缺 Story 10.2 的「線上購買計次卡」與「閉館 22:00 在場人數歸零」</h3>
+              <span class="finding-location">EXPERIENCE.md Key Flows → Flow 2</span>
+            </header>
+            <div class="finding-note">Flow 2 從刷卡入場（剩餘 9 次）開始，購票只剩櫃台變體；22:00 歸零只出現在 ClockPanel 快轉點。Spine 自稱 Flow 1～3 對應 Epic 10 三條端到端示範，實際範圍縮減且未列入同步清單。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 於 Flow 2 前加「線上購票」步驟，失敗／延伸分支補「快轉 22:00 → 0／60」，或明列為刻意縮減並登記 sync list（見 B1-D3、B6）。 <span class="reviewer-source">〔B1｜rubric／source-alignment〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-high">high</span>
+              <span class="badge badge-ids">R-2 · S-X3</span>
+              <h3 class="finding-title">Flow 3 缺 Story 10.3 的「退費」與「缺席→停權→撤銷」因果鏈</h3>
+              <span class="finding-location">EXPERIENCE.md Flow 3 步驟 5；Flow 4</span>
+            </header>
+            <div class="finding-note">缺：持計次卡（剩 5 次）申請退費並顯示可退金額；大偉「累積 3 點」憑空出現，沒有教練點名缺席→記點→達 3 點→停權；工作人員撤銷違規→停權取消→可再預約。</div>
+            <div class="finding-fix"><strong>Fix:</strong> Flow 3 補三段，或另立 Flow 8（退費）並讓 Flow 3 第 5 步銜接 Flow 4 的缺席點名（見 B1-D3）。 <span class="reviewer-source">〔B1｜rubric／source-alignment〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">R-5 · S-X1</span>
+              <h3 class="finding-title">Flow 2 在場人數（42→43／60，Q7）與 Story 10.2 驗收（0→1／60）不一致，且未列入同步清單</h3>
+              <span class="finding-location">EXPERIENCE.md Flow 2 步驟 1、3、4；epics Story 10.2 L2890～2915</span>
+            </header>
+            <div class="finding-note">照 Flow 2 演示需要「42 人在場」的 seed，與 Story 10.2 種子不同；E-27 只處理了重量訓練室與 59→60。下游測試與示範腳本會對不上。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 預設保留 Q7，並在 sync list 新增一條要求 Story 10.2 seed 同步（見 B1-D3、B6）。 <span class="reviewer-source">〔B1｜rubric／source-alignment〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">R-3</span>
+              <h3 class="finding-title">Flow 1「付款後點交」「逾時被取消」塞在失敗分支，點交（in_use）沒有編號步驟</h3>
+              <span class="finding-location">EXPERIENCE.md Flow 1 失敗分支第 3 點</span>
+            </header>
+            <div class="finding-note">點交是流程 A 的終點，除 Climax 外沒有確認畫面步驟（「使用中」徽章）。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 新增步驟 9「快轉 17:50 → 櫃台點交 → 會員見『使用中』」，逾期取消標為加分分支。 <span class="reviewer-source">〔B3｜rubric〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">R-4</span>
+              <h3 class="finding-title">取消預約／票券退費（FR 6.2、6.3，須先顯示可退金額）無任何 Key Flow</h3>
+              <span class="finding-location">EXPERIENCE.md Key Flows；表面閉合檢查</span>
+            </header>
+            <div class="finding-note">只有 Component Patterns「確認步驟」一列；表面閉合表未涵蓋會員自行取消。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 補短流程，可與 R-2 的退費合併為 Flow 8（見 B1-D3）。 <span class="reviewer-source">〔B1｜rubric〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">C-M4 · R-6</span>
+              <h3 class="finding-title">Flow 3 稱「橘色『待繳費』」，狀態字典為 warning 琥珀（橘是 member-primary）</h3>
+              <span class="finding-location">EXPERIENCE.md L417；字典 L147–148；DESIGN.md L342</span>
+            </header>
+            <div class="finding-note">讀者會把狀態與主色混淆。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 改「琥珀色『待繳費』」或「待繳費徽章」。 <span class="reviewer-source">〔B2｜consistency／rubric〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">R-7</span>
+              <h3 class="finding-title">Flow 5、Flow 6 失敗分支偏薄</h3>
+              <span class="finding-location">Key Flows</span>
+            </header>
+            <div class="finding-note">僅「輸入 0」「關閉對話」。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 補伺服器錯誤或權限被拒各一例。 <span class="reviewer-source">〔B3｜rubric〕</span></div>
+          </article>
+
+        </div>
+      </details>
+    </section>
+    <section class="dimension">
+      <details>
+        <summary><h2>2. Token completeness</h2><span class="verdict-pill verdict-adequate">adequate</span></summary>
+        <div class="dim-body"><div class="dim-judgment"><p>YAML 皆可解析，0 個壞參照，35／35 顏色為 hex，對比抽驗 16 組全吻合；缺員工端 number-xl、selected 與按鈕狀態 token。</p></div></div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">R-8</span>
+              <h3 class="finding-title">`number-xl` 的 28px 員工端沒有 token</h3>
+              <span class="finding-location">DESIGN.md typography.number-xl</span>
+            </header>
+            <div class="finding-note">note 寫 32px 會員端／28px 員工端，只定義了 32px，程式碼無法由 spine 還原。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 新增 `number-xl-staff` 或移除 28px 說法。 <span class="reviewer-source">〔B3｜rubric〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">R-9 · C-M6</span>
+              <h3 class="finding-title">繳費期限句樣式三處說法不一（粗體 vs 字重 400；body vs body-staff）</h3>
+              <span class="finding-location">DESIGN.md Brand &amp; Style L332 vs components.pending-payment-deadline-text L291；mock-member-home.html L75；Voice</span>
+            </header>
+            <div class="finding-note">L332 寫「`{typography.body}` 粗體」，token 為 body-staff、字重 400；其他位置（成功頁、確認步驟）無字重規格。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 定一條全域規則（建議：期限時間點粗體、其餘 400）並統一三處。 <span class="reviewer-source">〔B2｜rubric／consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">R-10 · C-L8</span>
+              <h3 class="finding-title">缺狀態 token：slot-cell-selected、按鈕 hover／pressed／disabled、送出中停用</h3>
+              <span class="finding-location">DESIGN.md components；Components 節時段格；mock-member-venue-booking.html .cell.sel</span>
+            </header>
+            <div class="finding-note">正文已寫「已選取＝橘底白字」但無 token，slot-cell-* 也無尺寸。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 補 `slot-cell-selected` 與按鈕狀態，或明說沿用 shadcn 預設。 <span class="reviewer-source">〔B3｜rubric／consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">R-11</span>
+              <h3 class="finding-title">未被引用的色票：brand-foreground、member-primary-strong、member-accent-foreground、member-muted</h3>
+              <span class="finding-location">DESIGN.md colors</span>
+            </header>
+            <div class="finding-note">全文無用途說明。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 補用途或刪除。 <span class="reviewer-source">〔B3｜rubric〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">R-12</span>
+              <h3 class="finding-title">「會員卡片可帶極淺陰影」無陰影 token</h3>
+              <span class="finding-location">DESIGN.md Elevation &amp; Depth</span>
+            </header>
+            <div class="finding-note">僅文字。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 補 shadow token 或刪句。 <span class="reviewer-source">〔B3｜rubric〕</span></div>
+          </article>
+
+        </div>
+      </details>
+    </section>
+    <section class="dimension">
+      <details>
+        <summary><h2>3. Component coverage</h2><span class="verdict-pill verdict-adequate">adequate</span></summary>
+        <div class="dim-body"><div class="dim-judgment"><p>35 個 component token 與 Component Patterns 對照：部分只有視覺或只有行為規格，命名有漂移。</p></div></div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">R-13</span>
+              <h3 class="finding-title">有視覺規格、無行為規格列：導覽、按鈕、狀態徽章</h3>
+              <span class="finding-location">EXPERIENCE.md Component Patterns</span>
+            </header>
+            <div class="finding-note">member-top-bar／bottom-tabs／staff-sidebar（作用中、「更多」Sheet、QR 凸顯鈕、角色選單過濾）、badge-*、button-* 的行為散在別處。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 增「導覽」「按鈕」「狀態徽章」三列並指向既有段落。 <span class="reviewer-source">〔B3｜rubric〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">R-14</span>
+              <h3 class="finding-title">有行為規格、無視覺規格：會員編號輸入欄、儀表板區塊等</h3>
+              <span class="finding-location">DESIGN.md Components</span>
+            </header>
+            <div class="finding-note">會員編號輸入欄（櫃台核心元件）、儀表板 CSS 長條、受影響清單對話、初始密碼顯示、證明文件預覽、日期選擇器、登入分頁籤；多為 shadcn 預設可接受，但前兩者至少需一行視覺規則。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 補會員編號輸入欄與儀表板長條各一行視覺規則，其餘註明沿用 shadcn。 <span class="reviewer-source">〔B3｜rubric〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">R-15</span>
+              <h3 class="finding-title">元件命名漂移：待繳費區（三種叫法）、在場人數（元件／徽章／chip／按鈕）、結果面板 vs scan-result-*</h3>
+              <span class="finding-location">DESIGN.md、EXPERIENCE.md Component Patterns</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 「元件」欄統一寫 token 名＋中文名。 <span class="reviewer-source">〔B2｜rubric〕</span></div>
+          </article>
+
+        </div>
+      </details>
+    </section>
+    <section class="dimension">
+      <details>
+        <summary><h2>4. State coverage</h2><span class="verdict-pill verdict-adequate">adequate</span></summary>
+        <div class="dim-body"><div class="dim-judgment"><p>載入、空狀態、驗證、停權、401、輪詢失敗等主要狀態已涵蓋；櫃台工作台與多個清單的空狀態未寫。</p></div></div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">R-16</span>
+              <h3 class="finding-title">櫃台工作台缺：未選服務場地的初始態、刷卡請求網路失敗／逾時（重送防重複入場）、尚無結果的空面板</h3>
+              <span class="finding-location">EXPERIENCE.md Component Patterns 結果面板、會員編號輸入欄；State Patterns</span>
+            </header>
+            <div class="finding-note">Flow 2 只寫「記住上次選擇」，首次登入沒有定義。</div>
+            <div class="finding-fix"><strong>Fix:</strong> State Patterns 補三條。 <span class="reviewer-source">〔B3｜rubric〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">R-17</span>
+              <h3 class="finding-title">缺空狀態：課程場次、票券商店、查空檔（全未開放／全滿）、身分別審核、員工端 CRUD 清單</h3>
+              <span class="finding-location">EXPERIENCE.md State Patterns</span>
+            </header>
+            <div class="finding-note">State Patterns 只有「查詢無結果」「教練課表」。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 補一張空狀態表，每類一行文案與動作。 <span class="reviewer-source">〔B3｜rubric〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">R-18</span>
+              <h3 class="finding-title">儀表板：期間內無資料、單一區塊載入失敗未定</h3>
+              <span class="finding-location">EXPERIENCE.md State Patterns</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 補部分失敗與全 0 狀態。 <span class="reviewer-source">〔B3｜rubric〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">R-19</span>
+              <h3 class="finding-title">Dialog／Popover／Sheet 關閉後焦點返回、檔案上傳進度狀態未寫</h3>
+              <span class="finding-location">EXPERIENCE.md Accessibility Floor</span>
+            </header>
+            <div class="finding-note">與 A-07、A-10 相關。</div>
+            <div class="finding-fix"><strong>Fix:</strong> Floor 補焦點返回與上傳進度規則。 <span class="reviewer-source">〔B3｜rubric〕</span></div>
+          </article>
+
+        </div>
+      </details>
+    </section>
+    <section class="dimension">
+      <details open>
+        <summary><h2>5. Visual reference coverage</h2><span class="verdict-pill verdict-thin">thin</span></summary>
+        <div class="dim-body"><div class="dim-judgment"><p>三個 mock 在 `.working/`，spine 內零連結，且「mockups/ 尚未產出」已與事實不符；關鍵畫面（QR 頁等）缺草圖。</p></div></div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">R-20 · C-L15</span>
+              <h3 class="finding-title">三個 mock 未在 spine 內嵌連結；EXP「mockups/ 尚未產出」已與事實不符</h3>
+              <span class="finding-location">EXPERIENCE.md IA 末、L110；DESIGN.md 全文</span>
+            </header>
+            <div class="finding-note">草圖已在 `.working/`，spine 零連結、DESIGN 無視覺參考指標。C-L15 另指出 MS「見下方連結」與 EXP「附連結」用語不一。</div>
+            <div class="finding-fix"><strong>Fix:</strong> Finalize 移至 `mockups/` 後於各畫面段與 DESIGN.md Components（在場人數、時段格、待繳費區、刷卡結果）逐一連結並寫明說明。 <span class="reviewer-source">〔B3｜rubric／consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">R-21</span>
+              <h3 class="finding-title">關鍵畫面缺草圖：手機 390px QR 頁（NFR-4 硬性驗收畫面）、拒絕態、登入頁、儀表板</h3>
+              <span class="finding-location">mock 目錄 `.working/`</span>
+            </header>
+            <div class="finding-note">Flow 7 Climax 與 NFR-4 唯一硬性驗收畫面沒有任何草圖。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 至少補 QR 頁草圖。 <span class="reviewer-source">〔B4｜rubric〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">R-22</span>
+              <h3 class="finding-title">「spine 與 mock 衝突以 spine 為準」僅在檔首長引言與 IA 末句，DESIGN 未說明</h3>
+              <span class="finding-location">EXPERIENCE.md、DESIGN.md</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> DESIGN 與 EXP 各於視覺參考處明寫一次。 <span class="reviewer-source">〔B2｜rubric〕</span></div>
+          </article>
+
+        </div>
+      </details>
+    </section>
+    <section class="dimension">
+      <details open>
+        <summary><h2>6. Bloat & overspecification</h2><span class="verdict-pill verdict-thin">thin</span></summary>
+        <div class="dim-body"><div class="dim-judgment"><p>EXPERIENCE.md 約 21% 為決策歷程，G 表重複寫兩次，文案兩處維護。</p></div></div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">R-23 · R-25 · R-27 · R-31 · C-M10</span>
+              <h3 class="finding-title">EXPERIENCE.md 約 21% 為決策歷程，G 表與「已決定事項」表重複，並有行內溯源標記、700 字檔首引言、PM 內容混入</h3>
+              <span class="finding-location">EXPERIENCE.md L455～573（約 119 行）、L17、L513～528、L545～556</span>
+            </header>
+            <div class="finding-note">G-1～G-17 寫兩次（16 列重複），同一事實 3～5 處重述（待繳費區、通知無未讀、櫃台卡片動作）；內文數十處「（決策 Q4／2026-11-12）」；L17 為變更日誌；「待確認／缺口」「加分項」屬專案管理內容。兩處措辭差異有矛盾風險。DESIGN.md 亦有 Q2／Q8／Q10 標註。</div>
+            <div class="finding-fix"><strong>Fix:</strong> spine 只留「對下游的後果」；歷程移至獨立 `decisions.md`（見 B5）。預估可縮 25～30%。 <span class="reviewer-source">〔B5｜rubric／consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">R-24 · C-M11</span>
+              <h3 class="finding-title">失敗訊息文案兩處維護（EXP 錯誤碼表 vs suggestion-copy-review.md），且 review 內說法已過時</h3>
+              <span class="finding-location">EXPERIENCE.md 錯誤碼表（約 70 列）；suggestion-copy-review.md L16、L79～81</span>
+            </header>
+            <div class="finding-note">附註 A／B／C 仍寫「待使用者確認」，MEMO 已決定；⚠ 說明只剩 #40 未決。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 以 EXP 為單一真相，review 檔標為歷史紀錄；附註改「已接受（日期）」。 <span class="reviewer-source">〔B5｜rubric／consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">R-26</span>
+              <h3 class="finding-title">一個提醒區用 10 個 pending-payment-* token，過細</h3>
+              <span class="finding-location">DESIGN.md components</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 折成一個容器＋變體。 <span class="reviewer-source">〔B5｜rubric〕</span></div>
+          </article>
+
+        </div>
+      </details>
+    </section>
+    <section class="dimension">
+      <details>
+        <summary><h2>7. Inheritance discipline</h2><span class="verdict-pill verdict-adequate">adequate</span></summary>
+        <div class="dim-body"><div class="dim-judgment"><p>sources 6 個路徑可解析、狀態詞與來源一致、7 個 DESIGN token 引用皆存在；sources 指向暫存 digest。</p></div></div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">R-28</span>
+              <h3 class="finding-title">`sources` 指向會被清理的 `.working/` digest，且 source-docs 為資料夾非具體檔</h3>
+              <span class="finding-location">EXPERIENCE.md frontmatter sources</span>
+            </header>
+            <div class="finding-note">定稿清理後即失效。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 改列 A～D 四份實際檔名；digest 不列為來源或定稿時移為附件。 <span class="reviewer-source">〔B2｜rubric〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">R-29</span>
+              <h3 class="finding-title">`sources` 未列 prds／architecture</h3>
+              <span class="finding-location">EXPERIENCE.md frontmatter</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 確認有引用則補列。 <span class="reviewer-source">〔B2｜rubric〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">R-30</span>
+              <h3 class="finding-title">複製佔位符 `{deadline}` 等（約 75～82 處）與 token 語法 `{colors.x}` 同形</h3>
+              <span class="finding-location">兩份 spine</span>
+            </header>
+            <div class="finding-note">工具或讀者易混淆。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 改用 ‹deadline› 或文首說明。 <span class="reviewer-source">〔B2｜rubric〕</span></div>
+          </article>
+
+        </div>
+      </details>
+    </section>
+    <section class="dimension">
+      <details>
+        <summary><h2>8. Shape fit</h2><span class="verdict-pill verdict-strong">strong</span></summary>
+        <div class="dim-body"><div class="dim-judgment"><p>DESIGN 八段順序正確、EXPERIENCE 必備八段齊全；Responsive 有觸發原因，Inspiration 未觸發省略合理。</p></div></div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">R-32</span>
+              <h3 class="finding-title">DESIGN frontmatter 含 status／created 等與 components 內 note、border 等非標準鍵</h3>
+              <span class="finding-location">DESIGN.md frontmatter</span>
+            </header>
+            <div class="finding-note">無害。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 文中說明為擴充。 <span class="reviewer-source">〔B2｜rubric〕</span></div>
+          </article>
+
+        </div>
+      </details>
+    </section>
+    <section class="reviewer-section">
+      <details>
+        <summary><h2>文字一致性審閱（Consistency）</h2><span class="reviewer-source">review-consistency.md</span></summary>
+        <div class="dim-body"><div class="dim-judgment"><p>檢查 29 項（high 3／medium 11／low 15）。主幹用詞與數字大致一致；點交、離場、15 個使用日、點交窗 ±15 分、42→43／60、立即付款與前往付款分工、{cap_hours}、server_now 時差皆已落實。沒有 critical。</p><p class="reviewer-source">本節為僅由此審閱者提出（或以此審閱者為主）的 23 項；與 rubric 重疊者已併入上方分類。</p></div></div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-high">high</span>
+              <span class="badge badge-ids">C-H1</span>
+              <h3 class="finding-title">權限鍵缺漏方向寫反（EXP 與 SYNC、程式現況矛盾）</h3>
+              <span class="finding-location">EXPERIENCE.md L474（G-2 後果欄）、L294；epics-sync-list L39；backend/app/platform/permissions.py L32</span>
+            </header>
+            <div class="finding-note">EXP 寫「現有 permissions.py 無 cancel_reservation_for_member、須補」，實際該鍵已存在，真正缺的是 epics Story 6.2 引用的 `cancel_reservation`。EXP 自己 L294 也把前者當現有鍵。開發者會重複新增、漏掉真正缺的鍵。</div>
+            <div class="finding-fix"><strong>Fix:</strong> EXP L474 改為「`cancel_reservation_for_member` 已存在；`cancel_reservation` 不存在，須補鍵或改寫 epics」。 <span class="reviewer-source">〔B2｜consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-high">high</span>
+              <span class="badge badge-ids">C-H2 · A-22</span>
+              <h3 class="finding-title">剩餘時間 &lt;1 小時的警示樣式：DESIGN 與 EXPERIENCE 衝突</h3>
+              <span class="finding-location">DESIGN.md pending-payment-remaining-urgent、L432；EXPERIENCE.md L135、L314</span>
+            </header>
+            <div class="finding-note">DESIGN 定義 danger 膠囊，EXP 寫「改用 badge-warning 加強」；待繳費容器本身即琥珀色，warning 徽章疊在 warning 底上幾乎無法辨識。MEMO 只說「警示色」未指定 token。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 定案 danger 膠囊（DESIGN 已有對比驗算），EXP L135／L314 改引用 `{components.pending-payment-remaining-urgent}`（見 B1-D5）。 <span class="reviewer-source">〔B1｜consistency／accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-high">high</span>
+              <span class="badge badge-ids">C-H3 · S-S2</span>
+              <h3 class="finding-title">SYNC 的 O-1／E-7／E-11 付款用詞循環指向，未寫出最終要改的字</h3>
+              <span class="finding-location">epics-sync-list L31、L35、L79、L4、L15、L17；epics Story 4.7 L1310</span>
+            </header>
+            <div class="finding-note">三列互相指向，沒有任何一列明寫 Story 4.7「預約成功頁『前往付款』」要改為「立即付款」；D 節標題「未決定，不可同步」與 O-1 已 decided 相反，且 `decided` 不在狀態定義內。同步時會漏。</div>
+            <div class="finding-fix"><strong>Fix:</strong> E-11「必要修改」直接寫明；D 節改名「已決定的用詞項目」、補 `decided` 狀態並更新 L15／L17 合計（43／40）。 <span class="reviewer-source">〔B6｜consistency／source-alignment〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">C-M1</span>
+              <h3 class="finding-title">殘留 `[ASSUMPTION]` 標記，與「已全數移除」宣稱矛盾</h3>
+              <span class="finding-location">EXPERIENCE.md L275 vs L17／L547；mock-member-venue-booking.html L143；suggestion-copy-review.md 約 17 列；SYNC L8</span>
+            </header>
+            <div class="finding-note">SYNC L8「絕大多數確認」與 MEMO「全部確認」不一致。</div>
+            <div class="finding-fix"><strong>Fix:</strong> EXP L275 刪標記；MV 註解改「已確認」；SCR 標記改「提案文案（已採用）」；SYNC L8 改「全數確認」。 <span class="reviewer-source">〔B2｜consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">C-M2 · S-F2</span>
+              <h3 class="finding-title">規則參數數字寫死在文案（24 小時、2 小時、15 分鐘、30 天），只對 `{cap_hours}` 嚴格</h3>
+              <span class="finding-location">EXPERIENCE.md L135、L139、L232、L242、L280、L315、L387、L418；SYNC E-13；digest-ABCD L312；epics L297</span>
+            </header>
+            <div class="finding-note">點交窗、候補截止、停權等為可調規則參數，SYNC E-13 寫「取規則參數值」，EXP 卻寫死；Q4 只對每日上限要求不寫死。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 二擇一寫進 EXP Voice（見 B1-D6）。 <span class="reviewer-source">〔B1｜consistency／source-alignment〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">C-M3</span>
+              <h3 class="finding-title">會員端 mock 使用「你」，違反 Voice「您」規則</h3>
+              <span class="finding-location">mock-member-home.html L138、L178；EXPERIENCE.md L118</span>
+            </header>
+            <div class="finding-note">「瑜珈入門等你來」。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 改「瑜珈入門歡迎您報名」或無人稱句。 <span class="reviewer-source">〔B4｜consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">C-M5</span>
+              <h3 class="finding-title">DESIGN 說 warning-tint「僅 ClockPanel 使用」，實際至少 3 處共用</h3>
+              <span class="finding-location">DESIGN.md L345、L225–231、L263–270、L130、L433、L445、clock-panel token</span>
+            </header>
+            <div class="finding-note">inline-hint-warning、pending-payment-panel、badge-warning 同色；規則自相矛盾，clock-panel token 也缺 `borderStyle: dashed`。</div>
+            <div class="finding-fix"><strong>Fix:</strong> L345 改為「以琥珀＋虛線邊＋標題『開發用工具』辨識」，token 補 borderStyle。 <span class="reviewer-source">〔B2｜consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">C-M7 · S-F6</span>
+              <h3 class="finding-title">Flow 6 按鈕「確認停用」用於「維修中」，標題混用兩詞</h3>
+              <span class="finding-location">EXPERIENCE.md L443、L439、L287；G-7</span>
+            </header>
+            <div class="finding-note">G-7 已決定維修中與停用同流程。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 按鈕依目標狀態命名（「確認改為維修中」「確認停用」），標題改「將場地改為維修中」。 <span class="reviewer-source">〔B2｜consistency／source-alignment〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">C-M8</span>
+              <h3 class="finding-title">mock 與 EXP 的首頁內容、桌面導覽項目不同步（「首頁」導覽、「我的預約」卡）</h3>
+              <span class="finding-location">mock-member-home.html L117、L141–143；mock-member-venue-booking.html L93；EXPERIENCE.md L43、L65、L69、L80、L139</span>
+            </header>
+            <div class="finding-note">mock 桌面導覽有「首頁」與「我的預約」卡（含點交白話說明），EXP 桌面導覽列未列、首頁內容無此卡；aria-label 標「近期課程」卻放我的預約。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 決定後兩邊對齊（見 B1-D7）。 <span class="reviewer-source">〔B1｜consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">C-M9 · S-F10</span>
+              <h3 class="finding-title">逾期後預約狀態說法前後不一（變「已取消」vs 仍待繳費待排程取消）</h3>
+              <span class="finding-location">EXPERIENCE.md L314 vs L135、L228；epics Story 4.7 L1320</span>
+            </header>
+            <div class="finding-note">同一情境一處說已取消、一處說不聲稱。</div>
+            <div class="finding-fix"><strong>Fix:</strong> L314 改「已逾期，系統將取消此預約；狀態以後端為準」。 <span class="reviewer-source">〔B2｜consistency／source-alignment〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">C-L1</span>
+              <h3 class="finding-title">同一會員編號 M000123 同時是志明（Flow 2）與阿杰（Flow 7）；M000311 在 mock 同時成功與查無可點交</h3>
+              <span class="finding-location">EXPERIENCE.md L401、L451；mock-staff-frontdesk.html L128–L152</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 阿杰改 M000208；MS 失敗示例改 M000457。 <span class="reviewer-source">〔B2｜consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">C-L2</span>
+              <h3 class="finding-title">點交窗主訊息措辭漂移（開始前 15 分至開始後 15 分 vs 開始前後 15 分）</h3>
+              <span class="finding-location">EXPERIENCE.md L232；suggestion-copy-review L53</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> SCR 對齊 EXP。 <span class="reviewer-source">〔B2｜consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">C-L3</span>
+              <h3 class="finding-title">`too_early` 建議行「請於 {window_start} 後再辦理」與點交窗兩端含衝突</h3>
+              <span class="finding-location">EXPERIENCE.md L232；SYNC E-12；SCR L53</span>
+            </header>
+            <div class="finding-note">18:45 當下已可辦理。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 改「起」。 <span class="reviewer-source">〔B2｜consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">C-L4</span>
+              <h3 class="finding-title">停權日期格式與全站規則不同（YYYY-MM-DD vs MM/DD），跨年規則未定</h3>
+              <span class="finding-location">EXPERIENCE.md L130、L135、L316、L217</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> Voice 補日期規則：同年 MM/DD，跨年或停權結束日 YYYY/MM/DD。 <span class="reviewer-source">〔B3｜consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">C-L5</span>
+              <h3 class="finding-title">候補用詞兩種寫法（候補・順位 N vs 候補順位 N）</h3>
+              <span class="finding-location">EXPERIENCE.md L148、L280、L414</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 統一「候補順位 N」。 <span class="reviewer-source">〔B2｜consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">C-L6</span>
+              <h3 class="finding-title">「已預約／已被預約」並存，另有「已預約 N 小時」</h3>
+              <span class="finding-location">DESIGN.md L429；mock-member-venue-booking.html L107；EXPERIENCE.md L261</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 圖例與格內統一「已預約」。 <span class="reviewer-source">〔B2｜consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">C-L7</span>
+              <h3 class="finding-title">mock 標籤「當日此類場地預約時數」用詞不精確</h3>
+              <span class="finding-location">mock-member-venue-booking.html L122；SYNC E-10</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 改「{場地類型}已預約時數」。 <span class="reviewer-source">〔B4｜consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">C-L9</span>
+              <h3 class="finding-title">DESIGN 同句自相矛盾（圓角方塊內置運動符號 vs logo 尚未設計）</h3>
+              <span class="finding-location">DESIGN.md L417</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 改為單純敘述佔位。 <span class="reviewer-source">〔B2｜consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">C-L10</span>
+              <h3 class="finding-title">mock class 與 DESIGN token 只部分對應；.alert 為舊臨時 CSS</h3>
+              <span class="finding-location">mock-member-home.html L64–66；mock-member-venue-booking.html</span>
+            </header>
+            <div class="finding-note">MEMO 要求不留臨時 CSS。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 刪 .alert，其餘註明對應 token 或改措辭為「對應（非逐字）」。 <span class="reviewer-source">〔B4｜consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">C-L11 · A-25</span>
+              <h3 class="finding-title">手機待繳費列日期缺空格（11/0514:00）、缺類型 badge、候補遞補標記方式與桌面不同</h3>
+              <span class="finding-location">mock-member-home.html L169–170、L129</span>
+            </header>
+            <div class="finding-note">讀屏會念成「11/0514」。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 補成「11/05（四）14:00–15:00」，補類型標示並統一遞補標記。 <span class="reviewer-source">〔B4｜consistency／accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">C-L12</span>
+              <h3 class="finding-title">mock 示範時間不一致（EXP 10:00 vs MH 隱含 11:00）</h3>
+              <span class="finding-location">EXPERIENCE.md Flow 1、L118；mock-member-venue-booking.html L139；mock-member-home.html L128–130</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> MH 剩餘時間改 4／8／24，或 Voice 範例註明時間。 <span class="reviewer-source">〔B4｜consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">C-L13</span>
+              <h3 class="finding-title">MV 註解未更新到 G-15（仍寫 SYS_NOW）</h3>
+              <span class="finding-location">mock-member-venue-booking.html L8、L137、L174</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 註解補 server_now offset。 <span class="reviewer-source">〔B4｜consistency〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">C-L14</span>
+              <h3 class="finding-title">mock 出現字典外用詞：「額滿・可加入候補」「現在場內人數」</h3>
+              <span class="finding-location">mock-member-home.html L146、L150</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 字典補「額滿」，標題用「在場人數」。 <span class="reviewer-source">〔B4｜consistency〕</span></div>
+          </article>
+
+        </div>
+      </details>
+    </section>
+    <section class="reviewer-section">
+      <details>
+        <summary><h2>無障礙審閱（Accessibility）</h2><span class="reviewer-source">review-accessibility.md</span></summary>
+        <div class="dim-body"><div class="dim-judgment"><p>WCAG 2.2 AA 務實子集。全部文字與非文字配對重算：沒有任何文字低於 4.5:1，DESIGN 對比表每個數值都對得上；唯一不過的是焦點框在深色側欄與實色面板上。問題集中在互動層（鍵盤、焦點、live region）。原報告 critical 1／high 7／medium 15／low 7。</p><p class="reviewer-source">本節為僅由此審閱者提出（或以此審閱者為主）的 26 項；與 rubric 重疊者已併入上方分類。</p></div></div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-critical">critical</span>
+              <span class="badge badge-ids">A-01 · A-03</span>
+              <h3 class="finding-title">時段格鍵盤模型與焦點管理未定義（mock 每次選取整格重繪，焦點丟失）</h3>
+              <span class="finding-location">EXPERIENCE.md Component Patterns「時段格」；mock-member-venue-booking.html render()</span>
+            </header>
+            <div class="finding-note">選一格即重建整個 grid，焦點落回 body，鍵盤／讀屏使用者每按一次都得重新 Tab，預約流程等於不可用。規格只寫「可點選」，沒有方向鍵、roving tabindex，約 42 個按鈕全進 Tab 順序；點中間格取消時靜默無反應。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 規格定案鍵盤模型（建議 roving tabindex＋方向鍵移動＋空白／Enter 切換），選取後焦點留在原格，只更新該格屬性；中間格取消以 aria-live 提示「只能從兩端取消」。見 B1-D1。 <span class="reviewer-source">〔B1｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-high">high</span>
+              <span class="badge badge-ids">A-02</span>
+              <h3 class="finding-title">時段格沒有可辨識名稱，grid 無表格語意</h3>
+              <span class="finding-location">mock-member-venue-booking.html render()；DESIGN.md Components「時段格」</span>
+            </header>
+            <div class="finding-note">格內只有「NT$ 100」／「已選 NT$ 100」／「已預約」，讀屏聽不到場地與時間；div grid 無 role。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 規格加「時段格名稱＝場地＋時段＋狀態＋金額」；每格 aria-label，grid 用 role=grid 或 table（場地欄頭、時間列頭為 th）。 <span class="reviewer-source">〔B3｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-high">high</span>
+              <span class="badge badge-ids">A-04</span>
+              <h3 class="finding-title">焦點框在深色側欄與實色結果面板對比不足 3:1，Floor 卻宣稱「所有提案配色皆通過」</h3>
+              <span class="finding-location">EXPERIENCE.md Accessibility Floor L338；DESIGN.md Colors 對比表；mock-staff-frontdesk.html .side a、.res a</span>
+            </header>
+            <div class="finding-note">`focus-ring` #1D4ED8 對側欄 2.66、側欄作用中 1.13、成功面板 1.34、拒絕面板 1.04。櫃台以鍵盤為核心卻看不見焦點。文字對比全數 ≥4.5:1，僅此一類不過。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 新增 `focus-ring-on-dark`（例如 #93C5FD）或統一雙層（白＋深色）焦點框；更正 Floor 該句並補入對比表（見 B1-D4）。 <span class="reviewer-source">〔B1｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-high">high</span>
+              <span class="badge badge-ids">A-05</span>
+              <h3 class="finding-title">live region 以 display:none↔block 切換，多半不會被播報</h3>
+              <span class="finding-location">mock-member-venue-booking.html #nc、#toast、#warn、#ok；EXPERIENCE.md Interaction「反饋」、State Patterns</span>
+            </header>
+            <div class="finding-note">規格只寫 aria-live，沒寫 region 必須常駐 DOM。相同文字連續出現也不會重報。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 規格寫明 region 常駐、只改文字；Toast 用 shadcn（Radix）勿自製，視覺隱藏不用 display:none；重複訊息先清空再寫入。 <span class="reviewer-source">〔B3｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-high">high</span>
+              <span class="badge badge-ids">A-06</span>
+              <h3 class="finding-title">在場人數 aria-live=polite 套在每 5 秒輪詢上，整段反覆重讀</h3>
+              <span class="finding-location">EXPERIENCE.md Accessibility Floor、Component Patterns；三張 mock .occwrap</span>
+            </header>
+            <div class="finding-note">外層包住兩個 chip＋按鈕＋彈出清單，數字每變就整段重讀。</div>
+            <div class="finding-fix"><strong>Fix:</strong> chip 不設 live region；僅在「變已滿／解除已滿」或「更新失敗」時播報（見 B1-D9）。 <span class="reviewer-source">〔B1｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-high">high</span>
+              <span class="badge badge-ids">A-07</span>
+              <h3 class="finding-title">在場人數彈出清單：role、焦點、按鈕名稱皆不正確</h3>
+              <span class="finding-location">三張 mock .pop、#more、#mocc；EXPERIENCE.md 在場人數列</span>
+            </header>
+            <div class="finding-note">role=dialog 卻無 aria-modal／焦點移動／回焦；規格寫「點外部關閉」mock 未實作；按鈕名稱只有「+1」，手機含「▾」。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 桌面用非模態 Popover（Esc 關閉並回焦）；手機 Sheet 用真正 modal；補 aria-label，「▾」加 aria-hidden；規格補上這些行為。 <span class="reviewer-source">〔B3｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-high">high</span>
+              <span class="badge badge-ids">A-08</span>
+              <h3 class="finding-title">縮放 200% 與 reflow：mock 設死最小寬度，規格無保證</h3>
+              <span class="finding-location">mock-member-venue-booking.html body min-width:1024px；mock-staff-frontdesk.html min-width:1100px；EXPERIENCE.md Floor、Responsive 表</span>
+            </header>
+            <div class="finding-note">1280px 視窗放大 200% ＝ 640 CSS px，落在「640–1023 不特別優化」層級，會橫向捲動（WCAG 1.4.10）。員工端「不支援手機」不等於不支援 200% 縮放。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 規格寫「640px 以上不得橫向捲動（表格內部除外）」並納入驗收；mock 移除 min-width 或註明為草圖限制（見 B1-D10）。 <span class="reviewer-source">〔B1｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">A-09</span>
+              <h3 class="finding-title">預約摘要 aside 整張 aria-live 並內嵌 role=alert，雙重播報</h3>
+              <span class="finding-location">mock-member-venue-booking.html L112、L124</span>
+            </header>
+            <div class="finding-note">每次選取整張摘要重讀。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 外層不設 aria-live；僅合計時數與超額警示各設一個 region，警示用 role=status。 <span class="reviewer-source">〔B4｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">A-10</span>
+              <h3 class="finding-title">「更多」是 `&lt;a href=#&gt;`＋role=menu，焦點不進入也不回來</h3>
+              <span class="finding-location">mock-member-home.html L183–184</span>
+            </header>
+            <div class="finding-note">開關面板應為 button；role=menu 要求方向鍵導覽。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 改 `&lt;button aria-expanded&gt;`，面板用 Sheet（modal），內容為 nav 內 ul；Interaction「導覽」補一句。 <span class="reviewer-source">〔B4｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">A-11</span>
+              <h3 class="finding-title">手機底部分頁與浮起 QR 鍵：焦點框不重合、名稱只有「QR」、缺 aria-current</h3>
+              <span class="finding-location">mock-member-home.html .tabs a.qr span；DESIGN.md member-bottom-tabs</span>
+            </header>
+            <div class="finding-note">圓形按鈕突出 24px，父層 overflow:hidden 可能裁切；桌面頂欄同樣缺 aria-current；分頁文字 12px。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 焦點框畫在圓形上，aria-label=「我的 QR 碼」，作用中加 aria-current=page。 <span class="reviewer-source">〔B3｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">A-12</span>
+              <h3 class="finding-title">三個相同「前往付款」連結名稱，無上下文</h3>
+              <span class="finding-location">mock-member-home.html L128–130、L169–171</span>
+            </header>
+            <div class="finding-note">手機整列下方全寬鈕脫離上下文（2.4.4）。</div>
+            <div class="finding-fix"><strong>Fix:</strong> aria-label=「前往付款：羽球場A 11/05 14:00–15:00」。 <span class="reviewer-source">〔B4｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">A-13</span>
+              <h3 class="finding-title">待繳費區塊 role=status 套在靜態區塊，標題層級倒置</h3>
+              <span class="finding-location">mock-member-home.html L127、L168</span>
+            </header>
+            <div class="finding-note">status 蓋掉 region 地標，剩餘時間更新可能反覆播報；h2 出現在 h1 之前。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 改 section＋aria-labelledby＋列表，不當 live region；DOM 順序 h1→h2。 <span class="reviewer-source">〔B4｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">A-14</span>
+              <h3 class="finding-title">固定元件遮蔽焦點（WCAG 2.4.11）：底欄、ClockPanel、Toast</h3>
+              <span class="finding-location">mock-member-home.html .tabs；ClockPanel；Toast bottom:32px</span>
+            </header>
+            <div class="finding-note">手機 Toast 落在底欄之後，規格沒寫手機位置；ClockPanel 桌面蓋住送出鈕等。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 規格加 scroll-padding-bottom ≥72px；ClockPanel 預設收合且可 Esc 收合；手機 Toast 置於底欄之上並避開 ClockPanel。 <span class="reviewer-source">〔B3｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">A-15</span>
+              <h3 class="finding-title">Toast 時長：資訊型 3 秒偏短且不暫停；規格 3／4 秒不一致；錯誤「僅 Toast」與「失敗用就地訊息」矛盾</h3>
+              <span class="finding-location">EXPERIENCE.md State Patterns「改選另一場地」、Interaction「反饋」；mock-member-venue-booking.html setTimeout 3000</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 資訊型 5～7 秒且 hover／focus 暫停，錯誤型不自動消失附關閉鈕，統一數字（見 B1-D2）。 <span class="reviewer-source">〔B1｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">A-16</span>
+              <h3 class="finding-title">初始密碼顯示對話：焦點、複製回饋、二次確認疊層衝突</h3>
+              <span class="finding-location">EXPERIENCE.md Component Patterns L289</span>
+            </header>
+            <div class="finding-note">二次確認是第二層對話，與 Interaction「疊層不超過一層」衝突；密碼只顯示一次。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 用 AlertDialog；開啟時焦點到密碼或複製鈕，複製以 role=status 播報；二次確認改就地勾選「我已交給會員」。 <span class="reviewer-source">〔B3｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">A-17</span>
+              <h3 class="finding-title">表單驗證缺 aria-invalid、送出失敗焦點移動規則、會員編號格式錯誤樣態</h3>
+              <span class="finding-location">EXPERIENCE.md State Patterns「表單驗證」</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 補一列規格：aria-invalid＋aria-describedby，失敗焦點移到第一個錯誤欄，錯誤文字含修正方式。 <span class="reviewer-source">〔B3｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">A-18</span>
+              <h3 class="finding-title">刷卡結果區：實作只能有單一結果區，重複結果不會重報</h3>
+              <span class="finding-location">mock-staff-frontdesk.html L120、L122</span>
+            </header>
+            <div class="finding-note">mock 預先渲染 ok／ng 兩塊。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 規格寫「單一結果區，每次先清空再寫入」，拒絕用 role=alert，結果作為一整句播報。 <span class="reviewer-source">〔B3｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">A-19</span>
+              <h3 class="finding-title">員工端分頁（入場／離場／點交／售票）不是完整 tabs 模式</h3>
+              <span class="finding-location">mock-staff-frontdesk.html L112–114</span>
+            </header>
+            <div class="finding-note">有 tablist／tab 無 tabpanel、aria-controls、方向鍵與 roving tabindex。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 採 shadcn Tabs 完整實作或改分段控制；規格補「切換後焦點回會員編號欄」。 <span class="reviewer-source">〔B3｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">A-20 · A-30</span>
+              <h3 class="finding-title">員工端側欄用 aside 而非 nav，作用中缺 aria-current，帳號選單用 span</h3>
+              <span class="finding-location">mock-staff-frontdesk.html L91、L94</span>
+            </header>
+            <div class="finding-note">作用中僅底色＋字重，對比通過但無程式語意。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 改 nav aria-label=主選單、aria-current=page、帳號選單用 button。 <span class="reviewer-source">〔B4｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">A-21</span>
+              <h3 class="finding-title">SPA 導覽：頁面標題、換頁後焦點、跳到主要內容皆未寫</h3>
+              <span class="finding-location">全部規格未提</span>
+            </header>
+            <div class="finding-note">（WCAG 2.4.1、2.4.2）</div>
+            <div class="finding-fix"><strong>Fix:</strong> 每路由唯一 title；換頁焦點移到 h1（tabindex=-1）；殼層首個可聚焦元素為「跳到主要內容」。 <span class="reviewer-source">〔B3｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">A-23</span>
+              <h3 class="finding-title">日期選擇器名稱無年份／「今天」、停用日只用 title、群組無名稱</h3>
+              <span class="finding-location">mock-member-venue-booking.html L104、L148–151</span>
+            </header>
+            <div class="finding-note">選取態只有底色加 aria-pressed。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 容器 role=group aria-label；今天加文字；停用說明改 aria-describedby；已選加圖示或粗體。 <span class="reviewer-source">〔B4｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">A-24</span>
+              <h3 class="finding-title">未開放格 aria-label 掛在無角色的 div 上</h3>
+              <span class="finding-location">mock-member-venue-booking.html</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 改 role=img 或完整 aria-label。 <span class="reviewer-source">〔B4｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">A-26</span>
+              <h3 class="finding-title">QR 替代文字過長且與下方編號重複</h3>
+              <span class="finding-location">EXPERIENCE.md Floor</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> alt 簡短為「會員 QR 碼」，用 img／role=img。 <span class="reviewer-source">〔B3｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">A-27</span>
+              <h3 class="finding-title">未提及 prefers-reduced-motion</h3>
+              <span class="finding-location">EXPERIENCE.md Interaction「禁用」</span>
+            </header>
+            <div class="finding-note">目前幾乎無動畫，風險低。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 補一句尊重偏好。 <span class="reviewer-source">〔B3｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">A-28</span>
+              <h3 class="finding-title">小字 12px（.upd、底部分頁、.lbl）</h3>
+              <span class="finding-location">三張 mock</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 至少 13px 或限非關鍵資訊。 <span class="reviewer-source">〔B4｜accessibility〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">A-29</span>
+              <h3 class="finding-title">在場人數 chip 沒有「已滿」文字狀態</h3>
+              <span class="finding-location">mock-member-home.html .full</span>
+            </header>
+            <div class="finding-note">規格明寫達容量附「已滿」。</div>
+            <div class="finding-fix"><strong>Fix:</strong> mock 補。 <span class="reviewer-source">〔B4｜accessibility〕</span></div>
+          </article>
+
+        </div>
+      </details>
+    </section>
+    <section class="reviewer-section">
+      <details>
+        <summary><h2>來源一致性審閱（Source Alignment）</h2><span class="reviewer-source">review-source-alignment.md</span></summary>
+        <div class="dim-body"><div class="dim-judgment"><p>對照 source-docs A～D 與 epics。業務規則數字（R1～R16、點交窗、候補截止、停權 3 點／30 天、繳費期限 24 小時、15 個使用日）全部對得上；25 項刻意偏離已在同步清單，抽查 25 列引文皆屬實。無 critical／high。</p><p class="reviewer-source">本節為僅由此審閱者提出（或以此審閱者為主）的 10 項；與 rubric 重疊者已併入上方分類。</p></div></div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">S-F1</span>
+              <h3 class="finding-title">Flow 4 候補人數與 FR 4.4／R5 矛盾（12／15 不可能有候補；課前 20 分鐘已過截止）</h3>
+              <span class="finding-location">EXPERIENCE.md Flow 4 step 2；B FR 4.4、epics Story 8.4 L2520～2525</span>
+            </header>
+            <div class="finding-note">候補只在額滿時產生，截止（開始前 2 小時）後仍候補者已由系統取消。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 改為「已報名 15／名額 15、候補 0」或不顯示候補數，點名合計同步改 15。 <span class="reviewer-source">〔B2｜source-alignment〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <span class="badge badge-ids">S-F3</span>
+              <h3 class="finding-title">「來源逐字（12 條）」表中「付款未完成，沒有扣款。」並非來源逐字</h3>
+              <span class="finding-location">EXPERIENCE.md 錯誤碼節；B UC-19 4a-1 L1793</span>
+            </header>
+            <div class="finding-note">其餘 11 條逐字屬實；此條只有「可以重新購買」為來源。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 移至提案文案表，或標註僅部分逐字。 <span class="reviewer-source">〔B2｜source-alignment〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">S-X2</span>
+              <h3 class="finding-title">櫃台以輸入會員編號為核心、相機掃碼停用，屬刻意偏離來源但未記錄</h3>
+              <span class="finding-location">EXPERIENCE.md Foundation、Component Patterns；B L255、UC-20 L1824</span>
+            </header>
+            <div class="finding-note">輸入編號符合「掃描或輸入模擬」，實質可接受。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 記錄為刻意偏離並登記 sync list（見 B1-D8、B6）。 <span class="reviewer-source">〔B1｜source-alignment〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">S-F4</span>
+              <h3 class="finding-title">Foundation「一律以後端為準」與 G-11／Q5 前端推導矛盾</h3>
+              <span class="finding-location">EXPERIENCE.md Foundation L24</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 加註「純顯示輔助判斷例外，最終以後端為準」。 <span class="reviewer-source">〔B2｜source-alignment〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">S-F5</span>
+              <h3 class="finding-title">儀表板遺漏入場人次與尖峰在場人數、三種服務各自營收</h3>
+              <span class="finding-location">EXPERIENCE.md 員工畫面清單；B FR 6.4</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 補上。 <span class="reviewer-source">〔B2｜source-alignment〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">S-F7</span>
+              <h3 class="finding-title">`INVALID_SLOT` 文案未帶開放時間</h3>
+              <span class="finding-location">EXPERIENCE.md 錯誤字典；B UC-12 4f L1722</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 跨閉館一律走 OUTSIDE_OPENING_HOURS，並於 E-9 AC 明寫。 <span class="reviewer-source">〔B2｜source-alignment〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">S-F8</span>
+              <h3 class="finding-title">錯誤對照表缺 HTTP 狀態；全域 401 導回登入須區分 UNAUTHENTICATED 與 INVALID_CREDENTIALS</h3>
+              <span class="finding-location">EXPERIENCE.md 錯誤碼節、State；C L787</span>
+            </header>
+            <div class="finding-note">否則登入失敗訊息被吃掉。</div>
+            <div class="finding-fix"><strong>Fix:</strong> 補註並至少為 409／422 各碼加 HTTP 欄。 <span class="reviewer-source">〔B3｜source-alignment〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">S-F11</span>
+              <h3 class="finding-title">`booked_hours` 計算範圍未明寫</h3>
+              <span class="finding-location">SYNC E-6／E-10／C-6；B R10 L348</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 補「依 R10 四種狀態合計」。 <span class="reviewer-source">〔B6｜source-alignment〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">S-F12</span>
+              <h3 class="finding-title">NFR-4 引用不精確（390px 出自 Story 2.3）</h3>
+              <span class="finding-location">EXPERIENCE.md Foundation／Responsive</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 改「NFR-4；390px 見 Story 2.3」。 <span class="reviewer-source">〔B2｜source-alignment〕</span></div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <span class="badge badge-ids">S-S1</span>
+              <h3 class="finding-title">E-24「目前文字」引文為節錄改寫，與「已 grep 對照原文」宣稱不符</h3>
+              <span class="finding-location">SYNC E-24；epics Story 3.2 L948</span>
+            </header>
+            <div class="finding-note"></div>
+            <div class="finding-fix"><strong>Fix:</strong> 改為原文或標註節錄。 <span class="reviewer-source">〔B6｜source-alignment〕</span></div>
+          </article>
+
+        </div>
+      </details>
+    </section>
+    <h2 style="font-size:18px;margin:28px 0 12px">建議處理批次</h2>
+    <section class="dimension">
+      <details open>
+        <summary><h2>B1 需要使用者決定（規則／產品／互動模型）（13 項）</h2></summary>
+        <div class="dim-body"><div class="dim-judgment"><ul class='batch-list'><li><strong>D1 時段格鍵盤模型與焦點管理</strong>（A-01、A-03（另 A-02））— 建議預設：roving tabindex＋role=grid；方向鍵移動、空白／Enter 切換；選取後焦點留原格、就地更新屬性不重建 DOM；點中間格取消時以 aria-live 提示「只能從兩端取消」。</li><li><strong>D2 Toast 時長與錯誤訊息型態</strong>（A-15）— 建議預設：資訊型 6 秒且 hover／focus 暫停；錯誤型不自動消失、附關閉鈕並同時就地顯示；Interaction 與 State Patterns 統一為此數字；手機置於底欄之上。</li><li><strong>D3 Flow 2／3 與 Story 10.2／10.3 的內容落差</strong>（R-1、R-2、R-3、R-4、R-5、S-X1、S-X3）— 建議預設：Flow 補齊：Flow 2 前加「線上購票」並在延伸分支補快轉 22:00 歸零；Flow 3 補退費與「缺席→停權→撤銷」鏈（銜接 Flow 4）；另立短 Flow 8（取消預約／退費）。在場人數保留 Q7（42→43／60），於 sync list 新增一條要求 Story 10.2 seed 同步（B6）。</li><li><strong>D4 深色面板上的焦點框顏色</strong>（A-04）— 建議預設：新增 `focus-ring-on-dark`（#93C5FD）用於側欄與深色面板；成功／拒絕實色結果面板用白＋深色雙層焦點框；更正 Floor「所有提案配色皆通過」並補對比表。</li><li><strong>D5 剩餘時間 &lt;1 小時的樣式衝突</strong>（C-H2、A-22）— 建議預設：採 DESIGN 的 danger 膠囊（`pending-payment-remaining-urgent`，已有對比驗算）；EXP L135、L314 改引用該 token，並註明「警示色＝danger」。</li><li><strong>D6 寫死的規則參數 vs 佔位符</strong>（C-M2、S-F2）— 建議預設：點交窗與候補截止改用佔位符（`{checkin_window_minutes}`、`{waitlist_cutoff_hours}`，後端於 details／規則參數回傳，與 E-13 一致），繳費期限 24 小時與停權 30 天於 Flow 標為「示範預設值」；規則寫進 EXP Voice。</li><li><strong>D7 首頁導覽項目與「我的預約」卡</strong>（C-M8）— 建議預設：EXP 對齊 mock：桌面導覽補「首頁」，首頁內容補「我的預約」卡（含點交白話說明）；mock 的 aria-label 改為對應區塊名稱。</li><li><strong>D8 櫃台以輸入會員編號取代掃碼</strong>（S-X2）— 建議預設：維持輸入編號為核心（符合「掃描或輸入模擬」），於 Foundation 與 sync list 記錄為刻意偏離。</li><li><strong>D9 在場人數 5 秒輪詢的播報策略</strong>（A-06）— 建議預設：chip 與彈出清單不設 live region；僅「變已滿／解除已滿」與「更新失敗」時以 polite 播報。</li><li><strong>D10 縮放 200% 與最小寬度保證</strong>（A-08）— 建議預設：規格寫「640px 以上不得橫向捲動（表格內部除外）」，會員端與員工端皆納入驗收；員工端仍不支援手機版面。</li></ul><p>本批涵蓋的發現：</p><ul class="batch-list"><li>A-01 · A-03（critical）時段格鍵盤模型與焦點管理未定義（mock 每次選取整格重繪，焦點丟失）</li><li>R-1 · S-X3（high）Flow 2 缺 Story 10.2 的「線上購買計次卡」與「閉館 22:00 在場人數歸零」</li><li>R-2 · S-X3（high）Flow 3 缺 Story 10.3 的「退費」與「缺席→停權→撤銷」因果鏈</li><li>C-H2 · A-22（high）剩餘時間 &lt;1 小時的警示樣式：DESIGN 與 EXPERIENCE 衝突</li><li>A-04（high）焦點框在深色側欄與實色結果面板對比不足 3:1，Floor 卻宣稱「所有提案配色皆通過」</li><li>A-06（high）在場人數 aria-live=polite 套在每 5 秒輪詢上，整段反覆重讀</li><li>A-08（high）縮放 200% 與 reflow：mock 設死最小寬度，規格無保證</li><li>R-5 · S-X1（medium）Flow 2 在場人數（42→43／60，Q7）與 Story 10.2 驗收（0→1／60）不一致，且未列入同步清單</li><li>R-4（medium）取消預約／票券退費（FR 6.2、6.3，須先顯示可退金額）無任何 Key Flow</li><li>C-M2 · S-F2（medium）規則參數數字寫死在文案（24 小時、2 小時、15 分鐘、30 天），只對 `{cap_hours}` 嚴格</li><li>C-M8（medium）mock 與 EXP 的首頁內容、桌面導覽項目不同步（「首頁」導覽、「我的預約」卡）</li><li>A-15（medium）Toast 時長：資訊型 3 秒偏短且不暫停；規格 3／4 秒不一致；錯誤「僅 Toast」與「失敗用就地訊息」矛盾</li><li>S-X2（low）櫃台以輸入會員編號為核心、相機掃碼停用，屬刻意偏離來源但未記錄</li></ul></div></div>
+      </details>
+    </section>
+    <section class="dimension">
+      <details>
+        <summary><h2>B2 可直接修正的文字／一致性錯誤（25 項）</h2></summary>
+        <div class="dim-body"><div class="dim-judgment"><ul class="batch-list"><li>C-H1（high）權限鍵缺漏方向寫反（EXP 與 SYNC、程式現況矛盾）</li><li>S-F1（medium）Flow 4 候補人數與 FR 4.4／R5 矛盾（12／15 不可能有候補；課前 20 分鐘已過截止）</li><li>R-9 · C-M6（medium）繳費期限句樣式三處說法不一（粗體 vs 字重 400；body vs body-staff）</li><li>R-28（medium）`sources` 指向會被清理的 `.working/` digest，且 source-docs 為資料夾非具體檔</li><li>C-M1（medium）殘留 `[ASSUMPTION]` 標記，與「已全數移除」宣稱矛盾</li><li>C-M4 · R-6（medium）Flow 3 稱「橘色『待繳費』」，狀態字典為 warning 琥珀（橘是 member-primary）</li><li>C-M5（medium）DESIGN 說 warning-tint「僅 ClockPanel 使用」，實際至少 3 處共用</li><li>C-M7 · S-F6（medium）Flow 6 按鈕「確認停用」用於「維修中」，標題混用兩詞</li><li>C-M9 · S-F10（medium）逾期後預約狀態說法前後不一（變「已取消」vs 仍待繳費待排程取消）</li><li>S-F3（medium）「來源逐字（12 條）」表中「付款未完成，沒有扣款。」並非來源逐字</li><li>R-15（low）元件命名漂移：待繳費區（三種叫法）、在場人數（元件／徽章／chip／按鈕）、結果面板 vs scan-result-*</li><li>R-22（low）「spine 與 mock 衝突以 spine 為準」僅在檔首長引言與 IA 末句，DESIGN 未說明</li><li>R-29（low）`sources` 未列 prds／architecture</li><li>R-30（low）複製佔位符 `{deadline}` 等（約 75～82 處）與 token 語法 `{colors.x}` 同形</li><li>R-32（low）DESIGN frontmatter 含 status／created 等與 components 內 note、border 等非標準鍵</li><li>C-L1（low）同一會員編號 M000123 同時是志明（Flow 2）與阿杰（Flow 7）；M000311 在 mock 同時成功與查無可點交</li><li>C-L2（low）點交窗主訊息措辭漂移（開始前 15 分至開始後 15 分 vs 開始前後 15 分）</li><li>C-L3（low）`too_early` 建議行「請於 {window_start} 後再辦理」與點交窗兩端含衝突</li><li>C-L5（low）候補用詞兩種寫法（候補・順位 N vs 候補順位 N）</li><li>C-L6（low）「已預約／已被預約」並存，另有「已預約 N 小時」</li><li>C-L9（low）DESIGN 同句自相矛盾（圓角方塊內置運動符號 vs logo 尚未設計）</li><li>S-F4（low）Foundation「一律以後端為準」與 G-11／Q5 前端推導矛盾</li><li>S-F5（low）儀表板遺漏入場人次與尖峰在場人數、三種服務各自營收</li><li>S-F7（low）`INVALID_SLOT` 文案未帶開放時間</li><li>S-F12（low）NFR-4 引用不精確（390px 出自 Story 2.3）</li></ul></div></div>
+      </details>
+    </section>
+    <section class="dimension">
+      <details>
+        <summary><h2>B3 需補規格（無障礙缺口、token、狀態與元件行為）（27 項）</h2></summary>
+        <div class="dim-body"><div class="dim-judgment"><ul class="batch-list"><li>A-02（high）時段格沒有可辨識名稱，grid 無表格語意</li><li>A-05（high）live region 以 display:none↔block 切換，多半不會被播報</li><li>A-07（high）在場人數彈出清單：role、焦點、按鈕名稱皆不正確</li><li>R-3（medium）Flow 1「付款後點交」「逾時被取消」塞在失敗分支，點交（in_use）沒有編號步驟</li><li>R-8（medium）`number-xl` 的 28px 員工端沒有 token</li><li>R-10 · C-L8（medium）缺狀態 token：slot-cell-selected、按鈕 hover／pressed／disabled、送出中停用</li><li>R-13（medium）有視覺規格、無行為規格列：導覽、按鈕、狀態徽章</li><li>R-14（medium）有行為規格、無視覺規格：會員編號輸入欄、儀表板區塊等</li><li>R-16（medium）櫃台工作台缺：未選服務場地的初始態、刷卡請求網路失敗／逾時（重送防重複入場）、尚無結果的空面板</li><li>R-17（medium）缺空狀態：課程場次、票券商店、查空檔（全未開放／全滿）、身分別審核、員工端 CRUD 清單</li><li>R-20 · C-L15（medium）三個 mock 未在 spine 內嵌連結；EXP「mockups/ 尚未產出」已與事實不符</li><li>A-11（medium）手機底部分頁與浮起 QR 鍵：焦點框不重合、名稱只有「QR」、缺 aria-current</li><li>A-14（medium）固定元件遮蔽焦點（WCAG 2.4.11）：底欄、ClockPanel、Toast</li><li>A-16（medium）初始密碼顯示對話：焦點、複製回饋、二次確認疊層衝突</li><li>A-17（medium）表單驗證缺 aria-invalid、送出失敗焦點移動規則、會員編號格式錯誤樣態</li><li>A-18（medium）刷卡結果區：實作只能有單一結果區，重複結果不會重報</li><li>A-19（medium）員工端分頁（入場／離場／點交／售票）不是完整 tabs 模式</li><li>A-21（medium）SPA 導覽：頁面標題、換頁後焦點、跳到主要內容皆未寫</li><li>R-7（low）Flow 5、Flow 6 失敗分支偏薄</li><li>R-11（low）未被引用的色票：brand-foreground、member-primary-strong、member-accent-foreground、member-muted</li><li>R-12（low）「會員卡片可帶極淺陰影」無陰影 token</li><li>R-18（low）儀表板：期間內無資料、單一區塊載入失敗未定</li><li>R-19（low）Dialog／Popover／Sheet 關閉後焦點返回、檔案上傳進度狀態未寫</li><li>C-L4（low）停權日期格式與全站規則不同（YYYY-MM-DD vs MM/DD），跨年規則未定</li><li>S-F8（low）錯誤對照表缺 HTTP 狀態；全域 401 導回登入須區分 UNAUTHENTICATED 與 INVALID_CREDENTIALS</li><li>A-26（low）QR 替代文字過長且與下方編號重複</li><li>A-27（low）未提及 prefers-reduced-motion</li></ul></div></div>
+      </details>
+    </section>
+    <section class="dimension">
+      <details>
+        <summary><h2>B4 僅 mock 缺陷（17 項）</h2></summary>
+        <div class="dim-body"><div class="dim-judgment"><ul class="batch-list"><li>R-21（medium）關鍵畫面缺草圖：手機 390px QR 頁（NFR-4 硬性驗收畫面）、拒絕態、登入頁、儀表板</li><li>C-M3（medium）會員端 mock 使用「你」，違反 Voice「您」規則</li><li>A-09（medium）預約摘要 aside 整張 aria-live 並內嵌 role=alert，雙重播報</li><li>A-10（medium）「更多」是 `&lt;a href=#&gt;`＋role=menu，焦點不進入也不回來</li><li>A-12（medium）三個相同「前往付款」連結名稱，無上下文</li><li>A-13（medium）待繳費區塊 role=status 套在靜態區塊，標題層級倒置</li><li>A-20 · A-30（medium）員工端側欄用 aside 而非 nav，作用中缺 aria-current，帳號選單用 span</li><li>A-23（medium）日期選擇器名稱無年份／「今天」、停用日只用 title、群組無名稱</li><li>C-L7（low）mock 標籤「當日此類場地預約時數」用詞不精確</li><li>C-L10（low）mock class 與 DESIGN token 只部分對應；.alert 為舊臨時 CSS</li><li>C-L11 · A-25（low）手機待繳費列日期缺空格（11/0514:00）、缺類型 badge、候補遞補標記方式與桌面不同</li><li>C-L12（low）mock 示範時間不一致（EXP 10:00 vs MH 隱含 11:00）</li><li>C-L13（low）MV 註解未更新到 G-15（仍寫 SYS_NOW）</li><li>C-L14（low）mock 出現字典外用詞：「額滿・可加入候補」「現在場內人數」</li><li>A-24（low）未開放格 aria-label 掛在無角色的 div 上</li><li>A-28（low）小字 12px（.upd、底部分頁、.lbl）</li><li>A-29（low）在場人數 chip 沒有「已滿」文字狀態</li></ul></div></div>
+      </details>
+    </section>
+    <section class="dimension">
+      <details>
+        <summary><h2>B5 篇幅精簡（3 項）</h2></summary>
+        <div class="dim-body"><div class="dim-judgment"><p>建議新增獨立 <code>decisions.md</code>，搬入 EXPERIENCE.md L455～573 的 G-1～G-17、Q1～Q10、已確認小項、O-1、L17 變更日誌與行內溯源標記；EXPERIENCE 只留對下游的後果並指向 decisions.md 與 epics-sync-list.md；DESIGN 的 Q 標註同理；suggestion-copy-review.md 標為歷史紀錄。預估縮減 25～30%。</p><p>本批涵蓋的發現：</p><ul class="batch-list"><li>R-23 · R-25 · R-27 · R-31 · C-M10（medium）EXPERIENCE.md 約 21% 為決策歷程，G 表與「已決定事項」表重複，並有行內溯源標記、700 字檔首引言、PM 內容混入</li><li>R-24 · C-M11（medium）失敗訊息文案兩處維護（EXP 錯誤碼表 vs suggestion-copy-review.md），且 review 內說法已過時</li><li>R-26（low）一個提醒區用 10 個 pending-payment-* token，過細</li></ul></div></div>
+      </details>
+    </section>
+    <section class="dimension">
+      <details>
+        <summary><h2>B6 sync list 增補（3 項）</h2></summary>
+        <div class="dim-body"><div class="dim-judgment"><p>增補項目：X1、X2、X3、S1、S2，另補 booked_hours 範圍（S-F11）。B1-D3、D8 決定後同步登記。</p><p>本批涵蓋的發現：</p><ul class="batch-list"><li>C-H3 · S-S2（high）SYNC 的 O-1／E-7／E-11 付款用詞循環指向，未寫出最終要改的字</li><li>S-F11（low）`booked_hours` 計算範圍未明寫</li><li>S-S1（low）E-24「目前文字」引文為節錄改寫，與「已 grep 對照原文」宣稱不符</li></ul></div></div>
+      </details>
+    </section>
+    <div class="mechanical">
+      <h3>Mechanical notes</h3>
+      <ul>
+        <li>YAML 皆可解析；token 參照 0 個壞參照；35／35 顏色為 hex；對比抽驗與全面重算皆吻合。</li>
+        <li>mock 3 個、spine 連結 0 個；`mockups/` 不存在。</li>
+        <li>rubric 檔頭稱 33 項（high 2／medium 16／low 15），逐條列舉為 32 項（medium 15）；本報告以逐條列舉為準，R-n 依檔內出現順序編號。</li>
+      </ul>
+    </div>
+    <footer class="report-footer">
+      <div class="meta">
+        <span>Rubric: _bmad-output/planning-artifacts/ux-designs/ux-sports-center_SE-2026-11-12/review-rubric.md</span>
+        <span>Generated: 2026-11-12T09:17:47+08:00</span>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

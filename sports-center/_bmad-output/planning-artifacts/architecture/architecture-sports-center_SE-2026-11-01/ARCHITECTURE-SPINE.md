@@ -15,6 +15,8 @@ sources:
 companions: []
 ---
 
+> **已過時註記（2026-11-12）**：UX 定稿後的部分決定（單一登入頁、通知可點擊、新增端點與回應欄位等）未回寫本文件，衝突時以 `epics.md` 為準；細節見 `ux-designs/ux-sports-center_SE-2026-11-12/epics-sync-list.md`。
+
 # Architecture Spine — 運動中心整合管理系統
 
 標 `[ASSUMPTION]` 者為 Fast path 推定，待組員確認；標 `[ADOPTED]` 者為 PRD 或附錄已定。2026-11-05 已依定案的 (c) 軟體設計文件同步：AD 與一致性慣例的內容與 (c) 相同；刪除抽籤與 AD-13（編號不重排）、`audit_log`。
