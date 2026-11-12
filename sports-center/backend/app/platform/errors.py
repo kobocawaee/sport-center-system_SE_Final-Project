@@ -61,10 +61,13 @@ register_errors(
 class DomainError(Exception):
     """領域錯誤。`details` 一律為物件（無內容時 `{}`）。"""
 
-    def __init__(self, code: str, details: dict[str, Any] | None = None):
+    def __init__(
+        self, code: str, details: dict[str, Any] | None = None, headers: dict[str, str] | None = None
+    ):
         super().__init__(code)
         self.code = code
         self.details = details or {}
+        self.headers = headers  # 例如 429 的 Retry-After
 
 
 class ErrorBody(BaseModel):
@@ -94,7 +97,7 @@ async def _domain_error(request: Request, exc: DomainError):
     if exc.code not in _REGISTRY:
         logger.error("未註冊的錯誤碼：%s", exc.code)
         return _response("INTERNAL_ERROR")
-    return _response(exc.code, exc.details)
+    return _response(exc.code, exc.details, headers=exc.headers)
 
 
 async def _validation_error(request: Request, exc: RequestValidationError):

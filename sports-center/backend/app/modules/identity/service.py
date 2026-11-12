@@ -3,7 +3,7 @@ from sqlalchemy import Engine
 
 from app.modules.identity import repository
 from app.modules.identity.schemas import MemberRegister
-from app.platform.auth import hash_password
+from app.platform.auth import Principal, hash_password, verify_password
 from app.platform.clock import Clock
 from app.platform.errors import DomainError
 from app.platform.password_policy import validate_password
@@ -28,3 +28,22 @@ def register_member(engine: Engine, clock: Clock, data: MemberRegister) -> dict:
         if member is None:
             raise DomainError("EMAIL_TAKEN")
         return member
+
+
+def change_password(engine: Engine, clock: Clock, principal: Principal, old: str, new: str):
+    """會員或員工改自己的密碼。先驗舊密碼，再驗新密碼規則、雜湊；回傳變更時間（供換發 token）。
+
+    任何失敗都回滾，密碼不變。
+    """
+    with open_uow(engine, clock) as uow:
+        current = repository.get_password_hash(uow.session, principal.kind, principal.id)
+        if current is None:
+            raise DomainError("UNAUTHENTICATED")
+        if not verify_password(old, current):
+            raise DomainError("WRONG_OLD_PASSWORD")
+        try:
+            validate_password(new)
+        except ValueError:
+            raise DomainError("WEAK_PASSWORD") from None
+        repository.set_password(uow.session, principal.kind, principal.id, hash_password(new), uow.now)
+        return uow.now

@@ -129,3 +129,51 @@ h1 {
   text-align: center;
   margin-bottom: 0;
 }
+
+/* 登入頁：會員／員工分頁籤、示範帳號 */
+.login-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  border-bottom: 2px solid #d9e2ec;
+}
+
+.login-tab {
+  flex: 1;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.login-tab[aria-selected="true"] {
+  border-bottom-color: var(--member-primary);
+  font-weight: 700;
+}
+
+.login-tab:focus-visible,
+.demo-account:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+.demo-accounts ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demo-account {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--member-primary);
+  text-decoration: underline;
+  cursor: pointer;
+}

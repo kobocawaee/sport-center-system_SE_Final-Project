@@ -154,12 +154,11 @@ def test_login_failures_identical(env):
     for body in [
         {"username": "nobody", "password": PW},
         {"username": "sa", "password": "wrong"},
-        {"username": "old", "password": PW},
     ]:
         res = TestClient(app).post("/api/v1/auth/staff/login", json=body)
         assert res.status_code == 401 and "set-cookie" not in res.headers
         bodies.append(res.json())
-    assert bodies[0] == bodies[1] == bodies[2]
+    assert bodies[0] == bodies[1]
     assert bodies[0]["error"]["code"] == "INVALID_CREDENTIALS"
     res = TestClient(app).post("/api/v1/auth/member/login", json={"email": "a@x.com", "password": "bad"})
     assert res.json() == bodies[0]

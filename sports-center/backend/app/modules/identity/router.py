@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request, Response
 
 from app.modules.identity import service
-from app.modules.identity.schemas import MemberOut, MemberRegister
+from app.modules.identity.schemas import ChangePassword, MemberOut, MemberRegister
+from app.platform.auth import Principal, issue_token, require_principal, set_session_cookie
 from app.platform.errors import ErrorResponse
 
 router = APIRouter(tags=["identity"])
@@ -20,3 +21,22 @@ router = APIRouter(tags=["identity"])
 def register_member(body: MemberRegister, request: Request):
     """訪客線上註冊（公開端點）。"""
     return service.register_member(request.app.state.engine, request.app.state.clock, body)
+
+
+@router.post(
+    "/auth/change-password",
+    status_code=204,
+    tags=["auth"],
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        422: {"model": ErrorResponse, "description": "WRONG_OLD_PASSWORD 或 WEAK_PASSWORD"},
+    },
+)
+def change_password(
+    body: ChangePassword, request: Request, response: Response, principal: Principal = Depends(require_principal)
+):
+    """已登入的會員或員工改自己的密碼。成功後舊 token 全部失效，本次 session 換發新 token。"""
+    changed_at = service.change_password(
+        request.app.state.engine, request.app.state.clock, principal, body.old_password, body.new_password
+    )
+    set_session_cookie(response, issue_token(principal.kind, principal.id, changed_at, request.app.state.settings), request.app.state.settings)

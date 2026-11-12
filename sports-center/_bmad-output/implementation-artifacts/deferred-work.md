@@ -54,3 +54,30 @@
 ## Deferred from: code review of spec-2-1-會員線上註冊 (2026-11-12)
 
 - 公開註冊端點 `POST /api/v1/members` 無節流／驗證碼，每個有效請求都跑 argon2，且 `EMAIL_TAKEN` 可探測 Email 是否已註冊（規格要求回此錯誤）。嚴重度暫標中（未驗證）；需另訂防濫用策略。
+
+## Story 2.2 實作（2026-11-12）
+
+- 處理結果（deferred-work 三項）：
+  - 登入 Email 大小寫：已處理。`member_login` 對 `body.email` 做 `strip().lower()` 再比對。
+  - 改密碼後舊 token 失效：已處理。`member`、`staff` 加 `password_changed_at`（migration 0003），token 帶簽發時間 `a`（微秒），簽發早於它即失效；改密碼成功後換發本次 session 的新 token。
+  - 登入限速：已處理（方案 A）。新表 `login_throttle`，以（端點，正規化帳號）計數，連續失敗 5 次鎖 15 分鐘，429 `TOO_MANY_ATTEMPTS`，`details.retry_after_minutes` 與 `Retry-After` 標頭。已知限制：他人可故意輸錯鎖住別人帳號（無 IP 限制）；demo 輸錯 5 次會被鎖（可用 ClockPanel 快轉或清空 `login_throttle`）。
+- source_spec: `spec-2-2-登入-登出與修改密碼.md`
+  summary: **Story 2.3 接上頁首會員資訊**：登入後另查 `GET /members/me`（TanStack Query 快取，頁首與 QR 頁共用，G-12）。
+  evidence: 本張不建立也不呼叫 `GET /members/me`，頁首目前只顯示「已登入：會員／員工（角色）」。
+- source_spec: `spec-2-2-登入-登出與修改密碼.md`
+  summary: **epics 2.2 AC 的 `member_no` 待更正**：epics.md Story 2.2 第一條 AC 寫 `GET /auth/me` 回 `{kind:"member", id, member_no}`，應以 G-12 為準（`/auth/me` 不含 `member_no`，由 `GET /members/me` 提供）。
+  evidence: UX 同步（`epics-sync-list.md` E-1）時漏改此條；本張依指示不改 epics.md，`/auth/me` 維持 `{kind, id, role, permissions}`。
+- source_spec: `spec-2-2-登入-登出與修改密碼.md`
+  summary: Story 2.4（員工密碼）、2.5（代註冊／重設會員密碼）任何改寫 `password_hash` 的路徑都須同時寫 `password_changed_at`。
+  evidence: 否則舊 token 在重設密碼後仍有效。可重用 `identity/repository.set_password`。
+- source_spec: `spec-2-2-登入-登出與修改密碼.md`
+  summary: `change-password` 的舊密碼錯誤尚無限速；`login_throttle` 過期列沒有清理。
+  evidence: 被竊取的 session 可無限次猜舊密碼（argon2 僅減緩）；`login_throttle` 只在該帳號成功登入時刪列，失敗後不再登入的列會留存（數量受帳號字串數量限制）。
+- source_spec: `spec-2-2-登入-登出與修改密碼.md`
+  summary: 登入後導向各角色首頁尚未實作，目前一律導到 `/`（或登入前的來源頁）。
+  evidence: EXPERIENCE 要求依角色導向各自首頁與選單，但各角色首頁路由要到後續 Story 才存在。
+
+## Deferred from: code review of spec-2-2-登入-登出與修改密碼 (2026-11-12)
+
+- `login_throttle` 可被刻意灌入大量隨機帳號字串的列（嚴重度未驗證，約 medium）；現有條目只記過期列未清理。需決定清理機制（排程，或寫入時順便刪除過期列）。
+- 測試缺口（low）：`App` 層 `/change-password` 的 `RequireAuth` 與「改密碼」連結；舊格式（無 `a`）token 改密碼後的整合測試；`ChangePasswordPage` 伺服器端 `WEAK_PASSWORD`／`TOO_MANY_ATTEMPTS`／一般錯誤分支；員工鎖定到期。

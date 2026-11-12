@@ -16,10 +16,11 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import Column, BigInteger, MetaData, String, Table, Text, select
+from sqlalchemy import Column, BigInteger, DateTime, MetaData, String, Table, Text, select
 from sqlalchemy.orm import Session
 
-from app.platform.errors import DomainError
+from app.platform import login_throttle
+from app.platform.errors import DomainError, ErrorResponse
 from app.platform.settings import Settings
 
 COOKIE_NAME = "session"
@@ -33,11 +34,13 @@ _meta = MetaData()
 member_t = Table(
     "member", _meta,
     Column("id", BigInteger), Column("email", String), Column("password_hash", Text),
+    Column("password_changed_at", DateTime(timezone=True)),
 )
 staff_t = Table(
     "staff", _meta,
     Column("id", BigInteger), Column("username", String), Column("password_hash", Text),
     Column("role", String), Column("status", String),
+    Column("password_changed_at", DateTime(timezone=True)),
 )
 
 
@@ -73,14 +76,20 @@ def _sign(body: str, settings: Settings) -> str:
     return hmac.new(_secret(settings), body.encode(), hashlib.sha256).hexdigest()
 
 
+def to_micros(moment) -> int:
+    """時間轉微秒整數；token 簽發時間與 `password_changed_at` 以同一方式換算後比較。"""
+    return round(moment.timestamp() * 1_000_000)
+
+
 def issue_token(kind: str, ident: int, now, settings: Settings) -> str:
     exp = int((now + timedelta(hours=settings.auth_token_hours)).timestamp())
-    body = base64.urlsafe_b64encode(json.dumps({"k": kind, "i": ident, "e": exp}).encode()).decode()
+    payload = {"k": kind, "i": ident, "e": exp, "a": to_micros(now)}  # a＝簽發時間（微秒）
+    body = base64.urlsafe_b64encode(json.dumps(payload).encode()).decode()
     return f"{body}.{_sign(body, settings)}"
 
 
-def parse_token(token: str, now, settings: Settings) -> tuple[str, int] | None:
-    """簽章正確且未過期才回 (kind, id)，否則 None。"""
+def parse_token_full(token: str, now, settings: Settings) -> tuple[str, int, int | None] | None:
+    """簽章正確且未過期才回 (kind, id, 簽發時間微秒；舊格式 token 無此欄為 None)，否則 None。"""
     try:
         body, sig = token.split(".", 1)
         if not hmac.compare_digest(sig, _sign(body, settings)):
@@ -88,9 +97,23 @@ def parse_token(token: str, now, settings: Settings) -> tuple[str, int] | None:
         data = json.loads(base64.urlsafe_b64decode(body.encode()))
         if data["k"] not in ("member", "staff") or int(data["e"]) <= now.timestamp():
             return None
-        return data["k"], int(data["i"])
+        issued = int(data["a"]) if "a" in data else None
+        return data["k"], int(data["i"]), issued
     except (ValueError, KeyError, TypeError, OverflowError):
         return None
+
+
+def parse_token(token: str, now, settings: Settings) -> tuple[str, int] | None:
+    """簽章正確且未過期才回 (kind, id)，否則 None。"""
+    parsed = parse_token_full(token, now, settings)
+    return (parsed[0], parsed[1]) if parsed else None
+
+
+def token_revoked(issued_us: int | None, password_changed_at) -> bool:
+    """密碼曾變更過，且 token 簽發時間早於該時間（或舊格式 token 無簽發時間）即失效。"""
+    if password_changed_at is None:
+        return False
+    return issued_us is None or issued_us < to_micros(password_changed_at)
 
 
 def set_session_cookie(response: Response, token: str, settings: Settings) -> None:
@@ -119,19 +142,22 @@ def current_principal(request: Request, session: Session = Depends(get_session))
         return None
     settings: Settings = request.app.state.settings
     try:
-        parsed = parse_token(token, request.app.state.clock.now(), settings)
+        parsed = parse_token_full(token, request.app.state.clock.now(), settings)
     except RuntimeError:  # production 未設 SECRET_KEY：視為未登入，不讓帶 cookie 的請求變 500
         parsed = None
     if parsed is None:
         return None
-    kind, ident = parsed
+    kind, ident, issued = parsed
     principal: Principal | None = None
     if kind == "member":
-        if session.execute(select(member_t.c.id).where(member_t.c.id == ident)).first():
+        row = session.execute(select(member_t.c.password_changed_at).where(member_t.c.id == ident)).first()
+        if row and not token_revoked(issued, row.password_changed_at):
             principal = Principal("member", ident)
     else:
-        row = session.execute(select(staff_t.c.role, staff_t.c.status).where(staff_t.c.id == ident)).first()
-        if row and row.status == "active":
+        row = session.execute(
+            select(staff_t.c.role, staff_t.c.status, staff_t.c.password_changed_at).where(staff_t.c.id == ident)
+        ).first()
+        if row and row.status == "active" and not token_revoked(issued, row.password_changed_at):
             principal = Principal("staff", ident, row.role)
     if principal:
         # 同步依賴在執行緒池的 context 副本中執行，contextvar 傳不回中介層，改存 request.state
@@ -181,23 +207,43 @@ def _finish_login(request: Request, response: Response, principal: Principal) ->
     return _me(principal)
 
 
-@auth_router.post("/member/login", response_model=MeResponse)
+_LOGIN_ERRORS = {
+    401: {"model": ErrorResponse, "description": "INVALID_CREDENTIALS：帳號或密碼錯誤"},
+    429: {"model": ErrorResponse, "description": "TOO_MANY_ATTEMPTS：連續失敗過多，details.retry_after_minutes 為剩餘分鐘"},
+}
+
+
+@auth_router.post("/member/login", response_model=MeResponse, responses=_LOGIN_ERRORS)
 def member_login(body: MemberLogin, request: Request, response: Response, session: Session = Depends(get_session)):
-    row = session.execute(select(member_t.c.id, member_t.c.password_hash).where(member_t.c.email == body.email)).first()
+    engine, clock = request.app.state.engine, request.app.state.clock
+    email = body.email.strip().lower()  # 註冊時已轉小寫（Story 2.1）
+    login_throttle.begin_attempt(engine, clock, "member", email)  # 先預占計數；鎖定中直接 429
+    row = session.execute(select(member_t.c.id, member_t.c.password_hash).where(member_t.c.email == email)).first()
     ok = verify_password(body.password, row.password_hash if row else _DUMMY_HASH)
     if not row or not ok:
         raise DomainError("INVALID_CREDENTIALS")
+    login_throttle.clear(engine, clock, "member", email)
     return _finish_login(request, response, Principal("member", row.id))
 
 
-@auth_router.post("/staff/login", response_model=MeResponse)
+@auth_router.post(
+    "/staff/login",
+    response_model=MeResponse,
+    responses={**_LOGIN_ERRORS, 403: {"model": ErrorResponse, "description": "ACCOUNT_DISABLED：帳號已停用"}},
+)
 def staff_login(body: StaffLogin, request: Request, response: Response, session: Session = Depends(get_session)):
+    engine, clock = request.app.state.engine, request.app.state.clock
+    login_throttle.begin_attempt(engine, clock, "staff", body.username)  # 先預占計數；鎖定中直接 429
     row = session.execute(
         select(staff_t.c.id, staff_t.c.role, staff_t.c.status, staff_t.c.password_hash).where(staff_t.c.username == body.username)
     ).first()
     ok = verify_password(body.password, row.password_hash if row else _DUMMY_HASH)
-    if not row or not ok or row.status != "active":
+    if not row or not ok:
         raise DomainError("INVALID_CREDENTIALS")
+    if row.status != "active":  # 密碼正確才揭露停用，且不算失敗（退回預占的計數）、不發 cookie
+        login_throttle.clear(engine, clock, "staff", body.username)
+        raise DomainError("ACCOUNT_DISABLED")
+    login_throttle.clear(engine, clock, "staff", body.username)
     return _finish_login(request, response, Principal("staff", row.id, row.role))
 
 
