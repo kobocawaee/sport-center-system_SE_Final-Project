@@ -2,7 +2,7 @@
 from sqlalchemy import Engine
 
 from app.modules.identity import repository
-from app.modules.identity.schemas import MemberRegister
+from app.modules.identity.schemas import MemberRegister, MemberUpdate
 from app.platform.auth import Principal, hash_password, verify_password
 from app.platform.clock import Clock
 from app.platform.errors import DomainError
@@ -47,3 +47,23 @@ def change_password(engine: Engine, clock: Clock, principal: Principal, old: str
             raise DomainError("WEAK_PASSWORD") from None
         repository.set_password(uow.session, principal.kind, principal.id, hash_password(new), uow.now)
         return uow.now
+
+
+def get_me(engine: Engine, clock: Clock, principal: Principal) -> dict:
+    """會員讀取自己的資料（以登入身分取得，不接受他人 id）。"""
+    with open_uow(engine, clock) as uow:
+        member = repository.get_member(uow.session, principal.id)
+        if member is None:
+            raise DomainError("UNAUTHENTICATED")
+        return member
+
+
+def update_me(engine: Engine, clock: Clock, principal: Principal, data: MemberUpdate) -> dict:
+    """會員修改自己的電話與 Email。不可改欄位的 422 由 `MemberUpdate` 的 before 驗證器負責；Email 與他人重複回滾並拋 EMAIL_TAKEN。"""
+    if data.phone is None and data.email is None:
+        raise DomainError("VALIDATION_ERROR", {"fields": [{"field": "phone", "reason": "須提供電話或 Email"}]})
+    with open_uow(engine, clock) as uow:
+        member = repository.update_member_contact(uow.session, principal.id, phone=data.phone, email=data.email)
+        if member is None:
+            raise DomainError("EMAIL_TAKEN")
+        return member

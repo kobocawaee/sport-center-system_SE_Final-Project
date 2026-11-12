@@ -42,6 +42,7 @@ describe("messageForError", () => {
   it("其他 code 走字典；null 為通用訊息", () => {
     expect(messageForError(new ApiError("ACCOUNT_DISABLED", 403))).toBe("此帳號已停用");
     expect(messageForError(new ApiError("WRONG_OLD_PASSWORD", 422))).toBe("目前的密碼不正確");
+    expect(messageForError(new ApiError("FIELD_NOT_EDITABLE", 422))).toBe("姓名與生日不可自行修改，請洽櫃檯");
     expect(messageForError(null)).toBe(GENERIC_ERROR_MESSAGE);
   });
 });

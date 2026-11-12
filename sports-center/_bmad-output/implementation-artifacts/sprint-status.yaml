@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-10-2026 12:00
-last_updated: 11-12-2026 22:00
+last_updated: 11-12-2026 23:30
 project: sports-center_SE
 project_key: NOKEY
 tracking_system: file-system
@@ -49,7 +49,7 @@ development_status:
   epic-2: in-progress
   2-1-會員線上註冊: done
   2-2-登入-登出與修改密碼: done
-  2-3-個人資料與會員-qr-code: backlog
+  2-3-個人資料與會員-qr-code: done
   2-4-員工帳號管理: backlog
   2-5-工作人員代註冊與會員資料維護: backlog
   2-6-申請身分別與上傳證明文件: backlog

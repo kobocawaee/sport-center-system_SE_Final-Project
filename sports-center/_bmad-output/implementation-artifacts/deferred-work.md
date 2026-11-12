@@ -81,3 +81,23 @@
 
 - `login_throttle` 可被刻意灌入大量隨機帳號字串的列（嚴重度未驗證，約 medium）；現有條目只記過期列未清理。需決定清理機制（排程，或寫入時順便刪除過期列）。
 - 測試缺口（low）：`App` 層 `/change-password` 的 `RequireAuth` 與「改密碼」連結；舊格式（無 `a`）token 改密碼後的整合測試；`ChangePasswordPage` 伺服器端 `WEAK_PASSWORD`／`TOO_MANY_ATTEMPTS`／一般錯誤分支；員工鎖定到期。
+
+## Story 2.3 實作（2026-11-12）
+
+- source_spec: `spec-2-3-個人資料與會員-qr-code.md`
+  summary: **Story 2.6 在 `GET /members/me` 與個人頁加入最近一筆身分別申請的狀態與駁回原因**。
+  evidence: `category_application` 表在 Story 2.6 才建立，本張 `GET /members/me` 只回目前的 `category`（epics 2.3「分工」所列的申請狀態欄位延後）；個人頁「身分別」區塊目前只顯示身分別徽章，2.6 補申請入口與狀態。
+- source_spec: `spec-2-3-個人資料與會員-qr-code.md`
+  summary: 個人頁的「違規點數與停權結束日」區塊屬 Epic 7，本張未顯示。
+  evidence: UX 個人頁（`EXPERIENCE.md`、`mock-member-qr-mobile`）含違規點數與停權欄；Epic 7 建立違規資料後再補到個人頁。
+- source_spec: `spec-2-3-個人資料與會員-qr-code.md`
+  summary: 會員頁首目前只有「會員名稱（member_no）、我的 QR、改密碼、登出」文字連結，底部分頁與「更多」選單等 UX 版面待各功能頁完成後補。
+  evidence: 依指示只放已存在的功能；首頁、預約、我的紀錄等頁面尚未建立。
+- source_spec: `spec-2-3-個人資料與會員-qr-code.md`
+  summary: `PATCH /members/me` 對本文中其他未知欄位直接忽略（不回 400）。
+  evidence: `MemberUpdate` 以 before 驗證器攔下 `name`／`birth_date`／`birthday`（422 `FIELD_NOT_EDITABLE`），其他未知欄位由 pydantic 預設忽略；若要嚴格拒絕未知欄位需另訂規則。
+
+## Deferred from: code review of spec-2-3-個人資料與會員-qr-code (2026-11-12)
+
+- 測試缺口（low）：`App` 層 `/m/profile` 的 `RequireAuth`（訪客導向 `/login`、員工顯示無權限）沒有測試；與 Story 2.2 記錄的 `/change-password` 守衛測試缺口同類，建議一起補。後端 401／403 已有整合測試。
+- `PATCH /members/me` 修改 Email（即登入帳號）不需重新輸入目前密碼，也不通知舊 Email（嚴重度約 low）。目前沒有以 Email 重設密碼的流程，被盜 session 仍須知道密碼才能完整接管；需決定是否改為要求目前密碼或加驗證信（Story 2.5 或之後）。

@@ -22,6 +22,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   EMAIL_TAKEN: "此 Email 已被註冊",
   WEAK_PASSWORD: "密碼須為 8～128 碼，且須包含英文字母與數字",
   WRONG_OLD_PASSWORD: "目前的密碼不正確",
+  FIELD_NOT_EDITABLE: "姓名與生日不可自行修改，請洽櫃檯",
   ACCOUNT_DISABLED: "此帳號已停用",
   TOO_MANY_ATTEMPTS: "嘗試次數過多，請稍後再試",
   HTTP_ERROR: "請求無法處理，請稍後再試",
