@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>預約場地草圖｜運動中心</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* 草圖｜非最終｜與 DESIGN.md／EXPERIENCE.md 衝突時以 spine 為準。
+   對應：DESIGN.md（member 主題、slot-cell-available／selected／booked／closed、inline-hint-warning、suggestion-line、occupancy-*、card-member、badge-*、button-member-primary）；
+   EXPERIENCE.md：會員畫面清單（查空檔／預約、預約確認、預約成功頁）、Component Patterns（日期選擇器、時段格、確認步驟、繳費期限句、Toast）、State Patterns、Flow 1 步驟 4–6、錯誤碼 DAILY_CAP_EXCEEDED。
+   class 對應 DESIGN token：.slot-cell-* ＝ components.slot-cell-*；.inline-hint-warning ＝ inline-hint-warning；.suggestion-line ＝ suggestion-line；.btn ＝ button-member-primary；.card ＝ card-member；.chip／.pbtn／.pop ＝ occupancy-chip／-more／-popover。
+   互動：時段區為 role=grid＋roving tabindex（方向鍵移動、Space／Enter 切換）；選取只就地更新格子屬性，不重建 DOM，焦點留在原格。live 區皆為常駐容器、只改內容。
+   註：「重量訓練室」為草圖用虛構場地，僅供 mock，不得加入 seed-demo。
+   時間：SYS_NOW 是示範用 server_now（實作：瀏覽器現在＋server_now 時差），現在＝2026-11-05 10:00。 */
+:root{
+--brand:#0F766E;--brand-foreground:#FFFFFF;--ink:#0F172A;--ink-muted:#475569;--border:#E2E8F0;--border-input:#64748B;--focus-ring:#1D4ED8;--surface-white:#FFFFFF;
+--success:#15803D;--success-tint:#DCFCE7;--success-on-tint:#166534;
+--warning:#F59E0B;--warning-tint:#FEF3C7;--warning-on-tint:#92400E;
+--danger:#B91C1C;--danger-tint:#FEE2E2;--danger-on-tint:#991B1B;
+--info-tint:#DBEAFE;--info-on-tint:#1E40AF;--neutral-tint:#E2E8F0;--neutral-on-tint:#334155;
+--member-primary:#C2410C;--member-primary-foreground:#FFFFFF;--member-primary-strong:#7C2D12;--member-background:#FFF7ED;--member-accent:#BEF264;--member-accent-foreground:#0F172A;--member-muted:#52525B;
+--staff-primary:#0F766E;--staff-primary-foreground:#FFFFFF;--staff-background:#F6F8FA;--staff-sidebar:#0F172A;--staff-sidebar-foreground:#E2E8F0;--staff-sidebar-active:#115E59;--staff-sidebar-active-foreground:#FFFFFF;--focus-ring-on-dark:#93C5FD;
+--r-sm:4px;--r-md:8px;--r-lg:16px;--r-xl:24px;--r-full:9999px;
+--font:'Noto Sans TC',Inter,system-ui,'Microsoft JhengHei',sans-serif;--font-num:Inter,'Noto Sans TC',sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-padding-bottom:72px;scroll-padding-top:72px}
+body{margin:0;font-family:var(--font);color:var(--ink);background:var(--member-background);font-size:16px;line-height:1.6}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.skip{position:absolute;left:8px;top:-60px;background:#fff;color:var(--ink);padding:8px 16px;border-radius:var(--r-full);z-index:20;font-weight:700}
+.skip:focus{top:8px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.badge{display:inline-block;border-radius:var(--r-full);padding:2px 10px;font-size:14px;font-weight:500;line-height:1.4}
+.b-success{background:var(--success-tint);color:var(--success-on-tint)}.b-warning{background:var(--warning-tint);color:var(--warning-on-tint)}.b-danger{background:var(--danger-tint);color:var(--danger-on-tint)}.b-info{background:var(--info-tint);color:var(--info-on-tint)}.b-neutral{background:var(--neutral-tint);color:var(--neutral-on-tint)}
+.logo{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:18px}
+.logo i{width:28px;height:28px;border-radius:var(--r-md);background:var(--brand);display:inline-block}
+.topbar{height:64px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 24px;gap:8px;flex-wrap:wrap}
+.topbar nav{display:flex;height:100%;margin-left:24px;flex:1}
+.topbar nav a{display:flex;align-items:center;padding:0 14px;color:var(--ink);text-decoration:none;font-weight:500;font-size:15px;border-bottom:3px solid transparent}
+.topbar nav a.on{border-bottom-color:var(--member-primary);color:var(--member-primary);font-weight:700}
+.chip{display:inline-flex;align-items:baseline;gap:6px;border:1px solid var(--border);border-radius:var(--r-full);padding:2px 12px;background:#fff;font-size:13px;color:var(--ink-muted)}
+.chip b{font-size:20px;font-weight:700;line-height:1.2;color:var(--ink)} /* number-lg 20px */
+.occwrap{position:relative;display:inline-flex;gap:8px;align-items:center}
+.pbtn{font:inherit;font-weight:500;font-size:14px;border:1px solid var(--border-input);background:#fff;color:var(--ink);border-radius:var(--r-full);padding:6px 14px;cursor:pointer;min-height:36px}
+.pop{display:none;position:absolute;top:calc(100% + 8px);right:0;z-index:5;width:300px;background:#fff;border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;box-shadow:0 4px 16px rgba(15,23,42,.18)}
+.pop.open{display:block}
+.pop h4{margin:0 0 8px;font-size:14px;font-weight:700}
+.pop .pr{display:flex;justify-content:space-between;align-items:baseline;padding:6px 0;border-top:1px solid var(--border)}
+.pop .pr:first-of-type{border-top:0}
+.pop .pr b{font-size:20px;font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.pop .pr b.full{color:var(--danger)}
+.pop .upd{font-size:13px;color:var(--member-muted);margin-top:4px}
+.qrbtn{background:var(--member-primary);color:#fff;border-radius:var(--r-full);padding:6px 16px;font-weight:700;font-size:15px;margin:0 8px;text-decoration:none}
+.wrap{max-width:1120px;margin:0 auto;padding:24px}
+h1{font-size:32px;font-weight:800;line-height:1.2;margin:0 0 16px}
+h2{font-size:20px;font-weight:700;line-height:1.3;margin:0 0 12px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+.card{background:#fff;border:1px solid var(--border);border-radius:var(--r-xl);padding:24px;box-shadow:0 1px 2px rgba(15,23,42,.06)}
+.dates{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:16px}
+.dates button{flex:0 0 auto;min-width:64px;min-height:56px;border-radius:var(--r-lg);border:1px solid var(--border-input);background:#fff;color:var(--ink);font:inherit;font-size:13px;cursor:pointer;line-height:1.3}
+.dates button b{display:block;font-size:18px;font-family:var(--font-num)}
+.dates button[aria-pressed=true]{background:var(--member-primary);border-color:var(--member-primary);color:#fff;font-weight:700}
+.dates button[aria-pressed=true]::before{content:"✓ ";font-weight:700}
+.dates button:disabled{background:var(--member-background);color:var(--ink-muted);border-style:dashed;border-color:var(--border);cursor:not-allowed}
+.hint{font-size:14px;color:var(--member-muted);margin:0 0 12px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;margin-bottom:12px;color:var(--ink-muted)}
+.legend i{display:inline-block;width:18px;height:18px;border-radius:var(--r-sm);vertical-align:-4px;margin-right:6px}
+.grid{display:grid;grid-template-columns:64px repeat(3,minmax(0,1fr));gap:6px}
+.grid [role=row]{display:contents}
+.grid [role=columnheader]{font-weight:700;text-align:center;padding:4px 0}
+.grid [role=rowheader]{font-family:var(--font-num);font-size:14px;color:var(--ink-muted);display:flex;align-items:center}
+/* slot-cell-*（DESIGN components）：高 44px、2px 邊線、圓角 md */
+.slot-cell{min-height:44px;border-radius:var(--r-md);font-size:14px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;font-family:var(--font-num);border:2px solid transparent}
+.slot-cell-available{background:var(--surface-white);border-color:var(--member-primary);color:var(--ink);cursor:pointer}
+.slot-cell-available:hover{background:var(--member-background)}
+.slot-cell-selected{background:var(--member-primary);border-color:var(--member-primary);color:var(--member-primary-foreground);font-weight:700;cursor:pointer}
+.slot-cell-booked{background:var(--neutral-tint);border-color:var(--neutral-tint);color:var(--neutral-on-tint);font-family:var(--font);cursor:not-allowed}
+/* slot-cell-closed：底色 = 頁面底色，以虛線外框（border-input，對比 4.48:1）＋格內文字「未開放」辨識 */
+.slot-cell-closed{background:var(--member-background);border:2px dashed var(--border-input);color:var(--ink-muted);font-family:var(--font);cursor:not-allowed}
+.sum dl{margin:0 0 16px}.sum dt{font-size:14px;color:var(--member-muted)}.sum dd{margin:0 0 10px;font-weight:500}
+.price{font-size:32px;font-weight:700;line-height:1.1}
+.inline-hint-warning{background:var(--warning-tint);color:var(--warning-on-tint);border:1px solid var(--warning);border-radius:var(--r-lg);padding:10px 14px;font-size:14px;margin-bottom:12px}
+.suggestion-line{font-size:13px;font-weight:400;color:var(--ink-muted);margin-top:2px} /* 小一號、ink-muted（在 warning-tint 上 6.81:1） */
+.okbox{background:var(--success-tint);color:var(--success-on-tint);border-radius:var(--r-lg);padding:14px}
+.okbox .ln{margin:6px 0;font-weight:500}
+.okbox .btn+.btn{margin-top:8px}
+.btn.sec{background:#fff;color:var(--member-primary);border:2px solid var(--member-primary)}
+.note{background:var(--info-tint);color:var(--info-on-tint);border-radius:var(--r-lg);padding:10px 14px;font-size:14px;margin-bottom:12px}
+.btn{display:flex;width:100%;align-items:center;justify-content:center;height:44px;border-radius:var(--r-full);background:var(--member-primary);color:var(--member-primary-foreground);font:inherit;font-weight:500;border:0;cursor:pointer}
+.btn:hover{background:var(--member-primary-strong)}
+.btn.sec:hover{background:var(--member-background)}
+.btn:disabled{background:var(--neutral-tint);color:var(--neutral-on-tint);cursor:not-allowed}
+.empty{color:var(--member-muted)}
+.toastwrap{position:fixed;left:50%;bottom:32px;transform:translateX(-50%);z-index:9;display:flex;flex-direction:column;align-items:center;pointer-events:none}
+.toast{background:var(--ink);color:#fff;border-radius:var(--r-full);padding:10px 20px;font-size:14px;pointer-events:auto}
+.demo{font-size:14px;margin-top:12px;color:var(--member-muted)}
+footer{background:#fff;border-top:1px solid var(--border);text-align:center;padding:16px;font-size:13px;color:var(--ink-muted);margin-top:24px}
+</style></head>
+<body data-theme="member">
+<a class="skip" href="#main">跳到主要內容</a>
+<header class="topbar">
+  <span class="logo"><i></i>運動中心</span>
+  <nav aria-label="主選單"><a href="#">首頁</a><a class="on" href="#" aria-current="page">預約場地</a><a href="#">課程</a><a href="#">購買票券</a><a href="#">我的紀錄</a><a href="#">通知</a></nav>
+  <!-- 桌面前 2 個入場制場地＋「+N」彈出清單（非模態 Popover；在場人數不設 live region） -->
+  <span class="occwrap"><span class="chip">健身房 <b class="num">12／60</b></span><span class="chip">泳池 <b class="num">18／40</b></span><button class="pbtn" id="more" aria-expanded="false" aria-controls="pop" aria-label="查看全部場地在場人數（還有 1 個場地）">+1</button>
+    <div class="pop" id="pop" role="region" aria-label="各場地在場人數"><h4>各場地在場人數</h4><div class="pr"><span>健身房</span><b>12／60</b></div><div class="pr"><span>泳池</span><b>18／40</b></div><div class="pr"><span>重量訓練室</span><span><b class="full">30／30</b> <span class="badge b-danger">已滿</span></span></div><div class="upd">每 5 秒更新</div></div></span><a class="qrbtn" href="#" aria-label="我的 QR 碼">QR</a><button class="pbtn" style="border:0;background:none" aria-haspopup="menu" aria-expanded="false">王淑芬 <span aria-hidden="true">▾</span></button>
+</header>
+<main class="wrap" id="main" tabindex="-1">
+  <h1 tabindex="-1">預約場地</h1>
+  <div class="layout">
+    <section class="card" aria-label="查空檔">
+      <h2>選擇使用日</h2>
+      <!-- 窗口：今天(11/05)至第14天(11/19)共15天；其後為停用態 -->
+      <div class="dates" id="dates" role="group" aria-label="選擇使用日"></div>
+      <p class="hint" id="winHint">僅開放今天至第 14 天的使用日（共 15 個使用日）。</p>
+      <h2 id="dayTitle">11/06（五）羽球場　選擇時段</h2>
+      <div class="legend"><span><i style="background:#fff;border:2px solid var(--member-primary)"></i>可預約（顯示您的實付金額）</span><span><i style="background:var(--member-primary)"></i>已選取</span><span><i style="background:var(--neutral-tint)"></i>已預約</span><span><i style="background:var(--member-background);border:2px dashed var(--border-input)"></i>未開放（窄欄顯示「—」）</span></div>
+      <div id="ncLive" role="status"></div>
+      <div class="grid" id="grid" role="grid" aria-label="場地時段格（方向鍵移動，空白鍵或 Enter 選取）"></div>
+      <p class="demo">試試看：①用 Tab 進入時段區，方向鍵移動、空白鍵選取；②再選 20:00（相連）→ 超過每日上限警示、送出鈕停用；③選同一場地的 15:00（不相連）→ 連續時段提示，選取不變；④選另一場地（如羽球場B）的格子 → 清除原選取、改選新格子並顯示「已改選 羽球場B」；⑤點已選區間的中間格 → 提示只能從兩端取消；⑥按「確認預約」→ 成功頁，再按「繼續預約同一天」。</p>
+    </section>
+    <aside class="card sum" aria-label="預約摘要">
+      <h2>預約摘要</h2>
+      <div id="empty" class="empty" style="display:none">還沒選時段。點選左邊可預約的格子，連續的整點時段可以一次選多格。</div>
+      <div id="has">
+        <dl>
+          <dt>場地</dt><dd id="sV">羽球場A</dd>
+          <dt>日期與時段</dt><dd id="sT">11/06（五）18:00–20:00（2 小時）</dd>
+          <dt>實付金額（長者身分別價）</dt><dd><span class="price num" id="sP">NT$ 200</span></dd>
+          <dt>繳費期限</dt><dd><span id="sD">請於 <strong>11/06 10:00</strong> 前完成繳費（剩約 24 小時）</span> <span class="badge b-warning">待繳費</span></dd>
+          <!-- 依使用日、場地類型（R10 同類型合計）；上限讀規則參數 -->
+          <dt>羽球場已預約時數</dt><dd class="num" id="sC">11/06 羽球場已預約 0 小時／上限 2 小時</dd>
+        </dl>
+        <div id="warnLive" role="status"></div>
+        <div class="note">送出後會先保留時段，請在期限內完成付款。</div>
+        <button class="btn" id="go">確認預約</button>
+      </div>
+      <!-- 預約成功頁（示範）：待繳費＋繳費期限句＋「立即付款」「繼續預約同一天」；顯示時焦點移到標題 -->
+      <div class="okbox" id="ok" hidden><span class="badge b-warning" id="okH" tabindex="-1">待繳費</span><div class="ln" id="okT"></div><div class="ln" id="okD"></div><button class="btn" type="button">立即付款</button><button class="btn sec" type="button" id="cont">繼續預約同一天</button></div>
+    </aside>
+  </div>
+</main>
+<div class="toastwrap" id="toastLive" role="status"></div>
+<footer>草圖｜非最終｜以 DESIGN.md / EXPERIENCE.md 為準</footer>
+<script>
+/* mock 資料；金額為示範值（長者 = 平日 200×0.5 = 100，假日 400×0.5 = 200）。
+   SYS_NOW = 示範用 server_now（剩餘時間以系統 Clock 計算，不用瀏覽器 Date.now；實作為瀏覽器現在＋server_now 時差）。
+   BOOKED／CAP = 該使用日、同場地類型已預約時數／規則參數上限（由查詢時段 API 回傳；此處為示範值）。 */
+var days=['日','一','二','三','四','五','六'],start=new Date(2026,10,5),SYS_NOW=new Date(2026,10,5,10,0),CAP=2,BOOKED=0,PRICE=100;
+var venues=['羽球場A','羽球場B','羽球場C'],hours=[];for(var h=8;h<=21;h++)hours.push(h);
+var booked={'0-12':1,'0-13':1,'1-18':1,'1-19':1,'2-9':1};     /* 已預約（他人） */
+var mine={};                                                   /* 本次示範中自己剛預約的格子 */
+var closed={'2-8':1,'2-14':1,'2-15':1,'1-8':1,'0-8':1};       /* 不開放（原因不細分） */
+var sel={v:0,hs:[18,19]},dayDate=new Date(start.getTime()+864e5),DAY='11/06（五）';
+var cells={},focusKey='0-18';
+function p2(n){return (n<10?'0':'')+n}
+function md(d){return p2(d.getMonth()+1)+'/'+p2(d.getDate())}
+var datesEl=document.getElementById('dates');
+for(var i=0;i<20;i++){var dt=new Date(start.getTime()+i*864e5),b=document.createElement('button');
+ var lab=(dt.getMonth()+1)+'/'+dt.getDate()+'（'+days[dt.getDay()]+'）'+(i==0?'今天':'');
+ b.innerHTML=(dt.getMonth()+1)+'/'+dt.getDate()+'<b>'+'週'+days[dt.getDay()]+(i==0?'・今天':'')+'</b>';
+ b.setAttribute('aria-label',lab);
+ if(i>14){b.disabled=true;b.setAttribute('aria-describedby','winHint')}else{b.setAttribute('aria-pressed',i==1)}
+ b.dataset.i=i;datesEl.appendChild(b)}
+datesEl.onclick=function(e){var b=e.target.closest('button');if(!b||b.disabled)return;
+ [].forEach.call(datesEl.children,function(x){x.setAttribute('aria-pressed',x===b)});
+ var dt=new Date(start.getTime()+b.dataset.i*864e5);var we=(dt.getDay()==0||dt.getDay()==6);PRICE=we?200:100;
+ dayDate=dt;DAY=(dt.getMonth()+1)+'/'+dt.getDate()+'（'+days[dt.getDay()]+'）';sel={v:0,hs:[]};BOOKED=0;mine={};showHas();update()};
+function showHas(){document.getElementById('ok').hidden=true;document.getElementById('has').style.display='block'}
+/* live 區：常駐容器，只改內容；重複訊息先清空再寫入 */
+function say(id,html){var e=document.getElementById(id);e.innerHTML='';if(html)setTimeout(function(){e.innerHTML=html},40)}
+var toastT,toastHold=false;
+function toast(t){var e=document.getElementById('toastLive');e.innerHTML='';clearTimeout(toastT);
+ setTimeout(function(){e.innerHTML='<div class="toast"></div>';e.firstChild.textContent=t;var tw=e.firstChild;
+  function arm(){toastT=setTimeout(function(){e.innerHTML=''},6000)} /* 資訊型 6 秒；滑入或聚焦時暫停 */
+  tw.onmouseenter=function(){clearTimeout(toastT)};tw.onmouseleave=arm;arm()},40)}
+function hint(on,msg){say('ncLive',on?'<div class="inline-hint-warning">'+(msg||'一次只能預約連續時段，請先送出這段，再預約下一段')+'</div>':'')}
+/* 建一次格子（日期變更時才重建；日期按鈕本身持有焦點，不影響格子焦點） */
+function build(){var g=document.getElementById('grid');g.innerHTML='';cells={};
+ var r0=document.createElement('div');r0.setAttribute('role','row');var c0=document.createElement('div');c0.setAttribute('role','columnheader');c0.innerHTML='<span class="sr-only">時間</span>';r0.appendChild(c0);
+ venues.forEach(function(v){var c=document.createElement('div');c.setAttribute('role','columnheader');c.textContent=v;r0.appendChild(c)});g.appendChild(r0);
+ hours.forEach(function(h){var r=document.createElement('div');r.setAttribute('role','row');var t=document.createElement('div');t.setAttribute('role','rowheader');t.textContent=p2(h)+':00';r.appendChild(t);
+  venues.forEach(function(v,vi){var k=vi+'-'+h,c=document.createElement('div');c.setAttribute('role','gridcell');c.tabIndex=-1;c.dataset.v=vi;c.dataset.h=h;c.dataset.k=k;cells[k]=c;r.appendChild(c)});g.appendChild(r)})}
+/* 就地更新每一格的 class、文字、名稱與 aria 屬性（不重建 DOM） */
+function paintCell(k){var c=cells[k],vi=+c.dataset.v,h=+c.dataset.h,on=sel.v==vi&&sel.hs.indexOf(h)>-1,nm=venues[vi]+'，'+DAY+' '+p2(h)+':00–'+p2(h+1)+':00，';
+ c.removeAttribute('aria-selected');c.removeAttribute('aria-disabled');
+ if(booked[k]||mine[k]){c.className='slot-cell slot-cell-booked';c.textContent='已預約';c.setAttribute('aria-label',nm+'已預約');c.setAttribute('aria-disabled','true')}
+ else if(closed[k]){c.className='slot-cell slot-cell-closed';c.textContent='未開放';c.setAttribute('aria-label',nm+'未開放');c.setAttribute('aria-disabled','true')}
+ else if(on){c.className='slot-cell slot-cell-selected';c.textContent='已選 NT$ '+PRICE;c.setAttribute('aria-label',nm+'已選取，NT$ '+PRICE);c.setAttribute('aria-selected','true')}
+ else{c.className='slot-cell slot-cell-available';c.textContent='NT$ '+PRICE;c.setAttribute('aria-label',nm+'可預約，NT$ '+PRICE);c.setAttribute('aria-selected','false')}
+ c.tabIndex=(k===focusKey)?0:-1}
+function update(){if(!cells['0-8'])build();
+ for(var k in cells)paintCell(k);
+ document.getElementById('dayTitle').textContent=DAY+' 羽球場　選擇時段';
+ var n=sel.hs.length,has=n>0;document.getElementById('has').style.display=has?'block':'none';document.getElementById('empty').style.display=has?'none':'block';
+ if(has){var s=Math.min.apply(null,sel.hs),e=Math.max.apply(null,sel.hs)+1;
+  document.getElementById('sV').textContent=venues[sel.v];
+  document.getElementById('sT').textContent=DAY+p2(s)+':00–'+p2(e)+':00（'+n+' 小時）';
+  document.getElementById('sP').textContent='NT$ '+(n*PRICE);
+  /* 繳費期限＝送出後 24 小時且不晚於使用開始；剩餘時間用 SYS_NOW（系統時間）算，不用瀏覽器時間 */
+  var st=new Date(dayDate.getFullYear(),dayDate.getMonth(),dayDate.getDate(),s,0),dl=new Date(Math.min(SYS_NOW.getTime()+864e5,st.getTime()));
+  var rem=Math.floor((dl-SYS_NOW)/36e5);
+  document.getElementById('sD').innerHTML='請於 <strong>'+md(dl)+' '+p2(dl.getHours())+':'+p2(dl.getMinutes())+'</strong> 前完成繳費（剩約 '+rem+' 小時）';
+  var d=md(dayDate);
+  document.getElementById('sC').textContent=d+' 羽球場已預約 '+BOOKED+' 小時／上限 '+CAP+' 小時';
+  var tot=BOOKED+n,over=tot>CAP;/* 即時警示；後端 DAILY_CAP_EXCEEDED 仍為最終裁決 */
+  var w=document.getElementById('warnLive'),cur=w.dataset.over==='1';
+  if(over&&!cur||(over&&w.dataset.t!=String(tot))){say('warnLive','<div class="inline-hint-warning"><b>'+d+' 羽球場已預約 '+BOOKED+' 小時，本次選取 '+n+' 小時，合計 '+tot+' 小時，超過每日上限 '+CAP+' 小時。</b><div class="suggestion-line">請減少選取的時段。</div></div>')}
+  if(!over&&cur)say('warnLive','');
+  w.dataset.over=over?'1':'0';w.dataset.t=String(tot);
+  var go=document.getElementById('go');go.disabled=over;go.textContent=over?'超過每日上限':'確認預約'}}
+function toggle(v,h){var k=v+'-'+h,hs=sel.hs;if(booked[k]||mine[k]||closed[k])return;
+ if(!hs.length){sel={v:v,hs:[h]};hint(false)}
+ else if(sel.v==v&&hs.indexOf(h)>-1){ /* 只允許從兩端取消，保持連續 */
+  var mn=Math.min.apply(null,hs),mx=Math.max.apply(null,hs);
+  if(h==mx||h==mn){hs.splice(hs.indexOf(h),1);hint(false)}
+  else hint(true,'只能從兩端取消已選格，以維持連續')}
+ else if(sel.v!=v){sel={v:v,hs:[h]};hint(false);toast('已改選 '+venues[v])} /* 另一場地：清除原選取、改選新格，不顯示不連續提示 */
+ else{var mn2=Math.min.apply(null,hs),mx2=Math.max.apply(null,hs);
+  if(h==mx2+1||h==mn2-1){hs.push(h);hint(false)}
+  else{hint(true);return}} /* 同一場地不相連：不改變選取，只顯示提示 */
+ update()}
+var gridEl=document.getElementById('grid');
+gridEl.addEventListener('click',function(e){var c=e.target.closest('[role=gridcell]');if(!c)return;setFocus(c.dataset.k,false);toggle(+c.dataset.v,+c.dataset.h)});
+function setFocus(k,focus){if(cells[focusKey])cells[focusKey].tabIndex=-1;focusKey=k;cells[k].tabIndex=0;if(focus)cells[k].focus()}
+gridEl.addEventListener('keydown',function(e){var c=e.target.closest('[role=gridcell]');if(!c)return;var v=+c.dataset.v,h=+c.dataset.h,nv=v,nh=h;
+ if(e.key==='ArrowRight')nv=Math.min(venues.length-1,v+1);else if(e.key==='ArrowLeft')nv=Math.max(0,v-1);
+ else if(e.key==='ArrowDown')nh=Math.min(hours[hours.length-1],h+1);else if(e.key==='ArrowUp')nh=Math.max(hours[0],h-1);
+ else if(e.key==='Home')nv=0;else if(e.key==='End')nv=venues.length-1;
+ else if(e.key===' '||e.key==='Enter'){e.preventDefault();toggle(v,h);return}else return;
+ e.preventDefault();setFocus(nv+'-'+nh,true)});
+document.getElementById('go').onclick=function(){ /* 預約成功頁（示範） */
+ var n=sel.hs.length;document.getElementById('has').style.display='none';var ok=document.getElementById('ok');ok.hidden=false;
+ document.getElementById('okT').textContent=document.getElementById('sV').textContent+'　'+document.getElementById('sT').textContent;
+ document.getElementById('okD').innerHTML=document.getElementById('sD').innerHTML;
+ document.getElementById('cont').dataset.n=n;document.getElementById('okH').focus()};
+document.getElementById('cont').onclick=function(){ /* 繼續預約同一天：已預約時數累加、格子就地刷新、選取清空 */
+ var n=+this.dataset.n;sel.hs.forEach(function(h){mine[sel.v+'-'+h]=1});BOOKED+=n;sel={v:0,hs:[]};hint(false);say('warnLive','');showHas();update();cells[focusKey].focus()};
+update();
+(function(){var b=document.getElementById('more'),p=document.getElementById('pop');
+ function close(re){p.classList.remove('open');b.setAttribute('aria-expanded','false');if(re)b.focus()}
+ b.onclick=function(){var o=!p.classList.contains('open');if(!o){close(true);return}p.classList.add('open');b.setAttribute('aria-expanded','true')};
+ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&p.classList.contains('open'))close(true)});
+ document.addEventListener('click',function(e){if(p.classList.contains('open')&&!p.contains(e.target)&&e.target!==b)close(false)})})();
+</script>
+</body></html>
