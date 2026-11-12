@@ -21,6 +21,8 @@ sources:
 - 2026-11-12 後續回覆：點交完整時間窗、G-16、三句主訊息改寫、虛構場地、改選場地行為已套用。
 - 2026-11-12 審閱決定（G-1～G-17、[ASSUMPTION] 確認、加分項）全數套用至 spines／mocks／epics-sync-list。
 - 2026-11-12 驗證（結構、文字一致性、無障礙、與 A～D／epics 一致性）：產生 `validation-report.md`；使用者回覆 D1～D10 後，所有驗證修正已套用（見「驗證階段決定」）；尚未定稿，待複查與使用者確認。
+- 2026-11-12 第二輪驗證修正：P-1～P-31 依使用者決定套用（見「第二輪驗證決定」）；P-30、P-31 與 D4 措辭留待下次 Update（見「下次 Update 待辦」）；仍為草稿、未定稿。
+- 2026-11-12 review 低風險項目套用（使用者決定）：用詞統一（螢幕閱讀器、工作人員、主要按鈕、失敗訊息、刷卡結果面板）、NOTE 標記格式統一、重複列刪除（Component『教練名單』；Accessibility Floor 的純指標列）、對比驗算表依用途分組並合併重複配對、示範預設值以 Voice「示範參數」為唯一出處、桌面（≥1024px）只有「主內容＋摘要」型頁面用雙欄（其他會員頁單欄置中）、新增兩張草圖連結（會員查詢卡片、我的紀錄；視覺參考四張→六張）。模擬付款與其他畫面維持只有 spine（使用者決定）；結構性項目留待下次 Update（見下節）。
 - 2026-11-12 結構調整：決策歷程、行內溯源標記（如「決策 Q4」「2026-11-12 確認」）自 EXPERIENCE.md／DESIGN.md 移至本檔；失敗訊息文案以 EXPERIENCE.md 錯誤碼表為單一真相，`suggestion-copy-review.md` 只作來源核對紀錄。
 
 ## 驗證階段決定（D1–D10）
@@ -97,7 +99,7 @@ sources:
 | G-11（2026-11-12） | 票券「失效」徽章加副標（已過期／次數用完），狀態詞維持有效／失效 | 狀態詞彙表 | 原 [ASSUMPTION] 副標 → 確認 |
 | G-12（2026-11-12） | 登入後另查 `GET /members/me`（快取，頁首與 QR 頁共用）；`/auth/me` 不改 | 缺口表（純前端） | 原：`/auth/me` 無 member_no |
 | G-13（2026-11-12） | 櫃台會員卡片內直接發動售票、退費、撤銷違規、代取消預約；走原權限鍵與確認對話 | 員工畫面清單、Component Patterns | 原：入口未規定 |
-| G-14（2026-11-12） | 教練名單欄位「會員編號 → 姓名 → 出缺席」；API 須回傳 member_no、name、enrollment_id | 員工畫面清單、Flow 4、Component Patterns | 原：欄位未定 |
+| G-14（2026-11-12） | 教練名單欄位「會員編號 → 姓名 → 出缺席」；API 須回傳 member_no、name、enrollment_id | 員工畫面清單、Flow 4、Component Patterns（Component Patterns 該列已於 2026-11-12 review 時刪除） | 原：欄位未定 |
 | G-15（2026-11-12） | 含 `payment_deadline` 的回應附 `server_now`；前端算時差、本地更新；ClockPanel 快轉後重新查詢 | Voice、ClockPanel 節、Component／State Patterns | 原：待後端擇一方案 |
 | G-17（2026-11-12） | 後端補 details：CHECKIN_WINDOW_CLOSED（window_start／window_end／reason）、RESERVATION_NOT_CONFIRMED（reservation_status）、VENUE_CLOSED（reason）；建議行依 code＋details 選取；ACCOUNT_DISABLED 不放建議行 | 錯誤碼節、`suggestion-copy-review.md` | 原：#20b／#30／#31 為 ⚠ 暫不顯示 |
 | 選單矩陣與落地頁（2026-11-12） | 確認；營運主管選單保留付款紀錄與違規查詢 | IA | 原 [ASSUMPTION] |
@@ -143,3 +145,49 @@ sources:
 | 640–1023px 平板版面 | 會員導覽與員工側欄的專屬優化 | 目前不特別優化 |
 | 通知已讀／未讀 | 後端補已讀欄位與標已讀端點，再回頭做未讀徽章 | G-1 決定目前不做 |
 | 櫃台代辦課程報名／取消報名 | 工作人員現場代會員報名課程 | G-9 決定目前不做 |
+
+## 第二輪驗證決定（P-1～P-31，2026-11-12；使用者決策優先於報告建議）
+
+| 項目 | 決定 | 套用位置 |
+|---|---|---|
+| P-1 | 確認對話放棄鈕一律叫「返回」；執行鈕＝「確認」＋動作（確認取消預約、確認取消報名、確認退費、確認撤銷違規、確認停課、確認停用）；AlertDialog 預設焦點落「返回」 | Component Patterns「確認步驟」「焦點規則」、Voice、Flow 3／6／9、DESIGN 按鈕 |
+| P-2、P-3、P-19～P-21 | 使用者先前已決定：第 5 項 NOTE 與 E-22 擴充；新增員工初始密碼自行輸入；會員自行取消預約與營運主管 CRUD、員工帳號 CRUD 不新增獨立 Flow（本輪補上表面閉合表、我的紀錄入口規則、票種／價格規則欄位規則） | Surface Coverage、IA、員工畫面清單 |
+| P-7 | 預約清單中進行中（`in_use`）預約仍列出，但「取消預約」鈕停用並標示「使用中」（`aria-disabled`＋原因文字）；`RESERVATION_NOT_CANCELLABLE`、`CANCEL_AFTER_START` 失敗分支保留，用於對話開著時狀態改變；補元件、狀態、焦點規則與 DESIGN token（`member-lookup-card`、`reservation-list-row`、`reservation-list-row-disabled`） | Component Patterns、State Patterns、Flow 9、DESIGN Components |
+| P-11 | Flow 9 退費分支只寫「已入場過的月票」→ `TICKET_USED_NOT_REFUNDABLE`「已使用的月票不可退費」，主文不擴寫；已入場單次票屬非有效票券（Story 6.3）；櫃台卡片只列有效票券，刪除卡片上「非有效票券」分支（`TICKET_NOT_REFUNDABLE` 留在字典）；會員「我的紀錄」非有效票券列的「申請退費」鈕停用並顯示狀態 | Flow 9、IA、Component Patterns「停用的操作按鈕」 |
+| P-16 | Toast 改淺色（白底＋ink 字＋`border-input` 邊線，錯誤型邊線 `danger`），焦點框沿用 `focus-ring`；資訊型 polite、錯誤型 assertive；「聚焦暫停」改為「資訊型 hover 暫停」；mock 同步 | DESIGN `toast`／`toast-error`、Component Patterns、mock-member-venue-booking |
+| P-18 | 帶著 5 項 NOTE FOR UX 定稿，缺口由 E-22 追蹤；其餘文字修正（通知對照引用、前言、標題補 5.4、步驟 4 補日後可見原因）照建議 | Flow 9 |
+| P-26 | 以來源既有內容補 Flow 2／3／8 銜接小缺口（訪客首頁 1／60、取消報名一步、大偉為 S1 已報名者且持有效票券、撤銷後再預約成功、S1＝11/07 10:00） | Flow 2、3、8 |
+| P-29 | Flow 9、登入頁、營運儀表板、員工資料表格註明「無草圖，依 Component Patterns 實作」 | IA「視覺參考」段、DESIGN Components |
+| 其餘「否」項 | P-4、P-5、P-6、P-8、P-9、P-10、P-12、P-13、P-14、P-15、P-17、P-22～P-25、P-27、P-28 照報告建議套用 | EXPERIENCE、DESIGN、mockups |
+
+## 下次 Update 待辦（本輪刻意不做）
+
+- **P-30**：14 個 DESIGN token 未以名稱出現在 EXPERIENCE（`logo-mark`、`highlight-number`、`member-secondary-text`、`card-member`、`card-staff` 等）；`pending-payment-*` 7 個 token 可折疊為 panel／row／urgent 三個；「我的紀錄」待繳費列與首頁 `pending-payment-row` 的區分。
+- **D4 措辭**：EXPERIENCE.md Accessibility Floor「DESIGN.md.Colors 對比表所列配色皆通過」與對比表內有一列禁用組合「不通過」不一致；建議改為「對比表所列『採用』組合皆通過；禁用組合已標示」。
+- **P-31**：無障礙小項 9 則（AC-09～AC-13、AC-15～AC-17）：640–1023px 圖示導覽的 `aria-label`／鍵盤可見提示、全站 24×24 目標底線（`occupancy-more`、`pending-payment-view-all` 補高度）、mock-member-home 待繳費 `h2` 早於 `h1`、對比表雙層焦點框列配對與實際位置不符、時段格 `aria-multiselectable` 與名稱含可見字、ClockPanel Esc 範圍、兩張會員 mock 缺常駐 polite 區、登入／改密碼欄位不得禁止貼上並帶 `autocomplete`。
+
+## 下次 Update 待辦（review 結構性項目）
+
+2026-11-12 review 的結構性項目，使用者決定本輪不做，留待下次 Update。低風險項目已於本輪套用（見變更日誌）。P-30、P-31 與 D4 措辭已記於上節「下次 Update 待辦（本輪刻意不做）」，此處不重複。
+
+**EXPERIENCE.md**
+
+- Voice 拆出獨立 H2「Copy & Vocabulary Reference」。
+- 錯誤碼表異質列另立「成功／提示面板文案」小表；`VENUE_HAS_FUTURE_RESERVATIONS` 不是錯誤，移至「受影響清單對話」元件列。
+- 5～6 個超長儲存格（`occupancy-chip`、時段格、確認步驟、受影響清單、會員卡片）改 H3＋條列。
+- ClockPanel 節移到 Key Flows 之後。
+- 跨章節重複合併為單一出處（其餘處改一句指標）：繳費期限句（5 處）、待繳費區、會員查詢、通知無未讀徽章、「更多」清單、失敗訊息兩層、時段格行為。
+- 非規格內容移出：權限鍵現況、API 參數、seed 註記、B 文件 L1095 的辯護，移到 `epics-sync-list.md` 或本檔。
+
+**DESIGN.md**
+
+- Typography「失敗訊息的層次」改為單一出處。
+- 待繳費提醒區 bullet 縮寫（細節已在 `pending-payment-*` token）。
+- Components 依共用／會員端／員工端分組，並統一格式。
+- Brand & Style 開頭先寫策略結論。
+- Do's and Don'ts 保留（使用者決定）。
+
+**跨文件**
+
+- DESIGN.md Components 內的行為與文案規則，是否搬到 EXPERIENCE.md（待決）。
+- 模擬付款與其他畫面維持只有 spine、不補草圖（使用者決定）。

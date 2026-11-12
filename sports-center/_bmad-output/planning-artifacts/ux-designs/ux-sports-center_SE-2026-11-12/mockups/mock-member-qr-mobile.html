@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>我的 QR 碼（手機 390px）草圖｜運動中心</title>
+<title>個人頁（QR 在頂端，手機 390px）草圖｜運動中心</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
 /* 草圖｜非最終｜與 DESIGN.md／EXPERIENCE.md 衝突時以 spine 為準。
@@ -21,7 +21,7 @@
 }
 *{box-sizing:border-box}
 html{scroll-padding-bottom:72px;scroll-padding-top:72px}
-body{margin:0;font-family:var(--font);color:var(--ink);background:#E7E5E4;font-size:16px;line-height:1.6}
+body{margin:0;font-family:var(--font);color:var(--ink);background:#E7E5E4;font-size:16px;line-height:1.6} /* body 背景 #E7E5E4：展示用背景，非產品 token */
 .num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
 :focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
@@ -75,7 +75,7 @@ h1{font-size:26px;font-weight:800;line-height:1.2;margin:0 0 12px}
     <span class="occwrap"><button class="pbtn" id="mocc" aria-expanded="false" aria-controls="mpop">在場人數 <span aria-hidden="true">▾</span></button>
       <div class="pop" id="mpop" role="dialog" aria-modal="true" aria-label="各場地在場人數"><h4>各場地在場人數</h4><div class="pr"><span>健身房</span><b>12／60</b></div><div class="pr"><span>泳池</span><b>18／40</b></div><div class="upd">每 5 秒更新</div></div></span></header>
   <main class="body" id="main" tabindex="-1">
-    <h1 tabindex="-1">我的 QR 碼</h1>
+    <h1 tabindex="-1">個人頁</h1>
     <!-- 頂部即為 QR 卡；不需捲動即可看到完整 QR -->
     <section class="qr-card" aria-label="會員 QR 卡">
       <div class="qrbox"><svg id="qr" viewBox="0 0 25 25" role="img" aria-label="會員 QR 碼" shape-rendering="crispEdges"></svg></div>

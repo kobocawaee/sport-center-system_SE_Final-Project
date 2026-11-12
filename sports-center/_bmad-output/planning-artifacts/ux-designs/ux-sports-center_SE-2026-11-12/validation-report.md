@@ -2,504 +2,602 @@
 
 - **DESIGN.md:** `_bmad-output/planning-artifacts/ux-designs/ux-sports-center_SE-2026-11-12/DESIGN.md`
 - **EXPERIENCE.md:** `_bmad-output/planning-artifacts/ux-designs/ux-sports-center_SE-2026-11-12/EXPERIENCE.md`
-- **Run at:** 2026-11-12T09:17:47+08:00
+- **Run at:** 2026-11-12T12:41:21+08:00
+
+## 待使用者確認的問題清單
+
+跨審閱員重複的問題已合併為一項並註明各來源；依嚴重度排序（critical 0／high 1／medium 20／low 10，共 31 項）。「需決定＝是」共 10 項：P-2、P-3、P-7、P-11、P-16、P-18、P-19、P-20、P-21、P-29。其餘為「否」，附建議預設，可直接採用。
+
+| ID | 嚴重度 | 標題 | 需使用者決定 |
+|---|---|---|---|
+| P-1 | high | 確認對話的放棄鈕「取消」與執行鈕「確認取消」同字根，且確認／放棄鈕沒有集中命名規則 | 否（採建議（放棄鈕＝「返回」）） |
+| P-2 | medium | 取消預約／取消報名／退費在確認前沒有試算端點，「金額一律後端值」缺機制（N2） | 是（照建議新增第 5 項 NOTE 並擴充 E-22（UX 不自行設計端點）） |
+| P-3 | medium | 新增員工的初始密碼應由管理員自行輸入，不是系統產生一次性顯示（N1） | 是（照來源（管理員自行輸入）） |
+| P-4 | medium | Flow 9 最後一則失敗分支「營運主管看會員卡片」不可達，且與流程開頭設定自相矛盾 | 否（採建議改寫） |
+| P-5 | medium | Flow 9 步驟 2「關閉前二次確認」與「初始密碼顯示」的核取方塊規則不一致 | 否（採建議） |
+| P-6 | medium | Flow 9 寫死可調規則參數（手續費 10%、使用日前一天 23:59:59），示範預設值清單也沒列 | 否（採建議（參數化）） |
+| P-7 | medium | Flow 9 的卡片展開預約清單、取消／退費對話沒有元件、狀態與焦點規格 | 是（依建議；進行中預約維持「列出、由後端拒絕」（與你剛補的失敗分支一致）；若要改為列出但停用選取請告知） |
+| P-8 | medium | 取消／退費確認對話的型別、後果行朗讀與視覺 token 沒有指定 | 否（採建議） |
+| P-9 | medium | 「經手人員」與「經手員工」用詞並存，且付款紀錄畫面規格沒有此欄位 | 否（採建議） |
+| P-10 | medium | 會員卡片動作清單與權限鍵在 IA、員工畫面清單、Component Patterns 三處不一致 | 否（採建議） |
+| P-11 | medium | 退費失敗分支漏「單次票曾入場不退」，且非有效票券的退費情境在卡片上走不到 | 是（分支改寫為單次票或月票；卡片只列有效票券並刪除「非有效」分支；錯誤碼主文是否擴寫請決定） |
+| P-12 | medium | 確認對話首行文案格式不統一（可退金額、不退款、待繳費三類） | 否（採建議；「（全額）」一律不加） |
+| P-13 | medium | 逾期待繳費的「已逾期」說法在 State Patterns、Voice、錯誤碼三處不一 | 否（採建議） |
+| P-14 | medium | 初始密碼 AlertDialog 的初始焦點與通則衝突，停用的「完成」鈕沒有說明 | 否（採建議） |
+| P-15 | medium | 焦點框未規定 `outline-offset`，貼著實色主色底會不及格 | 否（採建議） |
+| P-16 | medium | Toast 沒有配色 token（mock 為深色 ink 底，焦點框僅 2.66:1），錯誤型播報方式未定 | 是（淺色 Toast（沿用 `focus-ring`，改 mock）） |
+| P-17 | medium | 結果面板「單一區、兩種 role」在執行期切換不可靠 | 否（採建議） |
+| P-18 | medium | Flow 9 的 4 項 NOTE FOR UX 仍待決，且通知對照引用錯位置、前言「不新增後端行為」不精確 | 是（帶著缺口定稿（不阻擋），E-22 追蹤；文字修正照建議） |
+| P-19 | medium | (C-1) 「會員自行取消預約」無獨立 Flow——來源審閱結論：可接受（附註記），請確認 | 是（接受（不新增 Flow），照 (a)(b)(c) 補） |
+| P-20 | medium | (C-2) 「營運主管 CRUD（價格規則、票種、課程與場次）」無獨立 Flow——來源審閱結論：可接受（附 2 個小補），請確認 | 是（接受（不新增 Flow），照 (a)(b) 補） |
+| P-21 | medium | (C-3) 「系統管理員員工帳號 CRUD」無獨立 Flow——來源審閱結論：可接受，但須先修正 P-3，請確認 | 是（接受（不新增 Flow），以 P-3 修正為前提） |
+| P-22 | low | 決策編號「G-13」殘留在 EXPERIENCE.md，mock 內仍有「決策 Q1／Q2」註解 | 否（採建議） |
+| P-23 | low | 代註冊沒有失敗分支，且送出後／對話關閉後的落點未定 | 否（採建議；對話關閉後落點待 NOTE 第 4 項決定） |
+| P-24 | low | 受影響清單對話的退款說明不適用於「停課」 | 否（採建議） |
+| P-25 | low | 儀表板統計缺「總營收」與定義，區塊數與清單不符 | 否（採建議） |
+| P-26 | low | Flow 2／3／8 與 Story 10.2／10.3 驗收的 4 個銜接小缺口，及 Flow 3 日期臨界 | 否（選擇性修補，不阻擋定稿） |
+| P-27 | low | mock 與 spine 衝突 6 處（衝突時以 spine 為準） | 否（mock 對齊 spine） |
+| P-28 | low | Voice 與文案小項：兩層結構範例、英文縮寫例外、前端字典現況描述 | 否（採建議） |
+| P-29 | low | Flow 9、登入頁、營運儀表板沒有對應草圖；員工資料表格／儀表板無視覺參考 | 是（註明「無草圖，依 Component Patterns 實作」） |
+| P-30 | low | Bloat 與命名小項：14 個 DESIGN token 未以名稱出現在 EXPERIENCE、待繳費區 7 個 token 過細、DESIGN 說明與 D4 措辭 | 否（選擇性） |
+| P-31 | low | 無障礙小項 9 則（圖示導覽名稱、24px 目標、mock 標題順序、雙層焦點框表列、grid 細節、ClockPanel Esc、mock live 區、登入貼上） | 否（選擇性，可併入下次 Update） |
+
+### High (1)
+
+#### P-1　確認對話的放棄鈕「取消」與執行鈕「確認取消」同字根，且確認／放棄鈕沒有集中命名規則
+- **來源審閱員：** 一致性 H-2；無障礙 AC-03（取消鈕歧義）；rubric §3
+- **嚴重度：** high
+- **位置：** EXPERIENCE.md 「Dialog／Popover／Sheet 焦點規則」列（約 L300）、「確認步驟」列（約 L291）、Flow 9 步驟 4、5（L515、L516、L520）
+- **問題：** 取消預約的確認對話裡，放棄操作的按鈕叫「取消」、執行取消的按鈕叫「確認取消」，兩者並列，且焦點預設落在「取消」。讀屏使用者與緊張的櫃台人員都容易誤解（取消預約？還是取消這個對話？）。「確認取消」「確認退費」只在 Flow 9 與 IA 出現，Component Patterns 與 Voice 沒有定義。
+- **建議修法：** 在「確認步驟」列補命名規則：執行鈕＝「確認＋動作」（確認取消、確認退費、確認撤銷）；放棄鈕一律叫「返回」（不叫「取消」），焦點落在「返回」。把焦點規則列的範例「取消」改為「返回」。
+- **是否需要使用者決定：** 否（建議預設：採建議（放棄鈕＝「返回」））
+
+### Medium (20)
+
+#### P-2　取消預約／取消報名／退費在確認前沒有試算端點，「金額一律後端值」缺機制（N2）
+- **來源審閱員：** 來源審閱 N2；rubric §1（NOTE 1）；來源審閱 NOTE 1 驗證
+- **嚴重度：** medium
+- **位置：** EXPERIENCE.md Flow 9 前言「金額一律是後端回傳值」、步驟 4、5、NOTE 第 1 項；Flow 8 步驟 5；epics-sync-list E-22；Story 3.2 L948、6.2、6.3、8.5
+- **問題：** 確認前要顯示可退金額，但取消預約只有 `POST /reservations/{id}/cancel`（Story 6.2），沒有試算端點；`GET /payments/preview` 是「付款前」試算且角色只有會員（Story 3.2），不是退款試算。取消報名（Story 8.5「確認（顯示可退金額）」）、會員本人取消預約、Flow 8 步驟 5 同樣需要。目前只有代辦退費標了 NOTE，「後端值」的說法沒有機制支撐，也與 Foundation「前端不含商業規則」有張力。不影響 Flow 9 的數字。
+- **建議修法：** 新增第 5 項 NOTE（取消預約與取消報名的可退金額在確認前由哪個端點取得，來源未定）；把 NOTE 1 改寫為「所有取消／退費確認前的試算來源」；E-22 ① 同步擴充；Flow 8 步驟 5 註記同一缺口。
+- **是否需要使用者決定：** 是（建議預設：照建議新增第 5 項 NOTE 並擴充 E-22（UX 不自行設計端點））
+
+#### P-3　新增員工的初始密碼應由管理員自行輸入，不是系統產生一次性顯示（N1）
+- **來源審閱員：** 來源審閱 N1（並影響 (C) 員工帳號 CRUD 結論）
+- **嚴重度：** medium
+- **位置：** EXPERIENCE.md Component Patterns「初始密碼顯示」列（L307，使用處仍含「新增員工」）；來源 B FR 1.6 L863、epics Story 2.4 AC L662
+- **問題：** 元件把「新增員工」列為初始密碼顯示的使用處（系統產生、只顯示一次）。來源是系統管理員在表單自行輸入初始密碼（`Abc12345` 送出），只有會員代註冊與重設會員密碼才是 Story 2.5 的「回傳僅顯示一次」。照現況實作會誤導。已 grep 確認此處尚未修正。
+- **建議修法：** 把「新增員工」從「初始密碼顯示」使用處移除；員工新增表單加必填「初始密碼」欄（WEAK_PASSWORD 就地驗證）。
+- **是否需要使用者決定：** 是（建議預設：照來源（管理員自行輸入））
+
+#### P-4　Flow 9 最後一則失敗分支「營運主管看會員卡片」不可達，且與流程開頭設定自相矛盾
+- **來源審閱員：** rubric §1；一致性 M-3；來源審閱 N6
+- **嚴重度：** medium
+- **位置：** EXPERIENCE.md Flow 9 失敗分支末項（現況仍為「雅婷帳號沒有該權限鍵（例如營運主管看會員卡片）」）；IA 角色與選單矩陣 L55、L63 起
+- **問題：** 營運主管沒有「會員查詢」入口（`maintain_member` 只有 `front_desk`），不會看到會員卡片；且「雅婷帳號沒有該權限鍵」與 Flow 開頭「雅婷同時有三把鍵」互相否定。
+- **建議修法：** 改寫為「若某位工作人員帳號缺少其中一把鍵（例：沒有 `refund_ticket_for_member`）→ 對應按鈕不顯示（伺服器仍會拒絕）；營運主管、教練沒有會員查詢入口」。
+- **是否需要使用者決定：** 否（建議預設：採建議改寫）
+
+#### P-5　Flow 9 步驟 2「關閉前二次確認」與「初始密碼顯示」的核取方塊規則不一致
+- **來源審閱員：** rubric §1；一致性 M-2；無障礙 AC-01；來源審閱 N7
+- **嚴重度：** medium
+- **位置：** EXPERIENCE.md Flow 9 步驟 2（L513）；Component Patterns「初始密碼顯示」（L307）
+- **問題：** Flow 寫「二次確認」，但被沿用的元件規則是：對話內勾選「我已將密碼交給會員」後才能按「完成」，且「不另開第二層確認對話」。實作者可能疊第二個 Dialog，違反「Dialog 上不疊 Dialog」。已 grep 確認仍未修正。
+- **建議修法：** 改為「對話內須勾選『我已將密碼交給會員』後才能按『完成』」。
+- **是否需要使用者決定：** 否（建議預設：採建議）
+
+#### P-6　Flow 9 寫死可調規則參數（手續費 10%、使用日前一天 23:59:59），示範預設值清單也沒列
+- **來源審閱員：** 一致性 M-5、L-2；來源審閱 N4；rubric §1、§6
+- **嚴重度：** medium
+- **位置：** EXPERIENCE.md Flow 9 步驟 4、5、失敗分支第 1 項；Voice L127、Key Flows 前言 L410（示範預設值清單）
+- **問題：** 手續費比例與取消全額退款期限是營運主管可調的規則參數（B L330、L732；Story 6.2、6.3 取自 RuleParams），Voice 規定文案一律用佔位符；但 Flow 9 直接寫死，L127、L410 清單也沒列。「23:59:59」另與 Voice `HH:mm` 時間格式不符。步驟 4、5 同時重述 R3 公式與 FR 5.3 計算句（來源重述）。已 grep 確認仍存在。
+- **建議修法：** L127、L410 的示範預設值清單補「手續費 10%、取消全額退款期限（使用日前一天結束前）」；Flow 9 文案改用 ‹fee_rate›、‹refund_deadline›，括號註明示範值；對話說明改「使用日前一天結束前取消，全額退款」（不顯示秒）；規則依據一句帶過並指向 FR 5.3／5.4，保留金額範例。
+- **是否需要使用者決定：** 否（建議預設：採建議（參數化））
+
+#### P-7　Flow 9 的卡片展開預約清單、取消／退費對話沒有元件、狀態與焦點規格
+- **來源審閱員：** rubric §3、§4；無障礙 AC-07；一致性 L-1、L-3；來源審閱 N8（殘留部分）
+- **嚴重度：** medium
+- **位置：** EXPERIENCE.md Component Patterns「會員卡片動作」「確認步驟」、State Patterns；DESIGN.md Components（無會員卡片列）；Flow 9 步驟 4、5
+- **問題：** (a) 展開的預約清單：單選或按鈕、載入／空／失敗、鍵盤與焦點、`aria-expanded`／`aria-controls` 皆未定；(b) 「有效票券」欄無票券、會員無可取消預約、送出中／失敗（對話內就地顯示、成功後卡片局部更新）沒有狀態列；(c) 確認成功後觸發元素已變「已取消」或消失，「回焦觸發元素」會落空、焦點掉到 body；(d) 同頁多顆「代辦退費」「代取消預約」按鈕沒有可區分名稱；(e) DESIGN.md 沒有會員卡片的視覺列。進行中預約是否列出並停用，現行 Flow 9 失敗分支採「仍列出、由後端回 `RESERVATION_NOT_CANCELLABLE`」。
+- **建議修法：** 展開鈕 `aria-expanded`，清單用 `radiogroup`（每項名稱含日期、場地、時段、金額），選取後才啟用下一步；State Patterns 增「會員無可取消預約」「會員無有效票券」「卡片動作送出中／失敗（對話內就地顯示，卡片保持開啟）」；對話關閉後觸發元素已不存在則焦點移到會員卡片標題（`tabindex=-1`）；成功以資訊型 Toast 含金額；按鈕 `aria-label` 帶票種／預約資訊；DESIGN.md Components 補會員卡片列（沿用 `card-staff`）。
+- **是否需要使用者決定：** 是（建議預設：依建議；進行中預約維持「列出、由後端拒絕」（與你剛補的失敗分支一致）；若要改為列出但停用選取請告知）
+
+#### P-8　取消／退費確認對話的型別、後果行朗讀與視覺 token 沒有指定
+- **來源審閱員：** 無障礙 AC-03、AC-04；一致性 M-9；rubric §2
+- **嚴重度：** medium
+- **位置：** EXPERIENCE.md「確認步驟」列、Interaction「確認策略」；DESIGN.md L475（`button-destructive` 用途清單）、Components（`inline-hint-warning`）；Flow 9 失敗分支第 1、5 項
+- **問題：** 沒寫用 AlertDialog 還是 Dialog；首行後果（「取消後可退回 NT$ 200」）未規定成為對話的 `aria-describedby`，讀屏開啟時可能漏念金額；「警示樣式」未指向 token；「確認取消」「確認退費」該用 `button-destructive` 還是 `button-staff-primary` 未定（DESIGN 破壞性按鈕清單不含退費、撤銷違規）。
+- **建議修法：** 金額或不可逆確認一律 AlertDialog，標題＝動作，`aria-describedby` 指向後果行與計算式；金額為 0 時沿用 `inline-hint-warning`＋警示圖示（`aria-hidden`）＋完整句子；DESIGN L475 清單改為「取消預約（含代取消）、退費、撤銷違規、停課、停用」，確認鈕用 `button-destructive`。
+- **是否需要使用者決定：** 否（建議預設：採建議）
+
+#### P-9　「經手人員」與「經手員工」用詞並存，且付款紀錄畫面規格沒有此欄位
+- **來源審閱員：** 一致性 M-6；rubric §7；來源審閱（Story 3.3、NFR-9、FR 3.3）
+- **嚴重度：** medium
+- **位置：** EXPERIENCE.md Flow 9 步驟 6（L517）；IA 付款紀錄列（L105、L166）；來源 B L1333、L1355
+- **問題：** 來源用「經手員工（如有）」，Flow 9 用「經手人員」；IA 付款紀錄只寫篩選＋表格，沒列經手員工欄，但 Flow 9 步驟 6 要在付款紀錄看到。已 grep 確認仍存在。
+- **建議修法：** 統一為「經手員工」，並在付款紀錄列補「欄位含經手員工（如有）」。
+- **是否需要使用者決定：** 否（建議預設：採建議）
+
+#### P-10　會員卡片動作清單與權限鍵在 IA、員工畫面清單、Component Patterns 三處不一致
+- **來源審閱員：** 一致性 M-4；rubric §3
+- **嚴重度：** medium
+- **位置：** EXPERIENCE.md L55、L103（編輯、重設密碼、售票、代辦退費、違規撤銷、代取消預約、代註冊）、L312（只列 4 個動作與 4 把鍵）
+- **問題：** L312 少了「編輯」「重設密碼」「代註冊」，權限鍵漏 `maintain_member`、`register_member`（Flow 9 步驟 2 引用）；L55 的 Story 欄沒有售票對應的 5.x。
+- **建議修法：** L312 動作清單與 L103 逐項對齊並補兩把鍵；L55 Story 欄補 5.4 起（或註明售票沿用 Story 5.4）。
+- **是否需要使用者決定：** 否（建議預設：採建議）
+
+#### P-11　退費失敗分支漏「單次票曾入場不退」，且非有效票券的退費情境在卡片上走不到
+- **來源審閱員：** 一致性 M-7
+- **嚴重度：** medium
+- **位置：** EXPERIENCE.md Flow 9 失敗分支（已入場月票、`TICKET_NOT_REFUNDABLE`）；IA L103（卡片只顯示有效票券）；L203（`TICKET_USED_NOT_REFUNDABLE`「已使用的月票不可退費」）；B R13（L1365）
+- **問題：** R13：單次票與月票曾入場都不退，但分支與錯誤碼主文只提月票；另「已過期、次數用完、已退費」的票券要退，但卡片只列有效票券，櫃台按不到。注意：來源審閱判定已入場的單次票也走 `TICKET_NOT_REFUNDABLE`，與一致性審閱的看法不同，需人工裁決。
+- **建議修法：** 分支改「已入場過的單次票或月票」；錯誤碼主文是否擴為「已使用的票券不可退費」並同步 epics-sync-list；卡片若列出全部票券則非有效者的「代辦退費」停用並顯示狀態，若只列有效票券則刪除此分支。
+- **是否需要使用者決定：** 是（建議預設：分支改寫為單次票或月票；卡片只列有效票券並刪除「非有效」分支；錯誤碼主文是否擴寫請決定）
+
+#### P-12　確認對話首行文案格式不統一（可退金額、不退款、待繳費三類）
+- **來源審閱員：** 一致性 M-1
+- **嚴重度：** medium
+- **位置：** EXPERIENCE.md Voice L136；Flow 9 L515、L516、L520、L522、L524
+- **問題：** 可退金額有的附「（全額）」、有的不附；不退款有「取消後不退款」「超過可退期限，取消後不退款」等多種；你剛把待繳費改成「尚未付款，無需退款」，又形成另一種寫法；L520 說明句與首行幾乎相同。
+- **建議修法：** 在 Voice 或「確認步驟」定義三式：可退「取消後可退回 NT$ ‹金額›」；不退「取消後不退款」＋原因行（超過可退期限／使用日當天取消不退款）；待繳費「尚未付款，無需退款」（已採用）；退費「退費後可退回 NT$ ‹金額›」。Flow 9 與 Voice Do 引用同一組。
+- **是否需要使用者決定：** 否（建議預設：採建議；「（全額）」一律不加）
+
+#### P-13　逾期待繳費的「已逾期」說法在 State Patterns、Voice、錯誤碼三處不一
+- **來源審閱員：** 一致性 M-10（舊 M-9 殘留）
+- **嚴重度：** medium
+- **位置：** EXPERIENCE.md L343（「已逾期，系統將取消此預約」）、L143、L238（`PAYMENT_DEADLINE_PASSED` 預約仍為待繳費）
+- **問題：** 同一情境三種寫法；L343 只提預約，但待繳費列也含課程報名；狀態以後端為準，不宜寫成已取消。
+- **建議修法：** 統一顯示「已逾期」，另一行小字「系統將取消這筆預約（報名）」；狀態以後端為準。
+- **是否需要使用者決定：** 否（建議預設：採建議）
+
+#### P-14　初始密碼 AlertDialog 的初始焦點與通則衝突，停用的「完成」鈕沒有說明
+- **來源審閱員：** 無障礙 AC-02
+- **嚴重度：** medium
+- **位置：** EXPERIENCE.md Component Patterns「初始密碼顯示」列、「Dialog／Popover／Sheet 焦點規則」列
+- **問題：** 焦點「落在密碼文字（或複製鈕）」與 AlertDialog 通則（最安全按鈕）不同且用「或」；密碼文字不可聚焦；勾選前「完成」用原生 `disabled` 不可聚焦，讀屏使用者不知為何；Esc 例外只寫在元件列。
+- **建議修法：** 定案：焦點落「複製」鈕；密碼以 `aria-describedby` 連到對話，用一般可選取文字（不用 `type=password`、不做圖片）；「完成」鈕用 `aria-disabled="true"`＋`aria-describedby` 指向「請先勾選確認」；通則列補「初始密碼 AlertDialog 為 Esc／外部點擊不關閉的例外」；「已複製」status 區常駐於對話 DOM。
+- **是否需要使用者決定：** 否（建議預設：採建議）
+
+#### P-15　焦點框未規定 `outline-offset`，貼著實色主色底會不及格
+- **來源審閱員：** 無障礙 AC-05
+- **嚴重度：** medium
+- **位置：** DESIGN.md frontmatter `focus-ring`；EXPERIENCE.md Accessibility Floor「對比」
+- **問題：** `focus-ring` 對 `member-primary` 僅 1.29:1、對 `success` 1.34:1；目前只有 mock 自行寫 `outline-offset:2px`，spec 沒寫。
+- **建議修法：** Floor 補「焦點框 2px、`outline-offset` ≥2px，畫在元件外側，不得畫在實色填色內側」。
+- **是否需要使用者決定：** 否（建議預設：採建議）
+
+#### P-16　Toast 沒有配色 token（mock 為深色 ink 底，焦點框僅 2.66:1），錯誤型播報方式未定
+- **來源審閱員：** 無障礙 AC-06、AC-14
+- **嚴重度：** medium
+- **位置：** DESIGN.md Components（無 toast token）；EXPERIENCE.md Component Patterns「資訊型／錯誤型 Toast」；`mock-member-venue-booking.html` `.toast`
+- **問題：** `focus-ring` 對 `ink` 底只有 2.66:1，不及格；規格說用 shadcn Toast（預設淺色），與 mock 不一致；錯誤型是否 assertive 未寫；規格寫「聚焦暫停」但資訊型 Toast 內沒有可聚焦元素，屬空承諾。
+- **建議修法：** DESIGN 新增 toast token 二選一：淺色（白底＋ink 字＋border，沿用 `focus-ring`）或深色（`ink` 底，焦點框用 `focus-ring-on-dark` 9.90:1），mock 對齊；規格補「錯誤型 assertive、資訊型 polite」；Toast 規則改為「錯誤型不消失；資訊型 hover 暫停」。
+- **是否需要使用者決定：** 是（建議預設：淺色 Toast（沿用 `focus-ring`，改 mock））
+
+#### P-17　結果面板「單一區、兩種 role」在執行期切換不可靠
+- **來源審閱員：** 無障礙 AC-08
+- **嚴重度：** medium
+- **位置：** EXPERIENCE.md Component Patterns「結果面板」列；`mock-staff-frontdesk.html` `#result role=status`
+- **問題：** 同一節點執行期更換 `role`，讀屏常不處理；mock 目前固定 `status`，拒絕時沒有 `alert`。
+- **建議修法：** 改為兩個常駐空容器（`status` 與 `alert`），提交後先清空兩者再把整句寫入其一；視覺面板可共用；mock 對齊。
+- **是否需要使用者決定：** 否（建議預設：採建議）
+
+#### P-18　Flow 9 的 4 項 NOTE FOR UX 仍待決，且通知對照引用錯位置、前言「不新增後端行為」不精確
+- **來源審閱員：** rubric §1、§6、§8；一致性 M-8；來源審閱 N5、NOTE 1～4 驗證；落地抽查 §四
+- **嚴重度：** medium
+- **位置：** EXPERIENCE.md Flow 9 前言與 NOTE 區（L510、L527 起）；epics-sync-list E-22；Voice／「通知事件 → 對應頁面」表（L168–L182）
+- **問題：** 4 項 NOTE（試算來源、代取消是否通知、是否填原因、代註冊後是否帶回售票）經 grep 證實都是來源缺口，須有人決策，否則 Flow 9 步驟 4、5 行為仍是假設。另：NOTE 2 說「通知字典（Voice）無條目」，實為「通知事件 → 對應頁面」表（7 個 `event_type`，無代取消）；前言「本流程不新增任何後端行為」與新增的 `GET /counter/members/{member_no}/reservations`（E-15）並存；標題漏列 Story 5.4；步驟 4 沒寫會員日後看到的原因「櫃台代為取消」；NOTE 區與 E-22 重複維護、位置突兀。
+- **建議修法：** 是否帶著缺口定稿請決定；其餘文字修正：NOTE 2 改「『通知事件 → 對應頁面』表目前無對應 `event_type`」；前言改「除 G-2 的查詢端點與下列 NOTE 外，不新增後端行為」；標題補 5.4；步驟 4 補「淑貞日後在我的紀錄看到『已取消』＋原因『櫃台代為取消』」；NOTE 區縮為指向 E-22 的單行或改為 Surface Coverage 後的「待決」小節。
+- **是否需要使用者決定：** 是（建議預設：帶著缺口定稿（不阻擋），E-22 追蹤；文字修正照建議）
+
+#### P-19　(C-1) 「會員自行取消預約」無獨立 Flow——來源審閱結論：可接受（附註記），請確認
+- **來源審閱員：** 來源審閱 (C) 第 1 列；N2
+- **嚴重度：** medium
+- **位置：** EXPERIENCE.md Surface Coverage 表（會員自行取消預約列）；我的紀錄／場地預約；Story 6.2、8.5
+- **問題：** Flow 9 步驟 4 與失敗分支已走過同一個取消確認對話（全額、當天 0、待繳費、已開始）；但入口規則（哪些狀態顯示「取消」）未寫，且「取消報名」（Story 8.5）在表中完全未列。
+- **建議修法：** 接受不新增 Flow：(a) 表面閉合表該列改為「見 Flow 9 步驟 4（同一取消對話）」；(b) 我的紀錄／場地預約補入口規則（僅 `pending_payment`、`confirmed` 顯示「取消」）；(c) 表中補「取消報名」一行，並在 Flow 3 步驟 2 帶過。
+- **是否需要使用者決定：** 是（建議預設：接受（不新增 Flow），照 (a)(b)(c) 補）
+
+#### P-20　(C-2) 「營運主管 CRUD（價格規則、票種、課程與場次）」無獨立 Flow——來源審閱結論：可接受（附 2 個小補），請確認
+- **來源審閱員：** 來源審閱 (C) 第 2 列；N9
+- **嚴重度：** medium
+- **位置：** EXPERIENCE.md Surface Coverage 表；員工畫面清單；Story 4.3、5.1、8.1、8.2
+- **問題：** 風險低；已有資料表格、空狀態、表單驗證、受影響清單對話與錯誤字典。可能被忽略三處：票種表單依類型動態顯示次數欄、價格規則是「場地×時段類型」表、停課對話文字（見 P-24）。
+- **建議修法：** 接受不新增 Flow：(a) 員工畫面清單補一句票種與價格規則表單的欄位規則；(b) 修正停課對話文案（P-24）。若希望有第二條 Flow，優先建議「停課」（牽涉退款總額與通知）。
+- **是否需要使用者決定：** 是（建議預設：接受（不新增 Flow），照 (a)(b) 補）
+
+#### P-21　(C-3) 「系統管理員員工帳號 CRUD」無獨立 Flow——來源審閱結論：可接受，但須先修正 P-3，請確認
+- **來源審閱員：** 來源審閱 (C) 第 3 列；N1
+- **嚴重度：** medium
+- **位置：** EXPERIENCE.md Surface Coverage 表；Interaction「確認策略」；Story 2.4
+- **問題：** 已有停用確認、`LAST_ADMIN`／`USERNAME_TAKEN`／`ACCOUNT_DISABLED` 訊息、401 路由處理、空狀態；風險在 P-3（初始密碼規格與來源衝突）；停用目前登入者後的畫面行為只在 401 處理中間接涵蓋。
+- **建議修法：** 先修 P-3；修正後不需要獨立 Flow。
+- **是否需要使用者決定：** 是（建議預設：接受（不新增 Flow），以 P-3 修正為前提）
+
+### Low (10)
+
+#### P-22　決策編號「G-13」殘留在 EXPERIENCE.md，mock 內仍有「決策 Q1／Q2」註解
+- **來源審閱員：** 落地抽查 §三；rubric §6
+- **嚴重度：** low
+- **位置：** EXPERIENCE.md Flow 9 前言（L510）；mock-member-home.html L125、L133、L170、L189（HTML 註解）
+- **問題：** G-13 僅 decisions.md 可解析，對下游實作無助；mock 註解提到已移出 spine 的決策編號。
+- **建議修法：** L510 改為「沿用既有權限鍵與確認對話」；清掉 mock 的決策註解。E-22 引用可留。
+- **是否需要使用者決定：** 否（建議預設：採建議）
+
+#### P-23　代註冊沒有失敗分支，且送出後／對話關閉後的落點未定
+- **來源審閱員：** rubric §1、§4
+- **嚴重度：** low
+- **位置：** EXPERIENCE.md Flow 9 步驟 2、失敗分支；State Patterns
+- **問題：** `EMAIL_TAKEN`、`VALIDATION_ERROR`、`WEAK_PASSWORD` 在錯誤碼表已有文案，Flow 未提；初始密碼對話關閉後卡片是否顯示新會員、焦點回哪裡未定（與 NOTE 第 4 項相關）；對話內送出失敗時焦點移到錯誤訊息未寫。
+- **建議修法：** 補失敗分支「代註冊 Email 已被使用 → `EMAIL_TAKEN`『請改用其他 Email』」；State Patterns 補對話內送出失敗時焦點移到錯誤訊息。
+- **是否需要使用者決定：** 否（建議預設：採建議；對話關閉後落點待 NOTE 第 4 項決定）
+
+#### P-24　受影響清單對話的退款說明不適用於「停課」
+- **來源審閱員：** 來源審閱 N9
+- **嚴重度：** low
+- **位置：** EXPERIENCE.md Component Patterns L305；來源 B FR 4.2 L1208
+- **問題：** 停用場地與停課共用「已確認者全額退款、待繳費者不退款」；來源對停課是「已報名者全額退款，候補與待繳費者沒有付款，不需退款」，報名沒有「已確認」狀態。
+- **建議修法：** 停課另寫「已報名者全額退款；候補與待繳費者沒有付款，不需退款；將通知每位會員」。
+- **是否需要使用者決定：** 否（建議預設：採建議）
+
+#### P-25　儀表板統計缺「總營收」與定義，區塊數與清單不符
+- **來源審閱員：** 來源審閱 N10（舊 F5 殘留）
+- **嚴重度：** low
+- **位置：** EXPERIENCE.md 員工畫面清單（營運儀表板）；來源 B FR 6.4 L1450
+- **問題：** 營收只寫三種服務各自營收，缺總營收與「營收＝付款−退款」；寫「四區塊」卻列 5 項。
+- **建議修法：** 補「與總營收（付款 − 退款）」，區塊數與清單一致。
+- **是否需要使用者決定：** 否（建議預設：採建議）
+
+#### P-26　Flow 2／3／8 與 Story 10.2／10.3 驗收的 4 個銜接小缺口，及 Flow 3 日期臨界
+- **來源審閱員：** 來源審閱 N11 a～d（X3 結案）；一致性 L-7
+- **嚴重度：** low
+- **位置：** EXPERIENCE.md Flow 2 步驟 4、Flow 3 步驟 2、Flow 8 步驟 3～4
+- **問題：** (a) 訪客首頁同步顯示 1／60 未寫；(b) 取消者的取消報名畫面與可退金額對話只在敘述帶過；(c) 大偉是 S1 兩位已報名者之一、入場時持有有效票券未寫；(d) 撤銷後「再預約場地成功」只以結果句帶過；Flow 3 未註明 S1＝11/07（六）10:00，「11/06 取消」臨界。
+- **建議修法：** (a) Flow 2 步驟 4 加一句；(b) Flow 3 步驟 2 補取消報名一列（對話寫「取消後可退回 NT$ ‹全額›」）；(c) Flow 8 補述；(d) Flow 8 步驟 4 加「大偉再預約場地成功」；Flow 3 開頭註明 S1 日期並寫成「11/06 10:00 前取消」。
+- **是否需要使用者決定：** 否（建議預設：選擇性修補，不阻擋定稿）
+
+#### P-27　mock 與 spine 衝突 6 處（衝突時以 spine 為準）
+- **來源審閱員：** 一致性 L-8～L-13
+- **嚴重度：** low
+- **位置：** mock-member-home（水中有氧列徽章、待繳費類型徽章、瑜珈入門剩餘名額與教練）；mock-staff-frontdesk（結果面板文字）；mock-member-venue-booking（日期 `11/6` 不補零）；mock-member-qr-mobile（h1、身分別／停權徽章詞彙）
+- **問題：** 額滿徽章與「可加入候補」徽章並列；待繳費類型寫「課程報名・候補遞補」；瑜珈入門「剩 2 名」「王教練」與 Flow 3／4／8 不同；售票成功面板大字「確認收款」是按鈕詞、「點交完成」未入 spine；日期未補零；「一般」「停權中」徽章不在狀態字典。
+- **建議修法：** mock 改為與 spine 一致（額滿徽章＋「加入候補」按鈕、補零日期等）；spine 補「點交完成」成功文案、身分別（一般／長者／身障／在地居民）與「停權中」徽章詞彙。
+- **是否需要使用者決定：** 否（建議預設：mock 對齊 spine）
+
+#### P-28　Voice 與文案小項：兩層結構範例、英文縮寫例外、前端字典現況描述
+- **來源審閱員：** 一致性 L-4、L-5、L-6
+- **嚴重度：** low
+- **位置：** EXPERIENCE.md Voice L137、L138、L118、L147、L267；MQ 停權文案
+- **問題：** Voice Do 範例把「主要原因」與「建議」寫同一行；「不用英文縮寫」卻用 QR code、NT$、Email；L267「目前前端字典只有 8 個碼」是未標日期的現況描述。
+- **建議修法：** 範例旁註明「同一行為示意」；規則改為「但 QR code、Email、NT$ 為例外」（或 L147 改「QR 碼」）；L267 移到 SYNC 或標日期。
+- **是否需要使用者決定：** 否（建議預設：採建議）
+
+#### P-29　Flow 9、登入頁、營運儀表板沒有對應草圖；員工資料表格／儀表板無視覺參考
+- **來源審閱員：** rubric §5
+- **嚴重度：** low
+- **位置：** EXPERIENCE.md 員工端畫面清單「會員查詢」列；DESIGN.md Components
+- **問題：** `mock-staff-frontdesk.html` 只一處提及會員查詢，未涵蓋卡片動作與確認對話；屬低風險。
+- **建議修法：** 補一張「會員查詢卡片＋退費確認對話」草圖，或在該列註明「無草圖，依 Component Patterns 實作」。
+- **是否需要使用者決定：** 是（建議預設：註明「無草圖，依 Component Patterns 實作」）
+
+#### P-30　Bloat 與命名小項：14 個 DESIGN token 未以名稱出現在 EXPERIENCE、待繳費區 7 個 token 過細、DESIGN 說明與 D4 措辭
+- **來源審閱員：** rubric §3、§6、§2；落地抽查 D4
+- **嚴重度：** low
+- **位置：** DESIGN.md Components（`pending-payment-*`、`logo-mark`、`highlight-number`、`member-secondary-text`、`card-member`、`card-staff`）；EXPERIENCE.md L368
+- **問題：** 「我的紀錄」待繳費列與首頁 `pending-payment-row` 易混；`pending-payment-*` 可折疊為 panel／row／urgent 三個；L368 仍寫「對比表所列配色皆通過」而表內有一列禁用組合「不通過」。
+- **建議修法：** 元件欄寫 token 名或註明沿用關係；折疊 `pending-payment-*`；L368 改為「對比表所列『採用』組合皆通過；禁用組合已標示」。
+- **是否需要使用者決定：** 否（建議預設：選擇性）
+
+#### P-31　無障礙小項 9 則（圖示導覽名稱、24px 目標、mock 標題順序、雙層焦點框表列、grid 細節、ClockPanel Esc、mock live 區、登入貼上）
+- **來源審閱員：** 無障礙 AC-09～AC-13、AC-15～AC-17
+- **嚴重度：** low
+- **位置：** Responsive 表；Accessibility Floor；DESIGN.md 對比表「雙層焦點框」列；mock-member-home（h2 早於 h1）；時段格 grid；ClockPanel
+- **問題：** 640–1023px 圖示導覽無 `aria-label`／鍵盤可見提示；全站 24×24 目標底線未寫、`occupancy-more`／`pending-payment-view-all` 無高度；mock 待繳費 `h2` 在 `h1` 之前；雙層焦點框列的 `ink / staff-background` 與實際位置（`ink / success`、`ink / danger`）不符；時段格 grid 缺 `aria-multiselectable`、名稱與可見字不連續；ClockPanel Esc 範圍；兩張會員 mock 缺常駐 polite 區；登入／改密碼欄位不得禁止貼上並帶 `autocomplete`。
+- **建議修法：** 逐項依無障礙審閱 AC-09～AC-17 的 Fix 修補。
+- **是否需要使用者決定：** 否（建議預設：選擇性，可併入下次 Update）
+
+### 已處理（使用者已手動修正，不再列為待辦）
+
+- **Flow 9 步驟 1「輸入編號（或姓名）」與櫃台輸入欄規格矛盾**（來源：一致性 H-1；rubric §1 medium；來源審閱 N3）— EXPERIENCE.md Flow 9 步驟 1 現已改為：沒有帳號就沒有編號，雅婷不在工作台輸入欄找人，直接到「會員查詢」按「代註冊」；並註明輸錯編號才會走到 Flow 2 失敗分支。與 Flow 2 失敗分支一致。
+- **待繳費預約代取消的對話首行寫「取消後不退款（尚未付款）」**（來源：一致性 M-1（部分））— Flow 9 失敗分支現為「對話首行『尚未付款，無需退款』，成功後時段釋出」。備註：此寫法讓首行格式多出一種，納入 P-12 統一定義。
+- **缺 `RESERVATION_NOT_CANCELLABLE` 失敗分支（進行中預約不可取消）**（來源：來源審閱 N8；一致性 L-1（部分））— Flow 9 現已有該分支：進行中（`in_use`）或其他不可取消狀態 → 顯示「這筆預約目前無法取消」，清單仍列出該筆，對話保持開啟並就地顯示訊息。「清單是否停用進行中項目」併入 P-7。
 
 ## Overall verdict
-規格的承重決策（token、狀態詞、錯誤碼文案、流程骨架）大致完整且彼此可解析：兩份 YAML 皆可解析，所有 token 參照解析成功（0 個壞參照），35 個顏色全為 hex，對比重算與文件數值完全一致。主要缺口集中在：（1）示範流程 B、C（Flow 2、3）沒有完整涵蓋 Epic 10 的驗收步驟；（2）視覺參考尚未連結；（3）EXPERIENCE.md 約 21% 篇幅是決策歷程，與 G 表重複。
 
-額外審閱把畫面從「文件完整度」推向「實作時會出事的地方」：無障礙審閱指出時段格鍵盤模型與焦點管理（critical，預約主流程對鍵盤使用者不可用）、焦點框在深色面板不及格、live region 寫法；一致性審閱找到一處與程式現況相反的權限鍵描述、DESIGN 與 EXPERIENCE 對 <1 小時警示樣式的衝突；來源審閱確認規則數字全部對得上，但 Flow 4 候補人數、「逐字」表一列、規則參數寫死需修。多數問題屬「修一輪即可定稿」，其中約 10 項需要使用者先做決定（見「建議處理批次」B1）。
+整體已接近可定稿：機械檢查全數通過（98 個 token、DESIGN 72 個與 EXPERIENCE 21 個 `{token}` 參照 0 個壞參照；36／36 顏色皆為 6 位 hex；兩份 spine 的 sources 皆可解析），上一輪的兩個 high（Flow 2 缺購票、Flow 3 缺退費／缺席／停權鏈）與視覺參考未連結、歷程重複、`number-xl-staff` 缺 token、`sources` 指向暫存檔等問題均已修正。新增的 Flow 9 具備命名主角、編號步驟、Climax 與失敗分支，引用的權限鍵與錯誤碼皆存在於 spine 與後端；殘留缺口多半是 Flow 9 新增面積造成的元件／狀態規格不足。rubric 本身無 critical、無 high。
 
-去重後共 88 項（critical 1／high 11／medium 39／low 37），由四份審閱檔共 107 條原始發現合併而成（R 32／C 29／A 30／S 16）。本報告不給總評等級。
+額外審閱改變了幾個觀點：（1）一致性審閱把「確認／放棄鈕命名」升為 high（P-1）——放棄鈕「取消」與執行鈕「確認取消」並列、焦點預設落在「取消」，是下游實作最容易誤用的地方，rubric 只當成元件缺口；（2）來源審閱找出 rubric 沒發現的兩個 medium：新增員工的初始密碼與來源衝突（P-3），以及「金額一律後端值」對取消預約／取消報名沒有試算端點支撐（P-2，範圍比 NOTE 1 大）；（3）無障礙審閱確認前次 critical／high 已落地、對比全數吻合，但 Flow 9 確認對話、初始密碼對話、Toast 與結果面板仍有 8 項 medium；（4）落地抽查 D1～D10 已落地 9 項，只剩 D4 措辭小項。三處使用者剛手動修正的項目（Flow 9 步驟 1、待繳費代取消文案、`RESERVATION_NOT_CANCELLABLE` 分支）已核實，不再列為待辦。去重後待確認 31 項（high 1／medium 20／low 10），其中 10 項需要使用者決定。本報告不給總評等級。
 
 ## Category verdicts
 - Flow coverage — adequate
-- Token completeness — adequate
+- Token completeness — strong
 - Component coverage — adequate
 - State coverage — adequate
-- Visual reference coverage — thin
-- Bloat & overspecification — thin
+- Visual reference coverage — adequate
+- Bloat & overspecification — adequate
 - Inheritance discipline — adequate
 - Shape fit — strong
 
 ## Findings by severity
-> 標記格式：`[審閱者] 原始 ID`。去重後每項列出所有提出的審閱者 ID，ID 對應各 `review-*.md` 內的同號發現（R-n 為 review-rubric.md 內依序編號；C-H／C-M／C-L 為 H-／M-／L-；S-X／S-F／S-S 為 X／F／S）。批次欄對應文末「建議處理批次」。
 
-### Critical (1)
+以下為各審閱員原始發現，依嚴重度分組並對照到上方 P 編號（P 清單為去重合併後的處理單位）。
 
-**[accessibility] A-01 · A-03** — 時段格鍵盤模型與焦點管理未定義（mock 每次選取整格重繪，焦點丟失）（EXPERIENCE.md Component Patterns「時段格」；mock-member-venue-booking.html render()）〔無障礙審閱（Accessibility）｜B1〕
-選一格即重建整個 grid，焦點落回 body，鍵盤／讀屏使用者每按一次都得重新 Tab，預約流程等於不可用。規格只寫「可點選」，沒有方向鍵、roving tabindex，約 42 個按鈕全進 Tab 順序；點中間格取消時靜默無反應。
-Fix: 規格定案鍵盤模型（建議 roving tabindex＋方向鍵移動＋空白／Enter 切換），選取後焦點留在原格，只更新該格屬性；中間格取消以 aria-live 提示「只能從兩端取消」。見 B1-D1。
+### Critical (0)
+（無）
+### High (2)
+**[一致性審閱]** — H-1 Flow 9 步驟 1「輸入編號（或姓名）」與輸入欄規格矛盾（L512；L303）  
+對應：已處理
 
-### High (11)
+**[一致性審閱]** — H-2 放棄鈕「取消」與「確認取消」同字根，無集中命名規則（L300；L515、L520）  
+對應：P-1
 
-**[rubric／source-alignment] R-1 · S-X3** — Flow 2 缺 Story 10.2 的「線上購買計次卡」與「閉館 22:00 在場人數歸零」（EXPERIENCE.md Key Flows → Flow 2）〔Flow coverage｜B1〕
-Flow 2 從刷卡入場（剩餘 9 次）開始，購票只剩櫃台變體；22:00 歸零只出現在 ClockPanel 快轉點。Spine 自稱 Flow 1～3 對應 Epic 10 三條端到端示範，實際範圍縮減且未列入同步清單。
-Fix: 於 Flow 2 前加「線上購票」步驟，失敗／延伸分支補「快轉 22:00 → 0／60」，或明列為刻意縮減並登記 sync list（見 B1-D3、B6）。
+### Medium (25)
+**[rubric：Flow coverage]** — Flow 9 步驟 1 在售票模式輸入姓名，與會員編號輸入欄規格矛盾（Flow 9 步驟 1）  
+對應：已處理（見下方「已處理」）
 
-**[rubric／source-alignment] R-2 · S-X3** — Flow 3 缺 Story 10.3 的「退費」與「缺席→停權→撤銷」因果鏈（EXPERIENCE.md Flow 3 步驟 5；Flow 4）〔Flow coverage｜B1〕
-缺：持計次卡（剩 5 次）申請退費並顯示可退金額；大偉「累積 3 點」憑空出現，沒有教練點名缺席→記點→達 3 點→停權；工作人員撤銷違規→停權取消→可再預約。
-Fix: Flow 3 補三段，或另立 Flow 8（退費）並讓 Flow 3 第 5 步銜接 Flow 4 的缺席點名（見 B1-D3）。
+**[rubric：Flow coverage]** — Flow 9 失敗分支「營運主管看會員卡片」不可達（Flow 9 失敗分支末項）  
+對應：P-4
 
-**[consistency] C-H1** — 權限鍵缺漏方向寫反（EXP 與 SYNC、程式現況矛盾）（EXPERIENCE.md L474（G-2 後果欄）、L294；epics-sync-list L39；backend/app/platform/permissions.py L32）〔文字一致性審閱（Consistency）｜B2〕
-EXP 寫「現有 permissions.py 無 cancel_reservation_for_member、須補」，實際該鍵已存在，真正缺的是 epics Story 6.2 引用的 `cancel_reservation`。EXP 自己 L294 也把前者當現有鍵。開發者會重複新增、漏掉真正缺的鍵。
-Fix: EXP L474 改為「`cancel_reservation_for_member` 已存在；`cancel_reservation` 不存在，須補鍵或改寫 epics」。
+**[rubric：Component coverage]** — Flow 9 核心互動（展開預約清單、取消／退費對話）沒有元件規格，DESIGN 無會員卡片列（會員卡片動作；確認步驟）  
+對應：P-7、P-8
 
-**[consistency／accessibility] C-H2 · A-22** — 剩餘時間 <1 小時的警示樣式：DESIGN 與 EXPERIENCE 衝突（DESIGN.md pending-payment-remaining-urgent、L432；EXPERIENCE.md L135、L314）〔文字一致性審閱（Consistency）｜B1〕
-DESIGN 定義 danger 膠囊，EXP 寫「改用 badge-warning 加強」；待繳費容器本身即琥珀色，warning 徽章疊在 warning 底上幾乎無法辨識。MEMO 只說「警示色」未指定 token。
-Fix: 定案 danger 膠囊（DESIGN 已有對比驗算），EXP L135／L314 改引用 `{components.pending-payment-remaining-urgent}`（見 B1-D5）。
+**[rubric：State coverage]** — Flow 9 會員卡片子區塊沒有狀態定義（空清單、無票券、送出中／失敗）（State Patterns；Flow 9 步驟 4–5）  
+對應：P-7
 
-**[consistency／source-alignment] C-H3 · S-S2** — SYNC 的 O-1／E-7／E-11 付款用詞循環指向，未寫出最終要改的字（epics-sync-list L31、L35、L79、L4、L15、L17；epics Story 4.7 L1310）〔文字一致性審閱（Consistency）｜B6〕
-三列互相指向，沒有任何一列明寫 Story 4.7「預約成功頁『前往付款』」要改為「立即付款」；D 節標題「未決定，不可同步」與 O-1 已 decided 相反，且 `decided` 不在狀態定義內。同步時會漏。
-Fix: E-11「必要修改」直接寫明；D 節改名「已決定的用詞項目」、補 `decided` 狀態並更新 L15／L17 合計（43／40）。
+**[一致性審閱]** — M-1 確認對話首行格式不一致（L136；L515–L524）  
+對應：P-12
 
-**[accessibility] A-02** — 時段格沒有可辨識名稱，grid 無表格語意（mock-member-venue-booking.html render()；DESIGN.md Components「時段格」）〔無障礙審閱（Accessibility）｜B3〕
-格內只有「NT$ 100」／「已選 NT$ 100」／「已預約」，讀屏聽不到場地與時間；div grid 無 role。
-Fix: 規格加「時段格名稱＝場地＋時段＋狀態＋金額」；每格 aria-label，grid 用 role=grid 或 table（場地欄頭、時間列頭為 th）。
+**[一致性審閱]** — M-2 「關閉前二次確認」與核取方塊規則不一致（L513；L307）  
+對應：P-5
 
-**[accessibility] A-04** — 焦點框在深色側欄與實色結果面板對比不足 3:1，Floor 卻宣稱「所有提案配色皆通過」（EXPERIENCE.md Accessibility Floor L338；DESIGN.md Colors 對比表；mock-staff-frontdesk.html .side a、.res a）〔無障礙審閱（Accessibility）｜B1〕
-`focus-ring` #1D4ED8 對側欄 2.66、側欄作用中 1.13、成功面板 1.34、拒絕面板 1.04。櫃台以鍵盤為核心卻看不見焦點。文字對比全數 ≥4.5:1，僅此一類不過。
-Fix: 新增 `focus-ring-on-dark`（例如 #93C5FD）或統一雙層（白＋深色）焦點框；更正 Floor 該句並補入對比表（見 B1-D4）。
+**[一致性審閱]** — M-3 「營運主管看會員卡片」與選單矩陣矛盾（L525；L55）  
+對應：P-4
 
-**[accessibility] A-05** — live region 以 display:none↔block 切換，多半不會被播報（mock-member-venue-booking.html #nc、#toast、#warn、#ok；EXPERIENCE.md Interaction「反饋」、State Patterns）〔無障礙審閱（Accessibility）｜B3〕
-規格只寫 aria-live，沒寫 region 必須常駐 DOM。相同文字連續出現也不會重報。
-Fix: 規格寫明 region 常駐、只改文字；Toast 用 shadcn（Radix）勿自製，視覺隱藏不用 display:none；重複訊息先清空再寫入。
+**[一致性審閱]** — M-4 會員卡片動作清單三處不一致（L55、L103、L312）  
+對應：P-10
 
-**[accessibility] A-06** — 在場人數 aria-live=polite 套在每 5 秒輪詢上，整段反覆重讀（EXPERIENCE.md Accessibility Floor、Component Patterns；三張 mock .occwrap）〔無障礙審閱（Accessibility）｜B1〕
-外層包住兩個 chip＋按鈕＋彈出清單，數字每變就整段重讀。
-Fix: chip 不設 live region；僅在「變已滿／解除已滿」或「更新失敗」時播報（見 B1-D9）。
+**[一致性審閱]** — M-5 手續費與取消退費期限寫死、示範預設值清單漏列（L127、L410、L515–L520）  
+對應：P-6
 
-**[accessibility] A-07** — 在場人數彈出清單：role、焦點、按鈕名稱皆不正確（三張 mock .pop、#more、#mocc；EXPERIENCE.md 在場人數列）〔無障礙審閱（Accessibility）｜B3〕
-role=dialog 卻無 aria-modal／焦點移動／回焦；規格寫「點外部關閉」mock 未實作；按鈕名稱只有「+1」，手機含「▾」。
-Fix: 桌面用非模態 Popover（Esc 關閉並回焦）；手機 Sheet 用真正 modal；補 aria-label，「▾」加 aria-hidden；規格補上這些行為。
+**[一致性審閱]** — M-6 「經手人員」與付款紀錄缺欄（L517；L105）  
+對應：P-9
 
-**[accessibility] A-08** — 縮放 200% 與 reflow：mock 設死最小寬度，規格無保證（mock-member-venue-booking.html body min-width:1024px；mock-staff-frontdesk.html min-width:1100px；EXPERIENCE.md Floor、Responsive 表）〔無障礙審閱（Accessibility）｜B1〕
-1280px 視窗放大 200% ＝ 640 CSS px，落在「640–1023 不特別優化」層級，會橫向捲動（WCAG 1.4.10）。員工端「不支援手機」不等於不支援 200% 縮放。
-Fix: 規格寫「640px 以上不得橫向捲動（表格內部除外）」並納入驗收；mock 移除 min-width 或註明為草圖限制（見 B1-D10）。
+**[一致性審閱]** — M-7 退費失敗分支漏單次票曾入場；非有效票券走不到（L522–L523；L103）  
+對應：P-11
 
-### Medium (39)
+**[一致性審閱]** — M-8 NOTE 把通知對照指向錯的位置（L529；L168–L182）  
+對應：P-18
 
-**[rubric／source-alignment] R-5 · S-X1** — Flow 2 在場人數（42→43／60，Q7）與 Story 10.2 驗收（0→1／60）不一致，且未列入同步清單（EXPERIENCE.md Flow 2 步驟 1、3、4；epics Story 10.2 L2890～2915）〔Flow coverage｜B1〕
-照 Flow 2 演示需要「42 人在場」的 seed，與 Story 10.2 種子不同；E-27 只處理了重量訓練室與 59→60。下游測試與示範腳本會對不上。
-Fix: 預設保留 Q7，並在 sync list 新增一條要求 Story 10.2 seed 同步（見 B1-D3、B6）。
+**[一致性審閱]** — M-9 確認／取消按鈕樣式 token 未規定（DES L475）  
+對應：P-8
 
-**[rubric] R-3** — Flow 1「付款後點交」「逾時被取消」塞在失敗分支，點交（in_use）沒有編號步驟（EXPERIENCE.md Flow 1 失敗分支第 3 點）〔Flow coverage｜B3〕
-點交是流程 A 的終點，除 Climax 外沒有確認畫面步驟（「使用中」徽章）。
-Fix: 新增步驟 9「快轉 17:50 → 櫃台點交 → 會員見『使用中』」，逾期取消標為加分分支。
+**[一致性審閱]** — M-10 「已逾期」說法三處不一（L343、L143、L238）  
+對應：P-13
 
-**[rubric] R-4** — 取消預約／票券退費（FR 6.2、6.3，須先顯示可退金額）無任何 Key Flow（EXPERIENCE.md Key Flows；表面閉合檢查）〔Flow coverage｜B1〕
-只有 Component Patterns「確認步驟」一列；表面閉合表未涵蓋會員自行取消。
-Fix: 補短流程，可與 R-2 的退費合併為 Flow 8（見 B1-D3）。
+**[無障礙審閱]** — AC-01 Flow 9 步驟 2「二次確認」與規格矛盾（Flow 9 步驟 2）  
+對應：P-5
 
-**[source-alignment] S-F1** — Flow 4 候補人數與 FR 4.4／R5 矛盾（12／15 不可能有候補；課前 20 分鐘已過截止）（EXPERIENCE.md Flow 4 step 2；B FR 4.4、epics Story 8.4 L2520～2525）〔來源一致性審閱（Source Alignment）｜B2〕
-候補只在額滿時產生，截止（開始前 2 小時）後仍候補者已由系統取消。
-Fix: 改為「已報名 15／名額 15、候補 0」或不顯示候補數，點名合計同步改 15。
+**[無障礙審閱]** — AC-02 初始密碼 AlertDialog 焦點與通則衝突、停用鈕無說明（初始密碼顯示列）  
+對應：P-14
 
-**[rubric] R-8** — `number-xl` 的 28px 員工端沒有 token（DESIGN.md typography.number-xl）〔Token completeness｜B3〕
-note 寫 32px 會員端／28px 員工端，只定義了 32px，程式碼無法由 spine 還原。
-Fix: 新增 `number-xl-staff` 或移除 28px 說法。
+**[無障礙審閱]** — AC-03 取消／退費對話未指定型別、後果行朗讀、取消鈕歧義（確認步驟列）  
+對應：P-1、P-8
 
-**[rubric／consistency] R-9 · C-M6** — 繳費期限句樣式三處說法不一（粗體 vs 字重 400；body vs body-staff）（DESIGN.md Brand & Style L332 vs components.pending-payment-deadline-text L291；mock-member-home.html L75；Voice）〔Token completeness｜B2〕
-L332 寫「`{typography.body}` 粗體」，token 為 body-staff、字重 400；其他位置（成功頁、確認步驟）無字重規格。
-Fix: 定一條全域規則（建議：期限時間點粗體、其餘 400）並統一三處。
+**[無障礙審閱]** — AC-04 「警示樣式『不退款』」沒有對應 token（確認步驟列；DESIGN）  
+對應：P-8
 
-**[rubric／consistency] R-10 · C-L8** — 缺狀態 token：slot-cell-selected、按鈕 hover／pressed／disabled、送出中停用（DESIGN.md components；Components 節時段格；mock-member-venue-booking.html .cell.sel）〔Token completeness｜B3〕
-正文已寫「已選取＝橘底白字」但無 token，slot-cell-* 也無尺寸。
-Fix: 補 `slot-cell-selected` 與按鈕狀態，或明說沿用 shadcn 預設。
+**[無障礙審閱]** — AC-05 焦點框未規定 `outline-offset`（DESIGN focus-ring；Floor）  
+對應：P-15
 
-**[rubric] R-13** — 有視覺規格、無行為規格列：導覽、按鈕、狀態徽章（EXPERIENCE.md Component Patterns）〔Component coverage｜B3〕
-member-top-bar／bottom-tabs／staff-sidebar（作用中、「更多」Sheet、QR 凸顯鈕、角色選單過濾）、badge-*、button-* 的行為散在別處。
-Fix: 增「導覽」「按鈕」「狀態徽章」三列並指向既有段落。
+**[無障礙審閱]** — AC-06 Toast 沒有配色 token，深色 Toast 焦點框不及格（DESIGN；Toast 列）  
+對應：P-16
 
-**[rubric] R-14** — 有行為規格、無視覺規格：會員編號輸入欄、儀表板區塊等（DESIGN.md Components）〔Component coverage｜B3〕
-會員編號輸入欄（櫃台核心元件）、儀表板 CSS 長條、受影響清單對話、初始密碼顯示、證明文件預覽、日期選擇器、登入分頁籤；多為 shadcn 預設可接受，但前兩者至少需一行視覺規則。
-Fix: 補會員編號輸入欄與儀表板長條各一行視覺規則，其餘註明沿用 shadcn。
+**[無障礙審閱]** — AC-07 卡片展開清單與操作後焦點去處（Flow 9 步驟 4–5）  
+對應：P-7
 
-**[rubric] R-16** — 櫃台工作台缺：未選服務場地的初始態、刷卡請求網路失敗／逾時（重送防重複入場）、尚無結果的空面板（EXPERIENCE.md Component Patterns 結果面板、會員編號輸入欄；State Patterns）〔State coverage｜B3〕
-Flow 2 只寫「記住上次選擇」，首次登入沒有定義。
-Fix: State Patterns 補三條。
+**[無障礙審閱]** — AC-08 結果面板單區兩 role 執行期切換不可靠（結果面板列；mock）  
+對應：P-17
 
-**[rubric] R-17** — 缺空狀態：課程場次、票券商店、查空檔（全未開放／全滿）、身分別審核、員工端 CRUD 清單（EXPERIENCE.md State Patterns）〔State coverage｜B3〕
-State Patterns 只有「查詢無結果」「教練課表」。
-Fix: 補一張空狀態表，每類一行文案與動作。
+**[來源文件一致性審閱]** — N1 新增員工的初始密碼顯示與來源衝突（Component Patterns L307）  
+對應：P-3
 
-**[rubric／consistency] R-20 · C-L15** — 三個 mock 未在 spine 內嵌連結；EXP「mockups/ 尚未產出」已與事實不符（EXPERIENCE.md IA 末、L110；DESIGN.md 全文）〔Visual reference coverage｜B3〕
-草圖已在 `.working/`，spine 零連結、DESIGN 無視覺參考指標。C-L15 另指出 MS「見下方連結」與 EXP「附連結」用語不一。
-Fix: Finalize 移至 `mockups/` 後於各畫面段與 DESIGN.md Components（在場人數、時段格、待繳費區、刷卡結果）逐一連結並寫明說明。
+**[來源文件一致性審閱]** — N2 可退金額來源機制比 NOTE 1 更廣，取消預約未標 NOTE（Flow 9 前言、步驟 4、5）  
+對應：P-2
 
-**[rubric] R-21** — 關鍵畫面缺草圖：手機 390px QR 頁（NFR-4 硬性驗收畫面）、拒絕態、登入頁、儀表板（mock 目錄 `.working/`）〔Visual reference coverage｜B4〕
-Flow 7 Climax 與 NFR-4 唯一硬性驗收畫面沒有任何草圖。
-Fix: 至少補 QR 頁草圖。
+**[來源文件一致性審閱]** — (C) 三個「無獨立 Flow」列結論待使用者確認（Surface Coverage）  
+對應：P-19、P-20、P-21
 
-**[rubric／consistency] R-23 · R-25 · R-27 · R-31 · C-M10** — EXPERIENCE.md 約 21% 為決策歷程，G 表與「已決定事項」表重複，並有行內溯源標記、700 字檔首引言、PM 內容混入（EXPERIENCE.md L455～573（約 119 行）、L17、L513～528、L545～556）〔Bloat & overspecification｜B5〕
-G-1～G-17 寫兩次（16 列重複），同一事實 3～5 處重述（待繳費區、通知無未讀、櫃台卡片動作）；內文數十處「（決策 Q4／2026-11-12）」；L17 為變更日誌；「待確認／缺口」「加分項」屬專案管理內容。兩處措辭差異有矛盾風險。DESIGN.md 亦有 Q2／Q8／Q10 標註。
-Fix: spine 只留「對下游的後果」；歷程移至獨立 `decisions.md`（見 B5）。預估可縮 25～30%。
+### Low (55)
+**[rubric：Flow coverage]** — 代註冊沒有失敗分支（Flow 9 步驟 2）  
+對應：P-23
 
-**[rubric／consistency] R-24 · C-M11** — 失敗訊息文案兩處維護（EXP 錯誤碼表 vs suggestion-copy-review.md），且 review 內說法已過時（EXPERIENCE.md 錯誤碼表（約 70 列）；suggestion-copy-review.md L16、L79～81）〔Bloat & overspecification｜B5〕
-附註 A／B／C 仍寫「待使用者確認」，MEMO 已決定；⚠ 說明只剩 #40 未決。
-Fix: 以 EXP 為單一真相，review 檔標為歷史紀錄；附註改「已接受（日期）」。
+**[rubric：Flow coverage]** — 「二次確認」用詞與核取方塊規則不一致（Flow 9 步驟 2）  
+對應：P-5
 
-**[rubric] R-28** — `sources` 指向會被清理的 `.working/` digest，且 source-docs 為資料夾非具體檔（EXPERIENCE.md frontmatter sources）〔Inheritance discipline｜B2〕
-定稿清理後即失效。
-Fix: 改列 A～D 四份實際檔名；digest 不列為來源或定稿時移為附件。
+**[rubric：Flow coverage]** — 手續費 10%、23:59:59 寫死，示範預設值清單未列（Flow 9 步驟 4、5；L410）  
+對應：P-6
 
-**[consistency] C-M1** — 殘留 `[ASSUMPTION]` 標記，與「已全數移除」宣稱矛盾（EXPERIENCE.md L275 vs L17／L547；mock-member-venue-booking.html L143；suggestion-copy-review.md 約 17 列；SYNC L8）〔文字一致性審閱（Consistency）｜B2〕
-SYNC L8「絕大多數確認」與 MEMO「全部確認」不一致。
-Fix: EXP L275 刪標記；MV 註解改「已確認」；SCR 標記改「提案文案（已採用）」；SYNC L8 改「全數確認」。
+**[rubric：Flow coverage]** — 4 項 NOTE FOR UX 為已知缺口，定稿前須有人決策（Flow 9 末）  
+對應：P-18
 
-**[consistency／source-alignment] C-M2 · S-F2** — 規則參數數字寫死在文案（24 小時、2 小時、15 分鐘、30 天），只對 `{cap_hours}` 嚴格（EXPERIENCE.md L135、L139、L232、L242、L280、L315、L387、L418；SYNC E-13；digest-ABCD L312；epics L297）〔文字一致性審閱（Consistency）｜B1〕
-點交窗、候補截止、停權等為可調規則參數，SYNC E-13 寫「取規則參數值」，EXP 卻寫死；Q4 只對每日上限要求不寫死。
-Fix: 二擇一寫進 EXP Voice（見 B1-D6）。
+**[rubric：Token completeness]** — Flow 9 確認對話未指定視覺 token（警示樣式、確認鈕）（確認步驟；DESIGN Components）  
+對應：P-8
 
-**[consistency] C-M3** — 會員端 mock 使用「你」，違反 Voice「您」規則（mock-member-home.html L138、L178；EXPERIENCE.md L118）〔文字一致性審閱（Consistency）｜B4〕
-「瑜珈入門等你來」。
-Fix: 改「瑜珈入門歡迎您報名」或無人稱句。
+**[rubric：Token completeness]** — 無陰影以外的 elevation token、無 `card-staff` 動作區尺寸（shadcn 預設可接受）（DESIGN.md）  
+對應：不處理
 
-**[consistency／rubric] C-M4 · R-6** — Flow 3 稱「橘色『待繳費』」，狀態字典為 warning 琥珀（橘是 member-primary）（EXPERIENCE.md L417；字典 L147–148；DESIGN.md L342）〔Flow coverage｜B2〕
-讀者會把狀態與主色混淆。
-Fix: 改「琥珀色『待繳費』」或「待繳費徽章」。
+**[rubric：Component coverage]** — 會員卡片動作列權限鍵只列 4 個，缺 `register_member`、`maintain_member`（Component Patterns）  
+對應：P-10
 
-**[consistency] C-M5** — DESIGN 說 warning-tint「僅 ClockPanel 使用」，實際至少 3 處共用（DESIGN.md L345、L225–231、L263–270、L130、L433、L445、clock-panel token）〔文字一致性審閱（Consistency）｜B2〕
-inline-hint-warning、pending-payment-panel、badge-warning 同色；規則自相矛盾，clock-panel token 也缺 `borderStyle: dashed`。
-Fix: L345 改為「以琥珀＋虛線邊＋標題『開發用工具』辨識」，token 補 borderStyle。
+**[rubric：Component coverage]** — 14 個 DESIGN token 名稱未直接出現在 EXPERIENCE；待繳費列易混（DESIGN／EXPERIENCE）  
+對應：P-30
 
-**[consistency／source-alignment] C-M7 · S-F6** — Flow 6 按鈕「確認停用」用於「維修中」，標題混用兩詞（EXPERIENCE.md L443、L439、L287；G-7）〔文字一致性審閱（Consistency）｜B2〕
-G-7 已決定維修中與停用同流程。
-Fix: 按鈕依目標狀態命名（「確認改為維修中」「確認停用」），標題改「將場地改為維修中」。
+**[rubric：State coverage]** — 代註冊送出後與對話關閉後的落點未定（Flow 9 步驟 2）  
+對應：P-23
 
-**[consistency] C-M8** — mock 與 EXP 的首頁內容、桌面導覽項目不同步（「首頁」導覽、「我的預約」卡）（mock-member-home.html L117、L141–143；mock-member-venue-booking.html L93；EXPERIENCE.md L43、L65、L69、L80、L139）〔文字一致性審閱（Consistency）｜B1〕
-mock 桌面導覽有「首頁」與「我的預約」卡（含點交白話說明），EXP 桌面導覽列未列、首頁內容無此卡；aria-label 標「近期課程」卻放我的預約。
-Fix: 決定後兩邊對齊（見 B1-D7）。
+**[rubric：State coverage]** — 對話內送出失敗時焦點移到錯誤訊息未寫（Component Patterns）  
+對應：P-23
 
-**[consistency／source-alignment] C-M9 · S-F10** — 逾期後預約狀態說法前後不一（變「已取消」vs 仍待繳費待排程取消）（EXPERIENCE.md L314 vs L135、L228；epics Story 4.7 L1320）〔文字一致性審閱（Consistency）｜B2〕
-同一情境一處說已取消、一處說不聲稱。
-Fix: L314 改「已逾期，系統將取消此預約；狀態以後端為準」。
+**[rubric：Visual reference coverage]** — Flow 9、登入頁、營運儀表板沒有對應草圖（員工端畫面清單「會員查詢」列）  
+對應：P-29
 
-**[source-alignment] S-F3** — 「來源逐字（12 條）」表中「付款未完成，沒有扣款。」並非來源逐字（EXPERIENCE.md 錯誤碼節；B UC-19 4a-1 L1793）〔來源一致性審閱（Source Alignment）｜B2〕
-其餘 11 條逐字屬實；此條只有「可以重新購買」為來源。
-Fix: 移至提案文案表，或標註僅部分逐字。
+**[rubric：Visual reference coverage]** — 員工端資料表格、儀表板無視覺參考（DESIGN Components）  
+對應：P-29
 
-**[accessibility] A-09** — 預約摘要 aside 整張 aria-live 並內嵌 role=alert，雙重播報（mock-member-venue-booking.html L112、L124）〔無障礙審閱（Accessibility）｜B4〕
-每次選取整張摘要重讀。
-Fix: 外層不設 aria-live；僅合計時數與超額警示各設一個 region，警示用 role=status。
+**[rubric：Bloat & overspecification]** — Flow 9 步驟 4、5 重述 R3 公式與 FR 5.3 計算句（Flow 9）  
+對應：P-6
 
-**[accessibility] A-10** — 「更多」是 `<a href=#>`＋role=menu，焦點不進入也不回來（mock-member-home.html L183–184）〔無障礙審閱（Accessibility）｜B4〕
-開關面板應為 button；role=menu 要求方向鍵導覽。
-Fix: 改 `<button aria-expanded>`，面板用 Sheet（modal），內容為 nav 內 ul；Interaction「導覽」補一句。
+**[rubric：Bloat & overspecification]** — NOTE FOR UX 4 項與 E-22 重複列出（Flow 9 末）  
+對應：P-18
 
-**[accessibility] A-11** — 手機底部分頁與浮起 QR 鍵：焦點框不重合、名稱只有「QR」、缺 aria-current（mock-member-home.html .tabs a.qr span；DESIGN.md member-bottom-tabs）〔無障礙審閱（Accessibility）｜B3〕
-圓形按鈕突出 24px，父層 overflow:hidden 可能裁切；桌面頂欄同樣缺 aria-current；分頁文字 12px。
-Fix: 焦點框畫在圓形上，aria-label=「我的 QR 碼」，作用中加 aria-current=page。
+**[rubric：Bloat & overspecification]** — 待繳費提醒區拆成 7 個 token 過細（DESIGN Components）  
+對應：P-30
 
-**[accessibility] A-12** — 三個相同「前往付款」連結名稱，無上下文（mock-member-home.html L128–130、L169–171）〔無障礙審閱（Accessibility）｜B4〕
-手機整列下方全寬鈕脫離上下文（2.4.4）。
-Fix: aria-label=「前往付款：羽球場A 11/05 14:00–15:00」。
+**[rubric：Bloat & overspecification]** — Flow 9 出現決策編號「G-13」（Flow 9 前言）  
+對應：P-22
 
-**[accessibility] A-13** — 待繳費區塊 role=status 套在靜態區塊，標題層級倒置（mock-member-home.html L127、L168）〔無障礙審閱（Accessibility）｜B4〕
-status 蓋掉 region 地標，剩餘時間更新可能反覆播報；h2 出現在 h1 之前。
-Fix: 改 section＋aria-labelledby＋列表，不當 live region；DOM 順序 h1→h2。
+**[rubric：Inheritance discipline]** — 「經手人員」與「經手員工」並存，付款紀錄列未列此欄（Flow 9 步驟 6；IA 付款紀錄）  
+對應：P-9
 
-**[accessibility] A-14** — 固定元件遮蔽焦點（WCAG 2.4.11）：底欄、ClockPanel、Toast（mock-member-home.html .tabs；ClockPanel；Toast bottom:32px）〔無障礙審閱（Accessibility）｜B3〕
-手機 Toast 落在底欄之後，規格沒寫手機位置；ClockPanel 桌面蓋住送出鈕等。
-Fix: 規格加 scroll-padding-bottom ≥72px；ClockPanel 預設收合且可 Esc 收合；手機 Toast 置於底欄之上並避開 ClockPanel。
+**[rubric：Inheritance discipline]** — 代取消的原因詞「櫃台代為取消」未呈現於 Flow 9（Flow 9 步驟 4）  
+對應：P-18
 
-**[accessibility] A-15** — Toast 時長：資訊型 3 秒偏短且不暫停；規格 3／4 秒不一致；錯誤「僅 Toast」與「失敗用就地訊息」矛盾（EXPERIENCE.md State Patterns「改選另一場地」、Interaction「反饋」；mock-member-venue-booking.html setTimeout 3000）〔無障礙審閱（Accessibility）｜B1〕
-Fix: 資訊型 5～7 秒且 hover／focus 暫停，錯誤型不自動消失附關閉鈕，統一數字（見 B1-D2）。
+**[rubric：Inheritance discipline]** — `cancel_reservation`、`coach_roster` 後端不存在，已誠實標注（E-15、E-19）（權限鍵）  
+對應：不處理
 
-**[accessibility] A-16** — 初始密碼顯示對話：焦點、複製回饋、二次確認疊層衝突（EXPERIENCE.md Component Patterns L289）〔無障礙審閱（Accessibility）｜B3〕
-二次確認是第二層對話，與 Interaction「疊層不超過一層」衝突；密碼只顯示一次。
-Fix: 用 AlertDialog；開啟時焦點到密碼或複製鈕，複製以 role=status 播報；二次確認改就地勾選「我已交給會員」。
+**[rubric：Shape fit]** — [NOTE FOR UX] 是待決事項而非體驗規格，位置略突兀（Key Flows 末）  
+對應：P-18
 
-**[accessibility] A-17** — 表單驗證缺 aria-invalid、送出失敗焦點移動規則、會員編號格式錯誤樣態（EXPERIENCE.md State Patterns「表單驗證」）〔無障礙審閱（Accessibility）｜B3〕
-Fix: 補一列規格：aria-invalid＋aria-describedby，失敗焦點移到第一個錯誤欄，錯誤文字含修正方式。
+**[一致性審閱]** — L-1 清單含進行中預約但進行中不能取消（L515、L521）  
+對應：P-7（失敗分支已處理）
 
-**[accessibility] A-18** — 刷卡結果區：實作只能有單一結果區，重複結果不會重報（mock-staff-frontdesk.html L120、L122）〔無障礙審閱（Accessibility）｜B3〕
-mock 預先渲染 ok／ng 兩塊。
-Fix: 規格寫「單一結果區，每次先清空再寫入」，拒絕用 role=alert，結果作為一整句播報。
+**[一致性審閱]** — L-2 「23:59:59」與時間格式不符（L515）  
+對應：P-6
 
-**[accessibility] A-19** — 員工端分頁（入場／離場／點交／售票）不是完整 tabs 模式（mock-staff-frontdesk.html L112–114）〔無障礙審閱（Accessibility）｜B3〕
-有 tablist／tab 無 tabpanel、aria-controls、方向鍵與 roving tabindex。
-Fix: 採 shadcn Tabs 完整實作或改分段控制；規格補「切換後焦點回會員編號欄」。
+**[一致性審閱]** — L-3 同頁多顆同字按鈕缺可區分名稱（L312）  
+對應：P-7
 
-**[accessibility] A-20 · A-30** — 員工端側欄用 aside 而非 nav，作用中缺 aria-current，帳號選單用 span（mock-staff-frontdesk.html L91、L94）〔無障礙審閱（Accessibility）｜B4〕
-作用中僅底色＋字重，對比通過但無程式語意。
-Fix: 改 nav aria-label=主選單、aria-current=page、帳號選單用 button。
+**[一致性審閱]** — L-4 Voice 範例把原因與建議寫同一行（L137–L138）  
+對應：P-28
 
-**[accessibility] A-21** — SPA 導覽：頁面標題、換頁後焦點、跳到主要內容皆未寫（全部規格未提）〔無障礙審閱（Accessibility）｜B3〕
-（WCAG 2.4.1、2.4.2）
-Fix: 每路由唯一 title；換頁焦點移到 h1（tabindex=-1）；殼層首個可聚焦元素為「跳到主要內容」。
+**[一致性審閱]** — L-5 「不用英文縮寫」與 QR code、NT$ 衝突（L118、L147）  
+對應：P-28
 
-**[accessibility] A-23** — 日期選擇器名稱無年份／「今天」、停用日只用 title、群組無名稱（mock-member-venue-booking.html L104、L148–151）〔無障礙審閱（Accessibility）｜B4〕
-選取態只有底色加 aria-pressed。
-Fix: 容器 role=group aria-label；今天加文字；停用說明改 aria-describedby；已選加圖示或粗體。
+**[一致性審閱]** — L-6 前端字典現況描述未標日期（L267）  
+對應：P-28
 
-### Low (37)
+**[一致性審閱]** — L-7 Flow 3 缺 S1 日期（L454、L457）  
+對應：P-26
 
-**[rubric] R-7** — Flow 5、Flow 6 失敗分支偏薄（Key Flows）〔Flow coverage｜B3〕
-僅「輸入 0」「關閉對話」。
-Fix: 補伺服器錯誤或權限被拒各一例。
+**[一致性審閱]** — L-8 mock：額滿徽章與「可加入候補」徽章並列（MH）  
+對應：P-27
 
-**[rubric] R-11** — 未被引用的色票：brand-foreground、member-primary-strong、member-accent-foreground、member-muted（DESIGN.md colors）〔Token completeness｜B3〕
-全文無用途說明。
-Fix: 補用途或刪除。
+**[一致性審閱]** — L-9 mock：待繳費類型徽章寫成「課程報名・候補遞補」（MH）  
+對應：P-27
 
-**[rubric] R-12** — 「會員卡片可帶極淺陰影」無陰影 token（DESIGN.md Elevation & Depth）〔Token completeness｜B3〕
-僅文字。
-Fix: 補 shadow token 或刪句。
+**[一致性審閱]** — L-10 mock：瑜珈入門剩餘名額與教練與 Flow 不同（MH）  
+對應：P-27
 
-**[rubric] R-15** — 元件命名漂移：待繳費區（三種叫法）、在場人數（元件／徽章／chip／按鈕）、結果面板 vs scan-result-*（DESIGN.md、EXPERIENCE.md Component Patterns）〔Component coverage｜B2〕
-Fix: 「元件」欄統一寫 token 名＋中文名。
+**[一致性審閱]** — L-11 mock：結果面板文字與 spine 不同（MS）  
+對應：P-27
 
-**[rubric] R-18** — 儀表板：期間內無資料、單一區塊載入失敗未定（EXPERIENCE.md State Patterns）〔State coverage｜B3〕
-Fix: 補部分失敗與全 0 狀態。
+**[一致性審閱]** — L-12 mock：日期不補零（MV）  
+對應：P-27
 
-**[rubric] R-19** — Dialog／Popover／Sheet 關閉後焦點返回、檔案上傳進度狀態未寫（EXPERIENCE.md Accessibility Floor）〔State coverage｜B3〕
-與 A-07、A-10 相關。
-Fix: Floor 補焦點返回與上傳進度規則。
+**[一致性審閱]** — L-13 mock：標題與徽章詞彙未入 spine（MQ）  
+對應：P-27
 
-**[rubric] R-22** — 「spine 與 mock 衝突以 spine 為準」僅在檔首長引言與 IA 末句，DESIGN 未說明（EXPERIENCE.md、DESIGN.md）〔Visual reference coverage｜B2〕
-Fix: DESIGN 與 EXP 各於視覺參考處明寫一次。
+**[無障礙審閱]** — AC-09 圖示化導覽沒有可存取名稱（Responsive 表）  
+對應：P-31
 
-**[rubric] R-26** — 一個提醒區用 10 個 pending-payment-* token，過細（DESIGN.md components）〔Bloat & overspecification｜B5〕
-Fix: 折成一個容器＋變體。
+**[無障礙審閱]** — AC-10 全站 24px 目標底線未明寫（Floor；DESIGN）  
+對應：P-31
 
-**[rubric] R-29** — `sources` 未列 prds／architecture（EXPERIENCE.md frontmatter）〔Inheritance discipline｜B2〕
-Fix: 確認有引用則補列。
+**[無障礙審閱]** — AC-11 mock-member-home 的 h2 在 h1 之前（mock）  
+對應：P-31
 
-**[rubric] R-30** — 複製佔位符 `{deadline}` 等（約 75～82 處）與 token 語法 `{colors.x}` 同形（兩份 spine）〔Inheritance discipline｜B2〕
-工具或讀者易混淆。
-Fix: 改用 ‹deadline› 或文首說明。
+**[無障礙審閱]** — AC-12 對比表雙層焦點框列的配對與實際位置不符（DESIGN 對比表）  
+對應：P-31
 
-**[rubric] R-32** — DESIGN frontmatter 含 status／created 等與 components 內 note、border 等非標準鍵（DESIGN.md frontmatter）〔Shape fit｜B2〕
-無害。
-Fix: 文中說明為擴充。
+**[無障礙審閱]** — AC-13 時段格 grid 細節（aria-multiselectable、label in name）（時段格）  
+對應：P-31
 
-**[consistency] C-L1** — 同一會員編號 M000123 同時是志明（Flow 2）與阿杰（Flow 7）；M000311 在 mock 同時成功與查無可點交（EXPERIENCE.md L401、L451；mock-staff-frontdesk.html L128–L152）〔文字一致性審閱（Consistency）｜B2〕
-Fix: 阿杰改 M000208；MS 失敗示例改 M000457。
+**[無障礙審閱]** — AC-14 Toast 聚焦暫停對資訊型為空承諾（Toast 列；mock）  
+對應：P-16
 
-**[consistency] C-L2** — 點交窗主訊息措辭漂移（開始前 15 分至開始後 15 分 vs 開始前後 15 分）（EXPERIENCE.md L232；suggestion-copy-review L53）〔文字一致性審閱（Consistency）｜B2〕
-Fix: SCR 對齊 EXP。
+**[無障礙審閱]** — AC-15 ClockPanel Esc 作用範圍（Floor；ClockPanel）  
+對應：P-31
 
-**[consistency] C-L3** — `too_early` 建議行「請於 {window_start} 後再辦理」與點交窗兩端含衝突（EXPERIENCE.md L232；SYNC E-12；SCR L53）〔文字一致性審閱（Consistency）｜B2〕
-18:45 當下已可辦理。
-Fix: 改「起」。
+**[無障礙審閱]** — AC-16 兩張會員 mock 沒有殼層常駐 polite 區（mock）  
+對應：P-31
 
-**[consistency] C-L4** — 停權日期格式與全站規則不同（YYYY-MM-DD vs MM/DD），跨年規則未定（EXPERIENCE.md L130、L135、L316、L217）〔文字一致性審閱（Consistency）｜B3〕
-Fix: Voice 補日期規則：同年 MM/DD，跨年或停權結束日 YYYY/MM/DD。
+**[無障礙審閱]** — AC-17 登入頁不得禁止貼上、需 `autocomplete`（Floor）  
+對應：P-31
 
-**[consistency] C-L5** — 候補用詞兩種寫法（候補・順位 N vs 候補順位 N）（EXPERIENCE.md L148、L280、L414）〔文字一致性審閱（Consistency）｜B2〕
-Fix: 統一「候補順位 N」。
+**[來源文件一致性審閱]** — N3 步驟 1「編號（或姓名）」自行發明（Flow 9 步驟 1）  
+對應：已處理
 
-**[consistency] C-L6** — 「已預約／已被預約」並存，另有「已預約 N 小時」（DESIGN.md L429；mock-member-venue-booking.html L107；EXPERIENCE.md L261）〔文字一致性審閱（Consistency）｜B2〕
-Fix: 圖例與格內統一「已預約」。
+**[來源文件一致性審閱]** — N4 寫死可調規則參數（Flow 9 步驟 4、5）  
+對應：P-6
 
-**[consistency] C-L7** — mock 標籤「當日此類場地預約時數」用詞不精確（mock-member-venue-booking.html L122；SYNC E-10）〔文字一致性審閱（Consistency）｜B4〕
-Fix: 改「{場地類型}已預約時數」。
+**[來源文件一致性審閱]** — N5 前言「不新增任何後端行為」與標題不精確（Flow 9 前言與標題）  
+對應：P-18
 
-**[consistency] C-L9** — DESIGN 同句自相矛盾（圓角方塊內置運動符號 vs logo 尚未設計）（DESIGN.md L417）〔文字一致性審閱（Consistency）｜B2〕
-Fix: 改為單純敘述佔位。
+**[來源文件一致性審閱]** — N6 營運主管看會員卡片的例子不成立（Flow 9 失敗分支末項）  
+對應：P-4
 
-**[consistency] C-L10** — mock class 與 DESIGN token 只部分對應；.alert 為舊臨時 CSS（mock-member-home.html L64–66；mock-member-venue-booking.html）〔文字一致性審閱（Consistency）｜B4〕
-MEMO 要求不留臨時 CSS。
-Fix: 刪 .alert，其餘註明對應 token 或改措辭為「對應（非逐字）」。
+**[來源文件一致性審閱]** — N7 步驟 2「二次確認」與元件規格不同（Flow 9 步驟 2）  
+對應：P-5
 
-**[consistency／accessibility] C-L11 · A-25** — 手機待繳費列日期缺空格（11/0514:00）、缺類型 badge、候補遞補標記方式與桌面不同（mock-member-home.html L169–170、L129）〔文字一致性審閱（Consistency）｜B4〕
-讀屏會念成「11/0514」。
-Fix: 補成「11/05（四）14:00–15:00」，補類型標示並統一遞補標記。
+**[來源文件一致性審閱]** — N8 進行中預約的不可取消路徑沒寫（Flow 9 失敗分支）  
+對應：已處理（失敗分支）；清單是否停用併入 P-7
 
-**[consistency] C-L12** — mock 示範時間不一致（EXP 10:00 vs MH 隱含 11:00）（EXPERIENCE.md Flow 1、L118；mock-member-venue-booking.html L139；mock-member-home.html L128–130）〔文字一致性審閱（Consistency）｜B4〕
-Fix: MH 剩餘時間改 4／8／24，或 Voice 範例註明時間。
+**[來源文件一致性審閱]** — N9 受影響清單對話的退款說明不適用停課（Component Patterns L305）  
+對應：P-24
 
-**[consistency] C-L13** — MV 註解未更新到 G-15（仍寫 SYS_NOW）（mock-member-venue-booking.html L8、L137、L174）〔文字一致性審閱（Consistency）｜B4〕
-Fix: 註解補 server_now offset。
+**[來源文件一致性審閱]** — N10 儀表板缺總營收、區塊數不符（員工畫面清單）  
+對應：P-25
 
-**[consistency] C-L14** — mock 出現字典外用詞：「額滿・可加入候補」「現在場內人數」（mock-member-home.html L146、L150）〔文字一致性審閱（Consistency）｜B4〕
-Fix: 字典補「額滿」，標題用「在場人數」。
+**[來源文件一致性審閱]** — N11 a～d Flow 2／3／8 銜接小缺口（Flow 2、3、8）  
+對應：P-26
 
-**[source-alignment] S-X2** — 櫃台以輸入會員編號為核心、相機掃碼停用，屬刻意偏離來源但未記錄（EXPERIENCE.md Foundation、Component Patterns；B L255、UC-20 L1824）〔來源一致性審閱（Source Alignment）｜B1〕
-輸入編號符合「掃描或輸入模擬」，實質可接受。
-Fix: 記錄為刻意偏離並登記 sync list（見 B1-D8、B6）。
+**[修正落地抽查]** — D4 部分落地：L368「對比表所列配色皆通過」與表內一列「不通過」措辭不一；實色面板雙層焦點框 CSS 未逐行核對（EXPERIENCE L368；DESIGN L425）  
+對應：P-30
 
-**[source-alignment] S-F4** — Foundation「一律以後端為準」與 G-11／Q5 前端推導矛盾（EXPERIENCE.md Foundation L24）〔來源一致性審閱（Source Alignment）｜B2〕
-Fix: 加註「純顯示輔助判斷例外，最終以後端為準」。
+**[修正落地抽查]** — 決策編號 G-13 殘留於 Flow 9 前言（EXPERIENCE L510）  
+對應：P-22
 
-**[source-alignment] S-F5** — 儀表板遺漏入場人次與尖峰在場人數、三種服務各自營收（EXPERIENCE.md 員工畫面清單；B FR 6.4）〔來源一致性審閱（Source Alignment）｜B2〕
-Fix: 補上。
+**[修正落地抽查]** — mock 內殘留「決策 Q1／Q2」HTML 註解（mock-member-home L125、L133、L170、L189）  
+對應：P-22
 
-**[source-alignment] S-F7** — `INVALID_SLOT` 文案未帶開放時間（EXPERIENCE.md 錯誤字典；B UC-12 4f L1722）〔來源一致性審閱（Source Alignment）｜B2〕
-Fix: 跨閉館一律走 OUTSIDE_OPENING_HOURS，並於 E-9 AC 明寫。
+**[修正落地抽查]** — 4 項 NOTE FOR UX 仍待決（可帶著缺口定稿，需使用者確認）（EXPERIENCE L527–L531）  
+對應：P-18
 
-**[source-alignment] S-F8** — 錯誤對照表缺 HTTP 狀態；全域 401 導回登入須區分 UNAUTHENTICATED 與 INVALID_CREDENTIALS（EXPERIENCE.md 錯誤碼節、State；C L787）〔來源一致性審閱（Source Alignment）｜B3〕
-否則登入失敗訊息被吃掉。
-Fix: 補註並至少為 409／422 各碼加 HTTP 欄。
+## Category notes
 
-**[source-alignment] S-F11** — `booked_hours` 計算範圍未明寫（SYNC E-6／E-10／C-6；B R10 L348）〔來源一致性審閱（Source Alignment）｜B6〕
-Fix: 補「依 R10 四種狀態合計」。
+- **Flow coverage（adequate）** — 9 條 Key Flow 皆有具名主角、編號步驟、Climax、失敗分支；Flow 9 的金額驗算（1,000×5÷10×(1−10%)＝450）、3 個權限鍵、4 個錯誤碼皆與來源與後端一致。上一輪兩個 high（Flow 2 缺購票、Flow 3 缺退費／缺席／停權鏈）已修。
+- **Token completeness（strong）** — DESIGN.md 98 個 token、DESIGN 72 個與 EXPERIENCE 21 個 `{token}` 參照 0 個壞參照；36／36 顏色皆 6 位 hex；對比表涵蓋所有承重組合。
+- **Component coverage（adequate）** — 36 個 DESIGN components 對照 Component Patterns，導覽、按鈕、徽章、儀表板區塊、時段格等兩邊皆有規則；缺口集中在 Flow 9 新增面積。
+- **State coverage（adequate）** — 會員 12 個、員工 11 個畫面的載入、空、錯誤、停權、權限不足、401、輪詢失敗、404、並行失敗等狀態大多已補。
+- **Visual reference coverage（adequate）** — 4 張 mockups 皆內嵌連結並說明對應元件，無孤兒檔；「以 spine 為準」已寫。
+- **Bloat & overspecification（adequate）** — 決策歷程已移出；EXPERIENCE.md 約 82 KB，大宗為錯誤碼對照與 Component Patterns 長列，屬承重內容。
+- **Inheritance discipline（adequate）** — `sources` 皆可解析；狀態詞與錯誤訊息文字與來源一致；`GET /counter/members/{member_no}/reservations` 四處一致。
+- **Shape fit（strong）** — DESIGN.md 段落順序正確、EXPERIENCE.md 必備八段齊全；Responsive 有觸發原因、自創段落皆有存在理由。
 
-**[source-alignment] S-F12** — NFR-4 引用不精確（390px 出自 Story 2.3）（EXPERIENCE.md Foundation／Responsive）〔來源一致性審閱（Source Alignment）｜B2〕
-Fix: 改「NFR-4；390px 見 Story 2.3」。
-
-**[source-alignment] S-S1** — E-24「目前文字」引文為節錄改寫，與「已 grep 對照原文」宣稱不符（SYNC E-24；epics Story 3.2 L948）〔來源一致性審閱（Source Alignment）｜B6〕
-Fix: 改為原文或標註節錄。
-
-**[accessibility] A-24** — 未開放格 aria-label 掛在無角色的 div 上（mock-member-venue-booking.html）〔無障礙審閱（Accessibility）｜B4〕
-Fix: 改 role=img 或完整 aria-label。
-
-**[accessibility] A-26** — QR 替代文字過長且與下方編號重複（EXPERIENCE.md Floor）〔無障礙審閱（Accessibility）｜B3〕
-Fix: alt 簡短為「會員 QR 碼」，用 img／role=img。
-
-**[accessibility] A-27** — 未提及 prefers-reduced-motion（EXPERIENCE.md Interaction「禁用」）〔無障礙審閱（Accessibility）｜B3〕
-目前幾乎無動畫，風險低。
-Fix: 補一句尊重偏好。
-
-**[accessibility] A-28** — 小字 12px（.upd、底部分頁、.lbl）（三張 mock）〔無障礙審閱（Accessibility）｜B4〕
-Fix: 至少 13px 或限非關鍵資訊。
-
-**[accessibility] A-29** — 在場人數 chip 沒有「已滿」文字狀態（mock-member-home.html .full）〔無障礙審閱（Accessibility）｜B4〕
-規格明寫達容量附「已滿」。
-Fix: mock 補。
+## Mechanical notes
+- YAML：兩份 frontmatter 皆可解析；DESIGN.md 98 個 token 條目（含 36 個 components），顏色 36／36 為 6 位 hex。
+- token 參照：DESIGN.md 72 個不重複、EXPERIENCE.md 21 個不重複，壞參照 0（一致性審閱以另一種計法為 80 個，亦 0 壞參照）。
+- 對比：DESIGN 對比表 43 組與補算配對全部吻合，沒有文字配對低於 4.5:1；`focus-ring` 對 `ink` 2.66:1、對 `member-primary` 1.29:1 屬非文字焦點框問題（P-15、P-16）。
+- 權限鍵：Flow 9 引用的 `register_member`、`cancel_reservation_for_member`、`refund_ticket_for_member` 在 `permissions.py` 皆存在；`cancel_reservation`、`coach_roster` 不存在，已列入 E-15、E-19。
+- epics-sync-list：計數核實無誤（30＋3＋8＋1＋3＝45，pending 42）；E-22 與 Flow 9 的 4 項 NOTE 一一對應。
+- Mermaid：兩份 spine 皆無，不適用。
+- 對照基準：`.working/prev-validation/` 的上一輪（rubric 33 項）；本輪 rubric 計數 critical 0／high 0／medium 4／low 20。
+- 已 grep EXPERIENCE.md 確認使用者剛手動修正的三點（Flow 9 步驟 1、待繳費代取消文案、`RESERVATION_NOT_CANCELLABLE` 失敗分支）已落地；其餘 P 項經 grep 仍存在於現行檔案（G-13、二次確認、經手人員、手續費 10%、23:59:59、新增員工、營運主管看會員卡片）。
 
 ## Reviewer files
 - `review-rubric.md`
 - `review-consistency.md`
 - `review-accessibility.md`
 - `review-source-alignment.md`
-
-## 建議處理批次
-
-下列批次涵蓋全部去重後發現（每項只歸入一個主要批次；跨批次關聯以文字註明）。建議順序：先請使用者決定 B1，之後 B2～B6 可由我直接處理。
-
-| 批次 | 說明 | 項數 |
-|---|---|---|
-| B1 | 需要使用者決定（規則／產品／互動模型） | 13 |
-| B2 | 可直接修正的文字／一致性錯誤 | 25 |
-| B3 | 需補規格（無障礙缺口、token、狀態與元件行為） | 27 |
-| B4 | 僅 mock 缺陷 | 17 |
-| B5 | 篇幅精簡 | 3 |
-| B6 | sync list 增補 | 3 |
-
-### B1 需要使用者決定（規則／產品／互動模型）（13 項）
-
-決策項目與建議預設值：
-
-- **D1 時段格鍵盤模型與焦點管理**（A-01、A-03（另 A-02））— 建議預設：roving tabindex＋role=grid；方向鍵移動、空白／Enter 切換；選取後焦點留原格、就地更新屬性不重建 DOM；點中間格取消時以 aria-live 提示「只能從兩端取消」。
-- **D2 Toast 時長與錯誤訊息型態**（A-15）— 建議預設：資訊型 6 秒且 hover／focus 暫停；錯誤型不自動消失、附關閉鈕並同時就地顯示；Interaction 與 State Patterns 統一為此數字；手機置於底欄之上。
-- **D3 Flow 2／3 與 Story 10.2／10.3 的內容落差**（R-1、R-2、R-3、R-4、R-5、S-X1、S-X3）— 建議預設：Flow 補齊：Flow 2 前加「線上購票」並在延伸分支補快轉 22:00 歸零；Flow 3 補退費與「缺席→停權→撤銷」鏈（銜接 Flow 4）；另立短 Flow 8（取消預約／退費）。在場人數保留 Q7（42→43／60），於 sync list 新增一條要求 Story 10.2 seed 同步（B6）。
-- **D4 深色面板上的焦點框顏色**（A-04）— 建議預設：新增 `focus-ring-on-dark`（#93C5FD）用於側欄與深色面板；成功／拒絕實色結果面板用白＋深色雙層焦點框；更正 Floor「所有提案配色皆通過」並補對比表。
-- **D5 剩餘時間 <1 小時的樣式衝突**（C-H2、A-22）— 建議預設：採 DESIGN 的 danger 膠囊（`pending-payment-remaining-urgent`，已有對比驗算）；EXP L135、L314 改引用該 token，並註明「警示色＝danger」。
-- **D6 寫死的規則參數 vs 佔位符**（C-M2、S-F2）— 建議預設：點交窗與候補截止改用佔位符（`{checkin_window_minutes}`、`{waitlist_cutoff_hours}`，後端於 details／規則參數回傳，與 E-13 一致），繳費期限 24 小時與停權 30 天於 Flow 標為「示範預設值」；規則寫進 EXP Voice。
-- **D7 首頁導覽項目與「我的預約」卡**（C-M8）— 建議預設：EXP 對齊 mock：桌面導覽補「首頁」，首頁內容補「我的預約」卡（含點交白話說明）；mock 的 aria-label 改為對應區塊名稱。
-- **D8 櫃台以輸入會員編號取代掃碼**（S-X2）— 建議預設：維持輸入編號為核心（符合「掃描或輸入模擬」），於 Foundation 與 sync list 記錄為刻意偏離。
-- **D9 在場人數 5 秒輪詢的播報策略**（A-06）— 建議預設：chip 與彈出清單不設 live region；僅「變已滿／解除已滿」與「更新失敗」時以 polite 播報。
-- **D10 縮放 200% 與最小寬度保證**（A-08）— 建議預設：規格寫「640px 以上不得橫向捲動（表格內部除外）」，會員端與員工端皆納入驗收；員工端仍不支援手機版面。
-
-本批涵蓋的發現：
-- A-01 · A-03（Critical）時段格鍵盤模型與焦點管理未定義（mock 每次選取整格重繪，焦點丟失）
-- R-1 · S-X3（High）Flow 2 缺 Story 10.2 的「線上購買計次卡」與「閉館 22:00 在場人數歸零」
-- R-2 · S-X3（High）Flow 3 缺 Story 10.3 的「退費」與「缺席→停權→撤銷」因果鏈
-- C-H2 · A-22（High）剩餘時間 <1 小時的警示樣式：DESIGN 與 EXPERIENCE 衝突
-- A-04（High）焦點框在深色側欄與實色結果面板對比不足 3:1，Floor 卻宣稱「所有提案配色皆通過」
-- A-06（High）在場人數 aria-live=polite 套在每 5 秒輪詢上，整段反覆重讀
-- A-08（High）縮放 200% 與 reflow：mock 設死最小寬度，規格無保證
-- R-5 · S-X1（Medium）Flow 2 在場人數（42→43／60，Q7）與 Story 10.2 驗收（0→1／60）不一致，且未列入同步清單
-- R-4（Medium）取消預約／票券退費（FR 6.2、6.3，須先顯示可退金額）無任何 Key Flow
-- C-M2 · S-F2（Medium）規則參數數字寫死在文案（24 小時、2 小時、15 分鐘、30 天），只對 `{cap_hours}` 嚴格
-- C-M8（Medium）mock 與 EXP 的首頁內容、桌面導覽項目不同步（「首頁」導覽、「我的預約」卡）
-- A-15（Medium）Toast 時長：資訊型 3 秒偏短且不暫停；規格 3／4 秒不一致；錯誤「僅 Toast」與「失敗用就地訊息」矛盾
-- S-X2（Low）櫃台以輸入會員編號為核心、相機掃碼停用，屬刻意偏離來源但未記錄
-
-### B2 可直接修正的文字／一致性錯誤（25 項）
-
-- C-H1（High）權限鍵缺漏方向寫反（EXP 與 SYNC、程式現況矛盾）
-- S-F1（Medium）Flow 4 候補人數與 FR 4.4／R5 矛盾（12／15 不可能有候補；課前 20 分鐘已過截止）
-- R-9 · C-M6（Medium）繳費期限句樣式三處說法不一（粗體 vs 字重 400；body vs body-staff）
-- R-28（Medium）`sources` 指向會被清理的 `.working/` digest，且 source-docs 為資料夾非具體檔
-- C-M1（Medium）殘留 `[ASSUMPTION]` 標記，與「已全數移除」宣稱矛盾
-- C-M4 · R-6（Medium）Flow 3 稱「橘色『待繳費』」，狀態字典為 warning 琥珀（橘是 member-primary）
-- C-M5（Medium）DESIGN 說 warning-tint「僅 ClockPanel 使用」，實際至少 3 處共用
-- C-M7 · S-F6（Medium）Flow 6 按鈕「確認停用」用於「維修中」，標題混用兩詞
-- C-M9 · S-F10（Medium）逾期後預約狀態說法前後不一（變「已取消」vs 仍待繳費待排程取消）
-- S-F3（Medium）「來源逐字（12 條）」表中「付款未完成，沒有扣款。」並非來源逐字
-- R-15（Low）元件命名漂移：待繳費區（三種叫法）、在場人數（元件／徽章／chip／按鈕）、結果面板 vs scan-result-*
-- R-22（Low）「spine 與 mock 衝突以 spine 為準」僅在檔首長引言與 IA 末句，DESIGN 未說明
-- R-29（Low）`sources` 未列 prds／architecture
-- R-30（Low）複製佔位符 `{deadline}` 等（約 75～82 處）與 token 語法 `{colors.x}` 同形
-- R-32（Low）DESIGN frontmatter 含 status／created 等與 components 內 note、border 等非標準鍵
-- C-L1（Low）同一會員編號 M000123 同時是志明（Flow 2）與阿杰（Flow 7）；M000311 在 mock 同時成功與查無可點交
-- C-L2（Low）點交窗主訊息措辭漂移（開始前 15 分至開始後 15 分 vs 開始前後 15 分）
-- C-L3（Low）`too_early` 建議行「請於 {window_start} 後再辦理」與點交窗兩端含衝突
-- C-L5（Low）候補用詞兩種寫法（候補・順位 N vs 候補順位 N）
-- C-L6（Low）「已預約／已被預約」並存，另有「已預約 N 小時」
-- C-L9（Low）DESIGN 同句自相矛盾（圓角方塊內置運動符號 vs logo 尚未設計）
-- S-F4（Low）Foundation「一律以後端為準」與 G-11／Q5 前端推導矛盾
-- S-F5（Low）儀表板遺漏入場人次與尖峰在場人數、三種服務各自營收
-- S-F7（Low）`INVALID_SLOT` 文案未帶開放時間
-- S-F12（Low）NFR-4 引用不精確（390px 出自 Story 2.3）
-
-### B3 需補規格（無障礙缺口、token、狀態與元件行為）（27 項）
-
-- A-02（High）時段格沒有可辨識名稱，grid 無表格語意
-- A-05（High）live region 以 display:none↔block 切換，多半不會被播報
-- A-07（High）在場人數彈出清單：role、焦點、按鈕名稱皆不正確
-- R-3（Medium）Flow 1「付款後點交」「逾時被取消」塞在失敗分支，點交（in_use）沒有編號步驟
-- R-8（Medium）`number-xl` 的 28px 員工端沒有 token
-- R-10 · C-L8（Medium）缺狀態 token：slot-cell-selected、按鈕 hover／pressed／disabled、送出中停用
-- R-13（Medium）有視覺規格、無行為規格列：導覽、按鈕、狀態徽章
-- R-14（Medium）有行為規格、無視覺規格：會員編號輸入欄、儀表板區塊等
-- R-16（Medium）櫃台工作台缺：未選服務場地的初始態、刷卡請求網路失敗／逾時（重送防重複入場）、尚無結果的空面板
-- R-17（Medium）缺空狀態：課程場次、票券商店、查空檔（全未開放／全滿）、身分別審核、員工端 CRUD 清單
-- R-20 · C-L15（Medium）三個 mock 未在 spine 內嵌連結；EXP「mockups/ 尚未產出」已與事實不符
-- A-11（Medium）手機底部分頁與浮起 QR 鍵：焦點框不重合、名稱只有「QR」、缺 aria-current
-- A-14（Medium）固定元件遮蔽焦點（WCAG 2.4.11）：底欄、ClockPanel、Toast
-- A-16（Medium）初始密碼顯示對話：焦點、複製回饋、二次確認疊層衝突
-- A-17（Medium）表單驗證缺 aria-invalid、送出失敗焦點移動規則、會員編號格式錯誤樣態
-- A-18（Medium）刷卡結果區：實作只能有單一結果區，重複結果不會重報
-- A-19（Medium）員工端分頁（入場／離場／點交／售票）不是完整 tabs 模式
-- A-21（Medium）SPA 導覽：頁面標題、換頁後焦點、跳到主要內容皆未寫
-- R-7（Low）Flow 5、Flow 6 失敗分支偏薄
-- R-11（Low）未被引用的色票：brand-foreground、member-primary-strong、member-accent-foreground、member-muted
-- R-12（Low）「會員卡片可帶極淺陰影」無陰影 token
-- R-18（Low）儀表板：期間內無資料、單一區塊載入失敗未定
-- R-19（Low）Dialog／Popover／Sheet 關閉後焦點返回、檔案上傳進度狀態未寫
-- C-L4（Low）停權日期格式與全站規則不同（YYYY-MM-DD vs MM/DD），跨年規則未定
-- S-F8（Low）錯誤對照表缺 HTTP 狀態；全域 401 導回登入須區分 UNAUTHENTICATED 與 INVALID_CREDENTIALS
-- A-26（Low）QR 替代文字過長且與下方編號重複
-- A-27（Low）未提及 prefers-reduced-motion
-
-### B4 僅 mock 缺陷（17 項）
-
-- R-21（Medium）關鍵畫面缺草圖：手機 390px QR 頁（NFR-4 硬性驗收畫面）、拒絕態、登入頁、儀表板
-- C-M3（Medium）會員端 mock 使用「你」，違反 Voice「您」規則
-- A-09（Medium）預約摘要 aside 整張 aria-live 並內嵌 role=alert，雙重播報
-- A-10（Medium）「更多」是 `<a href=#>`＋role=menu，焦點不進入也不回來
-- A-12（Medium）三個相同「前往付款」連結名稱，無上下文
-- A-13（Medium）待繳費區塊 role=status 套在靜態區塊，標題層級倒置
-- A-20 · A-30（Medium）員工端側欄用 aside 而非 nav，作用中缺 aria-current，帳號選單用 span
-- A-23（Medium）日期選擇器名稱無年份／「今天」、停用日只用 title、群組無名稱
-- C-L7（Low）mock 標籤「當日此類場地預約時數」用詞不精確
-- C-L10（Low）mock class 與 DESIGN token 只部分對應；.alert 為舊臨時 CSS
-- C-L11 · A-25（Low）手機待繳費列日期缺空格（11/0514:00）、缺類型 badge、候補遞補標記方式與桌面不同
-- C-L12（Low）mock 示範時間不一致（EXP 10:00 vs MH 隱含 11:00）
-- C-L13（Low）MV 註解未更新到 G-15（仍寫 SYS_NOW）
-- C-L14（Low）mock 出現字典外用詞：「額滿・可加入候補」「現在場內人數」
-- A-24（Low）未開放格 aria-label 掛在無角色的 div 上
-- A-28（Low）小字 12px（.upd、底部分頁、.lbl）
-- A-29（Low）在場人數 chip 沒有「已滿」文字狀態
-
-### B5 篇幅精簡（3 項）
-
-建議做法：新增獨立 `decisions.md`（置於同一 ux-designs 資料夾），搬入 EXPERIENCE.md L455～573 的 G-1～G-17 決策表、Q1～Q10、「已確認小項」、O-1、L17 變更日誌與行內溯源標記（內文只留規格結論）；EXPERIENCE.md 只保留「對下游的後果」並以一行指向 `decisions.md` 與 `epics-sync-list.md`。DESIGN.md 的 Q2／Q8／Q10 標註同理移除。「待確認／缺口」「加分項」兩節一併移入。suggestion-copy-review.md 標為歷史紀錄，EXPERIENCE 錯誤碼表為單一真相。預估 EXPERIENCE.md 縮減 25～30%。
-
-本批涵蓋的發現：
-- R-23 · R-25 · R-27 · R-31 · C-M10（Medium）EXPERIENCE.md 約 21% 為決策歷程，G 表與「已決定事項」表重複，並有行內溯源標記、700 字檔首引言、PM 內容混入
-- R-24 · C-M11（Medium）失敗訊息文案兩處維護（EXP 錯誤碼表 vs suggestion-copy-review.md），且 review 內說法已過時
-- R-26（Low）一個提醒區用 10 個 pending-payment-* token，過細
-
-### B6 sync list 增補（3 項）
-
-增補項目：X1（Story 10.2 在場人數 seed，R-5／S-X1）、X2（掃碼停用偏離，S-X2）、X3（Flow 2／3 範圍縮減，S-X3／R-1／R-2）、S1（E-24 引文，S-S1）、S2（O-1 循環／成功頁改「立即付款」，C-H3／S-S2）；另補 `booked_hours` 範圍（S-F11）。B1-D3、D8 決定後同步登記。
-
-本批涵蓋的發現：
-- C-H3 · S-S2（High）SYNC 的 O-1／E-7／E-11 付款用詞循環指向，未寫出最終要改的字
-- S-F11（Low）`booked_hours` 計算範圍未明寫
-- S-S1（Low）E-24「目前文字」引文為節錄改寫，與「已 grep 對照原文」宣稱不符
-
+- `review-landing.md`
+- 上一輪：`.working/prev-validation/`（validation-report、review-*）

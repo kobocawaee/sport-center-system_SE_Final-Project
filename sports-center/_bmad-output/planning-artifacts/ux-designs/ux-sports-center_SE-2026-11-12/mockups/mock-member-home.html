@@ -8,7 +8,7 @@
    對應：DESIGN.md（member 主題、member-top-bar、member-bottom-tabs、card-member、occupancy-chip／-more／-popover／-button-mobile、number-lg、badge-*、pending-payment-*、highlight-number、member-secondary-text、logo-mark）；
    EXPERIENCE.md：IA 版面框架／會員畫面清單（會員首頁）、Component Patterns（在場人數、導覽、首頁待繳費區）、Voice、Flow 1／3／7。
    class 名稱對應 DESIGN token：.pending-payment-* ＝ components.pending-payment-*（-title、-title-row、-mobile 為同一 token 的標題列欄位／手機變體）；.badge .b-* ＝ badge-*；.btn ＝ button-member-primary；.big ＝ highlight-number；.sub／.meta ＝ member-secondary-text；.chip／.pbtn／.pop ＝ occupancy-chip／-more／-popover。
-   示範值：現在＝2026-11-05 10:00；點交窗 15 分鐘為示範預設值（實作取規則參數）。 */
+   示範值：現在＝2026-11-05 10:00；點交窗以 ‹checkin_window_minutes› 佔位符呈現（不寫死數字；實作取規則參數）；示範預設值 15 分鐘見 Voice。 */
 :root{
 --brand:#0F766E;--brand-foreground:#FFFFFF;--ink:#0F172A;--ink-muted:#475569;--border:#E2E8F0;--border-input:#64748B;--focus-ring:#1D4ED8;--surface-white:#FFFFFF;
 --success:#15803D;--success-tint:#DCFCE7;--success-on-tint:#166534;
@@ -37,7 +37,7 @@ html{scroll-padding-bottom:72px;scroll-padding-top:72px}
 .skip:focus{top:8px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
-body{background:#E7E5E4}
+body{background:#E7E5E4} /* 展示用背景，非產品 token */
 .toolbar{max-width:1280px;margin:12px auto;display:flex;gap:8px;padding:0 16px;font-size:14px;align-items:center}
 .toolbar button{font:inherit;font-weight:500;border:1px solid var(--border-input);background:#fff;border-radius:var(--r-full);padding:6px 16px;cursor:pointer;color:var(--ink)}
 .toolbar button[aria-pressed=true]{background:var(--member-primary);color:#fff;border-color:var(--member-primary)}
@@ -122,7 +122,6 @@ footer .mk{display:block;margin-top:4px}
   <header class="topbar">
     <span class="logo"><i></i>運動中心</span>
     <nav aria-label="主選單"><a href="#" aria-current="page" style="border-bottom-color:var(--member-primary);color:var(--member-primary);font-weight:700">首頁</a><a href="#">預約場地</a><a href="#">課程</a><a href="#">購買票券</a><a href="#">我的紀錄</a><a href="#">通知</a></nav><!-- G-1：通知入口為純文字，無未讀徽章或數字；通知項目可點擊（依 event_type 前往我的紀錄對應分頁） -->
-    <!-- 決策 Q2：頁首在場人數 20px（number-lg）；桌面前 2 個入場制場地＋「+N」彈出清單 -->
     <span class="occwrap"><span class="chip">健身房 <b class="num">12／60</b></span><span class="chip">泳池 <b class="num">18／40</b></span><button class="pbtn" id="more" aria-expanded="false" aria-controls="pop" aria-label="查看全部場地在場人數（還有 1 個場地）">+1</button>
       <div class="pop" id="pop" role="region" aria-label="各場地在場人數"><h4>各場地在場人數</h4>
         <div class="pr"><span>健身房</span><b>12／60</b></div><div class="pr"><span>泳池</span><b>18／40</b></div><div class="pr"><span>重量訓練室</span><span><b class="full">30／30</b> <span class="badge b-danger">已滿</span></span></div><div class="upd">每 5 秒更新</div></div></span>
@@ -130,10 +129,10 @@ footer .mk{display:block;margin-top:4px}
     <button class="pbtn acct" aria-haspopup="menu" aria-expanded="false" style="border:0;background:none">王淑芬 <span aria-hidden="true">▾</span></button>
   </header>
   <main class="wrap" id="main" tabindex="-1">
-    <!-- 待繳費區（2026-11-12 審閱決定）：涵蓋場地預約與課程報名（含候補遞補），依期限由近到遠排序，最多 3 列＋「查看全部（N）」；每列＝名稱＋期限＋剩餘時間＋前往付款；剩餘時間以 server_now 時差計算（G-15）；無待繳費時整區不顯示 -->
+    <!-- 待繳費區：涵蓋場地預約與課程報名（含候補遞補），依期限由近到遠排序，最多 3 列＋「查看全部（N）」；每列＝名稱＋期限＋剩餘時間＋前往付款；剩餘時間以 server_now 時差計算；無待繳費時整區不顯示 -->
     <section class="pending-payment-panel" aria-labelledby="pp-h"><h2 class="pending-payment-title-row" id="pp-h"><span class="pending-payment-title">待繳費</span><span>共 4 項</span></h2>
       <div class="pending-payment-row"><div class="pending-payment-row-main"><b>羽球場A　11/05（四）14:00–15:00</b> <span class="badge b-neutral">場地預約</span><div class="pending-payment-deadline-text">請於 <strong>11/05 14:00</strong> 前完成繳費（剩約 4 小時）</div></div><a class="pending-payment-action" href="#" aria-label="前往付款：羽球場A 11/05（四）14:00–15:00">前往付款</a></div>
-      <div class="pending-payment-row"><div class="pending-payment-row-main"><b>瑜珈入門　11/07（六）10:00</b> <span class="badge b-neutral">課程報名・候補遞補</span><div class="pending-payment-deadline-text">請於 <strong>11/05 18:30</strong> 前完成繳費（剩約 8 小時）</div></div><a class="pending-payment-action" href="#" aria-label="前往付款：瑜珈入門 11/07（六）10:00">前往付款</a></div>
+      <div class="pending-payment-row"><div class="pending-payment-row-main"><b>瑜珈入門　11/07（六）10:00</b> <span class="badge b-neutral">課程報名</span> <span class="badge b-neutral">候補遞補</span><div class="pending-payment-deadline-text">請於 <strong>11/05 18:30</strong> 前完成繳費（剩約 8 小時）</div></div><a class="pending-payment-action" href="#" aria-label="前往付款：瑜珈入門 11/07（六）10:00">前往付款</a></div>
       <div class="pending-payment-row"><div class="pending-payment-row-main"><b>羽球場B　11/06（五）19:00–20:00</b> <span class="badge b-neutral">場地預約</span><div class="pending-payment-deadline-text">請於 <strong>11/06 10:00</strong> 前完成繳費（剩約 24 小時）</div></div><a class="pending-payment-action" href="#" aria-label="前往付款：羽球場B 11/06（五）19:00–20:00">前往付款</a></div>
       <a class="pending-payment-view-all" href="#">查看全部（4）</a>
     </section>
@@ -147,10 +146,11 @@ footer .mk{display:block;margin-top:4px}
     <div class="cols">
       <section class="card" aria-label="我的預約與近期課程">
         <h2>我的預約</h2>
-        <div class="row"><div class="main"><b>羽球場A　11/06（五）18:00–19:00</b><div class="meta">到場時，請於預約開始前 15 分鐘起、開始後 15 分鐘內，到櫃台出示 QR code 完成點交。</div><div class="meta" style="font-size:13px">開始後 15 分鐘仍未點交，預約會變成「未到場」並記違規點數 1 點。</div></div><span class="badge b-success">已確認</span></div>
+        <!-- 點交窗用 ‹checkin_window_minutes› 佔位符；示範預設值 15 分鐘見 Voice -->
+        <div class="row"><div class="main"><b>羽球場A　11/06（五）18:00–19:00</b><div class="meta">到場時，請於預約開始前 ‹checkin_window_minutes› 分鐘起、開始後 ‹checkin_window_minutes› 分鐘內，到櫃台出示 QR code 完成點交。</div><div class="meta" style="font-size:13px">開始後 ‹checkin_window_minutes› 分鐘仍未點交，預約會變成「未到場」並記違規點數 1 點。</div></div><span class="badge b-success">已確認</span></div>
         <h2 style="margin-top:20px">近期課程</h2>
-        <div class="row"><div class="main"><b>瑜珈入門</b><div class="meta">11/07（六）10:00｜王教練｜瑜珈教室</div></div><span class="num" style="font-weight:700">剩 2 名</span><span class="num" style="font-weight:700">NT$ 250</span></div>
-        <div class="row"><div class="main"><b>水中有氧</b><div class="meta">11/08（日）09:00｜李教練｜泳池教室</div></div><span class="badge b-warning">額滿</span><span class="badge b-neutral">可加入候補</span><span class="num" style="font-weight:700">NT$ 300</span></div>
+        <div class="row"><div class="main"><b>瑜珈入門</b><div class="meta">11/07（六）10:00｜陳教練｜瑜珈教室</div></div><span class="badge b-warning">待繳費</span><span class="num" style="font-weight:700">NT$ 250</span></div>
+        <div class="row"><div class="main"><b>水中有氧</b><div class="meta">11/08（日）09:00｜李教練｜泳池教室</div></div><span class="badge b-warning">額滿</span><a class="btn" href="#" style="width:auto;padding:0 16px">加入候補</a><span class="num" style="font-weight:700">NT$ 300</span></div>
         <div class="row"><div class="main"><b>核心肌力</b><div class="meta">11/10（二）19:00｜陳教練｜瑜珈教室</div></div><span class="num" style="font-weight:700">剩 7 名</span><span class="num" style="font-weight:700">NT$ 200</span></div>
       </section>
       <section class="card" aria-label="在場人數">
@@ -167,14 +167,13 @@ footer .mk{display:block;margin-top:4px}
 </div>
 
 <div class="frame" id="mob" data-theme="member">
-  <!-- 決策 Q2：手機頁首只放一個「在場人數」按鈕，點開看所有場地 -->
   <div class="mtop"><span class="logo"><i></i>運動中心</span><span class="occwrap"><button class="pbtn" id="mocc" aria-expanded="false" aria-controls="mpop" style="min-height:44px">在場人數 <span aria-hidden="true">▾</span></button>
     <div class="pop" id="mpop" role="dialog" aria-modal="true" aria-label="各場地在場人數" style="right:0;width:280px"><h4>各場地在場人數</h4>
         <div class="pr"><span>健身房</span><b>12／60</b></div><div class="pr"><span>泳池</span><b>18／40</b></div><div class="pr"><span>重量訓練室</span><span><b class="full">30／30</b> <span class="badge b-danger">已滿</span></span></div><div class="upd">每 5 秒更新</div></div></span></div>
   <div class="mbody">
     <section class="pending-payment-panel pending-payment-panel-mobile" aria-labelledby="mpp-h"><h2 class="pending-payment-title-row" id="mpp-h"><span class="pending-payment-title">待繳費</span><span>共 4 項</span></h2>
       <div class="pending-payment-row pending-payment-row-mobile"><div class="pending-payment-row-main"><b>羽球場A　11/05（四）14:00–15:00</b> <span class="badge b-neutral">場地預約</span><div class="pending-payment-deadline-text">請於 <strong>11/05 14:00</strong> 前完成繳費（剩約 4 小時）</div></div><a class="pending-payment-action pending-payment-action-mobile" href="#" aria-label="前往付款：羽球場A 11/05（四）14:00–15:00">前往付款</a></div>
-      <div class="pending-payment-row pending-payment-row-mobile"><div class="pending-payment-row-main"><b>瑜珈入門　11/07（六）10:00</b> <span class="badge b-neutral">課程報名・候補遞補</span><div class="pending-payment-deadline-text">請於 <strong>11/05 18:30</strong> 前完成繳費（剩約 8 小時）</div></div><a class="pending-payment-action pending-payment-action-mobile" href="#" aria-label="前往付款：瑜珈入門 11/07（六）10:00">前往付款</a></div>
+      <div class="pending-payment-row pending-payment-row-mobile"><div class="pending-payment-row-main"><b>瑜珈入門　11/07（六）10:00</b> <span class="badge b-neutral">課程報名</span> <span class="badge b-neutral">候補遞補</span><div class="pending-payment-deadline-text">請於 <strong>11/05 18:30</strong> 前完成繳費（剩約 8 小時）</div></div><a class="pending-payment-action pending-payment-action-mobile" href="#" aria-label="前往付款：瑜珈入門 11/07（六）10:00">前往付款</a></div>
       <div class="pending-payment-row pending-payment-row-mobile"><div class="pending-payment-row-main"><b>羽球場B　11/06（五）19:00–20:00</b> <span class="badge b-neutral">場地預約</span><div class="pending-payment-deadline-text">請於 <strong>11/06 10:00</strong> 前完成繳費（剩約 24 小時）</div></div><a class="pending-payment-action pending-payment-action-mobile" href="#" aria-label="前往付款：羽球場B 11/06（五）19:00–20:00">前往付款</a></div>
       <a class="pending-payment-view-all pending-payment-view-all-mobile" href="#">查看全部（4）</a>
     </section>
@@ -184,9 +183,8 @@ footer .mk{display:block;margin-top:4px}
       <div class="card entry"><h3>購買票券</h3><p>月票、計次卡。</p><a class="btn" href="#">逛票券</a></div>
       <div class="card entry"><h3>課程</h3><p>瑜珈入門歡迎您報名。</p><a class="btn" href="#">看課程</a></div>
     </div>
-    <section class="card"><h2>近期課程</h2><div class="row"><div class="main"><b>瑜珈入門</b><div class="meta">11/07 10:00｜剩 2 名</div></div><span class="num" style="font-weight:700">NT$ 250</span></div></section>
+    <section class="card"><h2>近期課程</h2><div class="row"><div class="main"><b>瑜珈入門</b><div class="meta">11/07 10:00｜待繳費</div></div><span class="num" style="font-weight:700">NT$ 250</span></div></section>
   </div>
-  <!-- 決策 Q1：底部分頁 5 格；「課程」「購買票券」「通知」「個人頁」放進「更多」清單，首頁入口卡也保留 -->
   <div class="sheetm" id="sheetm" role="dialog" aria-modal="true" aria-label="更多"><nav aria-label="更多選單"><ul><li><a href="#">課程</a></li><li><a href="#">購買票券</a></li><li><a href="#">通知</a></li><li><a href="#">個人頁（資料、改密碼、登出）</a></li></ul></nav></div>
   <nav class="tabs" aria-label="底部分頁"><a class="on" href="#" aria-current="page">首頁</a><a href="#">預約</a><a class="qr" href="#" aria-label="我的 QR 碼"><span aria-hidden="true">QR</span></a><a href="#">我的紀錄</a><button type="button" id="morebtn" aria-expanded="false" aria-controls="sheetm">更多</button></nav>
   <footer style="margin-bottom:64px">草圖｜非最終｜以 DESIGN.md / EXPERIENCE.md 為準</footer>
