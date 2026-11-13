@@ -197,6 +197,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Notifications
+         * @description 會員查看自己的站內通知，新到舊（最新 200 則）。只有會員可用：依身分分流，不使用權限鍵。
+         */
+        get: operations["list_my_notifications_api_v1_notifications_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/members": {
         parameters: {
             query?: never;
@@ -573,6 +593,20 @@ export interface components {
             phone?: string | null;
             /** Email */
             email?: string | null;
+        };
+        /**
+         * NotificationOut
+         * @description 站內通知：事件類型與事件當下保存的內文（無已讀欄位）。
+         */
+        NotificationOut: {
+            /** Id */
+            id: number;
+            /** Event Type */
+            event_type: string;
+            /** Content */
+            content: string;
+            /** Created At */
+            created_at: string;
         };
         /**
          * PendingApplicationOut
@@ -1276,6 +1310,44 @@ export interface operations {
             };
             /** @description REASON_REQUIRED：駁回但原因為空 */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_my_notifications_api_v1_notifications_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationOut"][];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：非會員（員工） */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

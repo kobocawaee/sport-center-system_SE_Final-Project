@@ -60,7 +60,7 @@ describe("會員頁首（走真實路由）", () => {
     expect(await screen.findByText("劉阿杰（M000388）")).toBeTruthy();
     const nav = screen.getByRole("navigation", { name: "會員功能" });
     const hrefs = Array.from(nav.querySelectorAll("a")).map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(["/m/profile", "/change-password"]);
+    expect(hrefs).toEqual(["/m/profile", "/m/notifications", "/change-password"]);
     expect(screen.getByRole("button", { name: "登出" })).toBeTruthy();
   });
 
@@ -91,6 +91,23 @@ describe("會員頁首（走真實路由）", () => {
     renderAt("/change-password");
     expect(await screen.findByText("會員")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("/m/notifications：會員經真實路由看到通知頁；訪客被導向登入", async () => {
+    vi.mocked(api.GET).mockImplementation((async (path: string) => {
+      if (path === "/api/v1/auth/me") return res(200, member);
+      if (path === "/api/v1/members/me") return res(200, profile);
+      if (path === "/api/v1/notifications/me") return res(200, []);
+      return res(404);
+    }) as never);
+    renderAt("/m/notifications");
+    expect(await screen.findByRole("heading", { name: "通知" })).toBeTruthy();
+    expect(await screen.findByText("沒有通知")).toBeTruthy();
+    cleanup();
+    vi.resetAllMocks();
+    mockApi(null);
+    renderAt("/m/notifications");
+    await waitFor(() => expect(screen.getByTestId("pathname").textContent).toBe("/login"));
   });
 
   it("/login 與 /register 不帶頁首", async () => {

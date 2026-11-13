@@ -212,3 +212,36 @@
 - source_spec: `spec-2-7-工作人員審核身分別.md`
   summary: 本次未啟動 code-review 的獨立子代理（Blind／Edge Case／Verification Gap 三層），改由實作者自行檢視 diff；建議之後另開 session 跑 `/code-review`。
   evidence: 工作階段指引不允許自行派生子代理；自行檢視未發現未處理的問題。
+- source_spec: `spec-2-9-站內通知.md`
+  summary: 各 Story 建立「我的紀錄」分頁後，把對應 `event_type` 改為可點擊：Story 4.10（場地預約）→ `reservation_venue_closed`；Story 8.9（課程報名）→ `waitlist_promoted`、`promotion_expired`、`waitlist_cancelled`、`session_cancelled`；Story 7.x（違規）→ `violation_recorded`、`suspension_started`。做法：把該分頁的實際路徑加進 `frontend/src/features/notifications/notificationTargets.ts` 的 `AVAILABLE_TARGETS`，並視實際路由調整 `NOTIFICATION_TARGETS` 的暫定路徑（`/m/records/enrollments`、`/m/records/reservations`、`/m/records/violations`；EXPERIENCE.md 只定到 `/m/records`）。
+  evidence: 本張時「我的紀錄」尚未建立，所有通知一律純文字。`NotificationsPage.test.tsx` 的「目前沒有任何目標頁已建立」測試會在加入路徑時失敗，屆時一併更新。
+- source_spec: `spec-2-9-站內通知.md`
+  summary: `GET /notifications/me` 暫回最新 200 則、不分頁；前端也沒有「載入更多」。
+  evidence: 規格未要求分頁；示範與期末情境通知量很小。若之後需要，加 `before`／`limit` 參數並重新 `gen:api`。
+- source_spec: `spec-2-9-站內通知.md`
+  summary: 各觸發通知的 Story（6.4、7.1、7.2、8.2、8.4、8.6）須依 spec 2-9 `## Design Notes` 的 payload 欄位表呼叫 `Notifier.notify`（時間傳 aware `datetime`、日期傳 `date`）；欄位缺漏或型別不符會拋 `ValueError`（會使該交易回滾）。`notify` 是同步丟錯，呼叫端不要吞掉。
+  evidence: 內文由 `NotificationService` 依 payload 產生，欄位定義是跨 Story 的契約；修改文字模板只影響之後的通知。
+- source_spec: `spec-2-9-站內通知.md`
+  summary: 測試 fixture 以 conftest 自動還原 `NoopNotifier`；因此後續 Story 的整合測試若要驗證「通知有寫入」，須在測試內 `register_notifier(NotificationService())`（參考 `tests/integration/test_notification.py` 的 `env`），否則 `uow.notifier.notify` 是 no-op。
+  evidence: `create_app()` 於每次建立 app 時註冊全域通知器；為避免測試互相影響，每個測試前後都重置。
+- source_spec: `spec-2-9-站內通知.md`
+  summary: 示範通知因經 `notify` 寫入，`created_at` 都是 seed 當下（同一時間），列表靠 id 由大到小排序；其中「違規」「停權」兩則為隨附的示範文字，不代表示範會員實際被記點或停權。
+  evidence: AD-1 要求 `notification` 只由 identity 寫入，seed 不能自行 INSERT。
+- source_spec: `spec-2-9-站內通知.md`
+  summary: 【已處理】原先記載：本次沒有啟動 code-review 的獨立子代理，改由實作者自行檢視 diff；`tests/concurrency/test_staff_last_admin_race.py::…[body0]` 曾失敗一次，疑為既有的不穩定測試。
+  evidence: 已處理。(1) code-review 已於 2026-11-13 以四層獨立審查補跑，結果見 spec-2-9 的 `## Review Findings`。(2) 不穩定測試的原因是一方先把另一方停用或降級後，另一方的請求在身分檢查就回 401／403，而不是 `LAST_ADMIN`（422）；結果仍安全（剩一位啟用中的管理員），只是測試預期過嚴。已在 Story 2.9 修正測試預期：輸的一方接受 401／403／422（422 時 code 須為 `LAST_ADMIN`），並確認最後啟用中的 sys_admin 恰為 1；重跑 20 次穩定。
+- source_spec: `spec-2-9-站內通知.md`
+  summary: 給 Epic 7 的提醒：停權只限制預約與報名（B 文件 L1411），停權中的會員必須仍能讀 `GET /notifications/me`（也要能看到 `suspension_started` 通知）。Epic 7 實作停權檢查時不可擋住此端點，並補測試。會員沒有「停用」狀態（FR 1.8），只需考慮停權。
+  evidence: code review 提出「停用／停權會員是否仍能讀通知」；本張端點只檢查會員身分，未檢查停權，現況符合上述要求。
+- source_spec: `spec-2-9-站內通知.md`
+  summary: `NotificationService.notify` 不檢查 `member_id` 是否存在，不存在時只會在 FK 處拋 `IntegrityError`，離呼叫端較遠。觸發通知的 Story（6.4、7.x、8.x）接線時自行確保會員存在，或屆時包成較清楚的錯誤。
+  evidence: code review（Blind Hunter、Edge Case Hunter）。
+- source_spec: `spec-2-9-站內通知.md`
+  summary: 內文模板的列舉（如 `violation_recorded` 的 reason、`reservation_venue_closed` 的 reason）是封閉的；Epic 7 或 Epic 6 若新增原因，須同步改 `notification_service.py` 的模板與測試，否則 `ValueError` 會使業務交易回滾。
+  evidence: code review（Blind Hunter）；規格要求未登錄值拋錯，這是刻意的耦合。
+- source_spec: `spec-2-9-站內通知.md`
+  summary: 索引為 `(member_id, created_at)`，查詢排序為 `created_at DESC, id DESC`；資料量大時可改為含 `id DESC` 的索引。
+  evidence: code review；期末情境通知量小，暫不處理。
+- source_spec: `spec-2-9-站內通知.md`
+  summary: `tests/unit/test_notification_guard.py` 只掃 `INSERT INTO notification` 字串，抓不到 Core `insert()`、ORM `session.add(Notification(...))` 或帶 schema 的寫法；AD-1（只有 identity 寫 `notification`）這部分靠人工審查。通知頁也沒有重試鈕，`logout()` 失敗時頁面只剩標題。
+  evidence: code review（Edge Case Hunter、Blind Hunter），皆為 low。

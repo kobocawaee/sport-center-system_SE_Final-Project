@@ -64,9 +64,15 @@ def test_兩位admin同時對停用或降級對方_恰一個成功(migrated_engi
             lambda: clients["a1"].patch(f"{URL}/{ids['a2']}", json=body),
             lambda: clients["a2"].patch(f"{URL}/{ids['a1']}", json=body),
         ])
-        assert sorted(r.status_code for r in results) == [200, 422]
-        loser = next(r for r in results if r.status_code == 422)
-        assert loser.json()["error"]["code"] == "LAST_ADMIN"
+        winners = [r for r in results if r.status_code == 200]
+        losers = [r for r in results if r.status_code != 200]
+        assert len(winners) == 1, [r.status_code for r in results]
+        # 輸的一方：若對方先停用／降級自己，身分檢查就會回 401／403；
+        # 若通過身分檢查才輸在最後一位管理員檢查，則為 422 LAST_ADMIN。
+        loser = losers[0]
+        assert loser.status_code in (401, 403, 422), loser.status_code
+        if loser.status_code == 422:
+            assert loser.json()["error"]["code"] == "LAST_ADMIN"
         assert _active_admins(migrated_engine) == 1
     finally:
         truncate_business_tables(migrated_engine)

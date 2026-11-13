@@ -46,7 +46,7 @@ development_status:
   1-8-cli-create-admin-與-seed-demo: done
   epic-1-retrospective: optional
 
-  epic-2: in-progress
+  epic-2: done
   2-1-會員線上註冊: done
   2-2-登入-登出與修改密碼: done
   2-3-個人資料與會員-qr-code: done
@@ -55,7 +55,7 @@ development_status:
   2-6-申請身分別與上傳證明文件: done
   2-7-工作人員審核身分別: done
   2-8-角色權限矩陣整合測試: done
-  2-9-站內通知: backlog
+  2-9-站內通知: done
   epic-2-retrospective: optional
 
   epic-3: backlog
