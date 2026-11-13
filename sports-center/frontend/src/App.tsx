@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, Outlet, Route, Routes } from "react-router-dom";
+import { Outlet, Route, Routes } from "react-router-dom";
 import { api } from "./api/client";
 import ClockPanel from "./features/devtools/ClockPanel";
 import ChangePasswordPage from "./features/auth/ChangePasswordPage";
@@ -8,9 +8,9 @@ import { RequireAuth } from "./features/auth/RequireAuth";
 import { ROUTE_PERMISSION } from "./features/auth/routeAccess";
 import ProfilePage from "./features/identity/ProfilePage";
 import RegisterPage from "./features/identity/RegisterPage";
-import { useMemberMe } from "./features/identity/useMemberMe";
 import { useAuth } from "./features/auth/AuthProvider";
 import CategoryReviewPage from "./features/identity/CategoryReviewPage";
+import { GuestShell, MemberShell, PendingShell } from "./features/member/MemberShell";
 import MemberLookupPage from "./features/members/MemberLookupPage";
 import NotificationsPage from "./features/notifications/NotificationsPage";
 import StaffAccountsPage from "./features/staff/StaffAccountsPage";
@@ -24,25 +24,17 @@ async function fetchHealth() {
   return data;
 }
 
-export function AccountBar() {
-  const { me, logout } = useAuth();
-  const { data: member } = useMemberMe(); // 與個人頁共用快取（G-12）
-  if (!me) return <p><Link to="/register">註冊</Link>　<Link to="/login">登入</Link></p>;
-  if (me.kind !== "member") return null; // 員工走 StaffShell，不經此處
-  return (
-    <nav className="member-header" aria-label="會員功能">
-      <span>{member ? `${member.name}（${member.member_no}）` : "會員"}</span>
-      <Link to="/m/profile">我的 QR</Link>
-      <Link to="/m/notifications">通知</Link>
-      <Link to="/change-password">改密碼</Link>
-      <button onClick={logout}>登出</button>
-    </nav>
-  );
-}
-
-/** 共用版型：除 /login、/register 外，每一頁都帶帳號頁首（會員頁首；員工與訪客維持原本的帳號列）。 */
+/** 共用版型：員工走 StaffShell、會員走 MemberShell、訪客為 Logo＋登入／註冊頁首（登入、註冊頁自成版面，不經此處）。 */
 function AppShell() {
-  const { me } = useAuth();
+  const { me, loading } = useAuth();
+  // 身分確認前只顯示中性頁首（Logo），避免已登入者先看到登入／註冊再跳成會員殼
+  if (loading) {
+    return (
+      <PendingShell>
+        <Outlet />
+      </PendingShell>
+    );
+  }
   if (me?.kind === "staff") {
     return (
       <StaffShell>
@@ -50,21 +42,27 @@ function AppShell() {
       </StaffShell>
     );
   }
+  if (me?.kind === "member") {
+    return (
+      <MemberShell>
+        <Outlet />
+      </MemberShell>
+    );
+  }
   return (
-    <>
-      <AccountBar />
+    <GuestShell>
       <Outlet />
-    </>
+    </GuestShell>
   );
 }
 
 function Home() {
   const { data, error, isLoading } = useQuery({ queryKey: ["health"], queryFn: fetchHealth });
   return (
-    <main className="page">
-      <h1>運動中心整合管理系統</h1>
-      <section className="card">
-        <h2>後端狀態</h2>
+    <div className="mx-auto w-full max-w-4xl">
+      <h1 className="mb-4 mt-0 text-[clamp(1.25rem,5vw,2rem)] font-bold">運動中心整合管理系統</h1>
+      <section className="mb-4 rounded-md border border-border bg-white p-4 [overflow-wrap:anywhere]">
+        <h2 className="mt-0 text-xl font-bold">後端狀態</h2>
         {isLoading && <p>檢查中…</p>}
         {error && <p role="alert">無法連線後端</p>}
         {data && (
@@ -74,7 +72,7 @@ function Home() {
         )}
       </section>
       <ClockPanel />
-    </main>
+    </div>
   );
 }
 

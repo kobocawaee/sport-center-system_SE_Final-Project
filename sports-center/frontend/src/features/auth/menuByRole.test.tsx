@@ -5,7 +5,7 @@
 // 前端不複製權限表：下方 ME 只是各角色登入時 /auth/me 會回的資料（fixture，來源為後端 permissions.py），
 // 預期選單則由 ROUTE_PERMISSION（路由→所需權限鍵）與 fixture 的 permissions 推導。
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
@@ -75,10 +75,11 @@ describe("員工側欄：只顯示該角色 permissions 內的項目", () => {
     const me = ME[role];
     renderApp(me);
     const nav = await screen.findByRole("navigation", { name: "主選單" });
+    expect(screen.getAllByRole("navigation", { name: "主選單" })).toHaveLength(1); // （選單開啟前）只有會員殼自己的主選單，沒有另一個員工側欄
     const expected = STAFF_NAV.filter(([path]) => me.permissions.includes(ROUTE_PERMISSION[path])).map(([path, label]) => [label, path]);
     expect(links(nav)).toEqual(expected);
     // 沒有會員頁首
-    expect(screen.queryByRole("navigation", { name: "會員功能" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "手機主選單" })).toBeNull();
   });
 
   it("各角色實際看到的項目（人工可讀的對照，防止 fixture 與 ROUTE_PERMISSION 同時改壞）", async () => {
@@ -99,14 +100,17 @@ describe("員工側欄：只顯示該角色 permissions 內的項目", () => {
 });
 
 describe("會員頁首與訪客帳號列", () => {
-  it("會員只有會員功能：我的 QR、通知（純文字、無徽章）、改密碼、登出；沒有員工側欄", async () => {
+  it("會員只有會員功能：通知（純文字、無徽章）、QR、帳號選單（個人頁、改密碼、登出）；沒有員工側欄", async () => {
     renderApp(ME.member);
-    const nav = await screen.findByRole("navigation", { name: "會員功能" });
-    expect(links(nav)).toEqual([["我的 QR", "/m/profile"], ["通知", "/m/notifications"], ["改密碼", "/change-password"]]);
+    const nav = await screen.findByRole("navigation", { name: "主選單" });
+    expect(links(nav)).toEqual([["通知", "/m/notifications"], ["QR", "/m/profile"]]);
     expect(screen.getByRole("link", { name: "通知" }).textContent).toBe("通知"); // 沒有未讀數字或徽章
-    expect(screen.getByRole("button", { name: "登出" })).toBeTruthy();
-    expect(screen.queryByRole("navigation", { name: "主選單" })).toBeNull();
-    // 會員頁首的「我的 QR」由 edit_profile 決定（與 ROUTE_PERMISSION["/m/profile"] 一致）
+    fireEvent.keyDown(await screen.findByRole("button", { name: /測試會員/ }), { key: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: "登出" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "個人頁" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "改密碼" })).toBeTruthy();
+    expect(nav.querySelector('a[href^="/s/"]')).toBeNull(); // 沒有員工側欄的連結
+    // 會員殼的「QR」由 edit_profile 決定（與 ROUTE_PERMISSION["/m/profile"] 一致）
     expect(ME.member.permissions).toContain(ROUTE_PERMISSION["/m/profile"]);
   });
 
@@ -115,6 +119,6 @@ describe("會員頁首與訪客帳號列", () => {
     expect(await screen.findByRole("link", { name: "登入" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "註冊" })).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "主選單" })).toBeNull();
-    expect(screen.queryByRole("navigation", { name: "會員功能" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "手機主選單" })).toBeNull();
   });
 });

@@ -92,7 +92,7 @@
   summary: 個人頁的「違規點數與停權結束日」區塊屬 Epic 7，本張未顯示。
   evidence: UX 個人頁（`EXPERIENCE.md`、`mock-member-qr-mobile`）含違規點數與停權欄；Epic 7 建立違規資料後再補到個人頁。
 - source_spec: `spec-2-3-個人資料與會員-qr-code.md`
-  summary: 會員頁首目前只有「會員名稱（member_no）、我的 QR、改密碼、登出」文字連結，底部分頁與「更多」選單等 UX 版面待各功能頁完成後補。
+  summary: 會員頁首目前只有「會員名稱（member_no）、我的 QR、改密碼、登出」文字連結，底部分頁與「更多」選單等 UX 版面待各功能頁完成後補。**已排入 Story 2.10。**
   evidence: 依指示只放已存在的功能；首頁、預約、我的紀錄等頁面尚未建立。
 - source_spec: `spec-2-3-個人資料與會員-qr-code.md`
   summary: `PATCH /members/me` 對本文中其他未知欄位直接忽略（不回 400）。
@@ -106,7 +106,7 @@
 ## Story 2.4 實作（2026-11-13）
 
 - source_spec: `spec-2-4-員工帳號管理.md`
-  summary: Story 2.1～2.3 既有頁面（註冊、登入、個人頁、改密碼）改用 shadcn 元件與 Tailwind，並移除 `layout.css` 手寫樣式。
+  summary: Story 2.1～2.3 既有頁面（註冊、登入、個人頁、改密碼）改用 shadcn 元件與 Tailwind，並移除 `layout.css` 手寫樣式。**已排入 Story 2.10**（preflight 與 `legacy` layer 一併處理）。
   evidence: 本張導入 Tailwind 4＋shadcn/ui，但只用於員工新畫面；既有頁面不改寫。為保持既有頁面外觀不變，未載入 Tailwind preflight，且把 `layout.css` 放進最低優先的 `legacy` layer（`src/index.css`）；遷移完成後可改載入 preflight、移除 `legacy` layer 與 `layout.css`，並把 `components/ui/*` 內為了沒有 preflight 而補的重置（按鈕邊框、表格 collapse）一併檢視。
 - source_spec: `spec-2-4-員工帳號管理.md`
   summary: 員工密碼重設尚無入口：員工忘記密碼，或要換掉被盜用的帳號密碼時，目前沒有任何路徑（只能自己改密碼）。
@@ -245,3 +245,12 @@
 - source_spec: `spec-2-9-站內通知.md`
   summary: `tests/unit/test_notification_guard.py` 只掃 `INSERT INTO notification` 字串，抓不到 Core `insert()`、ORM `session.add(Notification(...))` 或帶 schema 的寫法；AD-1（只有 identity 寫 `notification`）這部分靠人工審查。通知頁也沒有重試鈕，`logout()` 失敗時頁面只剩標題。
   evidence: code review（Edge Case Hunter、Blind Hunter），皆為 low。
+- source_spec: `spec-2-10-會員端版型與既有頁面改用-shadcn.md`
+  summary: 個人頁「申請身分別」仍用原生 `<select>`（以 Tailwind 套 44px、圓角 lg），沒有換成 shadcn `Select`（Radix）。換成 Radix Select 會改變既有測試的操作方式（`fireEvent.change`），超出「純樣式改寫」；需要時與測試一併調整，Portal 即吃會員主題。
+  evidence: Story 2.10 實作；`CategoryApplication.test.tsx` 以原生 select 操作。
+- source_spec: `spec-2-10-會員端版型與既有頁面改用-shadcn.md`
+  summary: 登入頁的分頁籤用 shadcn Tabs（Radix），但保留原有同步的方向鍵／Home／End 處理（`preventDefault` 後 Radix 的非同步處理略過），因為 Radix 以 `setTimeout` 移焦點，會使既有測試的同步斷言失敗。改測試為 `waitFor` 後即可移除自訂 `onTabKey`。
+  evidence: Story 2.10 實作；`LoginPage.test.tsx`「方向鍵可切換分頁」。
+- source_spec: `spec-2-10-會員端版型與既有頁面改用-shadcn.md`
+  summary: `layout.css` 已整檔刪除（沒有保留規則）。載入 preflight 後 `components/ui/button.tsx` 的 `border border-transparent` 仍需要（variant 以邊框色區分）；`table.tsx` 的 `border-collapse` 已與 preflight 重複但無害，保留 shadcn 原樣。字型改為 DESIGN.md 的 Noto Sans TC 優先，員工端字形因此略有不同（版面不變）。員工端三頁只驗了無資料／預設狀態的畫面，查詢結果卡片、審核清單有資料時的外觀未逐一目視。
+  evidence: Story 2.10 步驟 5；前後截圖比對與 `scrollWidth` 量測。

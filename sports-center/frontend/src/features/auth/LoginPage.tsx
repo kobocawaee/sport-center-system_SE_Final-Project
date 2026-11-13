@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Logo } from "../member/MemberShell";
 import { api } from "../../api/client";
 import { ApiError, messageForError } from "../../shared/errors";
 import { roleLabel } from "../../shared/roles";
 import { useAuth } from "./AuthProvider";
 import { landingPath } from "./landing";
 import { canEnter } from "./routeAccess";
+import { useMemberTheme } from "../member/useMemberTheme";
 
 type Kind = "member" | "staff";
 
@@ -25,6 +32,7 @@ const DEMO_ACCOUNTS: { kind: Kind; account: string; label: string }[] = [
 
 /** 單一登入頁：會員／員工分頁籤，各對應不同端點（登入頁用會員主題）。 */
 export default function LoginPage() {
+  useMemberTheme();
   const { me, login } = useAuth();
   const location = useLocation();
   const [kind, setKind] = useState<Kind>("member");
@@ -66,6 +74,7 @@ export default function LoginPage() {
     if (focusTab) setTimeout(() => tabRefs.current[next]?.focus(), 0);
   }
 
+  // 方向鍵／Home／End 同步切換並移焦點；preventDefault 後 Radix 自己的（非同步）處理會略過
   function onTabKey(e: KeyboardEvent<HTMLButtonElement>) {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End") return;
     e.preventDefault();
@@ -92,93 +101,104 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="page member-theme auth-page">
-      <h1 tabIndex={-1}>登入</h1>
-      <div className="card form-card">
-        <div role="tablist" aria-label="登入身分" className="login-tabs">
-          {TABS.map((t) => (
-            <button
-              key={t.kind}
-              ref={(el) => {
-                tabRefs.current[t.kind] = el;
-              }}
-              type="button"
-              role="tab"
-              id={`login-tab-${t.kind}`}
-              aria-selected={kind === t.kind}
-              aria-controls="login-panel"
-              tabIndex={kind === t.kind ? 0 : -1}
-              className="login-tab"
-              onClick={() => selectTab(t.kind)}
-              onKeyDown={onTabKey}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <form role="tabpanel" id="login-panel" aria-labelledby={`login-tab-${kind}`} onSubmit={submit}>
-          <div className="field">
-            <label htmlFor="login-account">{tab.accountLabel}</label>
-            <input
-              id="login-account"
-              ref={accountRef}
-              type={kind === "member" ? "email" : "text"}
-              autoComplete={tab.autoComplete}
-              value={accounts[kind]}
-              onChange={(e) => setAccounts((a) => ({ ...a, [kind]: e.target.value }))}
-              aria-invalid={error ? "true" : undefined}
-              aria-describedby={error ? "login-error" : undefined}
-              required
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="login-password">密碼</label>
-            <input
-              id="login-password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              aria-invalid={error ? "true" : undefined}
-              aria-describedby={error ? "login-error" : undefined}
-              required
-            />
-          </div>
-          {error && (
-            <p id="login-error" role="alert" className="field-error">
-              <strong>{error}</strong>
-            </p>
-          )}
-          <button type="submit" className="btn-member-primary" disabled={submitting}>
-            {submitting ? "處理中…" : "登入"}
-          </button>
-        </form>
-        <p className="form-foot">
-          還不是會員？<Link to="/register">註冊</Link>
-        </p>
-      </div>
-      {devTools && (
-        <details className="card demo-accounts">
-          <summary>示範帳號</summary>
-          <ul>
-            {DEMO_ACCOUNTS.map((d) => (
-              <li key={d.account}>
-                <button
-                  type="button"
-                  className="demo-account"
-                  onClick={() => {
-                    selectTab(d.kind);
-                    setAccounts((a) => ({ ...a, [d.kind]: d.account }));
-                    setTimeout(() => document.getElementById("login-password")?.focus(), 0);
+    <div className="min-h-screen bg-background text-base leading-relaxed text-foreground">
+      <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-6 sm:px-6">
+        <Logo />
+        <h1 tabIndex={-1} className="m-0 text-display-member">
+          登入
+        </h1>
+        <Card>
+          <Tabs value={kind} onValueChange={(v) => selectTab(v as Kind)}>
+            <TabsList aria-label="登入身分">
+              {TABS.map((t) => (
+                <TabsTrigger
+                  key={t.kind}
+                  value={t.kind}
+                  ref={(el) => {
+                    tabRefs.current[t.kind] = el;
                   }}
+                  onKeyDown={onTabKey}
                 >
-                  {d.label}：{d.account}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-    </main>
+                  {t.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <TabsContent value={kind} asChild>
+              <form className="flex flex-col" onSubmit={submit}>
+                <div className="mb-4">
+                  <Label htmlFor="login-account" className="mb-1 text-base font-bold">
+                    {tab.accountLabel}
+                  </Label>
+                  <Input
+                    id="login-account"
+                    ref={accountRef}
+                    type={kind === "member" ? "email" : "text"}
+                    autoComplete={tab.autoComplete}
+                    value={accounts[kind]}
+                    onChange={(e) => setAccounts((a) => ({ ...a, [kind]: e.target.value }))}
+                    aria-invalid={error ? "true" : undefined}
+                    aria-describedby={error ? "login-error" : undefined}
+                    required
+                  />
+                </div>
+                <div className="mb-4">
+                  <Label htmlFor="login-password" className="mb-1 text-base font-bold">
+                    密碼
+                  </Label>
+                  <Input
+                    id="login-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    aria-invalid={error ? "true" : undefined}
+                    aria-describedby={error ? "login-error" : undefined}
+                    required
+                  />
+                </div>
+                {error && (
+                  <p id="login-error" role="alert" className="mb-4 mt-0 text-destructive">
+                    <strong>{error}</strong>
+                  </p>
+                )}
+                <Button type="submit" className="w-full" disabled={submitting}>
+                  {submitting ? "處理中…" : "登入"}
+                </Button>
+              </form>
+            </TabsContent>
+          </Tabs>
+          <p className="m-0 text-center text-sm text-muted-foreground">
+            還不是會員？
+            <Link to="/register" className="text-primary underline">
+              註冊
+            </Link>
+          </p>
+        </Card>
+        {devTools && (
+          <Card className="p-0 member:p-0">
+            <details className="px-4 py-3 member:px-6">
+              <summary className="min-h-8 cursor-pointer">示範帳號</summary>
+              <ul className="m-0 mt-2 flex list-none flex-col gap-1 p-0">
+                {DEMO_ACCOUNTS.map((d) => (
+                  <li key={d.account}>
+                    <button
+                      type="button"
+                      className="min-h-8 cursor-pointer border-0 bg-transparent p-1 text-left text-base text-primary underline outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      onClick={() => {
+                        selectTab(d.kind);
+                        setAccounts((a) => ({ ...a, [d.kind]: d.account }));
+                        setTimeout(() => document.getElementById("login-password")?.focus(), 0);
+                      }}
+                    >
+                      {d.label}：{d.account}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </Card>
+        )}
+      </main>
+    </div>
   );
 }

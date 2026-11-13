@@ -17,6 +17,7 @@
 - Story 2.7: 工作人員審核身分別
 - Story 2.8: 角色權限矩陣整合測試
 - Story 2.9: 站內通知
+- Story 2.10: 會員端版型與既有頁面改用 shadcn
 
 ## Requirements & Constraints
 

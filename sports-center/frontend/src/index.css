@@ -1,13 +1,9 @@
 /*
- * Tailwind 4＋shadcn/ui 入口（Story 2.4）。
- * - 刻意不載入 Tailwind 的 preflight（全域重置），避免改動 Story 2.1～2.3 既有頁面的外觀；
- *   shadcn 元件需要的重置（按鈕邊框、表格 collapse 等）寫在 components/ui 內。
- * - 既有的手寫樣式 layout.css 放進最低優先的 `legacy` layer，使員工新畫面的 Tailwind 工具類別不會被
- *   `h1`、`.card` 之類的規則蓋掉；layout.css 內部的優先順序不變。
+ * Tailwind 4＋shadcn/ui 入口。Story 2.10 起載入 preflight（全域重置，base layer），舊的手寫樣式 layout.css 已刪除。
  */
-@layer legacy, theme, base, components, utilities;
-@import "./shared/layout.css" layer(legacy);
+@layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "tw-animate-css";
 
@@ -46,7 +42,42 @@
   --success-on-tint: #166534; /* success-on-tint */
 }
 
+/* 兩端共用的識別與語意狀態色（DESIGN.md colors，兩端值相同；Story 2.10 補齊）。 */
+:root {
+  --brand: #0f766e; /* logo 色 */
+  --ink-muted: #475569;
+  --success: #15803d;
+  --warning: #f59e0b;
+  --warning-tint: #fef3c7;
+  --warning-on-tint: #92400e;
+  --danger-tint: #fee2e2;
+  --danger-on-tint: #991b1b;
+  --info-tint: #dbeafe;
+  --info-on-tint: #1e40af;
+}
+
+/*
+ * 會員端主題 token（DESIGN.md member 主題；Story 2.10）。data-theme="member" 設在 <html>（見 features/member/useMemberTheme），
+ * 使掛在 body 的 Portal（Dialog、Select、DropdownMenu）也吃到主題。以 shadcn 變數名覆寫，元件不必為會員端另複製一份。
+ */
+[data-theme="member"] {
+  --radius: 1rem; /* rounded.lg = 16px */
+  --background: #fff7ed; /* member-background */
+  --primary: #c2410c; /* member-primary */
+  --primary-hover: #7c2d12; /* member-primary-strong：hover／pressed */
+  --primary-foreground: #ffffff;
+  --muted-foreground: #52525b; /* member-muted */
+  --member-primary: #c2410c;
+  --member-primary-foreground: #ffffff;
+  --member-primary-strong: #7c2d12;
+  --member-background: #fff7ed;
+  --member-accent: #bef264; /* 萊姆黃綠，僅裝飾／強調底 */
+  --member-accent-foreground: #0f172a;
+  --member-muted: #52525b;
+}
+
 @custom-variant dark (&:is(.dark *)); /* 不跟隨系統深色模式（DESIGN.md 未定義深色主題） */
+@custom-variant member (&:where([data-theme="member"] *)); /* 會員主題下才生效，例：member:rounded-full */
 
 @theme inline {
   --color-background: var(--background);
@@ -79,6 +110,33 @@
   --color-neutral-on-tint: var(--neutral-on-tint);
   --color-success-tint: var(--success-tint);
   --color-success-on-tint: var(--success-on-tint);
+  --color-brand: var(--brand);
+  --color-ink-muted: var(--ink-muted);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-warning-on-tint: var(--warning-on-tint);
+  --color-danger-tint: var(--danger-tint);
+  --color-danger-on-tint: var(--danger-on-tint);
+  --color-info-tint: var(--info-tint);
+  --color-info-on-tint: var(--info-on-tint);
+  --color-member-primary: var(--member-primary);
+  --color-member-primary-foreground: var(--member-primary-foreground);
+  --color-member-primary-strong: var(--member-primary-strong);
+  --color-member-background: var(--member-background);
+  --color-member-accent: var(--member-accent);
+  --color-member-accent-foreground: var(--member-accent-foreground);
+  --color-member-muted: var(--member-muted);
+  --font-sans: "Noto Sans TC", Inter, system-ui, sans-serif;
+  --font-number: Inter, "Noto Sans TC", sans-serif;
+  --text-display-member: 2rem;
+  --text-display-member--line-height: 1.2;
+  --text-display-member--font-weight: 800;
+  --text-display-member--letter-spacing: -0.01em;
+  --text-number-xl: 2rem;
+  --text-number-xl--line-height: 1.1;
+  --text-number-xl--font-weight: 700;
+  --container-content-member: 70rem; /* content-max-member = 1120px */
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 16px;
@@ -89,5 +147,13 @@
 @layer base {
   [data-slot] {
     border-color: var(--border);
+  }
+}
+
+/* 頁面底色與文字色跟隨主題（員工殼、會員殼、訪客頁各自再設自己的容器底色）。 */
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
   }
 }
