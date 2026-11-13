@@ -77,4 +77,6 @@ def require(permission: str) -> Callable[..., Principal]:
             raise DomainError("FORBIDDEN")
         return principal
 
+    # 標記權限鍵（不改行為）：權限矩陣測試從路由依賴樹讀出，不另寫「端點→權限鍵」對照表（Story 2.8）
+    dependency.permission = permission  # type: ignore[attr-defined]
     return dependency
