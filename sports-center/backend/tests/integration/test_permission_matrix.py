@@ -78,6 +78,10 @@ SPLIT: dict[str, dict[str, int]] = {
         "guest": 401, "member": 200, "member_other": 200, "front_desk": 403,
         "coach": 403, "ops_manager": 403, "sys_admin": 403,
     },
+    "GET /api/v1/payments": {  # Story 3.3：只要求登入，Service 層以 allows() 分流（view_all_payments 看全部、view_own_payments 限本人）
+        "guest": 401, "member": 200, "member_other": 200, "front_desk": 200,
+        "coach": 403, "ops_manager": 200, "sys_admin": 403,
+    },
     "POST /api/v1/payments": {  # Story 3.2：只有會員；以未註冊的來源呼叫，會員通過權限檢查後得 404
         "guest": 401, "member": 404, "member_other": 404, "front_desk": 403,
         "coach": 403, "ops_manager": 403, "sys_admin": 403,

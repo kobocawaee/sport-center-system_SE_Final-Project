@@ -51,3 +51,47 @@ def find_by_key(session: Session, member_id: int, idempotency_key: str):
         .mappings()
         .first()
     )
+
+
+def member_no_of(session: Session, member_id: int) -> str | None:
+    return session.execute(text("SELECT member_no FROM member WHERE id = :m"), {"m": member_id}).scalar()
+
+
+def list_payments(
+    session: Session,
+    *,
+    member_id: int | None,
+    member_no: str | None,
+    source_type: str | None,
+    start,
+    end,
+    limit: int,
+    offset: int,
+) -> tuple[list[dict], int]:
+    """查詢付款列（唯讀）。`start`（含）、`end`（不含）為 aware datetime；任一條件為 None 即不篩。"""
+    where = [
+        "(CAST(:member_id AS bigint) IS NULL OR p.member_id = :member_id)",
+        "(CAST(:member_no AS text) IS NULL OR m.member_no = :member_no)",
+        "(CAST(:source_type AS text) IS NULL OR p.source_type = :source_type)",
+        "(CAST(:start AS timestamptz) IS NULL OR p.created_at >= :start)",
+        "(CAST(:end AS timestamptz) IS NULL OR p.created_at < :end)",
+    ]
+    params = {
+        "member_id": member_id, "member_no": member_no, "source_type": source_type,
+        "start": start, "end": end, "limit": limit, "offset": offset,
+    }
+    frm = "FROM payment p JOIN member m ON m.id = p.member_id LEFT JOIN staff s ON s.id = p.staff_id WHERE " + " AND ".join(where)
+    total = session.execute(text("SELECT count(*) " + frm), params).scalar_one()
+    rows = (
+        session.execute(
+            text(
+                "SELECT p.id, p.created_at, m.member_no, m.name AS member_name, p.source_type, p.source_id, "
+                "p.type, p.method, p.amount, s.name AS staff_name " + frm +
+                " ORDER BY p.created_at DESC, p.id DESC LIMIT :limit OFFSET :offset"
+            ),
+            params,
+        )
+        .mappings()
+        .all()
+    )
+    return [dict(r) for r in rows], total

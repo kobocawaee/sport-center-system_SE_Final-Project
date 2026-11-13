@@ -1,4 +1,4 @@
-import { ChevronDown, Ellipsis, QrCode } from "lucide-react";
+import { ChevronDown, ClipboardList, Ellipsis, QrCode } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import {
@@ -19,9 +19,12 @@ import { useMemberTheme } from "./useMemberTheme";
  * - 桌面（≥640px）：頂部導覽列 `DESKTOP_LINKS`；
  * - 手機（<640px）：底部分頁（首頁／預約／QR／我的紀錄／更多）與「更多」清單 `MORE_LINKS`，QR 維持置中；
  * 項目順序依 EXPERIENCE.md「版面框架」：首頁｜預約場地｜課程｜購買票券｜我的紀錄｜通知｜QR｜帳號。
- * 目前只放已存在的頁面入口；通知入口為純文字，不含未讀徽章。
+ * 目前只放已存在的頁面入口（我的紀錄、通知、QR）；手機底部分頁為 5 欄：首頁、預約兩欄尚無頁面而留空（無文字、不可點，不佔 a11y 樹），QR 仍在正中央。通知入口為純文字，不含未讀徽章。
  */
-const DESKTOP_LINKS = [{ to: "/m/notifications", label: "通知" }] as const;
+const DESKTOP_LINKS = [
+  { to: "/m/records", label: "我的紀錄" },
+  { to: "/m/notifications", label: "通知" },
+] as const;
 const MORE_LINKS = [
   { to: "/m/notifications", label: "通知" },
   { to: "/m/profile", label: "個人頁" },
@@ -116,11 +119,12 @@ export function MemberShell({ children }: { children: ReactNode }) {
 
       <Main className="pb-28 sm:pb-6">{children}</Main>
 
-      {/* 手機（<640px）底部分頁：QR（置中凸顯）、更多 */}
+      {/* 手機（<640px）底部分頁：（首頁、預約待建，左側兩欄留空）QR（置中凸顯）、我的紀錄、更多 */}
       <nav
         aria-label="手機主選單"
-        className="fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-3 items-center border-t border-border bg-white sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-5 items-center border-t border-border bg-white sm:hidden"
       >
+        <span aria-hidden="true" />
         <span aria-hidden="true" />
         <NavLink
           to="/m/profile"
@@ -132,6 +136,15 @@ export function MemberShell({ children }: { children: ReactNode }) {
             <QrCode className="size-7" aria-hidden="true" />
           </span>
           <span>QR</span>
+        </NavLink>
+        <NavLink
+          to="/m/records"
+          className={({ isActive }) =>
+            cn("flex h-full flex-col items-center justify-center text-sm text-ink-muted no-underline", focusRing, isActive && "font-bold text-member-primary")
+          }
+        >
+          <ClipboardList className="size-6" aria-hidden="true" />
+          <span>我的紀錄</span>
         </NavLink>
         <DropdownMenu>
           <DropdownMenuTrigger className={cn("flex h-full cursor-pointer flex-col items-center justify-center border-0 bg-transparent text-sm text-ink-muted", focusRing)}>

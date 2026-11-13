@@ -332,7 +332,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Payments
+         * @description 付款紀錄查詢：具 view_all_payments 看全部並可篩選；會員只看本人（帶他人 member 回 403）；其他身分 403。
+         *     只要求登入，於 Service 層用 allows() 分流（一個端點不掛多個權限鍵）。結果依時間新到舊，分頁。
+         */
+        get: operations["list_payments_api_v1_payments_get"];
         put?: never;
         /**
          * Create Payment
@@ -647,6 +652,49 @@ export interface components {
             content: string;
             /** Created At */
             created_at: string;
+        };
+        /** PaymentItemOut */
+        PaymentItemOut: {
+            /** Id */
+            id: number;
+            /** Created At */
+            created_at: string;
+            /** Member No */
+            member_no: string;
+            /** Member Name */
+            member_name: string;
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "reservation" | "member_ticket" | "enrollment";
+            /** Source Id */
+            source_id: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "payment" | "refund";
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "online_sim" | "counter";
+            /** Amount */
+            amount: number;
+            /** Staff Name */
+            staff_name: string | null;
+        };
+        /** PaymentListOut */
+        PaymentListOut: {
+            /** Items */
+            items: components["schemas"]["PaymentItemOut"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
         };
         /** PaymentOut */
         PaymentOut: {
@@ -1805,6 +1853,61 @@ export interface operations {
             };
             /** @description NOT_FOUND：會員不存在 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_payments_api_v1_payments_get: {
+        parameters: {
+            query?: {
+                /** @description 會員編號（member_no） */
+                member?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                source_type?: ("reservation" | "member_ticket" | "enrollment") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentListOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：教練／系統管理員，或會員指定他人的 member */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

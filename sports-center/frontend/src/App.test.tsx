@@ -63,7 +63,7 @@ describe("會員殼（走真實路由）", () => {
     const account = await screen.findByText("劉阿杰（M000388）");
     const nav = screen.getByRole("navigation", { name: "主選單" });
     const hrefs = Array.from(nav.querySelectorAll("a")).map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(["/m/notifications", "/m/profile"]);
+    expect(hrefs).toEqual(["/m/records", "/m/notifications", "/m/profile"]);
     openMenu(account.closest("button")!);
     expect(await screen.findByRole("menuitem", { name: "登出" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "個人頁" })).toBeTruthy();

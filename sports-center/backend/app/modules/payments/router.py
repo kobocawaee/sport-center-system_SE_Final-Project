@@ -1,9 +1,11 @@
+
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Query, Request
 
 from app.modules.payments import service
-from app.modules.payments.schemas import INT64_MAX, PaymentOut, PaymentPreviewOut, PaymentRequest, SourceType
+from app.modules.payments.schemas import INT64_MAX, PaymentListOut, PaymentOut, PaymentPreviewOut, PaymentRequest, SourceType
 from app.platform.auth import Principal, require_principal
 from app.platform.errors import DomainError, ErrorResponse
 
@@ -35,6 +37,33 @@ def _clean_key(raw: str | None) -> str:
             "VALIDATION_ERROR", {"fields": [{"field": "Idempotency-Key", "reason": f"長度不可超過 {KEY_MAX} 字元"}]}
         )
     return key
+
+
+@router.get(
+    "/payments",
+    response_model=PaymentListOut,
+    responses={
+        400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：篩選參數格式錯誤或起日晚於迄日"},
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：教練／系統管理員，或會員指定他人的 member"},
+    },
+)
+def list_payments(
+    request: Request,
+    principal: Principal = Depends(require_principal),
+    member: Annotated[str | None, Query(pattern=r"^M[0-9]{6}$", description="會員編號（member_no）")] = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    source_type: SourceType | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+):
+    """付款紀錄查詢：具 view_all_payments 看全部並可篩選；會員只看本人（帶他人 member 回 403）；其他身分 403。
+    只要求登入，於 Service 層用 allows() 分流（一個端點不掛多個權限鍵）。結果依時間新到舊，分頁。"""
+    return service.list_payments(
+        request.app.state.engine, request.app.state.clock, principal,
+        member=member, date_from=date_from, date_to=date_to, source_type=source_type, limit=limit, offset=offset,
+    )
 
 
 @router.post(

@@ -62,7 +62,7 @@ development_status:
   epic-3: in-progress
   3-1-付款帳本與-payablesource-協定: done
   3-2-模擬付款畫面-失敗與重複送出: done
-  3-3-付款紀錄查詢: backlog
+  3-3-付款紀錄查詢: review
   epic-3-retrospective: optional
 
   epic-4: backlog

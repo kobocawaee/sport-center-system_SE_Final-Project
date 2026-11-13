@@ -279,3 +279,18 @@
 - source_spec: `spec-3-2-模擬付款畫面-失敗與重複送出.md`
   summary: Epic 4／5／8 接入 PayableSource 時須約定 `prepare` 對已付款來源的行為：`pay_online` 在 `pay` 前先呼叫 `prepare`，若來源對已付款項目的 `prepare` 拋自己的 `DomainError`，新 key 重付會看到該錯誤而非 `ALREADY_PAID`；`outcome=failure` 也只呼叫 `prepare`，對已付款來源會回 `failed`（依 `prepare` 是否擋下而定）。建議來源的 `prepare` 對已付款狀態拋 `ALREADY_PAID`，並加契約測試。
   evidence: `payments/service.py` 的 `pay_online`；3.2 審查（Blind Hunter、Edge Case Hunter）。目前只有測試用 FakeSource，尚無實際影響。
+- source_spec: `spec-3-3-付款紀錄查詢.md`
+  summary: 「我的紀錄」（`/m/records`）其餘分頁由各 Story 加入：4.10 場地預約、5.10 票券與入場、8.9 課程報名、7.3 違規；目前只有「付款紀錄」。
+  evidence: 分頁登記在 `frontend/src/features/records/recordTabs.ts` 的 `RECORD_TABS`（`{value, label, permission, Component}`），依 EXPERIENCE.md 順序（場地預約／票券與入場／課程報名／付款紀錄／違規）在對應位置加一項即可，不需改 `RecordsPage`；元件自己負責載入、空狀態（文案見 EXPERIENCE.md State Patterns）與錯誤顯示。`permission` 須用 `permissions.py` 既有的鍵。
+- source_spec: `spec-3-3-付款紀錄查詢.md`
+  summary: 會員殼手機底部分頁已改為 5 欄（QR 在正中央、其右為「我的紀錄」、最右為「更多」），首頁、預約兩欄因頁面尚未存在而留空；對應頁面建立時（首頁 Story、4.x 預約）須把入口補進 `MemberShell.tsx` 左側兩欄，桌面導覽列同步補「首頁」「預約場地」「課程」「購買票券」。
+  evidence: EXPERIENCE.md 版面框架：首頁／預約／QR／我的紀錄／更多。左側兩欄現為 `aria-hidden` 的空 `span`，只佔位使 QR 維持置中。
+- source_spec: `spec-3-3-付款紀錄查詢.md`
+  summary: 3.2 延後事項可部分處理：「我的紀錄」已存在，付款成功後的返回連結與 `ALREADY_PAID` 建議行「請到『我的紀錄』查看狀態」可改指 `/m/records?tab=payments`；依來源類型導向預約／票券／報名分頁仍待 4.10、5.10、8.9 加入對應分頁。
+  evidence: `PaymentPage.tsx` 目前仍是純文字；本張依規定不改 3.2 的檔案。
+- source_spec: `spec-3-3-付款紀錄查詢.md`
+  summary: 付款紀錄的「來源」欄只顯示來源類型與編號（例：「會員票券 #7」），沒有項目名稱（帳本沒有名稱欄位）；Epic 4／5／8 註冊真實 PayableSource 後，可評估是否讓來源提供唯讀的顯示名稱。
+  evidence: `payments/repository.list_payments` 只 JOIN `member`、`staff`；`PayableSource` 協定只有 `prepare`／`apply_paid`／`apply_refunded`。
+- source_spec: `spec-3-3-付款紀錄查詢.md`
+  summary: 員工付款查詢以會員編號精確比對，沒有以姓名／Email／電話查詢；且 `GET /payments` 的 `member` 篩選與 `GET /members?q=` 同樣沒有頻率限制（併入「公開端點防濫用策略」那一筆）。
+  evidence: 規格決定 `member` 用 `member_no`；員工可先用會員查詢頁找到編號再貼過來。

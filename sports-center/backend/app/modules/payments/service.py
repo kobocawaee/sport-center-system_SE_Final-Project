@@ -1,6 +1,7 @@
 """付款核心：唯一的 payment 寫入點。不開交易、不 commit，由呼叫端的 uow 決定。"""
 import hashlib
 from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy.exc import IntegrityError
@@ -8,8 +9,10 @@ from sqlalchemy.exc import IntegrityError
 from app.modules.payments import repository
 from app.modules.payments.source import Prepared, get_source
 from app.platform.auth import Principal
+from app.platform.clock import TAIPEI
 from app.platform.errors import DomainError
 from app.platform.ownership import ensure_self
+from app.platform.permissions import allows
 from app.platform.uow import open_uow
 
 SOURCE_UNIQUE_INDEX = "uq_payment_source_payment"
@@ -135,3 +138,54 @@ def pay_online(
     if replay:
         return replay
     raise DomainError("ALREADY_PAID")
+
+
+def _taipei_day_start(d: date) -> datetime:
+    return datetime.combine(d, time.min, tzinfo=TAIPEI)
+
+
+def list_payments(
+    engine,
+    clock,
+    principal: Principal,
+    *,
+    member: str | None,
+    date_from: date | None,
+    date_to: date | None,
+    source_type: str | None,
+    limit: int,
+    offset: int,
+) -> dict:
+    """付款紀錄查詢（唯讀）。依身分分流，只用 permissions.allows()，不另寫角色對照。
+
+    - view_all_payments：全部，可用 member／日期／來源類型篩選
+    - view_own_payments：自動限定本人；member 不是自己的編號（含他人、不存在）一律 403
+    - 兩者皆無：403
+    日期以台北日期為界、含當天：[date_from 00:00:00, date_to+1 00:00:00)。
+    """
+    see_all = allows(principal, "view_all_payments")
+    if not see_all and not allows(principal, "view_own_payments"):
+        raise DomainError("FORBIDDEN")
+    if date_from and date_to and date_from > date_to:
+        raise DomainError("VALIDATION_ERROR", {"fields": [{"field": "date_from", "reason": "起日不可晚於迄日"}]})
+    start = _taipei_day_start(date_from) if date_from else None
+    end = _taipei_day_start(date_to + timedelta(days=1)) if date_to else None
+    with open_uow(engine, clock) as uow:
+        member_id = None
+        member_no = member
+        if not see_all:
+            member_id = principal.id
+            if member is not None and member != repository.member_no_of(uow.session, principal.id):
+                raise DomainError("FORBIDDEN")
+            member_no = None
+        items, total = repository.list_payments(
+            uow.session,
+            member_id=member_id,
+            member_no=member_no,
+            source_type=source_type,
+            start=start,
+            end=end,
+            limit=limit,
+            offset=offset,
+        )
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
