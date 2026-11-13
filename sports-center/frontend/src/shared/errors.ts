@@ -1,0 +1,77 @@
+// 前端錯誤處理：依 error.code 分支，絕不比對 message 字串（AD-12）
+export type ApiErrorBody = { code: string; message: string; details: Record<string, unknown> };
+
+export class ApiError extends Error {
+  constructor(
+    public readonly code: string,
+    public readonly status: number,
+    public readonly details: Record<string, unknown> = {},
+  ) {
+    super(code);
+  }
+}
+
+// code → 中文訊息字典；各 Epic 在此補自己的錯誤碼
+export const ERROR_MESSAGES: Record<string, string> = {
+  VALIDATION_ERROR: "輸入的資料格式不正確",
+  UNAUTHENTICATED: "請先登入",
+  INVALID_CREDENTIALS: "帳號或密碼錯誤",
+  FORBIDDEN: "您沒有權限執行此操作",
+  NOT_FOUND: "找不到指定的資料",
+  METHOD_NOT_ALLOWED: "不支援此操作",
+  EMAIL_TAKEN: "此 Email 已被註冊",
+  WEAK_PASSWORD: "密碼須為 8～128 碼，且須包含英文字母與數字",
+  WRONG_OLD_PASSWORD: "目前的密碼不正確",
+  FIELD_NOT_EDITABLE: "姓名與生日不可自行修改，請洽櫃檯",
+  ACCOUNT_DISABLED: "此帳號已停用",
+  TOO_MANY_ATTEMPTS: "嘗試次數過多，請稍後再試",
+  USERNAME_TAKEN: "此員工帳號已存在",
+  LAST_ADMIN: "至少需保留一位啟用中的系統管理員",
+  FILE_TOO_LARGE: "檔案超過 5 MB",
+  FILE_TYPE_NOT_ALLOWED: "僅接受 JPG、PNG 或 PDF 檔",
+  APPLICATION_PENDING: "您已有一筆審核中的申請",
+  INVALID_TARGET_CATEGORY: "不能申請目前的身分別或一般身分別",
+  REASON_REQUIRED: "駁回時須填寫原因",
+  ALREADY_REVIEWED: "此申請已被審核過",
+  HTTP_ERROR: "請求無法處理，請稍後再試",
+  INTERNAL_ERROR: "系統發生錯誤，請稍後再試",
+};
+
+export const GENERIC_ERROR_MESSAGE = "發生未預期的錯誤，請稍後再試";
+
+/** 未知 code 回通用訊息，不拋例外 */
+export function errorMessage(code: string | undefined | null): string {
+  return (code && ERROR_MESSAGES[code]) || GENERIC_ERROR_MESSAGE;
+}
+
+/** 把回應 body 轉成 ApiError；格式不符（如代理回的 HTML）時退為 INTERNAL_ERROR */
+export function parseApiError(status: number, body: unknown): ApiError {
+  const err = (body as { error?: Partial<ApiErrorBody> } | null | undefined)?.error;
+  if (err && typeof err.code === "string") {
+    return new ApiError(err.code, status, (err.details as Record<string, unknown>) ?? {});
+  }
+  return new ApiError("INTERNAL_ERROR", status);
+}
+
+/** 依 code＋details 取訊息：TOO_MANY_ATTEMPTS 帶剩餘分鐘（由後端 details.retry_after_minutes 提供，不寫死） */
+export function messageForError(err: ApiError | null | undefined): string {
+  if (err?.code === "TOO_MANY_ATTEMPTS") {
+    const n = err.details.retry_after_minutes;
+    if (typeof n === "number" && Number.isFinite(n) && n > 0) return `嘗試次數過多，請 ${n} 分鐘後再試`;
+  }
+  return errorMessage(err?.code);
+}
+
+// 失敗訊息的「建議行」（EXPERIENCE.md 錯誤碼節）；無可靠建議者不列
+export const ERROR_SUGGESTIONS: Record<string, string> = {
+  USERNAME_TAKEN: "請改用其他帳號。",
+  EMAIL_TAKEN: "請改用其他 Email。", // 代註冊、個人頁；註冊頁另有自己的建議行（含登入連結）
+  LAST_ADMIN: "請先新增另一位系統管理員。",
+  ALREADY_REVIEWED: "請按「返回」，清單已重新整理。",
+  FILE_TOO_LARGE: "請換一個較小的檔案（JPG、PNG 或 PDF，5 MB 以內）。",
+  FILE_TYPE_NOT_ALLOWED: "請改上傳 JPG、PNG 或 PDF，5 MB 以內。",
+};
+
+export function suggestionForError(code: string | undefined | null): string | null {
+  return (code && ERROR_SUGGESTIONS[code]) || null;
+}

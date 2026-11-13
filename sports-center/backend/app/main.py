@@ -1,0 +1,91 @@
+import logging
+import time
+import uuid
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+
+from app.health import router as health_router
+from app.modules.identity import errors as _identity_errors  # noqa: F401  匯入即註冊錯誤碼
+from app.modules.identity.notification_service import NotificationService
+from app.modules.identity.router import router as identity_router
+from app.platform.notify import register_notifier
+from app.platform.auth import auth_router
+from app.platform.clock import build_clock
+from app.platform.dev import dev_router
+from app.platform.db import make_engine
+from app.platform.errors import install_error_handlers, unhandled_response
+from app.platform.logging import clock_var, principal_var, request_id_var, setup_logging
+from app.platform.scheduler import build_scheduler
+from app.platform.settings import Settings, get_settings
+
+access_log = logging.getLogger("app.access")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # 排程器只在應用真正啟動（lifespan）時才開始計時；測試用 TestClient 不進入 with 則不會啟動
+    app.state.scheduler.start()
+    try:
+        yield
+    finally:
+        app.state.scheduler.shutdown(wait=False)
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    setup_logging()
+    app = FastAPI(title="運動中心整合管理系統", lifespan=lifespan)
+    app.state.settings = settings
+    app.state.engine = make_engine(settings.database_url)
+    app.state.clock = build_clock(settings)
+    # 自動計時不受 dev tools 開關影響（production 也要註冊）
+    app.state.scheduler = build_scheduler(app)
+    install_error_handlers(app)
+    # 站內通知（Story 2.9）：以 identity 的實作取代預設 no-op；測試以 conftest 的 fixture 還原
+    register_notifier(NotificationService())
+
+    @app.middleware("http")
+    async def request_context(request: Request, call_next):
+        rid = request.headers.get("X-Request-ID") or uuid.uuid4().hex
+        token = request_id_var.set(rid)
+        clock_token = clock_var.set(request.app.state.clock)
+        start = time.perf_counter()
+        def log_access(status: int) -> None:
+            principal_var.set(getattr(request.state, "principal", "anonymous"))
+            access_log.info(
+                "request",
+                extra={
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status": status,
+                    "duration_ms": round((time.perf_counter() - start) * 1000, 1),
+                },
+            )
+
+        try:
+            response = await call_next(request)
+            response.headers["X-Request-ID"] = rid
+            log_access(response.status_code)
+            return response
+        except Exception as exc:
+            # 未處理例外：在 request_id 仍有效時記錄日誌並直接回統一格式 500，
+            # 讓回應帶 X-Request-ID（交給最外層 ServerErrorMiddleware 會丟失標頭與日誌的 request_id）
+            log_access(500)
+            response = unhandled_response(exc)
+            response.headers["X-Request-ID"] = rid
+            return response
+        finally:
+            request_id_var.reset(token)
+            clock_var.reset(clock_token)
+
+    app.include_router(health_router, prefix="/api/v1")
+    app.include_router(auth_router, prefix="/api/v1")
+    app.include_router(identity_router, prefix="/api/v1")
+    # 三層機制之一：dev tools 未啟用時不註冊，請求得到 404
+    if settings.dev_tools_enabled:
+        app.include_router(dev_router)
+    return app
+
+
+app = create_app()

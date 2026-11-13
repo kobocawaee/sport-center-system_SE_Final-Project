@@ -1,0 +1,59 @@
+import { forwardRef } from "react";
+import { Button } from "@/components/ui/button";
+import { statusLabel } from "../../shared/statusLabels";
+import { useAuth } from "../auth/AuthProvider";
+import { can } from "../auth/permissions";
+import type { MemberOut } from "./memberApi";
+
+type Props = { member: MemberOut; onEdit: (m: MemberOut) => void; onReset: (m: MemberOut) => void };
+
+const dateText = (iso: string) => iso.replaceAll("-", "/");
+
+/**
+ * 會員查詢結果卡片（`member-lookup-card`）：標題 `h3`（tabindex=-1，操作後的焦點落點）、身分別徽章、「基本資料」。
+ * 本 Story 只有「編輯」「重設密碼」（`maintain_member`）；售票、代辦退費、違規撤銷、代取消預約由後續 Story 在此加入。
+ */
+const MemberCard = forwardRef<HTMLHeadingElement, Props>(function MemberCard({ member, onEdit, onReset }, titleRef) {
+  const { me } = useAuth();
+  const titleId = `member-card-${member.id}`;
+  const category = statusLabel("member_category", member.category);
+  return (
+    <section aria-labelledby={titleId} className="rounded-md border border-border bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <h3 id={titleId} ref={titleRef} tabIndex={-1} className="m-0 text-xl font-bold outline-none">{member.name}</h3>
+          <span className="text-xl font-bold">{member.member_no}</span>
+          <span className="inline-block rounded-full bg-neutral-tint px-2 py-0.5 text-xs font-bold text-neutral-on-tint">{category}</span>
+        </div>
+        {can(me, "maintain_member") && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => onEdit(member)}>編輯</Button>
+            <Button variant="outline" size="sm" onClick={() => onReset(member)}>重設密碼</Button>
+          </div>
+        )}
+      </div>
+      <div className="border-t border-border p-4">
+        <h4 className="m-0 mb-2 text-sm font-bold">基本資料</h4>
+        <dl className="m-0 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+          {(
+            [
+              ["姓名", member.name],
+              ["會員編號", member.member_no],
+              ["生日", dateText(member.birth_date)],
+              ["電話", member.phone],
+              ["Email", member.email],
+              ["身分別", category],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label} className="flex gap-3">
+              <dt className="w-20 shrink-0 text-muted-foreground">{label}</dt>
+              <dd className="m-0 break-all">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+});
+
+export default MemberCard;

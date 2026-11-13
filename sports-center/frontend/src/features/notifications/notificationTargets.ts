@@ -1,0 +1,27 @@
+/**
+ * 通知事件 → 點擊後前往的頁面（EXPERIENCE.md「通知事件 → 對應頁面」，與狀態詞彙表同處維護）。
+ *
+ * 目標頁是「我的紀錄」的分頁（Story 4.10、7.x、8.9 才建立）。路徑為暫定值，建立分頁的 Story 可依實際路由調整。
+ * 目標頁尚未建立時，該則通知顯示為純文字、不可點擊：待某個分頁建好後，把它的路徑加進 `AVAILABLE_TARGETS`，
+ * 對應的 event_type 就會自動變成可點擊（記於 deferred-work）。
+ */
+export const NOTIFICATION_TARGETS: Record<string, string> = {
+  waitlist_promoted: "/m/records/enrollments", // 我的紀錄／課程報名
+  promotion_expired: "/m/records/enrollments",
+  waitlist_cancelled: "/m/records/enrollments",
+  session_cancelled: "/m/records/enrollments",
+  reservation_venue_closed: "/m/records/reservations", // 我的紀錄／場地預約
+  violation_recorded: "/m/records/violations", // 我的紀錄／違規
+  suspension_started: "/m/records/violations",
+};
+
+/** 已經建立的目標頁。Story 4.10（場地預約）、7.x（違規）、8.9（課程報名）建好分頁後，在此加入路徑。 */
+export const AVAILABLE_TARGETS: ReadonlySet<string> = new Set<string>();
+
+/** 可點擊時回傳目標路徑；未知 event_type 或目標頁尚未建立時回傳 null（純文字）。 */
+export function notificationLink(eventType: string, available: ReadonlySet<string> = AVAILABLE_TARGETS): string | null {
+  const target = Object.prototype.hasOwnProperty.call(NOTIFICATION_TARGETS, eventType)
+    ? NOTIFICATION_TARGETS[eventType]
+    : undefined;
+  return target && available.has(target) ? target : null;
+}

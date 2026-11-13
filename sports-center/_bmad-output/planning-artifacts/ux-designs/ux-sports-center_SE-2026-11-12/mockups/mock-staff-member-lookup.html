@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>會員查詢草圖｜運動中心</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* 草圖｜非最終｜與 DESIGN.md／EXPERIENCE.md 衝突時以 spine 為準。員工端不支援手機；此草圖只呈現桌面版面（≥1024）。純靜態，無 JavaScript；各確認對話為「並排靜態展示」，非真實互動。
+   對應：DESIGN.md（staff 主題、staff-sidebar、member-lookup-card、reservation-list-row、reservation-list-row-disabled、button-staff-primary、button-destructive、badge-*、toast、inline-hint-warning（本頁未用）、number-lg、heading、body-staff、label、suggestion-line）；
+   EXPERIENCE.md：員工端畫面清單（會員查詢）、Component Patterns（會員卡片 member-lookup-card、預約清單列、停用的操作按鈕、確認步驟、確認對話操作失敗、Toast、Dialog 焦點規則）、State Patterns、Voice（後果行四式）、狀態詞彙表、錯誤碼（RESERVATION_NOT_CANCELLABLE）、Flow 9。
+   class 對應 DESIGN token：.mlc ＝ member-lookup-card（沿用 card-staff）；.rl／.rl.is-disabled ＝ reservation-list-row／-disabled；.btn ＝ button-staff-primary；.btn-del ＝ button-destructive（含 aria-disabled 的 disabled 欄位：neutral-tint 底＋neutral-on-tint 字，不降低透明度）；.btn-sec ＝ shadcn outline 次要按鈕（border-input 邊線）；.side ＝ staff-sidebar；.toast ＝ toast；.occ／.pbtn ＝ occupancy-chip／-more（頁首細列，與櫃台工作台草圖相同）；.badge .b-* ＝ badge-*。
+   無障礙（依 spine 實際寫出）：停用鈕用 aria-disabled="true"＋aria-describedby（不用原生 disabled）；對話為 role="alertdialog"＋aria-labelledby＋aria-describedby（指向後果行＋計算方式區塊）；就地錯誤為 role="alert"；Toast 容器為 role="status"；焦點框 2px focus-ring、outline-offset 2px。
+   .demo-focus 只是靜態展示「此時焦點在這裡」（AlertDialog 預設焦點落在「返回」；操作失敗後焦點移到錯誤訊息），不屬於產品樣式。.demo-label 為草圖用的狀態標示，非產品畫面。
+   文案來源：查詢列標籤與按鈕、區塊小標、欄位標籤、動作鈕名稱、對話內文標籤等結構性文案已寫入 EXPERIENCE.md（IA「員工：會員查詢」列，以及 Component Patterns「確認步驟」「會員卡片」「預約清單列」列）；示範資料（姓名、生日、電話、Email、日期、場地、金額等）為虛構，不是規格。
+   桌面版示意（≥1024px），未做窄螢幕版型。
+   示範日期：現在＝2026-11-05。到期日＝購買日＋有效天數−1；示範票種「10 次計次卡」有效 90 天（epics Story 5.1 示範「健身房10次卡」有效 90 天；Story 5.3 到期日＝購買日＋有效天數−1、月票有效 30 天）。本頁計次卡示範購買日 2026-10-20 → 到期日 2027-01-17（10/20 起算第 90 天：10 月 12 天＋11 月 30 天＋12 月 31 天＝73，再加 1 月 17 日＝90 → 1/17）；晚於示範今天，故為「有效」。
+   退費金額示範：NT$ 450＝付款 NT$ 1,000 × 剩餘 5 ÷ 總次數 10 ×（1 − 手續費 10%）。手續費 10% 取自 EXPERIENCE.md Voice「示範預設值」（規則參數為 ‹fee_rate›，實作取後端值）；對話中同一行不混用佔位符與具體金額。「‹refund_deadline›」依 spine（確認步驟：退款期限用佔位符）保留佔位符，因該行不含任何由它算出的數字（金額 NT$ 200 為全額退回實付金額，與期限日期無算術關係）。
+   仍待決定、暫用（皆為草圖用，定稿前需決定）：
+   1. 會員卡片動作鈕的樣式（次要按鈕）；「違規撤銷」按鈕因示範會員違規點數為 0 而不顯示。
+   2. 待繳費預約對話（區塊 4）不顯示「實付金額」（未付款，spine 未定義該情境的金額欄位）。
+   3. 「進行中」預約的示範資料（11/05（四）10:00–11:00 羽球場B、NT$ 200）為虛構。
+   4. 「狀態 1／2／3」「補充」「成功後」等展示標示與每段的說明字樣，皆為草圖展示用。
+   註：「重量訓練室」為草圖用虛構場地，僅供 mock，不得加入 seed-demo。 */
+:root{
+--brand:#0F766E;--brand-foreground:#FFFFFF;--ink:#0F172A;--ink-muted:#475569;--border:#E2E8F0;--border-input:#64748B;--focus-ring:#1D4ED8;--surface-white:#FFFFFF;
+--success:#15803D;--success-tint:#DCFCE7;--success-on-tint:#166534;
+--warning:#F59E0B;--warning-tint:#FEF3C7;--warning-on-tint:#92400E;
+--danger:#B91C1C;--danger-tint:#FEE2E2;--danger-on-tint:#991B1B;
+--info-tint:#DBEAFE;--info-on-tint:#1E40AF;--neutral-tint:#E2E8F0;--neutral-on-tint:#334155;
+--member-primary:#C2410C;--member-primary-foreground:#FFFFFF;--member-primary-strong:#7C2D12;--member-background:#FFF7ED;--member-accent:#BEF264;--member-accent-foreground:#0F172A;--member-muted:#52525B;
+--staff-primary:#0F766E;--staff-primary-foreground:#FFFFFF;--staff-background:#F6F8FA;--staff-sidebar:#0F172A;--staff-sidebar-foreground:#E2E8F0;--staff-sidebar-active:#115E59;--staff-sidebar-active-foreground:#FFFFFF;--focus-ring-on-dark:#93C5FD;
+--spacing-1:4px;--spacing-2:8px;--spacing-3:12px;--spacing-4:16px;--spacing-5:24px;--spacing-6:32px;
+--r-sm:4px;--r-md:8px;--r-lg:16px;--r-xl:24px;--r-full:9999px;
+--font:'Noto Sans TC',Inter,system-ui,'Microsoft JhengHei',sans-serif;--font-num:Inter,'Noto Sans TC',sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-padding-bottom:72px;scroll-padding-top:72px}
+body{margin:0;font-family:var(--font);color:var(--ink);background:var(--staff-background);font-size:14px;line-height:1.5}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.skip{position:absolute;left:8px;top:-60px;background:var(--surface-white);color:var(--ink);padding:8px 16px;border-radius:var(--r-md);z-index:20;font-weight:700}
+.skip:focus{top:8px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.badge{display:inline-block;border-radius:var(--r-full);padding:2px 10px;font-size:14px;font-weight:500;line-height:1.4}
+.b-success{background:var(--success-tint);color:var(--success-on-tint)}.b-warning{background:var(--warning-tint);color:var(--warning-on-tint)}.b-danger{background:var(--danger-tint);color:var(--danger-on-tint)}.b-info{background:var(--info-tint);color:var(--info-on-tint)}.b-neutral{background:var(--neutral-tint);color:var(--neutral-on-tint)}
+.logo{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:18px}
+.logo i{width:28px;height:28px;border-radius:var(--r-md);background:var(--brand);display:inline-block}
+.shell{display:flex;min-height:100vh}
+.side{width:240px;background:var(--staff-sidebar);color:var(--staff-sidebar-foreground);flex:none;padding:16px 12px}
+.side .logo{color:var(--staff-sidebar-active-foreground);padding:8px 8px 20px}
+.side a{display:block;padding:8px 12px;border-radius:var(--r-md);color:var(--staff-sidebar-foreground);text-decoration:none;margin-bottom:2px}
+.side a.on{background:var(--staff-sidebar-active);color:var(--staff-sidebar-active-foreground);font-weight:700}
+.side a:focus-visible{outline:2px solid var(--focus-ring-on-dark);outline-offset:2px}
+.main{flex:1;min-width:0}
+.strip{height:48px;background:var(--surface-white);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 24px;gap:16px}
+.strip .sp{flex:1}
+.occwrap{display:inline-flex;gap:8px;align-items:center}
+.occ{display:inline-flex;align-items:baseline;gap:8px;border:1px solid var(--border);border-radius:var(--r-full);padding:0 14px;background:var(--surface-white);height:36px}
+.occ span{color:var(--ink-muted)}
+.occ b{font-size:20px;font-weight:700;line-height:1.2;color:var(--ink)} /* number-lg 20px */
+.pbtn{font:inherit;font-weight:500;font-size:14px;border:1px solid var(--border-input);background:var(--surface-white);color:var(--ink);border-radius:var(--r-full);padding:0 14px;cursor:pointer;height:36px}
+.content{max-width:1280px;padding:24px}
+h1{font-size:20px;font-weight:700;margin:0 0 16px;line-height:1.3}
+h2{font-size:20px;font-weight:700;line-height:1.3;margin:0 0 12px}
+h3{font-size:20px;font-weight:700;line-height:1.3;margin:0}
+h4{font-size:14px;font-weight:700;margin:0 0 8px;line-height:1.4}
+label{font-weight:500}
+/* 按鈕 */
+.btn,.btn-sec,.btn-del{font:inherit;font-weight:500;line-height:1.4;height:36px;padding:0 16px;border-radius:var(--r-md);cursor:pointer;border:1px solid transparent;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.btn{background:var(--staff-primary);color:var(--staff-primary-foreground)}
+.btn:hover{background:var(--staff-sidebar-active)}
+.btn-sec{background:var(--surface-white);color:var(--ink);border-color:var(--border-input)}
+.btn-del{background:var(--danger);color:var(--surface-white)}
+.btn[aria-disabled=true],.btn-sec[aria-disabled=true],.btn-del[aria-disabled=true]{background:var(--neutral-tint);color:var(--neutral-on-tint);border-color:transparent;cursor:not-allowed}
+.demo-focus{outline:2px solid var(--focus-ring);outline-offset:2px}
+/* 查詢列 */
+.lookup{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;margin-bottom:16px}
+.lookup .f{flex:1;min-width:280px;max-width:520px}
+.lookup input{width:100%;height:36px;font:inherit;font-family:var(--font-num);border:1px solid var(--border-input);border-radius:var(--r-md);padding:0 12px;background:var(--surface-white);color:var(--ink)}
+.help{color:var(--ink-muted);font-size:13px;margin-top:4px}
+.lookup .sp{flex:1}
+/* member-lookup-card（沿用 card-staff；員工端不用陰影） */
+.mlc{background:var(--surface-white);border:1px solid var(--border);border-radius:var(--r-md);padding:var(--spacing-4)}
+.mlc-head{display:flex;gap:var(--spacing-3);align-items:center;justify-content:space-between;flex-wrap:wrap;padding-bottom:var(--spacing-3)}
+.mlc-head h3:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.mlc-head .who{display:flex;align-items:baseline;gap:var(--spacing-3);flex-wrap:wrap}
+.mlc-acts{display:flex;gap:var(--spacing-2);flex-wrap:wrap}
+.sec{border-top:1px solid var(--border);padding:var(--spacing-3) 0}
+.sec:last-child{padding-bottom:0}
+dl.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:var(--spacing-3) var(--spacing-4);margin:0}
+dl.kv div{min-width:0}
+dl.kv dt{color:var(--ink-muted);font-size:13px}
+dl.kv dd{margin:0;font-weight:500}
+/* reservation-list-row／-disabled */
+ul.rows{list-style:none;margin:0;padding:0;border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden}
+.rl{display:flex;align-items:center;gap:var(--spacing-3);padding:var(--spacing-3);background:var(--surface-white);color:var(--ink);font-size:14px;line-height:1.5;border-top:1px solid var(--border)}
+ul.rows>.rl:first-child{border-top:0}
+.rl .info{flex:1;display:flex;gap:var(--spacing-3);align-items:center;flex-wrap:wrap;min-width:0}
+.rl .info b{font-weight:700}
+.rl .act{display:flex;flex-direction:column;align-items:flex-end;gap:var(--spacing-1)}
+.rl.is-disabled{background:var(--staff-background);color:var(--ink-muted)}
+.rl.is-disabled b{color:var(--ink-muted)}
+.rl .why{font-size:13px;color:var(--ink-muted)}
+.empty-hint{color:var(--ink-muted);font-size:13px}
+/* 展示分區（草圖用，非產品畫面） */
+.demo-h{margin:32px 0 8px}
+.demo-label{display:inline-block;border:1px dashed var(--border-input);border-radius:var(--r-sm);padding:2px 10px;font-size:13px;color:var(--ink-muted);margin:0 0 8px}
+.demo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:24px;align-items:start}
+.stage{background:var(--staff-background);border:1px dashed var(--border-input);border-radius:var(--r-md);padding:24px}
+.note{color:var(--ink-muted);font-size:13px;margin:8px 0 0}
+/* AlertDialog（Radix／shadcn；靜態展示） */
+.dlg{background:var(--surface-white);border:1px solid var(--border);border-radius:var(--r-md);padding:var(--spacing-5);max-width:480px;margin:0 auto;box-shadow:0 4px 16px rgba(15,23,42,.18)}
+.dlg h3{margin-bottom:var(--spacing-3)}
+.dlg .effect{font-size:16px;font-weight:700;margin:0 0 var(--spacing-2);line-height:1.5} /* 後果行（對話首行） */
+.dlg .effect .amt{font-family:var(--font-num);font-variant-numeric:tabular-nums;font-size:20px;font-weight:700}
+.dlg .calc{margin:0 0 var(--spacing-3);font-size:14px;color:var(--ink)}
+.dlg dl.kv{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 var(--spacing-3);padding:var(--spacing-3);border:1px solid var(--border);border-radius:var(--r-md)}
+.dlg .foot{display:flex;justify-content:flex-end;gap:var(--spacing-2);margin-top:var(--spacing-4)}
+.dlg .err{margin:0 0 var(--spacing-3);padding:var(--spacing-2) var(--spacing-3);background:var(--danger-tint);color:var(--danger-on-tint);border-radius:var(--r-md);font-weight:700;line-height:1.5} /* 主要原因：狀態字色＋粗體；此錯誤無建議行（錯誤碼對照為「—」） */
+/* Toast（資訊型，淺色） */
+.toast{display:inline-block;background:var(--surface-white);color:var(--ink);border:1px solid var(--border-input);border-radius:var(--r-lg);padding:var(--spacing-3);font-weight:500;line-height:1.4}
+.toasts{display:flex;gap:var(--spacing-3);flex-wrap:wrap}
+footer{text-align:center;padding:16px;font-size:13px;color:var(--ink-muted)}
+</style></head>
+<body data-theme="staff">
+<a class="skip" href="#main">跳到主要內容</a>
+<div class="shell">
+  <nav class="side" aria-label="主選單">
+    <div class="logo"><span class="logo"><i></i>運動中心</span></div>
+    <!-- role=front_desk 選單（依 EXPERIENCE 角色與選單矩陣）；本頁＝會員查詢 -->
+    <a href="#">櫃台工作台</a><a class="on" href="#" aria-current="page">會員查詢</a><a href="#">身分別審核</a><a href="#">付款紀錄</a><a href="#">違規查詢</a>
+  </nav>
+  <div class="main">
+    <header class="strip">
+      <span class="sp"></span>
+      <span class="occwrap"><span class="occ"><span>健身房</span><b class="num">0／60</b></span><span class="occ"><span>泳池</span><b class="num">18／40</b></span><button class="pbtn" type="button" aria-expanded="false" aria-label="查看全部場地在場人數（還有 1 個場地）">+1</button></span>
+      <button class="pbtn" type="button" style="border:0;background:none" aria-haspopup="menu" aria-expanded="false">林雅婷　<span class="badge b-neutral">工作人員</span> <span aria-hidden="true">▾</span></button>
+    </header>
+    <main class="content" id="main" tabindex="-1">
+      <h1 tabindex="-1">會員查詢</h1>
+
+      <!-- 查詢列：以會員編號／姓名／電話查詢；「代註冊」（register_member）是頁面按鈕，不在卡片內 -->
+      <div class="lookup" role="search" aria-label="會員查詢">
+        <div class="f"><label for="q">查詢會員</label><input id="q" type="text" value="M000205" autocomplete="off" aria-describedby="qh"><div class="help" id="qh">以會員編號、姓名或電話查詢</div></div>
+        <button class="btn" type="button">查詢</button>
+        <span class="sp"></span>
+        <button class="btn-sec" type="button" data-perm="register_member">代註冊</button>
+      </div>
+
+      <h2 class="sr-only">查詢結果</h2>
+      <!-- member-lookup-card：標題 h3（tabindex=-1，為操作後焦點落點）；卡片只列有效票券；
+           權限鍵（data-perm）：maintain_member＝編輯／重設密碼；sell_ticket＝售票；refund_ticket_for_member＝代辦退費；cancel_reservation_for_member＝代取消預約；revoke_violation＝違規撤銷（此會員違規點數 0，未顯示）。無權限者按鈕完全不顯示。 -->
+      <section class="mlc" aria-labelledby="mc-title">
+        <div class="mlc-head">
+          <div class="who"><h3 id="mc-title" tabindex="-1">吳淑貞</h3><span class="num" style="font-weight:700;font-size:20px">M000205</span><span class="badge b-neutral">一般</span></div>
+          <div class="mlc-acts">
+            <button class="btn-sec" type="button" data-perm="maintain_member">編輯</button>
+            <button class="btn-sec" type="button" data-perm="maintain_member">重設密碼</button>
+            <button class="btn-sec" type="button" data-perm="sell_ticket">售票</button>
+            <!-- 代取消預約＝展開鈕（aria-expanded／aria-controls）；再按一次收合 -->
+            <button class="btn-sec" type="button" data-perm="cancel_reservation_for_member" aria-expanded="true" aria-controls="resv-list">代取消預約</button>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h4>基本資料</h4>
+          <dl class="kv">
+            <div><dt>姓名</dt><dd>吳淑貞</dd></div>
+            <div><dt>會員編號</dt><dd class="num">M000205</dd></div>
+            <div><dt>生日</dt><dd class="num">1968/03/14</dd></div>
+            <div><dt>電話</dt><dd class="num">0912-345-678</dd></div>
+            <div><dt>Email</dt><dd class="num">shu-zhen.wu@example.com</dd></div>
+            <div><dt>身分別</dt><dd><span class="badge b-neutral">一般</span></dd></div>
+            <div><dt>違規點數</dt><dd class="num">0</dd></div>
+          </dl>
+        </div>
+
+        <div class="sec">
+          <h4>有效票券</h4>
+          <!-- 只列有效票券；每張一列（reservation-list-row 同款）；同頁多顆同名按鈕以 aria-label 區分 -->
+          <ul class="rows">
+            <li class="rl"><div class="info"><b>10 次計次卡</b><span>剩餘次數 <b class="num">5</b> 次</span><span>到期日 <span class="num">2027/01/17</span></span><span class="badge b-success">有效</span></div>
+              <div class="act"><button class="btn-del" type="button" data-perm="refund_ticket_for_member" aria-label="代辦退費：10 次計次卡，剩 5 次">代辦退費</button></div></li>
+          </ul>
+        </div>
+
+        <div class="sec" id="resv-list">
+          <h4>預約清單</h4>
+          <!-- GET /counter/members/{member_no}/reservations：未來與進行中預約；進行中仍列出，「取消預約」鈕 aria-disabled 並標示「使用中」 -->
+          <ul class="rows">
+            <li class="rl"><div class="info"><b class="num">11/06（五）18:00–19:00</b><span>羽球場A</span><span class="num">NT$ 200</span><span class="badge b-success">已確認</span></div>
+              <div class="act"><button class="btn-del" type="button" aria-label="取消預約：羽球場A 11/06 18:00–19:00">取消預約</button></div></li>
+            <li class="rl is-disabled"><div class="info"><b class="num">11/05（四）10:00–11:00</b><span>羽球場B</span><span class="num">NT$ 200</span><span class="badge b-info">使用中</span></div>
+              <div class="act"><button class="btn-del" type="button" aria-disabled="true" aria-describedby="why-inuse" aria-label="取消預約：羽球場B 11/05 10:00–11:00">取消預約</button><span class="why" id="why-inuse">使用中的預約無法取消</span></div></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ===== 確認對話（並排靜態展示；實際為 AlertDialog，一次只開一層） ===== -->
+      <h2 class="demo-h">確認對話展示</h2>
+      <p class="note" style="margin:0 0 16px">下列各框為「按下列尾按鈕後開啟的 AlertDialog」靜態示意；實際產品中 Dialog 一次只開一層，不疊 Dialog。</p>
+      <div class="demo-grid">
+
+        <section aria-label="狀態 1：代取消預約確認對話">
+          <span class="demo-label">狀態 1　代取消預約</span>
+          <div class="stage">
+            <div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="d1-title" aria-describedby="d1-desc">
+              <h3 id="d1-title">取消預約</h3>
+              <div id="d1-desc">
+                <p class="effect">取消後可退回 <span class="amt">NT$ 200</span></p>
+                <p class="calc">在 ‹refund_deadline› 前取消，全額退款</p>
+              </div>
+              <dl class="kv"><div><dt>日期</dt><dd class="num">11/06（五）</dd></div><div><dt>場地</dt><dd>羽球場A</dd></div><div><dt>時段</dt><dd class="num">18:00–19:00</dd></div><div><dt>實付金額</dt><dd class="num">NT$ 200</dd></div></dl>
+              <div class="foot"><button class="btn-sec demo-focus" type="button">返回</button><button class="btn-del" type="button">確認取消預約</button></div>
+            </div>
+            <p class="note">預設焦點在「返回」（框線為靜態示意）。</p>
+          </div>
+        </section>
+
+        <section aria-label="狀態 2：代辦退費確認對話">
+          <span class="demo-label">狀態 2　代辦退費</span>
+          <div class="stage">
+            <div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="d2-title" aria-describedby="d2-desc">
+              <h3 id="d2-title">退費</h3>
+              <div id="d2-desc">
+                <p class="effect">退費後可退回 <span class="amt">NT$ 450</span></p>
+                <!-- 手續費 10% 為 Voice 示範預設值（規則參數 ‹fee_rate›） -->
+                <p class="calc">計算方式：付款 NT$ 1,000 × 剩餘 5 ÷ 總次數 10 ×（1 − 手續費 10%）</p>
+                <p class="calc">退費後票券改為「已退費」，無法再使用</p>
+              </div>
+              <div class="foot"><button class="btn-sec demo-focus" type="button">返回</button><button class="btn-del" type="button">確認退費</button></div>
+            </div>
+            <p class="note">預設焦點在「返回」。</p>
+          </div>
+        </section>
+
+        <section aria-label="狀態 3：確認對話操作失敗">
+          <span class="demo-label">狀態 3　操作失敗（對話保持開啟）</span>
+          <div class="stage">
+            <div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="d3-title" aria-describedby="d3-desc">
+              <h3 id="d3-title">取消預約</h3>
+              <!-- 失敗：對話不關閉、不改用 Toast；就地顯示錯誤（role=alert，tabindex=-1，焦點移到此）；執行鈕恢復可按。
+                   RESERVATION_NOT_CANCELLABLE 錯誤字典：主要原因「這筆預約目前無法取消」，建議行「—」（不顯示）。 -->
+              <div id="d3-desc">
+                <p class="effect">取消後可退回 <span class="amt">NT$ 200</span></p>
+                <p class="calc">在 ‹refund_deadline› 前取消，全額退款</p>
+              </div>
+              <div class="err demo-focus" role="alert" tabindex="-1">這筆預約目前無法取消</div>
+              <dl class="kv"><div><dt>日期</dt><dd class="num">11/06（五）</dd></div><div><dt>場地</dt><dd>羽球場A</dd></div><div><dt>時段</dt><dd class="num">18:00–19:00</dd></div><div><dt>實付金額</dt><dd class="num">NT$ 200</dd></div></dl>
+              <div class="foot"><button class="btn-sec" type="button">返回</button><button class="btn-del" type="button">確認取消預約</button></div>
+            </div>
+            <p class="note">焦點已移到錯誤訊息（框線為靜態示意）；按「返回」後清單重新取得，該列改為「使用中」且「取消預約」鈕停用。</p>
+          </div>
+        </section>
+
+        <section aria-label="補充：待繳費預約的取消確認對話">
+          <span class="demo-label">補充　待繳費預約的後果行</span>
+          <div class="stage">
+            <div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="d4-title" aria-describedby="d4-desc">
+              <h3 id="d4-title">取消預約</h3>
+              <div id="d4-desc"><p class="effect">尚未付款，無需退款</p></div>
+              <dl class="kv"><div><dt>日期</dt><dd class="num">11/06（五）</dd></div><div><dt>場地</dt><dd>羽球場B</dd></div><div><dt>時段</dt><dd class="num">19:00–20:00</dd></div></dl>
+              <div class="foot"><button class="btn-sec demo-focus" type="button">返回</button><button class="btn-del" type="button">確認取消預約</button></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <h2 class="demo-h">成功後</h2>
+      <!-- 資訊型 Toast：容器常駐 DOM（role=status，polite），只改文字；約 6 秒消失；成功後焦點移到會員卡片標題（#mc-title） -->
+      <span class="demo-label">成功後　資訊型 Toast 與焦點落點</span>
+      <div class="toasts" role="status"><div class="toast">已取消預約</div><div class="toast">已完成退費</div></div>
+      <p class="note">取消或退費成功：關閉對話、卡片局部更新（該列變「已取消」或票券變「已退費」）、焦點移到會員卡片標題。</p>
+    </main>
+    <footer>草圖｜非最終｜以 DESIGN.md / EXPERIENCE.md 為準</footer>
+  </div>
+</div>
+</body></html>

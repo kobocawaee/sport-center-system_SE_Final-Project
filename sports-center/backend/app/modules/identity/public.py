@@ -1,0 +1,28 @@
+"""identity 對其他模組公開的函式。第一參數收 `uow`，不開交易、不 commit。"""
+from datetime import date
+from decimal import Decimal
+
+from app.modules.identity import repository
+from app.platform.uow import UnitOfWork
+
+
+def find_member_by_no_or_qr(uow: UnitOfWork, member_no: str) -> dict | None:
+    """以會員編號或 QR 內容（Story 2.3：QR 內容即 `member_no`）找會員。
+
+    去頭尾空白、轉大寫後完全比對；查無回 None。供 Epic 4（刷卡入場）、Epic 5（櫃台售票）使用。
+    """
+    key = member_no.strip().upper()
+    if "\x00" in key:  # 掃到的 QR 內容可能含 NUL；PostgreSQL 文字欄位不能含 NUL，直接視為查無
+        return None
+    return repository.get_member_by_no(uow.session, key)
+
+
+def get_discount_rate(uow: UnitOfWork, category: str, on_date: date) -> Decimal:
+    """身分別折扣比例（`Decimal`，例如 `Decimal("0.50")`）：取 `on_date` 已生效且生效日最晚的一筆。
+
+    各身分別為等價類別、折扣不疊加（R11）。供 Epic 3、4 計價使用。未知身分別或當日尚無生效資料拋 `ValueError`。
+    """
+    rate = repository.get_discount_rate(uow.session, category, on_date)
+    if rate is None:
+        raise ValueError(f"查無 {category} 在 {on_date} 的折扣")
+    return rate

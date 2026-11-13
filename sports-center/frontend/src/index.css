@@ -1,0 +1,159 @@
+/*
+ * Tailwind 4＋shadcn/ui 入口。Story 2.10 起載入 preflight（全域重置，base layer），舊的手寫樣式 layout.css 已刪除。
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+
+/* 員工端主題 token（DESIGN.md staff 主題；shadcn 變數名）。Portal 內容掛在 body，故定義在 :root。 */
+:root {
+  --radius: 0.5rem; /* rounded.md = 8px */
+  --background: #f6f8fa; /* staff-background */
+  --foreground: #0f172a; /* ink */
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #0f766e; /* staff-primary */
+  --primary-hover: #115e59; /* staff-sidebar-active */
+  --primary-foreground: #ffffff;
+  --secondary: #e2e8f0; /* neutral-tint */
+  --secondary-foreground: #334155; /* neutral-on-tint */
+  --muted: #e2e8f0;
+  --muted-foreground: #475569; /* ink-muted */
+  --accent: #e2e8f0;
+  --accent-foreground: #0f172a;
+  --destructive: #b91c1c; /* danger */
+  --destructive-hover: #991b1b; /* danger-on-tint，hover 加深 */
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #64748b; /* border-input */
+  --ring: #1d4ed8; /* focus-ring */
+  --sidebar: #0f172a; /* staff-sidebar */
+  --sidebar-foreground: #e2e8f0;
+  --sidebar-active: #115e59;
+  --sidebar-active-foreground: #ffffff;
+  --sidebar-ring: #93c5fd; /* focus-ring-on-dark */
+  --neutral-tint: #e2e8f0;
+  --neutral-on-tint: #334155;
+  --success-tint: #dcfce7; /* success-tint */
+  --success-on-tint: #166534; /* success-on-tint */
+}
+
+/* 兩端共用的識別與語意狀態色（DESIGN.md colors，兩端值相同；Story 2.10 補齊）。 */
+:root {
+  --brand: #0f766e; /* logo 色 */
+  --ink-muted: #475569;
+  --success: #15803d;
+  --warning: #f59e0b;
+  --warning-tint: #fef3c7;
+  --warning-on-tint: #92400e;
+  --danger-tint: #fee2e2;
+  --danger-on-tint: #991b1b;
+  --info-tint: #dbeafe;
+  --info-on-tint: #1e40af;
+}
+
+/*
+ * 會員端主題 token（DESIGN.md member 主題；Story 2.10）。data-theme="member" 設在 <html>（見 features/member/useMemberTheme），
+ * 使掛在 body 的 Portal（Dialog、Select、DropdownMenu）也吃到主題。以 shadcn 變數名覆寫，元件不必為會員端另複製一份。
+ */
+[data-theme="member"] {
+  --radius: 1rem; /* rounded.lg = 16px */
+  --background: #fff7ed; /* member-background */
+  --primary: #c2410c; /* member-primary */
+  --primary-hover: #7c2d12; /* member-primary-strong：hover／pressed */
+  --primary-foreground: #ffffff;
+  --muted-foreground: #52525b; /* member-muted */
+  --member-primary: #c2410c;
+  --member-primary-foreground: #ffffff;
+  --member-primary-strong: #7c2d12;
+  --member-background: #fff7ed;
+  --member-accent: #bef264; /* 萊姆黃綠，僅裝飾／強調底 */
+  --member-accent-foreground: #0f172a;
+  --member-muted: #52525b;
+}
+
+@custom-variant dark (&:is(.dark *)); /* 不跟隨系統深色模式（DESIGN.md 未定義深色主題） */
+@custom-variant member (&:where([data-theme="member"] *)); /* 會員主題下才生效，例：member:rounded-full */
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-active-foreground: var(--sidebar-active-foreground);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-neutral-tint: var(--neutral-tint);
+  --color-neutral-on-tint: var(--neutral-on-tint);
+  --color-success-tint: var(--success-tint);
+  --color-success-on-tint: var(--success-on-tint);
+  --color-brand: var(--brand);
+  --color-ink-muted: var(--ink-muted);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-warning-on-tint: var(--warning-on-tint);
+  --color-danger-tint: var(--danger-tint);
+  --color-danger-on-tint: var(--danger-on-tint);
+  --color-info-tint: var(--info-tint);
+  --color-info-on-tint: var(--info-on-tint);
+  --color-member-primary: var(--member-primary);
+  --color-member-primary-foreground: var(--member-primary-foreground);
+  --color-member-primary-strong: var(--member-primary-strong);
+  --color-member-background: var(--member-background);
+  --color-member-accent: var(--member-accent);
+  --color-member-accent-foreground: var(--member-accent-foreground);
+  --color-member-muted: var(--member-muted);
+  --font-sans: "Noto Sans TC", Inter, system-ui, sans-serif;
+  --font-number: Inter, "Noto Sans TC", sans-serif;
+  --text-display-member: 2rem;
+  --text-display-member--line-height: 1.2;
+  --text-display-member--font-weight: 800;
+  --text-display-member--letter-spacing: -0.01em;
+  --text-number-xl: 2rem;
+  --text-number-xl--line-height: 1.1;
+  --text-number-xl--font-weight: 700;
+  --container-content-member: 70rem; /* content-max-member = 1120px */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+}
+
+/* shadcn 元件（皆帶 data-slot）的預設邊框色；放在 base layer，utilities（如 border-input）仍可覆寫。 */
+@layer base {
+  [data-slot] {
+    border-color: var(--border);
+  }
+}
+
+/* 頁面底色與文字色跟隨主題（員工殼、會員殼、訪客頁各自再設自己的容器底色）。 */
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
+  }
+}

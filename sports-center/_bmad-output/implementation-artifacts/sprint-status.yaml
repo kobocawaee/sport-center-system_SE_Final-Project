@@ -29,33 +29,34 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-10-2026 12:00
-last_updated: 11-10-2026 12:00
+last_updated: 11-13-2026 14:33
 project: sports-center_SE
 project_key: NOKEY
 tracking_system: file-system
 story_location: _bmad-output/implementation-artifacts
 development_status:
-  epic-1: backlog
-  1-1-docker-compose-三容器與前後端空殼: backlog
-  1-2-alembic-基線與資料庫約束: backlog
-  1-3-api-錯誤格式與-openapi-型別產生: backlog
-  1-4-clock-與-dev-路由: backlog
-  1-5-排程-tick-骨架: backlog
-  1-6-認證與權限骨架: backlog
-  1-7-規則參數讀取層與交易骨架: backlog
-  1-8-cli-create-admin-與-seed-demo: backlog
+  epic-1: done
+  1-1-docker-compose-三容器與前後端空殼: done
+  1-2-alembic-基線與資料庫約束: done
+  1-3-api-錯誤格式與-openapi-型別產生: done
+  1-4-clock-與-dev-路由: done
+  1-5-排程-tick-骨架: done
+  1-6-認證與權限骨架: done
+  1-7-規則參數讀取層與交易骨架: done
+  1-8-cli-create-admin-與-seed-demo: done
   epic-1-retrospective: optional
 
-  epic-2: backlog
-  2-1-會員線上註冊: backlog
-  2-2-登入-登出與修改密碼: backlog
-  2-3-個人資料與會員-qr-code: backlog
-  2-4-員工帳號管理: backlog
-  2-5-工作人員代註冊與會員資料維護: backlog
-  2-6-申請身分別與上傳證明文件: backlog
-  2-7-工作人員審核身分別: backlog
-  2-8-角色權限矩陣整合測試: backlog
-  2-9-站內通知: backlog
+  epic-2: done
+  2-1-會員線上註冊: done
+  2-2-登入-登出與修改密碼: done
+  2-3-個人資料與會員-qr-code: done
+  2-4-員工帳號管理: done
+  2-5-工作人員代註冊與會員資料維護: done
+  2-6-申請身分別與上傳證明文件: done
+  2-7-工作人員審核身分別: done
+  2-8-角色權限矩陣整合測試: done
+  2-9-站內通知: done
+  2-10-會員端版型與既有頁面改用-shadcn: done
   epic-2-retrospective: optional
 
   epic-3: backlog

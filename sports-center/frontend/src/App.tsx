@@ -1,0 +1,137 @@
+import { useQuery } from "@tanstack/react-query";
+import { Outlet, Route, Routes } from "react-router-dom";
+import { api } from "./api/client";
+import ClockPanel from "./features/devtools/ClockPanel";
+import ChangePasswordPage from "./features/auth/ChangePasswordPage";
+import LoginPage from "./features/auth/LoginPage";
+import { RequireAuth } from "./features/auth/RequireAuth";
+import { ROUTE_PERMISSION } from "./features/auth/routeAccess";
+import ProfilePage from "./features/identity/ProfilePage";
+import RegisterPage from "./features/identity/RegisterPage";
+import { useAuth } from "./features/auth/AuthProvider";
+import CategoryReviewPage from "./features/identity/CategoryReviewPage";
+import { GuestShell, MemberShell, PendingShell } from "./features/member/MemberShell";
+import MemberLookupPage from "./features/members/MemberLookupPage";
+import NotificationsPage from "./features/notifications/NotificationsPage";
+import StaffAccountsPage from "./features/staff/StaffAccountsPage";
+import { StaffShell } from "./features/staff/StaffShell";
+import { parseApiError } from "./shared/errors";
+
+// 型別與 client 由 OpenAPI 產生（src/api/）
+async function fetchHealth() {
+  const { data, error, response } = await api.GET("/api/v1/health");
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
+}
+
+/** 共用版型：員工走 StaffShell、會員走 MemberShell、訪客為 Logo＋登入／註冊頁首（登入、註冊頁自成版面，不經此處）。 */
+function AppShell() {
+  const { me, loading } = useAuth();
+  // 身分確認前只顯示中性頁首（Logo），避免已登入者先看到登入／註冊再跳成會員殼
+  if (loading) {
+    return (
+      <PendingShell>
+        <Outlet />
+      </PendingShell>
+    );
+  }
+  if (me?.kind === "staff") {
+    return (
+      <StaffShell>
+        <Outlet />
+      </StaffShell>
+    );
+  }
+  if (me?.kind === "member") {
+    return (
+      <MemberShell>
+        <Outlet />
+      </MemberShell>
+    );
+  }
+  return (
+    <GuestShell>
+      <Outlet />
+    </GuestShell>
+  );
+}
+
+function Home() {
+  const { data, error, isLoading } = useQuery({ queryKey: ["health"], queryFn: fetchHealth });
+  return (
+    <div className="mx-auto w-full max-w-4xl">
+      <h1 className="mb-4 mt-0 text-[clamp(1.25rem,5vw,2rem)] font-bold">運動中心整合管理系統</h1>
+      <section className="mb-4 rounded-md border border-border bg-white p-4 [overflow-wrap:anywhere]">
+        <h2 className="mt-0 text-xl font-bold">後端狀態</h2>
+        {isLoading && <p>檢查中…</p>}
+        {error && <p role="alert">無法連線後端</p>}
+        {data && (
+          <p>
+            API：{data.status}／資料庫：{data.db}
+          </p>
+        )}
+      </section>
+      <ClockPanel />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route element={<AppShell />}>
+        <Route path="/" element={<Home />} />
+        <Route
+          path="/m/profile"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/m/profile"]}>
+              <ProfilePage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/m/notifications"
+          element={
+            <RequireAuth>
+              <NotificationsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/members"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/members"]}>
+              <MemberLookupPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/category-review"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/category-review"]}>
+              <CategoryReviewPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/staff"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/staff"]}>
+              <StaffAccountsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/change-password"
+          element={
+            <RequireAuth>
+              <ChangePasswordPage />
+            </RequireAuth>
+          }
+        />
+      </Route>
+    </Routes>
+  );
+}

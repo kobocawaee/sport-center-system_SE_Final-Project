@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { ApiError, errorMessage, GENERIC_ERROR_MESSAGE, messageForError, parseApiError } from "./errors";
+import { statusLabel } from "./statusLabels";
+
+describe("錯誤處理", () => {
+  it("已知 code 取對應中文", () => {
+    expect(errorMessage("FORBIDDEN")).toBe("您沒有權限執行此操作");
+  });
+  it("後端通用碼 METHOD_NOT_ALLOWED、HTTP_ERROR 都有中文訊息", () => {
+    expect(errorMessage("METHOD_NOT_ALLOWED")).not.toBe(GENERIC_ERROR_MESSAGE);
+    expect(errorMessage("HTTP_ERROR")).not.toBe(GENERIC_ERROR_MESSAGE);
+  });
+  it("未知 code 顯示通用訊息且不拋例外", () => {
+    expect(errorMessage("SOMETHING_NEW")).toBe(GENERIC_ERROR_MESSAGE);
+    expect(errorMessage(undefined)).toBe(GENERIC_ERROR_MESSAGE);
+  });
+  it("依 code 解析、忽略 message", () => {
+    const e = parseApiError(409, { error: { code: "RESERVATION_OVERLAP", message: "任意文字", details: { a: 1 } } });
+    expect(e).toBeInstanceOf(ApiError);
+    expect([e.code, e.status, e.details]).toEqual(["RESERVATION_OVERLAP", 409, { a: 1 }]);
+  });
+  it("body 格式不符時退為 INTERNAL_ERROR", () => {
+    expect(parseApiError(502, "<html>").code).toBe("INTERNAL_ERROR");
+    expect(parseApiError(500, null).code).toBe("INTERNAL_ERROR");
+  });
+  it("狀態字典查不到回原值", () => {
+    expect(statusLabel("reservation", "unknown_state")).toBe("unknown_state");
+  });
+});
+
+describe("messageForError", () => {
+  it("TOO_MANY_ATTEMPTS 帶 retry_after_minutes 時顯示剩餘分鐘", () => {
+    const e = new ApiError("TOO_MANY_ATTEMPTS", 429, { retry_after_minutes: 7 });
+    expect(messageForError(e)).toBe("嘗試次數過多，請 7 分鐘後再試");
+  });
+  it("缺少或不合法的 details 退為不含數字的訊息", () => {
+    expect(messageForError(new ApiError("TOO_MANY_ATTEMPTS", 429))).toBe("嘗試次數過多，請稍後再試");
+    expect(messageForError(new ApiError("TOO_MANY_ATTEMPTS", 429, { retry_after_minutes: "x" }))).toBe(
+      "嘗試次數過多，請稍後再試",
+    );
+  });
+  it("其他 code 走字典；null 為通用訊息", () => {
+    expect(messageForError(new ApiError("ACCOUNT_DISABLED", 403))).toBe("此帳號已停用");
+    expect(messageForError(new ApiError("WRONG_OLD_PASSWORD", 422))).toBe("目前的密碼不正確");
+    expect(messageForError(new ApiError("FIELD_NOT_EDITABLE", 422))).toBe("姓名與生日不可自行修改，請洽櫃檯");
+    expect(messageForError(null)).toBe(GENERIC_ERROR_MESSAGE);
+  });
+});
+
+describe("Story 2.4 員工帳號錯誤碼", () => {
+  it("USERNAME_TAKEN、LAST_ADMIN 有專屬中文訊息", () => {
+    expect(errorMessage("USERNAME_TAKEN")).toBe("此員工帳號已存在");
+    expect(errorMessage("LAST_ADMIN")).toBe("至少需保留一位啟用中的系統管理員");
+  });
+});
