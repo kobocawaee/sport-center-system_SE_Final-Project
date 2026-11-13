@@ -7,6 +7,7 @@ import { can, type Me } from "./permissions";
 export const ROUTE_PERMISSION = {
   "/m/profile": "edit_profile",
   "/s/members": "maintain_member",
+  "/s/payments": "view_all_payments",
   "/s/category-review": "review_category",
   "/s/staff": "manage_staff",
 } as const;

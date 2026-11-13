@@ -14,6 +14,8 @@ import { GuestShell, MemberShell, PendingShell } from "./features/member/MemberS
 import MemberLookupPage from "./features/members/MemberLookupPage";
 import NotificationsPage from "./features/notifications/NotificationsPage";
 import PaymentPage from "./features/payments/PaymentPage";
+import StaffPaymentsPage from "./features/payments/StaffPaymentsPage";
+import RecordsPage from "./features/records/RecordsPage";
 import StaffAccountsPage from "./features/staff/StaffAccountsPage";
 import { StaffShell } from "./features/staff/StaffShell";
 import { parseApiError } from "./shared/errors";
@@ -97,6 +99,22 @@ export default function App() {
           element={
             <RequireAuth>
               <NotificationsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/m/records"
+          element={
+            <RequireAuth>
+              <RecordsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/payments"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/payments"]}>
+              <StaffPaymentsPage />
             </RequireAuth>
           }
         />

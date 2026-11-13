@@ -63,7 +63,7 @@ describe("會員殼（走真實路由）", () => {
     const account = await screen.findByText("劉阿杰（M000388）");
     const nav = screen.getByRole("navigation", { name: "主選單" });
     const hrefs = Array.from(nav.querySelectorAll("a")).map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(["/m/notifications", "/m/profile"]);
+    expect(hrefs).toEqual(["/m/records", "/m/notifications", "/m/profile"]);
     openMenu(account.closest("button")!);
     expect(await screen.findByRole("menuitem", { name: "登出" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "個人頁" })).toBeTruthy();
@@ -287,6 +287,46 @@ describe("員工殼", () => {
     cleanup();
     mockApi(null);
     renderAt("/s/staff");
+    expect(await screen.findByRole("heading", { name: "登入" })).toBeTruthy();
+  });
+});
+
+describe("付款紀錄路由（走真實路由）", () => {
+  const empty = res(200, { items: [], total: 0, limit: 20, offset: 0 });
+  function mockWithPayments(me: Me | null) {
+    vi.mocked(api.GET).mockImplementation((async (path: string) => {
+      if (path === "/api/v1/auth/me") return me ? res(200, me) : res(401);
+      if (path === "/api/v1/members/me") return res(200, profile);
+      if (path === "/api/v1/payments") return empty;
+      return res(404);
+    }) as never);
+  }
+  const paymentCalls = () => vi.mocked(api.GET).mock.calls.filter((c) => (c[0] as string) === "/api/v1/payments").length;
+
+  it("/s/payments：無 view_all_payments 者（教練）被擋且不查詢，具權限者（櫃台）看到付款查詢頁，訪客導向登入", async () => {
+    mockWithPayments({ kind: "staff", id: 5, role: "coach", permissions: [] });
+    renderAt("/s/payments");
+    expect((await screen.findByRole("alert")).textContent).toContain("沒有權限");
+    expect(paymentCalls()).toBe(0);
+    cleanup();
+    mockWithPayments({ kind: "staff", id: 4, role: "front_desk", permissions: ["view_all_payments"] });
+    renderAt("/s/payments");
+    expect(await screen.findByRole("heading", { name: "付款查詢", level: 1 })).toBeTruthy();
+    cleanup();
+    mockWithPayments(null);
+    renderAt("/s/payments");
+    expect(await screen.findByRole("heading", { name: "登入" })).toBeTruthy();
+  });
+
+  it("/m/records：會員看到我的紀錄與「付款紀錄」分頁，訪客導向登入", async () => {
+    mockWithPayments({ kind: "member", id: 1, role: null, permissions: ["view_own_payments"] });
+    renderAt("/m/records");
+    expect(await screen.findByRole("heading", { name: "我的紀錄", level: 1 })).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: "付款紀錄" })).toBeTruthy();
+    expect(await screen.findByText("尚無付款紀錄")).toBeTruthy();
+    cleanup();
+    mockWithPayments(null);
+    renderAt("/m/records");
     expect(await screen.findByRole("heading", { name: "登入" })).toBeTruthy();
   });
 });
