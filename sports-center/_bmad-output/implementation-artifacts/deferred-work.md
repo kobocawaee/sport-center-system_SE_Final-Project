@@ -254,3 +254,15 @@
 - source_spec: `spec-2-10-會員端版型與既有頁面改用-shadcn.md`
   summary: `layout.css` 已整檔刪除（沒有保留規則）。載入 preflight 後 `components/ui/button.tsx` 的 `border border-transparent` 仍需要（variant 以邊框色區分）；`table.tsx` 的 `border-collapse` 已與 preflight 重複但無害，保留 shadcn 原樣。字型改為 DESIGN.md 的 Noto Sans TC 優先，員工端字形因此略有不同（版面不變）。員工端三頁只驗了無資料／預設狀態的畫面，查詢結果卡片、審核清單有資料時的外觀未逐一目視。
   evidence: Story 2.10 步驟 5；前後截圖比對與 `scrollWidth` 量測。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-1-付款帳本與-payablesource-協定.md`
+  summary: Story 3.2 的 `POST /payments` 須處理 `uq_payment_member_key` 衝突（同會員同 Idempotency-Key）：回放第一次結果，而非讓 `pay` 的裸 IntegrityError 變 500；並驗證 key 非空且 ≤100 字元。
+  evidence: 3.1 的 `pay` 只把 `uq_payment_source_payment` 轉成 `ALREADY_PAID`，其他唯一衝突仍拋 IntegrityError；Verification Gap／Edge Case／Blind Hunter 皆指出。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-1-付款帳本與-payablesource-協定.md`
+  summary: 已知限制：`payment` 只以 row-level trigger 擋 UPDATE／DELETE，`TRUNCATE payment` 不會觸發，決定不補 BEFORE TRUNCATE 的 statement-level trigger。
+  evidence: NFR-7 與 Story 3.1 AC 只要求擋 UPDATE／DELETE；`tests/conftest.py` 清表用 `TRUNCATE … CASCADE`，補了會讓測試失敗；且 `TRUNCATE member CASCADE` 仍會連帶清掉 `payment`，繞過該 trigger。防護屬資料庫帳號權限層面，非本專案範圍。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-1-付款帳本與-payablesource-協定.md`
+  summary: Story 5.4（櫃台售票）與 Epic 4 的櫃台預約：呼叫 `payments.pay(method="counter")` 的路由必須自行 `require("sell_ticket")` 或對應的既有權限鍵。`pay` 內的 `payer.kind == "staff"` 只是備援，不是權限檢查，目前會放行教練與系統管理員。
+  evidence: `backend/app/modules/payments/service.py:30` 只檢查 `kind`。決定 `pay` 內不用 `payer.role` 縮小範圍，以免在 `permissions.py` 之外另寫權限表（AGENTS.md）。目前沒有任何路由呼叫 `pay`，故尚無實際漏洞；風險在日後路由漏掉 `require`。Story 3.2 的 `POST /payments` 只服務會員的 `online_sim`，不會用到 counter。
