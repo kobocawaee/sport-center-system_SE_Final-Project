@@ -193,8 +193,8 @@ FR 6.5: Epic 9 - 規則參數設定
 **FRs covered:** FR 1.7（骨架）；NFR-4（骨架）、5、8、10；AR-1～AR-16
 
 ### Epic 2: 會員與身分管理（identity）
-訪客能註冊、登入、取得 QR code 並申請身分別；工作人員能審核身分別與維護會員；系統管理員能管理員工帳號與角色。
-**FRs covered:** FR 1.1～1.9　**NFR:** 3、5、9（身分別審核）
+訪客能註冊、登入、取得 QR code 並申請身分別；工作人員能審核身分別與維護會員；系統管理員能管理員工帳號與角色；會員端有符合 UX 定稿的版型（member 主題與會員殼），既有會員頁面統一改用 shadcn（Story 2.10）。
+**FRs covered:** FR 1.1～1.9　**NFR:** 3、4（會員端版型）、5、9（身分別審核）
 
 ### Epic 3: 模擬付款與付款紀錄（payments）
 任何服務（場地預約、會員票券、課程報名）都能經同一個模擬付款流程完成付款、防止重複付款，並查詢不可竄改的付款紀錄。
@@ -233,6 +233,7 @@ FR 6.5: Epic 9 - 規則參數設定
 > - 固定測試時間 `NOW = 2026-11-05（週四）10:00 +08:00`，除非另有說明。11-07 為週六、11-08 為週日。
 > - 例示價格：羽球場A 平日 200／假日 400；折扣 一般 1.0／長者 0.5／身障 0.5／在地居民 0.8。
 > - 資料表只在第一個需要它的 Story 建立（Alembic revision 隨 Story 增加）；各表欄位依 (b) 第參、五節「實體關聯圖」一次到位（AD-15）。
+> - 前端新增會員頁面的 Story（Epic 3 起），須把入口加進會員殼（`frontend/src/features/member/MemberShell.tsx`）；新增員工頁面則加進 `StaffShell.tsx`。
 > - 所有「測試」皆指自動化測試，落在 `tests/unit`、`tests/integration` 或 `tests/concurrency`，並以 `R<n>` 標記對應規則。
 
 ## Epic 1: 專案骨架與共用基礎
@@ -525,7 +526,7 @@ So that 系統剛架好就能登入，展示時也不用手動改資料庫。
 
 ## Epic 2: 會員與身分管理（identity）
 
-訪客能註冊、登入、取得 QR code 並申請身分別；工作人員能代註冊、審核身分別與維護會員；系統管理員能管理員工帳號與角色。
+訪客能註冊、登入、取得 QR code 並申請身分別；工作人員能代註冊、審核身分別與維護會員；系統管理員能管理員工帳號與角色；會員端有符合 UX 定稿的版型（member 主題與會員殼），既有會員頁面統一改用 shadcn（Story 2.10）。
 
 ### Story 2.1: 會員線上註冊
 
@@ -884,6 +885,64 @@ So that 遞補、場地停用、記點與停權等影響我權益的事件，不
 **Given** 系統內的通知事件
 **When** 檢查 `event_type` 登錄表
 **Then** 只包含 (b) FR 1.9 列出的事件，且無 Email、簡訊、推播的任何實作
+
+
+### Story 2.10: 會員端版型與既有頁面改用 shadcn
+
+As a 會員（含尚未登入的訪客）,
+I want 註冊、登入、個人頁與通知等畫面套用 UX 定稿的會員端外觀與導覽,
+So that 手機與桌面都能順手使用，而且後續 Epic 新增的會員頁面有一致的殼與樣式可接。
+
+**對應：** 無新增 FR（落實 FR 1.1～1.9 既有畫面的 UX 規格）｜DESIGN.md（member 主題）、EXPERIENCE.md「版面框架」「會員端畫面清單」｜NFR-4
+**依賴：** Story 2.1～2.9（改寫其前端頁面）、Story 2.4（Tailwind 4＋shadcn 與 staff 主題）。建議先於 Story 3.2。
+**分工：** 後端：無（不新增端點、錯誤碼、權限鍵、migration；不跑 `gen:api`）。前端：
+1. **member 主題 token**：在 `src/index.css` 依 DESIGN.md 建立 member 主題（`member-primary`、`member-primary-foreground`、`member-primary-strong`、`member-background`、`member-accent`、`member-accent-foreground`、`member-muted`，以及共用的 ink／border／border-input／focus-ring／狀態色；圓角 `lg` 16／`xl` 24／`full`；字型 `display-member`、`body` 16px、`number-xl`），值直接取自 DESIGN.md，不自行調色。定義在 `[data-theme="member"]`，與 Story 2.4 的 staff 主題（`:root`）並存；會員殼與登入／註冊／訪客頁掛載時把 `data-theme="member"` 設在 `<html>`，使 Dialog、Select 等掛在 `body` 的 Portal 也吃到主題。shadcn 元件（Button 等）依主題 token 取色與圓角，不為會員端另複製一份元件；會員主要按鈕為膠囊形、高 44px、hover／pressed 用 `member-primary-strong`、disabled／送出中用 `neutral-tint` 底（文字「處理中…」，不降低透明度）。
+2. **會員殼**（`features/member/MemberShell.tsx`，取代 `AccountBar`）：桌面（≥640px）頂部導覽列：Logo｜通知｜QR｜帳號選單（顯示「姓名（member_no）」，內含個人頁、改密碼、登出）；手機（<640px）頂部只放 Logo，底部分頁「QR（置中凸顯）」「更多」，「更多」清單含：通知、個人頁、改密碼、登出。**只放目前已存在的頁面入口**；通知入口為純文字／圖示，不含未讀徽章。殼層含「跳到主要內容」連結、`nav`（`aria-label="主選單"`）與 `main` 地標，內容最大寬 `content-max-member`（1120px），gutter 手機 16px／桌面 24px。訪客頁首為 Logo＋「登入」「註冊」。員工仍走 `StaffShell`。
+   **後續 Epic 新增會員頁面時，須把入口加進會員殼**（桌面頂部導覽列與手機底部分頁／「更多」清單；項目順序依 EXPERIENCE.md「版面框架」：首頁｜預約場地｜課程｜購買票券｜我的紀錄｜通知｜QR｜帳號；底部分頁為 首頁／預約／QR／我的紀錄／更多，QR 維持置中）。
+3. **既有會員頁面改用 shadcn 元件與 Tailwind**：註冊（`RegisterPage`）、登入（`LoginPage`，含會員／員工分頁籤與示範帳號清單）、個人頁（`ProfilePage`：QR 置頂的 `MemberQr`、資料表單、身分別與申請 `CategoryApplication`）、改密碼（`ChangePasswordPage`）、通知（`NotificationsPage`）。重用 `components/ui/*`，缺的元件（如 `Tabs`、`DropdownMenu`、`Card`、`Badge`）以 shadcn 方式新增。**純樣式改寫：不改 API 呼叫、驗證規則、錯誤碼處理、路由與文案**；`autocomplete`、欄位旁行內錯誤、失敗後焦點移到第一個錯誤欄等既有行為維持。
+4. **清除舊樣式與 preflight**：所有頁面遷移完成後，載入 Tailwind preflight（`base` layer），刪除 `legacy` layer 與 `src/shared/layout.css` 中不再使用的規則；`/` 首頁（`App.tsx` `Home`）與 `features/devtools/ClockPanel.tsx`（Epic 1 程式）仍引用 layout.css 的部分，本 Story **明確授權**僅調整其 className／樣式至 Tailwind，不改行為與測試斷言。檢視 `components/ui/*` 內為沒有 preflight 而補的重置（按鈕邊框、表格 collapse）是否仍需要。layout.css 若仍有被引用的規則，逐條確認後保留並在 `deferred-work.md` 記錄原因，不得整檔留著不管。
+
+**Acceptance Criteria:**
+
+**Given** 實作完成
+**When** 在 `docker compose exec web npm test` 與 `docker compose exec api pytest -q` 執行既有測試
+**Then** 前端與後端既有功能測試全數通過（只允許因 className／元件替換而調整選取方式，不得改動或刪除功能斷言）
+
+**Given** `src/index.css`
+**When** 檢查 member 與 staff 主題
+**Then** member 主題各 token 的值與 DESIGN.md 一致；staff 主題的值與 Story 2.4 完成時相同；員工端三頁（會員查詢、身分別審核、員工帳號）外觀與行為無回歸
+
+**Given** 會員登入後在桌面寬度（1280px）
+**When** 開啟任一已存在的會員頁
+**Then** 顯示頂部導覽列（Logo、通知、QR、帳號選單），帳號選單含個人頁、改密碼、登出，且鍵盤可操作（Esc 關閉、焦點可見）；導覽列只出現目前已存在的頁面入口
+
+**Given** 會員登入後在手機寬度（390px）
+**When** 開啟任一已存在的會員頁
+**Then** 底部顯示分頁「QR（置中凸顯）」「更多」，「更多」清單含通知、個人頁、改密碼、登出；QR 在任何頁面一次點擊可達個人頁 QR 區
+
+**Given** 手機寬度 390px
+**When** 開啟個人頁
+**Then** QR code 完整顯示（四邊都在視窗內、未被裁切、不需橫向捲動即可掃描），QR 卡內會員編號與姓名不溢出
+
+**Given** 註冊、登入、個人頁、改密碼、通知、訪客 `/` 與員工端三頁
+**When** 分別在 390px 與 1280px 寬度檢視
+**Then** 每頁都沒有橫向捲動（`document.documentElement.scrollWidth <= clientWidth`）；檢查結果記錄於 Dev Agent Record
+
+**Given** 個人頁、登入頁
+**When** 檢查 Dialog、Select 等 Portal 元件
+**Then** 取用會員主題（主要按鈕為 `member-primary`、圓角為會員端規格），且主要按鈕對比、焦點框（`focus-ring`）符合 DESIGN.md／EXPERIENCE.md 無障礙底線
+
+**Given** 原始碼
+**When** 掃描 `src/shared/layout.css` 與 `legacy` layer
+**Then** 檔案已刪除，或僅剩逐條說明理由並登記於 `deferred-work.md` 的規則；Tailwind preflight 已載入（若評估後退回，須於 `deferred-work.md` 記錄原因與剩餘項目）
+
+**Given** 原始碼
+**When** 檢查本 Story 的修改範圍
+**Then** 後端、`schema.d.ts`、`permissions.py`、Alembic 皆無異動；Epic 1 檔案僅有上述授權的 `Home` 與 `ClockPanel` 樣式調整
+
+**Given** 後續 Epic 要新增會員頁面
+**When** 閱讀本 Story 說明
+**Then** 明確寫有「新增會員頁面時，須把入口加進會員殼」
 
 
 ## Epic 3: 模擬付款與付款紀錄（payments）

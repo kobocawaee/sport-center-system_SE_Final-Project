@@ -92,7 +92,7 @@
   summary: 個人頁的「違規點數與停權結束日」區塊屬 Epic 7，本張未顯示。
   evidence: UX 個人頁（`EXPERIENCE.md`、`mock-member-qr-mobile`）含違規點數與停權欄；Epic 7 建立違規資料後再補到個人頁。
 - source_spec: `spec-2-3-個人資料與會員-qr-code.md`
-  summary: 會員頁首目前只有「會員名稱（member_no）、我的 QR、改密碼、登出」文字連結，底部分頁與「更多」選單等 UX 版面待各功能頁完成後補。
+  summary: 會員頁首目前只有「會員名稱（member_no）、我的 QR、改密碼、登出」文字連結，底部分頁與「更多」選單等 UX 版面待各功能頁完成後補。**已排入 Story 2.10。**
   evidence: 依指示只放已存在的功能；首頁、預約、我的紀錄等頁面尚未建立。
 - source_spec: `spec-2-3-個人資料與會員-qr-code.md`
   summary: `PATCH /members/me` 對本文中其他未知欄位直接忽略（不回 400）。
@@ -106,7 +106,7 @@
 ## Story 2.4 實作（2026-11-13）
 
 - source_spec: `spec-2-4-員工帳號管理.md`
-  summary: Story 2.1～2.3 既有頁面（註冊、登入、個人頁、改密碼）改用 shadcn 元件與 Tailwind，並移除 `layout.css` 手寫樣式。
+  summary: Story 2.1～2.3 既有頁面（註冊、登入、個人頁、改密碼）改用 shadcn 元件與 Tailwind，並移除 `layout.css` 手寫樣式。**已排入 Story 2.10**（preflight 與 `legacy` layer 一併處理）。
   evidence: 本張導入 Tailwind 4＋shadcn/ui，但只用於員工新畫面；既有頁面不改寫。為保持既有頁面外觀不變，未載入 Tailwind preflight，且把 `layout.css` 放進最低優先的 `legacy` layer（`src/index.css`）；遷移完成後可改載入 preflight、移除 `legacy` layer 與 `layout.css`，並把 `components/ui/*` 內為了沒有 preflight 而補的重置（按鈕邊框、表格 collapse）一併檢視。
 - source_spec: `spec-2-4-員工帳號管理.md`
   summary: 員工密碼重設尚無入口：員工忘記密碼，或要換掉被盜用的帳號密碼時，目前沒有任何路徑（只能自己改密碼）。
