@@ -1,0 +1,156 @@
+@startuml
+' D 文件圖 2：會員與身分管理模組（identity）類別圖（依 Epic 2 完成時的實作修正）
+scale 2
+!pragma layout smetana
+left to right direction
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam shadowing true
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #EEEEEE
+  BorderColor #BBBBBB
+  ArrowColor #555555
+  FontStyle bold
+}
+hide circle
+hide empty members
+
+class IdentityRouter {
+  +POST /members(register)
+  +GET /members?q=
+  +PATCH /members/id
+  +POST /members/id/reset-password
+  +GET /members/me
+  +PATCH /members/me
+  +POST /auth/member/login
+  +POST /auth/staff/login
+  +POST /auth/logout
+  +GET /auth/me
+  +POST /auth/change-password
+  +GET POST /category-applications
+  +GET /category-applications/id/certificate
+  +POST /category-applications/id/review
+  +GET POST PATCH /staff
+  +GET /notifications/me
+  +GET PUT /category-discounts（Epic 4）
+}
+
+class AuthService {
+  +login_member(email, password) : Token
+  +login_staff(username, password) : Token
+  +resolve_principal(token) : Principal
+  +change_password(principal, old, new) : void
+}
+
+class MemberService {
+  +register(cmd) : MemberView
+  +register_by_staff(actor, cmd) : MemberProvisioned
+  +get_me(principal) : MemberMeView
+  +update_me(principal, cmd) : MemberView
+  +search(actor, q) : list
+  +update_by_staff(actor, id, cmd) : MemberView
+  +reset_password(actor, id) : InitialPassword
+  +find_member_by_no_or_qr(uow, member_no) : Member
+  +lock_member(uow, id) : Member
+}
+
+class CategoryService {
+  +apply(principal, category, file) : ApplicationView
+  +get_certificate(principal, id) : File
+  +list_pending(actor) : list
+  +review(actor, id, decision, reason) : void
+  +get_discount_rate(uow, category, on_date) : Decimal
+  +set_discount(actor, category, rate, effective) : void
+}
+
+class StaffService {
+  +list(actor) : list
+  +create(actor, cmd) : StaffView
+  +update(actor, id, cmd) : StaffView
+}
+
+class NotificationService {
+  +notify(uow, member_id, event_type, payload) : void
+  +list_mine(principal) : list
+}
+
+class MemberRepository
+class StaffRepository
+class CategoryRepository
+class NotificationRepository
+
+class Member <<entity>> {
+  BIGINT id PK
+  VARCHAR member_no UK
+  VARCHAR name
+  VARCHAR category
+  DATE birth_date
+  VARCHAR phone
+  VARCHAR email UK
+  TEXT password_hash
+  TIMESTAMPTZ created_at
+  TIMESTAMPTZ password_changed_at
+}
+
+class Staff <<entity>> {
+  BIGINT id PK
+  VARCHAR name
+  VARCHAR role
+  VARCHAR phone
+  VARCHAR username UK
+  TEXT password_hash
+  VARCHAR status
+  TIMESTAMPTZ created_at
+  TIMESTAMPTZ password_changed_at
+}
+
+class CategoryApplication <<entity>> {
+  BIGINT id PK
+  BIGINT member_id FK
+  VARCHAR category
+  TEXT document_path
+  VARCHAR status
+  BIGINT reviewer_id FK
+  TIMESTAMPTZ reviewed_at
+  TEXT reject_reason
+  TIMESTAMPTZ created_at
+}
+
+class CategoryDiscount <<entity>> {
+  BIGINT id PK
+  VARCHAR category
+  NUMERIC rate
+  DATE effective_date
+}
+
+class Notification <<entity>> {
+  BIGINT id PK
+  BIGINT member_id FK
+  VARCHAR event_type
+  TEXT content
+  TIMESTAMPTZ created_at
+}
+
+interface "Notifier\n«protocol»" as Notifier
+
+IdentityRouter --> AuthService
+IdentityRouter --> MemberService
+IdentityRouter --> CategoryService
+IdentityRouter --> StaffService
+IdentityRouter --> NotificationService
+
+AuthService --> MemberRepository
+AuthService --> StaffRepository
+MemberService --> MemberRepository
+CategoryService --> CategoryRepository
+CategoryService --> MemberRepository
+StaffService --> StaffRepository
+NotificationService --> NotificationRepository
+NotificationService ..|> Notifier
+
+MemberRepository --> Member : maps
+StaffRepository --> Staff : maps
+CategoryRepository --> CategoryApplication : maps
+CategoryRepository --> CategoryDiscount : maps
+NotificationRepository --> Notification : maps
+@enduml
