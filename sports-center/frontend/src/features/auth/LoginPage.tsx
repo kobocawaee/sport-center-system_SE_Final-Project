@@ -6,6 +6,7 @@ import { roleLabel } from "../../shared/roles";
 import { useAuth } from "./AuthProvider";
 import { landingPath } from "./landing";
 import { canEnter } from "./routeAccess";
+import { useMemberTheme } from "../member/useMemberTheme";
 
 type Kind = "member" | "staff";
 
@@ -25,6 +26,7 @@ const DEMO_ACCOUNTS: { kind: Kind; account: string; label: string }[] = [
 
 /** 單一登入頁：會員／員工分頁籤，各對應不同端點（登入頁用會員主題）。 */
 export default function LoginPage() {
+  useMemberTheme();
   const { me, login } = useAuth();
   const location = useLocation();
   const [kind, setKind] = useState<Kind>("member");

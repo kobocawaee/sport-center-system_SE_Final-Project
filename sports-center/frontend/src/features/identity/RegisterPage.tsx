@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { api } from "../../api/client";
 import { ApiError, errorMessage, parseApiError } from "../../shared/errors";
 import { useAuth } from "../auth/AuthProvider";
+import { useMemberTheme } from "../member/useMemberTheme";
 import {
   FIELD_ORDER,
   PASSWORD_RULE,
@@ -17,6 +18,7 @@ import {
 const EMPTY: RegisterValues = { name: "", birth_date: "", phone: "", email: "", password: "" };
 
 export default function RegisterPage() {
+  useMemberTheme();
   const { me, login } = useAuth();
   const navigate = useNavigate();
   const [values, setValues] = useState<RegisterValues>(EMPTY);

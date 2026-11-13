@@ -53,15 +53,21 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-describe("會員頁首（走真實路由）", () => {
-  it.each(["/", "/m/profile", "/change-password"])("會員在 %s 都有頁首（名稱、連結、登出）", async (path) => {
+/** Radix DropdownMenu 在 jsdom 以鍵盤開啟（pointer 事件不可靠）。 */
+const openMenu = (trigger: HTMLElement) => fireEvent.keyDown(trigger, { key: "Enter" });
+
+describe("會員殼（走真實路由）", () => {
+  it.each(["/", "/m/profile", "/change-password"])("會員在 %s 都有會員殼（名稱、導覽連結、帳號選單含登出）", async (path) => {
     mockApi(member);
     renderAt(path);
-    expect(await screen.findByText("劉阿杰（M000388）")).toBeTruthy();
-    const nav = screen.getByRole("navigation", { name: "會員功能" });
+    const account = await screen.findByText("劉阿杰（M000388）");
+    const nav = screen.getByRole("navigation", { name: "主選單" });
     const hrefs = Array.from(nav.querySelectorAll("a")).map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(["/m/profile", "/m/notifications", "/change-password"]);
-    expect(screen.getByRole("button", { name: "登出" })).toBeTruthy();
+    expect(hrefs).toEqual(["/m/notifications", "/m/profile"]);
+    openMenu(account.closest("button")!);
+    expect(await screen.findByRole("menuitem", { name: "登出" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "個人頁" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "改密碼" })).toBeTruthy();
   });
 
   it("帳號選單的「登出」會呼叫登出 API 並導回登入頁", async () => {
@@ -114,11 +120,11 @@ describe("會員頁首（走真實路由）", () => {
     mockApi(member);
     renderAt("/login");
     await screen.findByRole("heading", { level: 1 });
-    expect(screen.queryByRole("navigation", { name: "會員功能" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "手機主選單" })).toBeNull();
     cleanup();
     renderAt("/register");
     await screen.findByRole("heading", { level: 1 });
-    expect(screen.queryByRole("navigation", { name: "會員功能" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "手機主選單" })).toBeNull();
   });
 });
 
@@ -129,7 +135,7 @@ describe("員工殼", () => {
     mockApi(staff);
     renderAt("/change-password");
     expect(await screen.findByText("工作人員")).toBeTruthy();
-    expect(screen.queryByRole("navigation", { name: "會員功能" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "手機主選單" })).toBeNull();
     expect(screen.getByRole("link", { name: "跳到主要內容" })).toBeTruthy();
     expect(profileCalls()).toBe(0);
   });
