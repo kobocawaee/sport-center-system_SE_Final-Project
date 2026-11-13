@@ -91,3 +91,31 @@ def _seed_demo_notifications(uow: UnitOfWork) -> None:
         ("suspension_started", {"end_date": uow.now.astimezone(ZoneInfo("Asia/Taipei")).date() + timedelta(days=29)}),
     ]:
         notifier.notify(uow, member_id, event_type, payload)
+
+
+# 示範場地（Story 4.1）：名稱取自 EXPERIENCE.md Flow（羽球場A／B、健身房／泳池、教室）與 Story 2.9 的示範通知；
+# 清單本身 epics 與 EXPERIENCE.md 皆無規定，容量與開放時間為示範值。涵蓋三種使用方式。
+DEMO_VENUES = [
+    # (name, venue_type, usage_mode, capacity, open_time, close_time)
+    ("羽球場A", "羽球場", "reservation", 4, "08:00", "22:00"),
+    ("羽球場B", "羽球場", "reservation", 4, "08:00", "22:00"),
+    ("健身房", "健身房", "entry", 60, "06:00", "22:00"),
+    ("泳池", "泳池", "entry", 40, "06:00", "21:00"),
+    ("瑜伽教室", "教室", "course", 20, "08:00", "22:00"),
+]
+
+
+@register_seed("demo-venues")
+def _seed_demo_venues(uow: UnitOfWork) -> None:
+    """示範場地：以名稱判斷是否已存在（冪等）；不改動既有場地（含管理員改過的狀態）。"""
+    s = uow.session
+    for name, venue_type, usage_mode, capacity, open_time, close_time in DEMO_VENUES:
+        if s.execute(text("SELECT 1 FROM venue WHERE name = :n"), {"n": name}).first():
+            continue
+        s.execute(
+            text(
+                "INSERT INTO venue (name, venue_type, usage_mode, capacity, open_time, close_time, status, created_at) "
+                "VALUES (:n, :vt, :um, :c, CAST(:o AS time), CAST(:cl AS time), 'open', :now)"
+            ),
+            {"n": name, "vt": venue_type, "um": usage_mode, "c": capacity, "o": open_time, "cl": close_time, "now": uow.now},
+        )

@@ -304,3 +304,18 @@
 - source_spec: `EXPERIENCE.md`（開發用時鐘面板）
   summary: **Epic 4 中與時間有關的 Story（例如 4.5 繳費期限、逾期取消）開工前先處理**：開發用時間控制目前只是 `/` 首頁上的一張卡片（`features/devtools/ClockPanel.tsx`），EXPERIENCE.md 第 419 行規定應為「固定於視窗右下角的可收合面板（預設收合），所有頁面（會員殼與員工殼，不只首頁）可見；收合時為小標籤『開發用 12:34』」。目前在其他頁面測試時間相關功能須先跑回首頁。
   evidence: 沒有任何 Story 負責；`ClockPanel.tsx` 屬 Epic 1（Story 1.4），修改需在該 Story 中明確授權。只在 dev tools 啟用時顯示，正式環境不存在，不影響功能正確性。
+
+## Story 4.1 實作（2026-11-13）
+
+- source_spec: `spec-4-1-維護場地.md`
+  summary: **Story 6.4 在場地狀態切換時加入受影響預約確認對話**（改為維修中／停用時列出未來待繳費與已確認預約與退款總額、確認後取消、退款、通知會員，`confirm=true`）。
+  evidence: 本張的 `PATCH /venues/{id}` 與 `ConfirmStatusDialog.tsx` 只做狀態切換與基本確認；需要預約表（Story 4.4）與取消、退款、通知（Story 6.4）。完成前，維修中／停用不會處理既有預約。
+- source_spec: `spec-4-1-維護場地.md`
+  summary: 場地名稱沒有唯一約束，可建立同名場地（seed 以名稱判斷冪等）。
+  evidence: AC 未要求；若要加，需 migration 加唯一索引、新錯誤碼（例如 `VENUE_NAME_TAKEN` 409）與前端欄位錯誤對應。
+- source_spec: `spec-4-1-維護場地.md`
+  summary: 示範場地的容量與開放時間（羽球場 4／08–22、健身房 60／06–22、泳池 40／06–21、瑜伽教室 20／08–22）為示範值，epics 與 EXPERIENCE.md 無規定清單。
+  evidence: 名稱出處：Flow 1（羽球場A/B）、Flow 2（健身房 0／60）、Story 2.9 示範通知（羽球場B）；Story 5.x／8.x 若需不同容量可直接改 `backend/app/cli/seed.py` 的 `DEMO_VENUES`（seed 只新增不存在的名稱，已存在的資料庫需手動調整）。
+- source_spec: `spec-4-1-維護場地.md`
+  summary: 動到先前 Story 的測試檔：`App.test.tsx`、`menuByRole.test.tsx`（員工側欄新增「場地維護」）、`test_permission_matrix.py`（補資料列）、`test_cli.py`（補示範場地）。
+  evidence: 皆為新增功能必然連動的斷言更新，未改 Epic 1 的程式（`routeAccess.ts`、`StaffShell.tsx`、`App.tsx`、`statusLabels.ts` 為 Epic 2／3 檔案，只增不改既有行為）。

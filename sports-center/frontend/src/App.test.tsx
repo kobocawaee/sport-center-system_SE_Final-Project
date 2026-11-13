@@ -201,12 +201,12 @@ describe("員工殼", () => {
     expect(screen.getByRole("button", { name: "登出" })).toBeTruthy();
   });
 
-  it("系統管理員的側欄只有「員工帳號」（連到 /s/staff）", async () => {
+  it("系統管理員的側欄有「場地維護」（/s/venues）與「員工帳號」（/s/staff）", async () => {
     mockApi(admin);
     renderAt("/");
     const nav = await screen.findByRole("navigation", { name: "主選單" });
     const links = Array.from(nav.querySelectorAll("a"));
-    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["員工帳號", "/s/staff"]]);
+    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["場地維護", "/s/venues"], ["員工帳號", "/s/staff"]]);
   });
 
   it("側欄只為具 maintain_member 的角色顯示「會員查詢」（連到 /s/members）", async () => {

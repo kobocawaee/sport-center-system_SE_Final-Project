@@ -16,6 +16,7 @@ import NotificationsPage from "./features/notifications/NotificationsPage";
 import PaymentPage from "./features/payments/PaymentPage";
 import StaffPaymentsPage from "./features/payments/StaffPaymentsPage";
 import RecordsPage from "./features/records/RecordsPage";
+import VenuesPage from "./features/venues/VenuesPage";
 import StaffAccountsPage from "./features/staff/StaffAccountsPage";
 import { StaffShell } from "./features/staff/StaffShell";
 import { parseApiError } from "./shared/errors";
@@ -139,6 +140,14 @@ export default function App() {
           element={
             <RequireAuth permission={ROUTE_PERMISSION["/s/category-review"]}>
               <CategoryReviewPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/venues"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/venues"]}>
+              <VenuesPage />
             </RequireAuth>
           }
         />
