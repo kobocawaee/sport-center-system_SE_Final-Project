@@ -83,7 +83,7 @@ export default function CategoryApplication({ member }: { member: MemberMe }) {
       {pending && <p role="status">審核中，計價仍以目前身分別為準；審核完成前無法再送出新的申請。</p>}
       {latest?.status === "rejected" && (
         <p role="status">
-          申請未通過{latest.reject_reason ? `：${latest.reject_reason}` : ""}。可重新申請。
+          申請未通過{latest.reject_reason ? `：${latest.reject_reason.replace(/[。.]+$/, "")}` : ""}。可重新申請。
         </p>
       )}
 
@@ -115,7 +115,7 @@ export default function CategoryApplication({ member }: { member: MemberMe }) {
               accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               aria-invalid={error?.field === "file" ? "true" : undefined}
-              aria-describedby={error?.field === "file" ? "ca-error" : "ca-help"}
+              aria-describedby={error?.field === "file" ? "ca-help ca-error" : "ca-help"}
             />
             <p id="ca-help" className="field-help">
               JPG、PNG 或 PDF，5 MB 以內。

@@ -193,3 +193,57 @@ def test_不對外提供storage靜態目錄(env):
     [saved] = files_in(root)
     assert TestClient(app).get(f"/storage/certificates/{saved.name}").status_code == 404
     assert c.get("/storage/certificates/00000000-0000-0000-0000-000000000000.pdf").status_code == 404
+
+
+@pytest.mark.parametrize("final_status", ["rejected", "approved"])
+def test_非pending的申請不擋新申請_且最近一筆為最新(env, final_status):
+    app, engine, root = env
+    c = member_client(app)
+    first = upload(c).json()
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE category_application SET status=:s WHERE id=:i"), {"s": final_status, "i": first["id"]})
+    res = upload(c, PNG, "b.png", "disabled")
+    assert res.status_code == 201 and res.json()["status"] == "pending"
+    assert len(files_in(root)) == 2
+    latest = c.get("/api/v1/members/me").json()["latest_application"]
+    assert latest["id"] == res.json()["id"] and latest["category"] == "disabled" and latest["status"] == "pending"
+
+
+def test_PATCH_members_me_回應帶最近一筆申請(env):
+    app, _, _ = env
+    c = member_client(app)
+    app_id = upload(c).json()["id"]
+    res = c.patch("/api/v1/members/me", json={"phone": "0922222222"})
+    assert res.status_code == 200
+    assert res.json()["phone"] == "0922222222"
+    assert res.json()["latest_application"]["id"] == app_id and res.json()["latest_application"]["status"] == "pending"
+
+
+def test_資料庫寫入失敗_刪掉剛寫的檔(env, monkeypatch):
+    from app.modules.identity import repository
+
+    app, engine, root = env
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("模擬資料庫失敗")
+
+    monkeypatch.setattr(repository, "insert_application", boom)
+    c = TestClient(app, raise_server_exceptions=False)
+    assert c.post("/api/v1/auth/member/login", json={"email": "a@x.com", "password": PW}).status_code == 200
+    assert upload(c).status_code == 500
+    assert files_in(root) == []
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM category_application")).scalar() == 0
+
+
+def test_系統管理員下載證明文件_403_員工權限檢查先於404(env):
+    app, engine, _ = env
+    with engine.begin() as conn:
+        conn.execute(
+            text("INSERT INTO staff(name,role,phone,username,password_hash) VALUES ('sa','sys_admin','0','sa',:h)"),
+            {"h": hash_password(PW)},
+        )
+    app_id = upload(member_client(app)).json()["id"]
+    assert staff_client(app, "sa").get(f"{URL}/{app_id}/certificate").status_code == 403
+    # 無權限的員工即使查不存在的 id 也是 403，不是 404
+    assert staff_client(app, "co").get(f"{URL}/999999/certificate").status_code == 403

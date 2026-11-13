@@ -2,7 +2,7 @@
 title: '2-6 申請身分別與上傳證明文件'
 type: 'feature'
 created: '2026-11-13'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 baseline_commit: '7d33b0f7509fa10a2d9e9c138c372d3e3ddcc76d'
 review_loop_iteration: 0
@@ -53,3 +53,22 @@ context: []
 ## Verification
 
 - `docker compose exec api pytest -q`；`docker compose exec web npm test`；`npm run typecheck`；`npm run build`
+
+### Review Findings
+
+- [x] [Review][Patch] 被駁回／已通過後可再申請，後端沒有測試（medium）[backend/tests/integration/test_category_application.py] — 已補 `test_非pending的申請不擋新申請_且最近一筆為最新`
+- [x] [Review][Patch] `PATCH /members/me` 回應的 `latest_application` 沒有測試（medium）[backend/tests/integration/test_category_application.py] — 已補 `test_PATCH_members_me_回應帶最近一筆申請`
+- [x] [Review][Patch] 補償刪檔（DB 例外）、sys_admin 403、員工權限先於 404 缺測試（low）[backend/tests/integration/test_category_application.py] — 已補兩個測試
+- [x] [Review][Patch] 檔案錯誤時 aria-describedby 丟掉格式提示；駁回原因句號重複（low）[frontend/src/features/identity/CategoryApplication.tsx] — 已修並補前端測試
+- [x] [Review][Defer] 下載證明文件無 `Content-Disposition`／CSP sandbox（low 到 medium）[backend/app/modules/identity/application_router.py:131] — deferred: 已有 `nosniff`，Content-Type 依驗證過的副檔名決定；inline 或 attachment 取決於 2.7 審核畫面的預覽方式，由使用者同意延後到 Story 2.7 決定
+
+#### Rejected
+
+- 儲存目錄無 volume／`.gitignore`：false，`docker-compose.yml:29` 有掛載、`.gitignore:10-11` 有忽略。
+- 上傳繞過共用 client、401 不導向登入：false，`api/client.ts` 沒有 401 middleware，兩條路徑行為一致。
+- `save_certificate` 寫到一半失敗留殘檔、`delete_file` 自身丟例外、commit 回應遺失後刪檔、`ClientDisconnect`：low，不易遇到，修正需加分支。
+- category 欄位重複、空檔／極小檔、檔案內容無深度驗證、會員身分別檢查與寫入間被改：low，無具體危害。
+- 前端未在 `INVALID_TARGET_CATEGORY` 重新整理、錯誤未隨選項清除、`MemberMe` 手寫型別與 schema 的 optional 不一致：low，無具名危害。
+- 依賴 Starlette 內部 `MultiPartParser`、`python-multipart` 無上限：low，上傳測試會在升版壞掉時失敗。
+- 驗證順序、`ERROR_SUGGESTIONS` 缺項、無存取稽核、review 欄位無 CHECK、downgrade 不刪檔：無具體危害或屬 2.7／已記 deferred-work。
+- spec 的 Implementation Notes 為空、Code Map 少列檔案：修正需編輯 spec，駁回。

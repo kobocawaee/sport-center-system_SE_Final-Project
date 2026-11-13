@@ -179,3 +179,9 @@
 - source_spec: `spec-2-6-申請身分別與上傳證明文件.md`
   summary: 本張前端沒有做瀏覽器手動確認（個人頁「身分別與申請」區塊在 1280px 與 390px 的版面、實際選檔上傳）；只有 jsdom 元件測試。另外舊的「會員狀態」資訊卡已併入新區塊，`.info-card` 樣式現已無使用處。
   evidence: 同 Story 2.5 的手動確認條目；`layout.css` 的 `.info-card` 可在下次整理樣式時移除。
+
+## Deferred from: code review of spec-2-6-申請身分別與上傳證明文件.md (2026-11-13)
+
+- source_spec: `spec-2-6-申請身分別與上傳證明文件.md`
+  summary: 證明文件下載回應（`FileResponse`）沒有 `Content-Disposition` 與 `Content-Security-Policy: sandbox`；PDF 會 inline 開在同源。
+  evidence: 目前有 `X-Content-Type-Options: nosniff`，Content-Type 依儲存時驗證過的副檔名決定，不會被當 HTML 執行。Story 2.7 做審核畫面時決定用 `attachment` 或 inline 預覽（預覽則加 CSP sandbox）。

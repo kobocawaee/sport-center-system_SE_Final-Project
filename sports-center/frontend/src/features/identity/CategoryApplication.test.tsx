@@ -104,4 +104,17 @@ describe("CategoryApplication", () => {
     expect(screen.getByRole("status").textContent).toContain("文件模糊");
     expect(screen.getByLabelText("證明文件")).toBeTruthy();
   });
+
+  it("駁回原因以句號結尾時不重複標點", () => {
+    setup({ ...base, latest_application: { ...created, status: "rejected", reject_reason: "文件模糊。" } });
+    expect(screen.getByRole("status").textContent).toBe("申請未通過：文件模糊。可重新申請。");
+  });
+
+  it("檔案錯誤時 aria-describedby 同時保留格式提示與錯誤訊息", async () => {
+    setup(base);
+    pick("disabled", new File(["x"], "a.exe"));
+    fireEvent.click(screen.getByRole("button", { name: "送出申請" }));
+    await screen.findByRole("alert");
+    expect(screen.getByLabelText("證明文件").getAttribute("aria-describedby")).toBe("ca-help ca-error");
+  });
 });
