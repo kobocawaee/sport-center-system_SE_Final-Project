@@ -114,6 +114,15 @@ class CategoryApplicationOut(BaseModel):
     created_at: TaipeiDatetime
 
 
+class NotificationOut(BaseModel):
+    """站內通知：事件類型與事件當下保存的內文（無已讀欄位）。"""
+
+    id: int
+    event_type: str
+    content: str
+    created_at: TaipeiDatetime
+
+
 class MemberMeOut(MemberOut):
     """會員自己的資料：多帶最近一筆身分別申請（沒申請過為 null）。"""
 

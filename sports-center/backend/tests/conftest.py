@@ -103,3 +103,14 @@ def independent_connections(test_database_url, migrated_engine):
     for engine in engines:
         engine.dispose()
     truncate_business_tables(migrated_engine)
+
+
+@pytest.fixture(autouse=True)
+def _restore_noop_notifier():
+    """`create_app()` 會註冊 NotificationService（全域註冊點）；每個測試前後都還原為 NoopNotifier，避免互相影響。
+    需要真實通知的測試自行 `register_notifier(NotificationService())`。"""
+    from app.platform.notify import reset_notifier
+
+    reset_notifier()
+    yield
+    reset_notifier()

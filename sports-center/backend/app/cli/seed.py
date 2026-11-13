@@ -3,9 +3,12 @@
 每個 seed 為 `fn(uow)`，須自行冪等（以自然鍵判斷是否已存在）、不得 commit，依註冊順序執行。
 """
 from collections.abc import Callable
+from datetime import timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
 
+from app.modules.identity.notification_service import NotificationService, has_notifications
 from app.platform.auth import hash_password
 from app.platform.uow import UnitOfWork
 
@@ -63,3 +66,28 @@ def _seed_staff_and_member(uow: UnitOfWork) -> None:
             ),
             {"e": DEMO_MEMBER_EMAIL, "h": hash_password(DEMO_PASSWORD)},
         )
+
+
+@register_seed("demo-notifications")
+def _seed_demo_notifications(uow: UnitOfWork) -> None:
+    """示範會員的站內通知（Story 2.9）：涵蓋 7 種 event_type；該會員已有任何通知就略過（冪等）。
+
+    經 `NotificationService` 寫入（`notification` 只由 identity 寫入）；`created_at` 皆為 seed 當下，
+    列表同時間以 id 由大到小排序，故最後寫入的最先顯示。
+    """
+
+    member_id = uow.session.execute(text("SELECT id FROM member WHERE email = :e"), {"e": DEMO_MEMBER_EMAIL}).scalar()
+    if member_id is None or has_notifications(uow, member_id):
+        return
+    start = uow.now + timedelta(days=7)
+    notifier = NotificationService()
+    for event_type, payload in [
+        ("session_cancelled", {"course_name": "晨間瑜伽", "session_start": start}),
+        ("waitlist_cancelled", {"course_name": "羽球入門班", "session_start": start}),
+        ("promotion_expired", {"course_name": "飛輪有氧", "session_start": start}),
+        ("waitlist_promoted", {"course_name": "晨間瑜伽", "session_start": start, "deadline": uow.now + timedelta(days=1)}),
+        ("reservation_venue_closed", {"venue_name": "羽球場B", "reservation_start": start, "reason": "maintenance"}),
+        ("violation_recorded", {"reason": "no_show", "source_name": "羽球場A", "occurred_at": uow.now - timedelta(days=1), "total_points": 1}),
+        ("suspension_started", {"end_date": uow.now.astimezone(ZoneInfo("Asia/Taipei")).date() + timedelta(days=29)}),
+    ]:
+        notifier.notify(uow, member_id, event_type, payload)

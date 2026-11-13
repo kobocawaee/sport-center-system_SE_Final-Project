@@ -99,10 +99,11 @@ describe("員工側欄：只顯示該角色 permissions 內的項目", () => {
 });
 
 describe("會員頁首與訪客帳號列", () => {
-  it("會員只有會員功能：我的 QR、改密碼、登出；沒有員工側欄", async () => {
+  it("會員只有會員功能：我的 QR、通知（純文字、無徽章）、改密碼、登出；沒有員工側欄", async () => {
     renderApp(ME.member);
     const nav = await screen.findByRole("navigation", { name: "會員功能" });
-    expect(links(nav)).toEqual([["我的 QR", "/m/profile"], ["改密碼", "/change-password"]]);
+    expect(links(nav)).toEqual([["我的 QR", "/m/profile"], ["通知", "/m/notifications"], ["改密碼", "/change-password"]]);
+    expect(screen.getByRole("link", { name: "通知" }).textContent).toBe("通知"); // 沒有未讀數字或徽章
     expect(screen.getByRole("button", { name: "登出" })).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "主選單" })).toBeNull();
     // 會員頁首的「我的 QR」由 edit_profile 決定（與 ROUTE_PERMISSION["/m/profile"] 一致）

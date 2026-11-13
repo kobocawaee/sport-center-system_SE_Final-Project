@@ -12,6 +12,7 @@ import { useMemberMe } from "./features/identity/useMemberMe";
 import { useAuth } from "./features/auth/AuthProvider";
 import CategoryReviewPage from "./features/identity/CategoryReviewPage";
 import MemberLookupPage from "./features/members/MemberLookupPage";
+import NotificationsPage from "./features/notifications/NotificationsPage";
 import StaffAccountsPage from "./features/staff/StaffAccountsPage";
 import { StaffShell } from "./features/staff/StaffShell";
 import { parseApiError } from "./shared/errors";
@@ -32,6 +33,7 @@ export function AccountBar() {
     <nav className="member-header" aria-label="會員功能">
       <span>{member ? `${member.name}（${member.member_no}）` : "會員"}</span>
       <Link to="/m/profile">我的 QR</Link>
+      <Link to="/m/notifications">通知</Link>
       <Link to="/change-password">改密碼</Link>
       <button onClick={logout}>登出</button>
     </nav>
@@ -88,6 +90,14 @@ export default function App() {
           element={
             <RequireAuth permission={ROUTE_PERMISSION["/m/profile"]}>
               <ProfilePage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/m/notifications"
+          element={
+            <RequireAuth>
+              <NotificationsPage />
             </RequireAuth>
           }
         />

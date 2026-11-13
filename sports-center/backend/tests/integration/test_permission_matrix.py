@@ -74,6 +74,10 @@ SPLIT: dict[str, dict[str, int]] = {
         "guest": 401, "member": 200, "member_other": 404, "front_desk": 200,
         "coach": 403, "ops_manager": 403, "sys_admin": 403,
     },
+    "GET /api/v1/notifications/me": {  # Story 2.9：只有會員（本人的通知）；不使用權限鍵
+        "guest": 401, "member": 200, "member_other": 200, "front_desk": 403,
+        "coach": 403, "ops_manager": 403, "sys_admin": 403,
+    },
 }
 
 # 需權限鍵的路由 → 預期允許呼叫的角色（寫角色，不寫權限鍵）。
