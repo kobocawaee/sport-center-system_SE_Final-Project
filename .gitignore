@@ -37,3 +37,8 @@ desktop.ini
 /期末專案執行規劃.md
 /sports-center/_bmad-output/planning-artifacts/prds/prd-sports-center_SE-2026-10-30/review-uc-consistency.md
 !.env.*.example
+
+# ai-usage-log（個人檔案，不要提交）
+ai-usage-log.config.json
+sports-center/ai-log/.ai-usage-log-state.json
+sports-center/ai-log/.draft/
