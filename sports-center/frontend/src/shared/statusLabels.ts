@@ -3,6 +3,8 @@ export const STATUS_LABELS: Record<string, Record<string, string>> = {
   // 例：reservation: { pending_payment: "待付款", confirmed: "已確認" },
   staff_status: { active: "啟用中", disabled: "已停用" },
   member_category: { general: "一般", senior: "長者", disabled: "身心障礙", local_resident: "在地居民" },
+  venue_status: { open: "開放", maintenance: "維修中", disabled: "停用" },
+  usage_mode: { reservation: "預約制", entry: "入場制", course: "課程制" },
   category_application: { pending: "審核中", approved: "已通過", rejected: "已駁回" },
 };
 

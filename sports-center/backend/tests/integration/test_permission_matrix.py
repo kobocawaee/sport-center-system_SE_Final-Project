@@ -82,6 +82,11 @@ SPLIT: dict[str, dict[str, int]] = {
         "guest": 401, "member": 200, "member_other": 200, "front_desk": 200,
         "coach": 403, "ops_manager": 200, "sys_admin": 403,
     },
+    "GET /api/v1/venues": {  # Story 4.1：只要求登入、不掛權限鍵（與 GET /payments 同類）；include_inactive=true 才需 manage_venue，
+        # 由 dependency 以 allows() 檢查（無權 403 先於參數驗證），逐角色驗證見 test_venues.py。此處不帶參數
+        "guest": 401, "member": 200, "member_other": 200, "front_desk": 200,
+        "coach": 200, "ops_manager": 200, "sys_admin": 200,
+    },
     "POST /api/v1/payments": {  # Story 3.2：只有會員；以未註冊的來源呼叫，會員通過權限檢查後得 404
         "guest": 401, "member": 404, "member_other": 404, "front_desk": 403,
         "coach": 403, "ops_manager": 403, "sys_admin": 403,
@@ -109,6 +114,8 @@ EXPECTED_ROLES: dict[str, frozenset[str]] = {
     "GET /api/v1/staff": frozenset({"sys_admin"}),  # 員工帳號管理
     "POST /api/v1/staff": frozenset({"sys_admin"}),
     "PATCH /api/v1/staff/{staff_id}": frozenset({"sys_admin"}),
+    "POST /api/v1/venues": frozenset({"sys_admin"}),  # Story 4.1：場地維護（manage_venue）
+    "PATCH /api/v1/venues/{venue_id}": frozenset({"sys_admin"}),
 }
 
 # 只在 dev tools 啟用時存在的路由（例外）：新增 /api/dev/* 路由須同步更新此集合

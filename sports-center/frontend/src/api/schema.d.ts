@@ -371,6 +371,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/venues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Venues
+         * @description 已登入者：只回開放中的場地。`include_inactive=true` 僅系統管理員，回開放／維修中／停用。
+         *     既有場地類型由本端點回傳的 `venue_type` 去重取得（已正規化）。
+         */
+        get: operations["list_venues_api_v1_venues_get"];
+        put?: never;
+        /**
+         * Create Venue
+         * @description 新增場地（`venue_type` 存入前 NFKC＋trim 正規化）。
+         */
+        post: operations["create_venue_api_v1_venues_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/venues/{venue_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Venue
+         * @description 修改欄位或切換狀態（開放／維修中／停用）。受影響預約的處理在 Story 6.4。
+         */
+        patch: operations["update_venue_api_v1_venues__venue_id__patch"];
+        trace?: never;
+    };
     "/api/dev/scheduler/tick": {
         parameters: {
             query?: never;
@@ -829,6 +874,83 @@ export interface components {
             skipped: boolean;
             /** Jobs */
             jobs: components["schemas"]["JobResultOut"][];
+        };
+        /** VenueCreate */
+        VenueCreate: {
+            /** Name */
+            name: string;
+            /** Venue Type */
+            venue_type: string;
+            /**
+             * Usage Mode
+             * @enum {string}
+             */
+            usage_mode: "reservation" | "entry" | "course";
+            /** Capacity */
+            capacity: number;
+            /**
+             * Open Time
+             * Format: time
+             */
+            open_time: string;
+            /**
+             * Close Time
+             * Format: time
+             */
+            close_time: string;
+            /**
+             * Status
+             * @default open
+             * @enum {string}
+             */
+            status: "open" | "maintenance" | "disabled";
+        };
+        /** VenueOut */
+        VenueOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Venue Type */
+            venue_type: string;
+            /**
+             * Usage Mode
+             * @enum {string}
+             */
+            usage_mode: "reservation" | "entry" | "course";
+            /** Capacity */
+            capacity: number;
+            /** Open Time */
+            open_time: string;
+            /** Close Time */
+            close_time: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "maintenance" | "disabled";
+            /** Created At */
+            created_at: string;
+        };
+        /**
+         * VenueUpdate
+         * @description 至少一欄、不可為 null；open／close 的先後在 Service 以合併後的值檢查。
+         */
+        VenueUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Venue Type */
+            venue_type?: string | null;
+            /** Usage Mode */
+            usage_mode?: ("reservation" | "entry" | "course") | null;
+            /** Capacity */
+            capacity?: number | null;
+            /** Open Time */
+            open_time?: string | null;
+            /** Close Time */
+            close_time?: string | null;
+            /** Status */
+            status?: ("open" | "maintenance" | "disabled") | null;
         };
     };
     responses: never;
@@ -2040,6 +2162,171 @@ export interface operations {
                 };
             };
             /** @description NOT_FOUND：來源不存在、未註冊或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_venues_api_v1_venues_get: {
+        parameters: {
+            query?: {
+                usage_mode?: ("reservation" | "entry" | "course") | null;
+                venue_type?: string | null;
+                /** @description 回全部狀態；僅 manage_venue（系統管理員）可用 */
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueOut"][];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：非 manage_venue 者帶 include_inactive=true */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_venue_api_v1_venues_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VenueCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_venue 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_venue_api_v1_venues__venue_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VenueUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_venue 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：場地不存在 */
             404: {
                 headers: {
                     [name: string]: unknown;

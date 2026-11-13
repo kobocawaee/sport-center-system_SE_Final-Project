@@ -130,3 +130,27 @@ def test_seed_registry_依序執行且冪等(clean_engine, test_database_url):
     assert order == ["extra", "extra"]
     assert _count(clean_engine, "staff") == 5
     assert seed.seed_names()[0] == "staff-and-member"
+
+
+def test_seed_demo_示範場地涵蓋三種使用方式且冪等(clean_engine, test_database_url):
+    s = _settings(test_database_url)
+    assert main(["seed-demo"], s) == 0
+    assert main(["seed-demo"], s) == 0
+    assert _count(clean_engine, "venue") == 5
+    with clean_engine.connect() as c:
+        names = {r[0] for r in c.execute(text("SELECT name FROM venue"))}
+        modes = {r[0] for r in c.execute(text("SELECT usage_mode FROM venue"))}
+        statuses = {r[0] for r in c.execute(text("SELECT status FROM venue"))}
+    assert {"羽球場A", "羽球場B"} <= names
+    assert modes == {"reservation", "entry", "course"} and statuses == {"open"}
+
+
+def test_seed_demo_不覆蓋被改過狀態的示範場地(clean_engine, test_database_url):
+    s = _settings(test_database_url)
+    assert main(["seed-demo"], s) == 0
+    with clean_engine.begin() as c:
+        c.execute(text("UPDATE venue SET status='maintenance' WHERE name='羽球場B'"))
+    assert main(["seed-demo"], s) == 0
+    with clean_engine.connect() as c:
+        assert c.execute(text("SELECT status FROM venue WHERE name='羽球場B'")).scalar_one() == "maintenance"
+    assert _count(clean_engine, "venue") == 5

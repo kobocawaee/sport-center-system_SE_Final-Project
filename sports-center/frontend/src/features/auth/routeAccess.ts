@@ -9,6 +9,7 @@ export const ROUTE_PERMISSION = {
   "/s/members": "maintain_member",
   "/s/payments": "view_all_payments",
   "/s/category-review": "review_category",
+  "/s/venues": "manage_venue",
   "/s/staff": "manage_staff",
 } as const;
 

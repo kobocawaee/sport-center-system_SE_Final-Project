@@ -201,12 +201,12 @@ describe("員工殼", () => {
     expect(screen.getByRole("button", { name: "登出" })).toBeTruthy();
   });
 
-  it("系統管理員的側欄只有「員工帳號」（連到 /s/staff）", async () => {
+  it("系統管理員的側欄有「場地維護」（/s/venues）與「員工帳號」（/s/staff）", async () => {
     mockApi(admin);
     renderAt("/");
     const nav = await screen.findByRole("navigation", { name: "主選單" });
     const links = Array.from(nav.querySelectorAll("a"));
-    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["員工帳號", "/s/staff"]]);
+    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["場地維護", "/s/venues"], ["員工帳號", "/s/staff"]]);
   });
 
   it("側欄只為具 maintain_member 的角色顯示「會員查詢」（連到 /s/members）", async () => {
@@ -316,6 +316,23 @@ describe("付款紀錄路由（走真實路由）", () => {
     mockWithPayments(null);
     renderAt("/s/payments");
     expect(await screen.findByRole("heading", { name: "登入" })).toBeTruthy();
+  });
+
+  it("/s/venues：無 manage_venue 者（櫃台、會員）看到無權限頁，訪客導向登入，具權限者看到場地維護頁", async () => {
+    for (const other of [staff, member]) {
+      mockApi(other);
+      renderAt("/s/venues");
+      expect((await screen.findByRole("alert")).textContent).toContain("沒有權限");
+      expect(screen.queryByRole("heading", { name: "場地維護", level: 1 })).toBeNull();
+      cleanup();
+    }
+    mockApi(null);
+    renderAt("/s/venues");
+    expect(await screen.findByRole("heading", { name: "登入" })).toBeTruthy();
+    cleanup();
+    mockApi({ kind: "staff", id: 9, role: "sys_admin", permissions: ["manage_venue"] });
+    renderAt("/s/venues");
+    expect(await screen.findByRole("heading", { name: "場地維護", level: 1 })).toBeTruthy();
   });
 
   it("/m/records：會員看到我的紀錄與「付款紀錄」分頁，訪客導向登入", async () => {
