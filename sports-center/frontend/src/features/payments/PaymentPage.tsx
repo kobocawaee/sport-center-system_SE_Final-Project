@@ -148,19 +148,17 @@ function PaymentForm() {
               <dt className="text-muted-foreground">實付金額</dt>
               <dd className="m-0 font-bold">{formatAmount(item.amount)}</dd>
             </dl>
-            <div aria-live="polite">
-              {outcome?.result === "failed" && (
-                <p role="alert" className="m-0 text-destructive">
-                  付款未完成，沒有扣款。{FAILED_HINT[sourceType!]}
-                </p>
-              )}
-              {error && (
-                <p role="alert" className="m-0 text-destructive">
-                  {messageForError(error)}
-                  {suggestionForError(error.code) && ` ${suggestionForError(error.code)}`}
-                </p>
-              )}
-            </div>
+            {outcome?.result === "failed" && (
+              <p role="alert" className="m-0 text-destructive">
+                付款未完成，沒有扣款。{FAILED_HINT[sourceType!]}
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="m-0 text-destructive">
+                {messageForError(error)}
+                {suggestionForError(error.code) && ` ${suggestionForError(error.code)}`}
+              </p>
+            )}
             <div className="flex flex-col gap-2 sm:flex-row">
               <Button type="button" disabled={submitting} onClick={() => void submit("success")}>
                 {submitting ? "處理中…" : "付款成功"}

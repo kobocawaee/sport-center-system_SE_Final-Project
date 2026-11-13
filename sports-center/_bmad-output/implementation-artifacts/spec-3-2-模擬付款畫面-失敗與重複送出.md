@@ -99,3 +99,34 @@ context: []
 | pay 把 key 衝突轉 ALREADY_PAID 對 counter 呼叫端誤導 | low | 拒絕：無呼叫端、修法需加分支 |
 | 員工進 /pay 看到 403 訊息；無日誌；h1 焦點；header／body 驗證順序；共用 TestClient；矩陣以未註冊來源 | low | 拒絕：伺服器端為安全邊界、無具體傷害或測試已穩定通過 |
 | 規格未結案、頁面不在會員殼 | false | 已結案；`/pay` 在 AppShell 內，會員即為會員殼 |
+
+### Review Findings
+
+第二輪 code review（2026-11-13，`main...story-3.2`；Blind Hunter、Edge Case Hunter、Verification Gap、Acceptance Auditor）：0 筆 `decision-needed`、3 筆 `patch`（已修）、0 筆 `defer`、20 筆駁回。四條 AC 與邊界限制無違反；無 `high`／`medium` 問題。
+
+- [x] [Review][Patch] 實作階段的三項修正沒有回歸測試（換 target 重新掛載、無 `crypto.randomUUID` 退路、預覽網路錯誤）— low [`PaymentPage.test.tsx`]（新增 3 個測試；拿掉 `key=` 後換 target 測試確實失敗）
+- [x] [Review][Patch] 先失敗、再遇到 ALREADY_PAID 時，舊的「付款未完成」提示應被清掉，缺測試 — low [`PaymentPage.test.tsx`]（新增測試，斷言只剩一個 alert）
+- [x] [Review][Patch] 提示區外層 `aria-live="polite"` 包著 `role="alert"`，可能重複播報；EXPERIENCE.md 慣例為不重複包 — low [`PaymentPage.tsx`]（拿掉外層 div）
+
+驗證：`docker compose exec web npm test`（23 檔、195 測試全過）、`npm run typecheck`、`npm run build` 皆通過；後端未改，未跑 pytest。
+
+#### Rejected
+
+- 已知且同意：request_hash 不如比對欄位、deferred-work 4 筆重疊、新 key 重付已付款來源的 prepare 行為、舊 NULL hash、空 item_name — 使用者已同意或 deferred-work 已記。
+- `crypto` 無退路會整頁空白（false）— 程式已有 `getRandomValues` 退路。
+- `return_to` 的 `/%2f%2fevil`（false）— 是站內路徑，`Link` 不會當站外網址。
+- 並發測試太弱（false）— 有確定性 monkeypatch 測試補位。
+- migration 無 up／down 測試（false）— `test_migrations.py` 的 roundtrip 測試涵蓋 0009。
+- 勝出者 rollback 造成誤報 ALREADY_PAID（false）— PostgreSQL 唯一索引在對方 rollback 時不會衝突，且 key 索引限同一會員。
+- 失敗文案與 EXPERIENCE.md 不符（false）— EXPERIENCE.md 第 226 行三種來源文案與程式一致。
+- `outcome=failure` 不查 key（low）— 付款成功後按鈕消失，UI 走不到；修法需加分支。
+- 預覽金額與付款當下可能不同（low）— 修法需加 `expected_amount` 公開欄位。
+- Idempotency-Key 字元限制（low）— 控制字元進不了 HTTP header。
+- 網路錯誤後無「可安全重試」提示（low）— 同頁沿用同一個 key，重試本就安全。
+- `ALREADY_PAID`／`REUSED` 後按鈕仍可點（low）— 同一次掛載不會觸發 `REUSED`。
+- 矩陣以未註冊的 `enrollment` 證明會員通過（low）— 日後註冊真實來源，不存在的 id 仍回 404。
+- 付款成功後未讓 React Query 快取失效（low）— 目前無列表頁，deferred-work 第 1 筆已涵蓋。
+- 空 item_name 顯示成「，已付 NT$ 500」（low）— deferred-work 已記來源。
+- VALIDATION_ERROR 一律對應 REQUIRED 文案（low）— UI 走不到空白或過長的 key。
+- 型別手寫轉型、SourceType 清單散在三處（low）— 無具體會壞的地方。
+- spec 狀態與 sprint-status 不一致（low）— 修法是改 spec；本輪結案後已一併設為 done。

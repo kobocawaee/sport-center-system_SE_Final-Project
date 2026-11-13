@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import type { ReactNode } from "react";
+import { Link, MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
 import PaymentPage, { safeReturnTo } from "./PaymentPage";
@@ -12,20 +13,24 @@ const res = (status: number, data?: unknown, error?: unknown) => ({ data, error,
 const err = (code: string) => ({ error: { code, message: "x", details: {} } });
 const PREVIEW = { source_type: "member_ticket", item_name: "10 次計次卡", amount: 1000 };
 
-function setup(url = "/pay?source_type=member_ticket&target=5&return_to=/m/records") {
+function setup(url = "/pay?source_type=member_ticket&target=5&return_to=/m/records", extra?: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[url]}>
+        {extra}
         <PaymentPage />
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
+type PostCall = [string, { params: { header: Record<string, string> }; body: { outcome: string; target: number } }];
+
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("PaymentPage", () => {
@@ -91,6 +96,68 @@ describe("PaymentPage", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("這筆已經付款完成，不需重複付款");
     expect(screen.getByRole("alert").textContent).toContain("請到「我的紀錄」查看狀態");
     expect((screen.getByRole("button", { name: "付款成功" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("先失敗、再遇到 ALREADY_PAID：舊的「付款未完成」提示被清掉，只剩一個提示", async () => {
+    vi.mocked(api.GET).mockResolvedValue(res(200, PREVIEW) as never);
+    vi.mocked(api.POST)
+      .mockResolvedValueOnce(res(200, { result: "failed", payment_id: null, amount: 1000, item_name: "x" }) as never)
+      .mockResolvedValueOnce(res(409, undefined, err("ALREADY_PAID")) as never);
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "付款失敗" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("付款未完成");
+    fireEvent.click(screen.getByRole("button", { name: "付款成功" }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("這筆已經付款完成"));
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.queryByText(/付款未完成/)).toBeNull();
+  });
+
+  it("同一次掛載中換 target：換新 key、清掉舊結果、重新取預覽", async () => {
+    vi.mocked(api.GET).mockResolvedValue(res(200, PREVIEW) as never);
+    vi.mocked(api.POST).mockResolvedValue(res(200, { result: "paid", payment_id: 1, amount: 1000, item_name: "x" }) as never);
+    setup(
+      "/pay?source_type=member_ticket&target=5",
+      <Link to="/pay?source_type=member_ticket&target=6">換項目</Link>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "付款成功" }));
+    await screen.findByRole("status");
+    fireEvent.click(screen.getByRole("link", { name: "換項目" }));
+    // 舊的成功結果消失，回到付款表單
+    const btn = await screen.findByRole("button", { name: "付款成功" });
+    expect(screen.queryByRole("status")).toBeNull();
+    const getCalls = vi.mocked(api.GET).mock.calls as unknown as [string, { params: { query: { target: number } } }][];
+    expect(getCalls.map((c) => c[1].params.query.target)).toEqual([5, 6]);
+    fireEvent.click(btn);
+    await waitFor(() => expect(api.POST).toHaveBeenCalledTimes(2));
+    const calls = vi.mocked(api.POST).mock.calls as unknown as PostCall[];
+    expect(calls[0][1].body.target).toBe(5);
+    expect(calls[1][1].body.target).toBe(6);
+    expect(calls[1][1].params.header["Idempotency-Key"]).not.toBe(calls[0][1].params.header["Idempotency-Key"]);
+  });
+
+  it("沒有 crypto.randomUUID 時退回 getRandomValues，產生 UUID v4 格式的 key", async () => {
+    vi.stubGlobal("crypto", {
+      getRandomValues: (a: Uint8Array) => {
+        a.fill(0xab);
+        return a;
+      },
+    });
+    vi.mocked(api.GET).mockResolvedValue(res(200, PREVIEW) as never);
+    vi.mocked(api.POST).mockResolvedValue(res(200, { result: "paid", payment_id: 1, amount: 1000, item_name: "x" }) as never);
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "付款成功" }));
+    await waitFor(() => expect(api.POST).toHaveBeenCalledTimes(1));
+    const calls = vi.mocked(api.POST).mock.calls as unknown as PostCall[];
+    expect(calls[0][1].params.header["Idempotency-Key"]).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+  });
+
+  it("預覽遇到網路錯誤（非 ApiError）：顯示系統錯誤、不出現付款按鈕", async () => {
+    vi.mocked(api.GET).mockRejectedValue(new TypeError("Failed to fetch"));
+    setup();
+    expect((await screen.findByRole("alert")).textContent).toContain("系統發生錯誤");
+    expect(screen.queryByRole("button", { name: "付款成功" })).toBeNull();
   });
 
   it("參數不合法：不呼叫 API，顯示提示", () => {
