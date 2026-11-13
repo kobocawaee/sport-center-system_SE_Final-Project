@@ -16,7 +16,7 @@ export default function MemberQr({ value }: { value: string }) {
   const size = matrix.length + QUIET * 2;
   return (
     <svg
-      className="qr-svg"
+      className="block aspect-square h-auto w-66 max-w-full"
       viewBox={`0 0 ${size} ${size}`}
       role="img"
       aria-label="會員 QR 碼"

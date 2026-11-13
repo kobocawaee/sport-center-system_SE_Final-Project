@@ -2,7 +2,7 @@
 title: '2-10 會員端版型與既有頁面改用 shadcn'
 type: 'feature'
 created: '2026-11-13'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: 'a812c6282790b60decd6d3531ea47c551a25ea1b'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -58,6 +58,13 @@ context:
 - 見 `epics.md` Story 2.10 的 10 條 AC（測試全過、token 與 DESIGN.md 一致、桌面導覽列、手機底部分頁、QR 完整顯示、各頁無橫向捲動、Portal 吃會員主題、layout.css 刪除或登記、範圍僅限前端、殼內須加入口說明）。
 
 ## Implementation Notes
+
+### Dev Agent Record
+- 步驟 1–2（member token、MemberShell／GuestShell）→ 使用者確認後，步驟 4（註冊、登入、個人頁含 CategoryApplication／MemberQr、改密碼、通知；每頁後 npm test 皆過）→ 步驟 5（Home／ClockPanel className、preflight、刪除 layout.css 與 legacy layer）。
+- 新增 shadcn 元件：dropdown-menu、card、tabs、badge（皆用既有 radix-ui；package.json／lock 無差異）。Input 加 member: 變體（44px、圓角 lg、無效欄 2px 邊框）。
+- 既有測試只調整殼層選取方式（App.test.tsx、menuByRole.test.tsx）：nav「會員功能」→「主選單」；登出等改為先以鍵盤開啟帳號選單。
+- 橫向捲動實測（headless Chrome，scrollWidth <= clientWidth；1280px 有垂直捲軸者為 1265/1265）：390px 與 1280px 的 /login、/register、訪客 /、會員 /、/m/profile、/m/notifications、/change-password，員工 /s/members、/s/category-review、/s/staff、/change-password，皆通過。
+- 驗證：pytest 563 passed／6 skipped；npm test 175 passed；typecheck、build 通過。
 
 ## Spec Change Log
 

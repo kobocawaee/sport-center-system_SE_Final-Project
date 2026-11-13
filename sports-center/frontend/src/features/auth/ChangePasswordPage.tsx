@@ -1,5 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { api } from "../../api/client";
 import { ApiError, messageForError, parseApiError } from "../../shared/errors";
 import { useAuth } from "./AuthProvider";
@@ -57,12 +61,17 @@ export default function ChangePasswordPage() {
   }
 
   return (
-    <main className="page member-theme auth-page">
-      <h1 tabIndex={-1}>修改密碼</h1>
-      <form className="card form-card" onSubmit={submit} noValidate>
-        <div className="field">
-          <label htmlFor="cp-old">目前的密碼</label>
-          <input
+    <div className="mx-auto flex w-full max-w-md flex-col gap-4">
+      <h1 tabIndex={-1} className="m-0 text-display-member">
+        修改密碼
+      </h1>
+      <Card>
+      <form className="flex flex-col" onSubmit={submit} noValidate>
+        <div className="mb-4">
+          <Label htmlFor="cp-old" className="mb-1 text-base font-bold">
+            目前的密碼
+          </Label>
+          <Input
             id="cp-old"
             type="password"
             autoComplete="current-password"
@@ -72,14 +81,16 @@ export default function ChangePasswordPage() {
             aria-describedby={errors.old ? "cp-old-error" : undefined}
           />
           {errors.old && (
-            <p id="cp-old-error" className="field-error">
+            <p id="cp-old-error" className="mb-0 mt-1 text-destructive">
               <strong>{errors.old}</strong>
             </p>
           )}
         </div>
-        <div className="field">
-          <label htmlFor="cp-new">新密碼</label>
-          <input
+        <div className="mb-4">
+          <Label htmlFor="cp-new" className="mb-1 text-base font-bold">
+            新密碼
+          </Label>
+          <Input
             id="cp-new"
             type="password"
             autoComplete="new-password"
@@ -88,26 +99,35 @@ export default function ChangePasswordPage() {
             aria-invalid={errors.next ? "true" : undefined}
             aria-describedby={errors.next ? "cp-new-help cp-new-error" : "cp-new-help"}
           />
-          <p id="cp-new-help" className="field-help">{PASSWORD_RULE}</p>
+          <p id="cp-new-help" className="mb-0 mt-1 text-sm text-muted-foreground">
+            {PASSWORD_RULE}
+          </p>
           {errors.next && (
-            <p id="cp-new-error" className="field-error">
+            <p id="cp-new-error" className="mb-0 mt-1 text-destructive">
               <strong>{errors.next}</strong>
             </p>
           )}
         </div>
         {errors.form && (
-          <p role="alert" className="field-error">
+          <p role="alert" className="mb-4 mt-0 text-destructive">
             <strong>{errors.form}</strong>
           </p>
         )}
-        {done && <p role="status">密碼已更新</p>}
-        <button type="submit" className="btn-member-primary" disabled={submitting}>
+        {done && (
+          <p role="status" className="mb-4 mt-0">
+            密碼已更新
+          </p>
+        )}
+        <Button type="submit" className="w-full" disabled={submitting}>
           {submitting ? "處理中…" : "更新密碼"}
-        </button>
-        <p className="form-foot">
-          <Link to="/">回首頁</Link>
+        </Button>
+        <p className="mb-0 mt-4 text-center text-sm">
+          <Link to="/" className="text-primary underline">
+            回首頁
+          </Link>
         </p>
       </form>
-    </main>
+      </Card>
+    </div>
   );
 }

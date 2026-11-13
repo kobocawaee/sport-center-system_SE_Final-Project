@@ -1,6 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Card, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { api } from "../../api/client";
 import { ApiError, messageForError, parseApiError } from "../../shared/errors";
 import { useAuth } from "../auth/AuthProvider";
@@ -20,12 +24,18 @@ export default function ProfilePage() {
   }, [unauthenticated, logout]);
 
   return (
-    <main className="page member-theme profile-page">
-      <h1 tabIndex={-1}>個人頁</h1>
-      {isLoading && <p>載入中…</p>}
-      {error && !unauthenticated && <p role="alert">{messageForError(error as ApiError)}</p>}
+    <div className="mx-auto flex w-full max-w-md flex-col gap-4">
+      <h1 tabIndex={-1} className="m-0 text-display-member">
+        個人頁
+      </h1>
+      {isLoading && <p className="m-0">載入中…</p>}
+      {error && !unauthenticated && (
+        <p role="alert" className="m-0 text-destructive">
+          {messageForError(error as ApiError)}
+        </p>
+      )}
       {member && <ProfileBody member={member} />}
-    </main>
+    </div>
   );
 }
 
@@ -68,29 +78,32 @@ function ProfileBody({ member }: { member: MemberMe }) {
 
   return (
     <>
-      <section className="qr-card" aria-label="會員 QR 卡">
-        <div className="qr-box">
+      <Card role="region" aria-label="會員 QR 卡" className="items-center gap-0 p-6 text-center">
+        <div className="max-w-full leading-[0]">
           <MemberQr value={member.member_no} />
         </div>
-        <p className="member-no">{member.member_no}</p>
-        <p className="member-name">{member.name}</p>
-        <p className="qr-hint">掃不到時，請口述上方編號。可先調高螢幕亮度。</p>
-      </section>
+        <p className="mb-1 mt-3 text-number-xl font-number tracking-wider tabular-nums">{member.member_no}</p>
+        <p className="m-0 text-lg font-bold">{member.name}</p>
+        <p className="mb-0 mt-2 text-[13px] text-muted-foreground">掃不到時，請口述上方編號。可先調高螢幕亮度。</p>
+      </Card>
 
       <CategoryApplication member={member} />
 
-      <form id="profile-form" className="card form-card" onSubmit={submit} noValidate>
-        <h2>我的資料</h2>
-        <dl className="readonly-list">
-          <dt>姓名</dt>
-          <dd>{member.name}</dd>
-          <dt>生日</dt>
-          <dd>{member.birth_date}</dd>
+      <Card>
+      <form id="profile-form" className="flex flex-col gap-3" onSubmit={submit} noValidate>
+        <CardTitle>我的資料</CardTitle>
+        <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+          <dt className="text-muted-foreground">姓名</dt>
+          <dd className="m-0 text-right font-medium">{member.name}</dd>
+          <dt className="text-muted-foreground">生日</dt>
+          <dd className="m-0 text-right font-medium">{member.birth_date}</dd>
         </dl>
-        <p className="field-help">姓名與生日不可自行修改，如需更正請洽櫃檯。</p>
-        <div className="field">
-          <label htmlFor="pf-phone">電話</label>
-          <input
+        <p className="m-0 text-sm text-muted-foreground">姓名與生日不可自行修改，如需更正請洽櫃檯。</p>
+        <div>
+          <Label htmlFor="pf-phone" className="mb-1 text-base font-bold">
+            電話
+          </Label>
+          <Input
             id="pf-phone"
             type="tel"
             autoComplete="tel"
@@ -103,14 +116,16 @@ function ProfileBody({ member }: { member: MemberMe }) {
             aria-describedby={errors.phone ? "pf-phone-error" : undefined}
           />
           {errors.phone && (
-            <p id="pf-phone-error" className="field-error">
+            <p id="pf-phone-error" className="mb-0 mt-1 text-destructive">
               <strong>{errors.phone}</strong>
             </p>
           )}
         </div>
-        <div className="field">
-          <label htmlFor="pf-email">Email</label>
-          <input
+        <div>
+          <Label htmlFor="pf-email" className="mb-1 text-base font-bold">
+            Email
+          </Label>
+          <Input
             id="pf-email"
             type="email"
             autoComplete="email"
@@ -123,24 +138,31 @@ function ProfileBody({ member }: { member: MemberMe }) {
             aria-describedby={errors.email ? "pf-email-error" : undefined}
           />
           {errors.email && (
-            <p id="pf-email-error" className="field-error">
+            <p id="pf-email-error" className="mb-0 mt-1 text-destructive">
               <strong>{errors.email}</strong>
             </p>
           )}
         </div>
         {errors.form && (
-          <p role="alert" className="field-error">
+          <p role="alert" className="m-0 text-destructive">
             <strong>{errors.form}</strong>
           </p>
         )}
-        {done && <p role="status">資料已更新</p>}
-        <button type="submit" className="btn-member-primary" disabled={submitting}>
+        {done && (
+          <p role="status" className="m-0">
+            資料已更新
+          </p>
+        )}
+        <Button type="submit" className="w-full" disabled={submitting}>
           {submitting ? "處理中…" : "儲存"}
-        </button>
+        </Button>
       </form>
+      </Card>
 
-      <p className="form-foot">
-        <Link to="/change-password">修改密碼</Link>
+      <p className="m-0 text-center text-sm">
+        <Link to="/change-password" className="text-primary underline">
+          修改密碼
+        </Link>
       </p>
     </>
   );

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
+import { Card } from "@/components/ui/card";
 import { api } from "../../api/client";
 import { ApiError, messageForError, parseApiError } from "../../shared/errors";
 import { useAuth } from "../auth/AuthProvider";
@@ -42,26 +43,51 @@ export default function NotificationsPage() {
   }, [unauthenticated, logout]);
 
   return (
-    <main className="page member-theme notifications-page">
-      <h1 tabIndex={-1}>通知</h1>
-      {!loading && !isMember && <p role="alert">您沒有權限檢視此頁面</p>}
-      {isMember && isLoading && <p>載入中…</p>}
-      {error && !unauthenticated && <p role="alert">{messageForError(error as ApiError)}</p>}
-      {data && data.length === 0 && <p>沒有通知</p>}
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
+      <h1 tabIndex={-1} className="m-0 text-display-member">
+        通知
+      </h1>
+      {!loading && !isMember && (
+        <p role="alert" className="m-0 text-destructive">
+          您沒有權限檢視此頁面
+        </p>
+      )}
+      {isMember && isLoading && <p className="m-0">載入中…</p>}
+      {error && !unauthenticated && (
+        <p role="alert" className="m-0 text-destructive">
+          {messageForError(error as ApiError)}
+        </p>
+      )}
+      {data && data.length === 0 && <p className="m-0 text-muted-foreground">沒有通知</p>}
       {data && data.length > 0 && (
-        <ul className="notification-list">
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {data.map((n) => {
             const to = notificationLink(n.event_type); // 目標頁未建立或未知事件：null → 純文字
             const body = (
               <>
                 <span className="notification-content">{n.content}</span>
-                <time dateTime={n.created_at}> {formatTime(n.created_at)}</time>
+                <time dateTime={n.created_at} className="mt-1 block text-sm text-muted-foreground">
+                  {" "}
+                  {formatTime(n.created_at)}
+                </time>
               </>
             );
-            return <li key={n.id}>{to ? <Link to={to}>{body}</Link> : body}</li>;
+            return (
+              <li key={n.id}>
+                <Card className="gap-0 p-3 member:p-4">
+                  {to ? (
+                    <Link to={to} className="block rounded-md text-inherit no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                      {body}
+                    </Link>
+                  ) : (
+                    body
+                  )}
+                </Card>
+              </li>
+            );
           })}
         </ul>
       )}
-    </main>
+    </div>
   );
 }

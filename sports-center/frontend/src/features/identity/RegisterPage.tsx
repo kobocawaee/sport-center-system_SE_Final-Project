@@ -1,5 +1,10 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Logo } from "../member/MemberShell";
 import { api } from "../../api/client";
 import { ApiError, errorMessage, parseApiError } from "../../shared/errors";
 import { useAuth } from "../auth/AuthProvider";
@@ -85,9 +90,11 @@ export default function RegisterPage() {
     const { help, ...input } = props;
     const describedBy = [help ? `${name}-help` : null, err ? `${name}-error` : null].filter(Boolean).join(" ");
     return (
-      <div className="field">
-        <label htmlFor={`reg-${name}`}>{label}</label>
-        <input
+      <div className="mb-4">
+        <Label htmlFor={`reg-${name}`} className="mb-1 text-base font-bold">
+          {label}
+        </Label>
+        <Input
           {...input}
           id={`reg-${name}`}
           ref={(el) => {
@@ -98,17 +105,23 @@ export default function RegisterPage() {
           aria-invalid={err ? "true" : undefined}
           aria-describedby={describedBy || undefined}
         />
-        {help && <p id={`${name}-help`} className="field-help">{help}</p>}
+        {help && (
+          <p id={`${name}-help`} className="mb-0 mt-1 text-sm text-muted-foreground">
+            {help}
+          </p>
+        )}
         {err && (
-          <p id={`${name}-error`} className="field-error">
+          <p id={`${name}-error`} className="mb-0 mt-1 text-destructive">
             <strong>{err.message}</strong>
             {err.hint && (
-              <span className="field-hint">
+              <span className="block text-sm font-normal text-muted-foreground">
                 {err.hint}
                 {err.loginLink && (
                   <>
                     {" "}
-                    <Link to="/login">前往登入</Link>
+                    <Link to="/login" className="text-primary underline">
+                      前往登入
+                    </Link>
                   </>
                 )}
               </span>
@@ -120,26 +133,40 @@ export default function RegisterPage() {
   };
 
   return (
-    <main className="page member-theme auth-page">
-      <h1>註冊成為會員</h1>
-      <form className="card form-card" onSubmit={submit} noValidate>
-        {field("name", "姓名", { type: "text", autoComplete: "name", maxLength: 50 })}
-        {field("birth_date", "生日", { type: "date", autoComplete: "bday" })}
-        {field("phone", "電話", { type: "tel", autoComplete: "tel", maxLength: 20 })}
-        {field("email", "Email", { type: "email", autoComplete: "email", maxLength: 254 })}
-        {field("password", "密碼", {
-          type: "password",
-          autoComplete: "new-password",
-          help: PASSWORD_RULE,
-        })}
-        {formError && <p role="alert" className="field-error"><strong>{formError}</strong></p>}
-        <button type="submit" className="btn-member-primary" disabled={submitting}>
-          {submitting ? "處理中…" : "註冊"}
-        </button>
-        <p className="form-foot">
-          已經有帳號？<Link to="/login">登入</Link>
-        </p>
-      </form>
-    </main>
+    <div className="min-h-screen bg-background text-base leading-relaxed text-foreground">
+      <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-6 sm:px-6">
+        <Logo />
+        <h1 tabIndex={-1} className="m-0 text-display-member">
+          註冊成為會員
+        </h1>
+        <Card>
+          <form className="flex flex-col" onSubmit={submit} noValidate>
+            {field("name", "姓名", { type: "text", autoComplete: "name", maxLength: 50 })}
+            {field("birth_date", "生日", { type: "date", autoComplete: "bday" })}
+            {field("phone", "電話", { type: "tel", autoComplete: "tel", maxLength: 20 })}
+            {field("email", "Email", { type: "email", autoComplete: "email", maxLength: 254 })}
+            {field("password", "密碼", {
+              type: "password",
+              autoComplete: "new-password",
+              help: PASSWORD_RULE,
+            })}
+            {formError && (
+              <p role="alert" className="mb-4 mt-0 text-destructive">
+                <strong>{formError}</strong>
+              </p>
+            )}
+            <Button type="submit" className="w-full" disabled={submitting}>
+              {submitting ? "處理中…" : "註冊"}
+            </Button>
+            <p className="mb-0 mt-4 text-center text-sm text-muted-foreground">
+              已經有帳號？
+              <Link to="/login" className="text-primary underline">
+                登入
+              </Link>
+            </p>
+          </form>
+        </Card>
+      </main>
+    </div>
   );
 }

@@ -1,13 +1,9 @@
 /*
- * Tailwind 4＋shadcn/ui 入口（Story 2.4）。
- * - 刻意不載入 Tailwind 的 preflight（全域重置），避免改動 Story 2.1～2.3 既有頁面的外觀；
- *   shadcn 元件需要的重置（按鈕邊框、表格 collapse 等）寫在 components/ui 內。
- * - 既有的手寫樣式 layout.css 放進最低優先的 `legacy` layer，使員工新畫面的 Tailwind 工具類別不會被
- *   `h1`、`.card` 之類的規則蓋掉；layout.css 內部的優先順序不變。
+ * Tailwind 4＋shadcn/ui 入口。Story 2.10 起載入 preflight（全域重置，base layer），舊的手寫樣式 layout.css 已刪除。
  */
-@layer legacy, theme, base, components, utilities;
-@import "./shared/layout.css" layer(legacy);
+@layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "tw-animate-css";
 
@@ -151,5 +147,13 @@
 @layer base {
   [data-slot] {
     border-color: var(--border);
+  }
+}
+
+/* 頁面底色與文字色跟隨主題（員工殼、會員殼、訪客頁各自再設自己的容器底色）。 */
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
   }
 }

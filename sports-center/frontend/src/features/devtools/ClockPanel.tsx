@@ -75,42 +75,46 @@ export default function ClockPanel() {
   const shown = currentFrom(anchor.serverNow, performance.now() - anchor.at);
 
   return (
-    <section className="card" aria-label="時間控制（開發用）">
-      <h2>時間控制（開發用）</h2>
+    <section className="mb-4 rounded-md border border-border bg-white p-4 [overflow-wrap:anywhere]" aria-label="時間控制（開發用）">
+      <h2 className="mt-0 text-xl font-bold">時間控制（開發用）</h2>
       <p>
         系統時間：<strong>{formatTaipei(shown)}</strong>（台北）
       </p>
-      <div className="row">
+      <div className="my-2 flex flex-wrap gap-2">
         <input
+          className="rounded-md border border-input bg-white px-2 py-1"
           type="datetime-local"
           value={target}
           onChange={(e) => setTarget(e.target.value)}
           aria-label="設定時間"
         />
         <button
+          className="cursor-pointer rounded-md border border-input bg-white px-3 py-1 hover:bg-accent disabled:cursor-not-allowed disabled:border-transparent disabled:bg-neutral-tint disabled:text-neutral-on-tint"
           disabled={!target}
           onClick={() => void act({ action: "set", at: localInputToTaipeiIso(target) })}
         >
           設定
         </button>
       </div>
-      <div className="row">
+      <div className="my-2 flex flex-wrap gap-2">
         <input
+          className="rounded-md border border-input bg-white px-2 py-1"
           type="number"
           value={minutes}
           onChange={(e) => setMinutes(e.target.value)}
           aria-label="快轉分鐘數"
         />
         <button
+          className="cursor-pointer rounded-md border border-input bg-white px-3 py-1 hover:bg-accent disabled:cursor-not-allowed disabled:border-transparent disabled:bg-neutral-tint disabled:text-neutral-on-tint"
           disabled={minutes === "" || Number.isNaN(Number(minutes))}
           onClick={() => void act({ action: "advance", minutes: Number(minutes) })}
         >
           快轉（分鐘）
         </button>
-        <button onClick={() => void act({ action: "reset" })}>重設為真實時間</button>
+        <button className="cursor-pointer rounded-md border border-input bg-white px-3 py-1 hover:bg-accent disabled:cursor-not-allowed disabled:border-transparent disabled:bg-neutral-tint disabled:text-neutral-on-tint" onClick={() => void act({ action: "reset" })}>重設為真實時間</button>
       </div>
-      <div className="row">
-        <button onClick={() => void triggerTick()}>觸發 tick</button>
+      <div className="my-2 flex flex-wrap gap-2">
+        <button className="cursor-pointer rounded-md border border-input bg-white px-3 py-1 hover:bg-accent disabled:cursor-not-allowed disabled:border-transparent disabled:bg-neutral-tint disabled:text-neutral-on-tint" onClick={() => void triggerTick()}>觸發 tick</button>
       </div>
       {tickResult && <p>{tickResult}</p>}
       {message && <p role="alert">{message}</p>}

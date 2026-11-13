@@ -1,9 +1,20 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { ApiError, messageForError, parseApiError, suggestionForError } from "../../shared/errors";
 import { statusLabel } from "../../shared/statusLabels";
 import { applicableCategories, validateCertificateFile } from "./applicationForm";
 import { MEMBER_ME_KEY, type LatestApplication, type MemberMe } from "./useMemberMe";
+
+const STATUS_VARIANT: Record<string, "success" | "warning" | "danger"> = {
+  pending: "warning",
+  approved: "success",
+  rejected: "danger",
+};
 
 /** 上傳申請：multipart 以 fetch 送出（openapi-fetch 不處理 FormData 本文）。成功回新申請，失敗拋 ApiError。 */
 async function submitApplication(category: string, file: File): Promise<LatestApplication> {
@@ -63,35 +74,40 @@ export default function CategoryApplication({ member }: { member: MemberMe }) {
   }
 
   return (
-    <section className="card form-card" aria-label="身分別與申請">
-      <h2>身分別與申請</h2>
-      <dl className="readonly-list">
-        <dt>目前身分別</dt>
-        <dd>{statusLabel("member_category", member.category)}</dd>
+    <Card role="region" aria-label="身分別與申請">
+      <CardTitle>身分別與申請</CardTitle>
+      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+        <dt className="text-muted-foreground">目前身分別</dt>
+        <dd className="m-0 text-right font-medium">{statusLabel("member_category", member.category)}</dd>
         {latest && (
           <>
-            <dt>最近申請</dt>
-            <dd>
+            <dt className="text-muted-foreground">最近申請</dt>
+            <dd className="m-0 text-right font-medium">
               {statusLabel("member_category", latest.category)}：
-              <span data-testid="application-status">{statusLabel("category_application", latest.status)}</span>
+              <Badge data-testid="application-status" variant={STATUS_VARIANT[latest.status] ?? "neutral"}>
+                {statusLabel("category_application", latest.status)}
+              </Badge>
             </dd>
-            <dt>申請時間</dt>
-            <dd>{latest.created_at.slice(0, 10)}</dd>
+            <dt className="text-muted-foreground">申請時間</dt>
+            <dd className="m-0 text-right font-medium">{latest.created_at.slice(0, 10)}</dd>
           </>
         )}
       </dl>
-      {pending && <p role="status">審核中，計價仍以目前身分別為準；審核完成前無法再送出新的申請。</p>}
+      {pending && <p role="status" className="m-0 text-sm">審核中，計價仍以目前身分別為準；審核完成前無法再送出新的申請。</p>}
       {latest?.status === "rejected" && (
-        <p role="status">
+        <p role="status" className="m-0 text-sm">
           申請未通過{latest.reject_reason ? `：${latest.reject_reason.replace(/[。.]+$/, "")}` : ""}。可重新申請。
         </p>
       )}
 
       {!pending && (
-        <form onSubmit={submit} noValidate>
-          <div className="field">
-            <label htmlFor="ca-category">申請身分別</label>
+        <form className="flex flex-col" onSubmit={submit} noValidate>
+          <div className="mb-4">
+            <Label htmlFor="ca-category" className="mb-1 text-base font-bold">
+              申請身分別
+            </Label>
             <select
+              className="h-11 w-full min-w-0 rounded-lg border border-input bg-white px-3 text-base shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 aria-invalid:border-2 aria-invalid:border-destructive"
               id="ca-category"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
@@ -106,9 +122,12 @@ export default function CategoryApplication({ member }: { member: MemberMe }) {
               ))}
             </select>
           </div>
-          <div className="field">
-            <label htmlFor="ca-file">證明文件</label>
-            <input
+          <div className="mb-4">
+            <Label htmlFor="ca-file" className="mb-1 text-base font-bold">
+              證明文件
+            </Label>
+            <Input
+              className="h-auto py-2 file:mr-3 file:h-auto file:rounded-full file:bg-neutral-tint file:px-3 file:py-1"
               id="ca-file"
               ref={fileRef}
               type="file"
@@ -117,26 +136,26 @@ export default function CategoryApplication({ member }: { member: MemberMe }) {
               aria-invalid={error?.field === "file" ? "true" : undefined}
               aria-describedby={error?.field === "file" ? "ca-help ca-error" : "ca-help"}
             />
-            <p id="ca-help" className="field-help">
+            <p id="ca-help" className="mb-0 mt-1 text-sm text-muted-foreground">
               JPG、PNG 或 PDF，5 MB 以內。
             </p>
           </div>
           {error && (
-            <p id="ca-error" role="alert" className="field-error">
+            <p id="ca-error" role="alert" className="mb-4 mt-0 text-destructive">
               <strong>{error.message}</strong>
               {error.hint && <span> {error.hint}</span>}
             </p>
           )}
           {uploading && (
-            <p role="status">
+            <p role="status" className="mb-4 mt-0">
               <progress aria-label="上傳進度" /> 上傳中…
             </p>
           )}
-          <button type="submit" className="btn-member-primary" disabled={uploading}>
+          <Button type="submit" className="w-full" disabled={uploading}>
             {uploading ? "上傳中…" : "送出申請"}
-          </button>
+          </Button>
         </form>
       )}
-    </section>
+    </Card>
   );
 }
