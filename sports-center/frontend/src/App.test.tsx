@@ -318,6 +318,23 @@ describe("付款紀錄路由（走真實路由）", () => {
     expect(await screen.findByRole("heading", { name: "登入" })).toBeTruthy();
   });
 
+  it("/s/venues：無 manage_venue 者（櫃台、會員）看到無權限頁，訪客導向登入，具權限者看到場地維護頁", async () => {
+    for (const other of [staff, member]) {
+      mockApi(other);
+      renderAt("/s/venues");
+      expect((await screen.findByRole("alert")).textContent).toContain("沒有權限");
+      expect(screen.queryByRole("heading", { name: "場地維護", level: 1 })).toBeNull();
+      cleanup();
+    }
+    mockApi(null);
+    renderAt("/s/venues");
+    expect(await screen.findByRole("heading", { name: "登入" })).toBeTruthy();
+    cleanup();
+    mockApi({ kind: "staff", id: 9, role: "sys_admin", permissions: ["manage_venue"] });
+    renderAt("/s/venues");
+    expect(await screen.findByRole("heading", { name: "場地維護", level: 1 })).toBeTruthy();
+  });
+
   it("/m/records：會員看到我的紀錄與「付款紀錄」分頁，訪客導向登入", async () => {
     mockWithPayments({ kind: "member", id: 1, role: null, permissions: ["view_own_payments"] });
     renderAt("/m/records");

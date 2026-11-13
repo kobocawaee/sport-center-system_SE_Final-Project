@@ -16,11 +16,20 @@ export function normalizeVenueType(raw: string): string {
   return raw.normalize("NFKC").trim();
 }
 
-/** 由場地清單去重取得既有類型（已正規化，保留首次出現順序）。 */
+/** 在既有類型中不分大小寫找出相符者，回傳既有的寫法（與後端同規則：既有寫法優先）。 */
+export function findExistingType(options: string[], typed: string): string | undefined {
+  const key = normalizeVenueType(typed).toLowerCase();
+  return options.find((o) => o.toLowerCase() === key);
+}
+
+/** 由場地清單去重取得既有類型（已正規化、不分大小寫，保留首次出現的寫法與順序）。 */
 export function distinctVenueTypes(venues: { venue_type: string }[]): string[] {
-  const seen = new Set<string>();
-  for (const v of venues) seen.add(normalizeVenueType(v.venue_type));
-  return [...seen];
+  const seen = new Map<string, string>();
+  for (const v of venues) {
+    const t = normalizeVenueType(v.venue_type);
+    if (!seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), t);
+  }
+  return [...seen.values()];
 }
 
 const HHMM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;

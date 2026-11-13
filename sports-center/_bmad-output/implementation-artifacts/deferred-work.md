@@ -319,3 +319,12 @@
 - source_spec: `spec-4-1-維護場地.md`
   summary: 動到先前 Story 的測試檔：`App.test.tsx`、`menuByRole.test.tsx`（員工側欄新增「場地維護」）、`test_permission_matrix.py`（補資料列）、`test_cli.py`（補示範場地）。
   evidence: 皆為新增功能必然連動的斷言更新，未改 Epic 1 的程式（`routeAccess.ts`、`StaffShell.tsx`、`App.tsx`、`statusLabels.ts` 為 Epic 2／3 檔案，只增不改既有行為）。
+
+## Deferred from: code review of spec-4-1-維護場地 (2026-11-13)
+
+- source_spec: `spec-4-1-維護場地.md`
+  summary: 場地編輯表單與狀態對話以開啟當下的快照比對，他人同時修改時為 last-write-wins；與過期快照相同的修改會被當成無變更而取消。
+  evidence: 需版本欄位（`updated_at` 或 If-Match）與前端衝突提示；`venue` 表目前沒有 `updated_at`。
+- source_spec: `spec-4-1-維護場地.md`
+  summary: `test_並行修改開閉館不會破壞約束` 兩個執行緒間沒有同步點，移除 `FOR UPDATE` 時可能仍通過。
+  evidence: 以 `threading.Barrier` 或讓第一個交易持鎖等待後才放行第二個，才能穩定偵測；有 DB CHECK 兜底，風險低。

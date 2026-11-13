@@ -37,6 +37,8 @@ function setup(list: unknown[] = rows) {
   );
 }
 
+const typed = [venue(1, "羽球場A", "Badminton", "reservation"), venue(2, "健身房", "健身房", "entry")];
+
 describe("VenuesPage", () => {
   beforeEach(() => {
     vi.mocked(api.POST).mockReset();
@@ -78,6 +80,69 @@ describe("VenuesPage", () => {
     await waitFor(() => expect(api.PATCH).toHaveBeenCalledWith("/api/v1/venues/{venue_id}", { params: { path: { venue_id: 1 } }, body: { status: "disabled" } }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect((await screen.findByRole("status")).textContent).toContain("羽球場A");
+  });
+
+  it("確認後清單更新：重新抓取並反映新狀態", async () => {
+    let list = rows;
+    vi.mocked(api.GET).mockImplementation((async (path: string) =>
+      path === "/api/v1/auth/me" ? res(200, admin) : res(200, list)) as never);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <AuthProvider>
+            <VenuesPage />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    vi.mocked(api.PATCH).mockImplementation((async () => {
+      list = [venue(1, "羽球場A", "羽球場", "reservation", "disabled"), rows[1], rows[2]];
+      return res(200, list[0]);
+    }) as never);
+    fireEvent.click(await screen.findByRole("button", { name: "改為停用：羽球場A" }));
+    fireEvent.click(await screen.findByRole("button", { name: "確認停用" }));
+    // 羽球場A 已是停用：不再提供「改為停用」，而是「改為開放」
+    await waitFor(() => expect(screen.queryByRole("button", { name: "改為停用：羽球場A" })).toBeNull());
+    expect(screen.getByRole("button", { name: "改為開放：羽球場A" })).toBeTruthy();
+  });
+
+  it("狀態切換遇 401：登出（導回登入），不停在對話裡", async () => {
+    setup();
+    vi.mocked(api.PATCH).mockResolvedValue(fail(401, "UNAUTHENTICATED") as never);
+    vi.mocked(api.POST).mockResolvedValue(res(204) as never);
+    fireEvent.click(await screen.findByRole("button", { name: "改為維修中：羽球場A" }));
+    fireEvent.click(await screen.findByRole("button", { name: "確認改為維修中" }));
+    await waitFor(() => expect(api.POST).toHaveBeenCalledWith("/api/v1/auth/logout"));
+  });
+
+  it("編輯：只送出有變更的欄位；沒有變更直接返回、不送出", async () => {
+    setup();
+    vi.mocked(api.PATCH).mockResolvedValue(res(200, { ...rows[0], capacity: 6 }) as never);
+    fireEvent.click(await screen.findByRole("button", { name: "編輯：羽球場A" }));
+    let form = await screen.findByRole("form", { name: "編輯場地" });
+    fireEvent.click(within(form).getByRole("button", { name: "儲存" })); // 未修改
+    await waitFor(() => expect(screen.queryByRole("form", { name: "編輯場地" })).toBeNull());
+    expect(api.PATCH).not.toHaveBeenCalled();
+
+    fireEvent.click(await screen.findByRole("button", { name: "編輯：羽球場A" }));
+    form = await screen.findByRole("form", { name: "編輯場地" });
+    fireEvent.change(within(form).getByLabelText("容量"), { target: { value: "6" } });
+    fireEvent.click(within(form).getByRole("button", { name: "儲存" }));
+    await waitFor(() =>
+      expect(api.PATCH).toHaveBeenCalledWith("/api/v1/venues/{venue_id}", { params: { path: { venue_id: 1 } }, body: { capacity: 6 } }),
+    );
+  });
+
+  it("類型不分大小寫：已有 Badminton 時輸入 badminton 不提供新增，選用既有寫法", async () => {
+    setup(typed);
+    fireEvent.click(await screen.findByRole("button", { name: "新增場地" }));
+    const form = await screen.findByRole("form", { name: "新增場地" });
+    fireEvent.click(within(form).getByRole("combobox", { name: "場地類型" }));
+    fireEvent.change(await screen.findByPlaceholderText("搜尋或輸入新類型"), { target: { value: "badminton" } });
+    expect(screen.queryByText(/新增「/)).toBeNull();
+    fireEvent.click(await screen.findByRole("option", { name: "Badminton" }));
+    expect(within(form).getByRole("combobox", { name: "場地類型" }).textContent).toContain("Badminton");
   });
 
   it("切換失敗：對話保持開啟，依 code 顯示中文錯誤", async () => {

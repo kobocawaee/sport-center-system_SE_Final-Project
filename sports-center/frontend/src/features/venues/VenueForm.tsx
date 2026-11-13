@@ -18,6 +18,7 @@ type Props = {
   typeOptions: string[]; // 既有場地類型（由清單去重）
   onDone: (saved: VenueOut) => void;
   onFailed: () => void; // 送出失敗；頁面藉此重新抓清單
+  onUnauthenticated: () => void; // 登入已過期：由頁面登出並導回登入頁
   onCancel: () => void;
 };
 
@@ -39,7 +40,7 @@ function ErrorLine({ id, e }: { id: string; e?: Line }) {
 }
 
 /** 新增／編輯場地。失敗時不清空已填內容、焦點移到第一個錯誤欄；狀態切換不在此表單（走確認對話）。 */
-export default function VenueForm({ mode, venue, typeOptions, onDone, onFailed, onCancel }: Props) {
+export default function VenueForm({ mode, venue, typeOptions, onDone, onFailed, onCancel, onUnauthenticated }: Props) {
   const [v, setV] = useState<VenueValues>({
     name: venue?.name ?? "", venue_type: venue?.venue_type ?? "", usage_mode: venue?.usage_mode ?? "",
     capacity: venue ? String(venue.capacity) : "", open_time: venue?.open_time ?? "08:00", close_time: venue?.close_time ?? "22:00",
@@ -81,7 +82,9 @@ export default function VenueForm({ mode, venue, typeOptions, onDone, onFailed, 
       }
       onDone(saved);
     } catch (err) {
-      const { form, ...fieldErrs } = mapVenueServerError(err instanceof ApiError ? err : parseApiError(0, null));
+      const apiErr = err instanceof ApiError ? err : parseApiError(0, null);
+      if (apiErr.code === "UNAUTHENTICATED") return onUnauthenticated();
+      const { form, ...fieldErrs } = mapVenueServerError(apiErr);
       setErrors(fieldErrs);
       setFormError(form ?? null);
       if (form) setTimeout(() => formErrorRef.current?.focus(), 0);

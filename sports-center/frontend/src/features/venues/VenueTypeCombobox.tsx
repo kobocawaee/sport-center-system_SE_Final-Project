@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { normalizeVenueType } from "./venueRules";
+import { findExistingType, normalizeVenueType } from "./venueRules";
 
 type Props = {
   id: string;
@@ -24,7 +24,7 @@ export default function VenueTypeCombobox({ id, value, options, onChange, invali
   const [query, setQuery] = useState("");
   const typed = normalizeVenueType(query);
   const shown = options.filter((o) => o.toLowerCase().includes(typed.toLowerCase()));
-  const exact = options.includes(typed);
+  const exact = findExistingType(options, typed) !== undefined; // 不分大小寫，與後端一致
 
   function pick(v: string) {
     onChange(v);

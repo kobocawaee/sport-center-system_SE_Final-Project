@@ -39,6 +39,8 @@ export default function VenuesPage() {
     if (error instanceof ApiError && error.code === "UNAUTHENTICATED") void logout();
   }, [error, logout]);
 
+  const onUnauthenticated = () => void logout().catch(() => undefined); // session 失效：清身分，RequireAuth 導回 /login
+
   // 不論成功或失敗都重新抓清單：失敗常是因為畫面上的資料已過期
   const refresh = () => void qc.invalidateQueries({ queryKey: VENUES_KEY });
 
@@ -65,6 +67,7 @@ export default function VenuesPage() {
           venue={editing.mode === "edit" ? editing.venue : undefined}
           typeOptions={types}
           onFailed={refresh}
+          onUnauthenticated={onUnauthenticated}
           onDone={(v) => saved(v, editing.mode === "create" ? "新增" : "更新")}
           onCancel={() => setEditing(null)}
         />
@@ -138,6 +141,7 @@ export default function VenuesPage() {
         change={change}
         onClose={() => setChange(null)}
         onFailed={refresh}
+        onUnauthenticated={onUnauthenticated}
         onChanged={(v) => {
           saved(v, `將狀態改為${statusLabel("venue_status", v.status)}`);
           setChange(null);

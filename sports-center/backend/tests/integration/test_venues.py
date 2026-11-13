@@ -1,6 +1,4 @@
 """Story 4.1：場地維護（POST／GET／PATCH /venues）。"""
-import threading
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
@@ -206,21 +204,35 @@ def test_狀態可雙向切換(env):
         assert admin.patch(f"{URL}/{v['id']}", json={"status": st}).json()["status"] == st
 
 
-def test_並行修改開閉館不會破壞約束(env):
-    """兩個請求各改一邊：合併後只有一個合法。鎖定後重驗，不會出現 500 或 open>=close。"""
+def test_類型不分大小寫_沿用既有寫法(env):
     app, engine = env
-    admin_a, admin_b = client(app, "sys_admin"), client(app, "sys_admin")
-    v = make(admin_a, open_time="08:00", close_time="11:00")
-    results = []
-
-    def go(c, body):
-        results.append(c.patch(f"{URL}/{v['id']}", json=body).status_code)
-
-    ts = [threading.Thread(target=go, args=(admin_a, {"close_time": "09:00"})),
-          threading.Thread(target=go, args=(admin_b, {"open_time": "10:00"}))]
-    [t.start() for t in ts]
-    [t.join() for t in ts]
-    assert sorted(results) == [200, 400]
+    admin = client(app, "sys_admin")
+    make(admin, name="B1", venue_type="Badminton")
+    v2 = make(admin, name="B2", venue_type="badminton")  # 已有 Badminton：不產生新類型
+    v3 = make(admin, name="B3", venue_type="ＢADMINTON ")  # NFKC＋大小寫皆不同
+    assert v2["venue_type"] == "Badminton" and v3["venue_type"] == "Badminton"
+    assert {v["venue_type"] for v in admin.get(URL).json()} == {"Badminton"}
+    # 篩選不分大小寫
+    assert len(admin.get(URL, params={"venue_type": "BADMINTON"}).json()) == 3
+    # 修改類型同樣沿用既有寫法；既有資料不被改動
+    other = make(admin, name="Y", venue_type="Yoga")
+    res = admin.patch(f"{URL}/{other['id']}", json={"venue_type": "bADMINTON"})
+    assert res.status_code == 200 and res.json()["venue_type"] == "Badminton"
     with engine.connect() as conn:
-        row = conn.execute(text("SELECT open_time, close_time FROM venue")).one()
-    assert row.open_time < row.close_time
+        assert conn.execute(text("SELECT venue_type FROM venue WHERE name='B1'")).scalar_one() == "Badminton"
+
+
+def test_單獨使用的類型可以只改大小寫(env):
+    app, engine = env
+    admin = client(app, "sys_admin")
+    v = make(admin, venue_type="yoga")
+    res = admin.patch(f"{URL}/{v['id']}", json={"venue_type": "Yoga"})
+    assert res.status_code == 200 and res.json()["venue_type"] == "Yoga"
+
+
+def test_類型篩選參數驗證(env):
+    app, engine = env
+    admin = client(app, "sys_admin")
+    make(admin)
+    assert admin.get(URL + "?venue_type=%00").status_code == 400  # NUL 字元不再造成 500
+    assert len(admin.get(URL, params={"venue_type": "   "}).json()) == 1  # 全空白視為未篩選

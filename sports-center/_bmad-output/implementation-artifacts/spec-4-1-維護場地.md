@@ -2,7 +2,7 @@
 title: '4-1 維護場地'
 type: 'feature'
 created: '2026-11-13'
-status: 'in-review'
+status: 'done'
 baseline_commit: '278c7832dfb8f92ffe45fb495e0b5a5390bbcd48'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -85,3 +85,27 @@ context: []
 - `docker compose exec web npm test` -- expected: 全綠
 - `docker compose exec web npm run typecheck` 與 `npm run build` -- expected: 無錯誤
 - `npm run check:api`（主機 `frontend/`，新檔先 `git add`）-- expected: 無差異
+
+### Review Findings
+
+- [x] [Review][Decision] 場地類型大小寫不分：選 (a) casefold，沿用既有寫法，已實作（low）— 前端 combobox 的搜尋不分大小寫，但「新增」判斷與後端正規化（NFKC＋trim）分大小寫，輸入 `badminton` 而既有 `Badminton` 時會出現「新增」並建立近似重複的類型，影響 R10 以類型分組計算。選項：(a) 後端 `normalize_venue_type` 與前端同時做 casefold 比對；(b) 維持現狀並在 deferred-work 註明類型分大小寫。[VenueTypeCombobox.tsx:21-22、schemas.py normalize_venue_type]
+- [x] [Review][Patch] `GET /venues` 的 `venue_type` 篩選未與 body 同規則驗證（low）— 帶 `%00` 時 psycopg 拒絕綁定參數，已登入者可得 500；帶空白字串正規化成 `''` 會靜默回 0 筆。處理：Query 加 `pattern=r"^[^\x00]*$"`，正規化後為空視為未篩選 [router.py、service.py:list_venues]
+- [x] [Review][Patch] 場地狀態切換與新增／編輯送出時遇 401 不登出（medium）— 其他員工端對話（ConfirmResetDialog、MemberFormDialog、ReviewDialog）皆處理 `UNAUTHENTICATED`，本張只有清單查詢處理；session 過期後使用者停在永遠失敗的頁面 [ConfirmStatusDialog.tsx、VenueForm.tsx]
+- [x] [Review][Patch] 缺少非管理員直接開 `/s/venues` 顯示無權限頁的測試（low，AC 未被測試鎖住）— 仿 `App.test.tsx` 的 `/s/payments` 守衛測試補一則，含訪客導向登入 [App.test.tsx]
+- [x] [Review][Patch] 缺少「確認後清單更新」的測試（low，AC）— 現有測試只斷言 PATCH、對話關閉與成功提示，`api.GET` 未回傳變更後的清單 [VenuesPage.test.tsx]
+- [x] [Review][Patch] 缺少編輯流程測試（low）— 只改容量時 PATCH body 應恰為 `{capacity: n}`；未修改直接儲存不應送出請求 [VenuesPage.test.tsx、VenueForm.tsx]
+- [x] [Review][Patch] 並行 PATCH 測試放在 integration，專案慣例是 `tests/concurrency/` 並標 `concurrency` marker（low）[test_venues.py]
+- [x] [Review][Defer] 編輯表單與狀態對話以開啟當下的快照比對，他人同時修改時為 last-write-wins，且「與過期快照相同」會被當成無變更而靜默取消 — deferred: 需要版本欄位（`updated_at`／If-Match）設計，超出本張範圍；與場地名稱唯一性一併於後續場地管理 Story 處理
+- [x] [Review][Defer] 並行 PATCH 測試無同步點（Barrier），移除 `FOR UPDATE` 時可能仍通過 — deferred: 有 DB CHECK 兜底，風險低；補同步機制成本高，可與上一筆一起重寫
+
+#### Rejected
+
+- [false] `mapVenueServerError` 在 `details` 為 undefined 時拋 TypeError — `parseApiError` 與後端 `DomainError` 都保證 `details` 為物件（`{}`）。
+- [false] `include_inactive` 的 `_TRUE` 集合可能與 pydantic 解析不一致而繞過 403 — pydantic 的真值字串為 `1/on/t/true/y/yes`，皆在集合內，且比對前已 `strip().lower()`。
+- [low] 確認對話成功後關閉動畫期間標題短暫變成「將改為開放」— 只持續動畫的一瞬間，修正需引入 ref，不值得。
+- [low] migration 缺 `capacity <= 100000` 與非空白 CHECK — spec 任務清單只要求列舉、capacity>0、open<close，皆已有；上限與空白由應用層擋。
+- [low] `ix_venue_status` 在 5 筆資料上無用 — spec 任務清單明列此索引，無具體危害。
+- [low] OpenAPI 時間欄位顯示 `Format: time` 而非 `HH:MM` — 前端以字串處理，無人受影響。
+- [low] 場地名稱未做 NFKC、seed 並行可能重複 — spec 只要求 `venue_type` 正規化，名稱唯一性已在 deferred-work；seed 為示範工具。
+- [low] 伺服器端 `VALIDATION_ERROR` 一律顯示「格式不正確」、清單無分頁、deferred-work 含 ClockPanel 條目、其餘前端測試覆蓋偏薄 — 不會在日常使用遇到，或修正需增加複雜度。
+- [agreed] 受影響預約確認留給 Story 6.4 — 使用者已同意。

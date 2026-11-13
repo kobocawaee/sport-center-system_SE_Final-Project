@@ -14,6 +14,7 @@ type Props = {
   onClose: () => void; // 使用者按「返回」或 Esc
   onChanged: (saved: VenueOut) => void; // 切換成功
   onFailed: () => void; // 切換失敗（對話仍開著）；頁面藉此重新抓清單
+  onUnauthenticated: () => void; // 登入已過期：由頁面登出並導回登入頁
   onCloseAutoFocus: (e: Event) => void; // 關閉後的焦點由頁面決定
 };
 
@@ -28,7 +29,7 @@ const CONFIRM_LABEL: Record<VenueOut["status"], string> = {
  * 場地狀態切換的確認對話（AlertDialog）：開啟時焦點落在「返回」；失敗時對話保持開啟、就地 role="alert" 顯示錯誤。
  * 「受影響預約確認」（取消、退款、通知）待預約表與 Story 6.4，本張尚未包含。
  */
-export default function ConfirmStatusDialog({ change, onClose, onChanged, onFailed, onCloseAutoFocus }: Props) {
+export default function ConfirmStatusDialog({ change, onClose, onChanged, onFailed, onCloseAutoFocus, onUnauthenticated }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<{ message: string; hint: string | null } | null>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
@@ -50,6 +51,7 @@ export default function ConfirmStatusDialog({ change, onClose, onChanged, onFail
       onChanged(await updateVenue(change.venue.id, { status: change.to }));
     } catch (err) {
       const e = err instanceof ApiError ? err : parseApiError(0, null);
+      if (e.code === "UNAUTHENTICATED") return onUnauthenticated();
       setError({ message: messageForError(e), hint: suggestionForError(e.code) });
       onFailed();
     } finally {

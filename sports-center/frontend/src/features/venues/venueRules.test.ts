@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../shared/errors";
-import { distinctVenueTypes, mapVenueServerError, normalizeVenueType, validateVenue, type VenueValues } from "./venueRules";
+import { distinctVenueTypes, findExistingType, mapVenueServerError, normalizeVenueType, validateVenue, type VenueValues } from "./venueRules";
 
 const ok: VenueValues = { name: "羽球場A", venue_type: "羽球場", usage_mode: "reservation", capacity: "4", open_time: "08:00", close_time: "22:00" };
 
@@ -10,6 +10,12 @@ describe("venueRules", () => {
     expect(normalizeVenueType("　羽球場　")).toBe("羽球場");
     expect(normalizeVenueType("ＢＡＤ")).toBe("BAD");
     expect(distinctVenueTypes([{ venue_type: "羽球場" }, { venue_type: "羽球場 " }, { venue_type: "健身房" }])).toEqual(["羽球場", "健身房"]);
+  });
+
+  it("類型不分大小寫：去重保留首次寫法，並能找出既有類型", () => {
+    expect(distinctVenueTypes([{ venue_type: "Badminton" }, { venue_type: "badminton" }, { venue_type: "Yoga" }])).toEqual(["Badminton", "Yoga"]);
+    expect(findExistingType(["Badminton", "Yoga"], " badminton ")).toBe("Badminton");
+    expect(findExistingType(["Badminton"], "Squash")).toBeUndefined();
   });
 
   it("合法資料沒有錯誤", () => {

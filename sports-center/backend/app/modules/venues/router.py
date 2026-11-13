@@ -40,7 +40,7 @@ def list_venues(
     request: Request,
     _: Principal = Depends(venue_list_principal),
     usage_mode: UsageMode | None = None,
-    venue_type: Annotated[str | None, Query(max_length=100)] = None,
+    venue_type: Annotated[str | None, Query(max_length=100, pattern=r"^[^\x00]*$")] = None,
     include_inactive: Annotated[bool, Query(description="回全部狀態；僅 manage_venue（系統管理員）可用")] = False,
 ):
     """已登入者：只回開放中的場地。`include_inactive=true` 僅系統管理員，回開放／維修中／停用。
