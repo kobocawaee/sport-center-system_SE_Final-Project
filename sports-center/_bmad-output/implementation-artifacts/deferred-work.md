@@ -174,8 +174,8 @@
   summary: 上傳的整份請求（最多約 5 MB）會先由 Starlette 的 multipart 解析器暫存（記憶體／暫存檔）再檢查檔案大小，並把檔案全讀進記憶體再寫檔；本張以「本文超過 5 MB＋64 KB 即停止讀取」限制風險，但沒有限制同時上傳的並行數量或反向代理層的本文上限。
   evidence: 單機展示規模不成問題；若上線需在反向代理（nginx）設 `client_max_body_size` 並限制並行上傳。
 - source_spec: `spec-2-6-申請身分別與上傳證明文件.md`
-  summary: 證明文件只有 `front_desk`（`review_category`）能下載；`sys_admin` 得 403，系統管理員無法協助查看證明文件。
-  evidence: 依使用者指示只用 permissions.py 既有的 `review_category` 鍵；若需要 sys_admin 查看，須先問人新增或調整權限鍵。
+  summary: 證明文件只有 `front_desk`（`review_category`）能下載；`sys_admin` 得 403，系統管理員無法協助查看證明文件。**【依 2.7 AC 維持現狀（2026-11-13）】**
+  evidence: 依使用者指示只用 permissions.py 既有的 `review_category` 鍵；Story 2.7 AC 規定系統管理員呼叫審核端點一律拒絕，故下載與審核端點對 sys_admin 皆維持 403（`test_sys_admin不能下載證明文件_維持403`、`test_權限_訪客401_其他角色403_不回資料`）。若日後需要 sys_admin 查看，須先問人新增或調整權限鍵。
 - source_spec: `spec-2-6-申請身分別與上傳證明文件.md`
   summary: 本張前端沒有做瀏覽器手動確認（個人頁「身分別與申請」區塊在 1280px 與 390px 的版面、實際選檔上傳）；只有 jsdom 元件測試。另外舊的「會員狀態」資訊卡已併入新區塊，`.info-card` 樣式現已無使用處。
   evidence: 同 Story 2.5 的手動確認條目；`layout.css` 的 `.info-card` 可在下次整理樣式時移除。
@@ -183,5 +183,32 @@
 ## Deferred from: code review of spec-2-6-申請身分別與上傳證明文件.md (2026-11-13)
 
 - source_spec: `spec-2-6-申請身分別與上傳證明文件.md`
-  summary: 證明文件下載回應（`FileResponse`）沒有 `Content-Disposition` 與 `Content-Security-Policy: sandbox`；PDF 會 inline 開在同源。
-  evidence: 目前有 `X-Content-Type-Options: nosniff`，Content-Type 依儲存時驗證過的副檔名決定，不會被當 HTML 執行。Story 2.7 做審核畫面時決定用 `attachment` 或 inline 預覽（預覽則加 CSP sandbox）。
+  summary: **【D1 已處理（Story 2.7，2026-11-13）】** 證明文件下載回應沒有 `Content-Disposition` 與 `Content-Security-Policy: sandbox`；PDF 會 inline 開在同源。
+  evidence: 決定：維持 inline（EXPERIENCE.md 第 325 行：圖片內嵌預覽、PDF 新分頁），不改 attachment。標頭改為 `Cache-Control: no-store`、`X-Content-Type-Options: nosniff`、`Content-Disposition: inline`、`Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer`、`Cross-Origin-Resource-Policy: same-origin`。以真實 Chrome 157（puppeteer 驅動、非 headless，經 vite 5173 與直連 8000 兩種來源）確認：PDF 新分頁能開（Chrome PDF 檢視器載入並顯示內容）、圖片能內嵌（`<img>` naturalWidth 240）。**刻意不加 `CSP: sandbox`**：本機 Chrome 157 實測 sandbox 也打得開 PDF，但它對 inline PDF 的相容性在各瀏覽器與版本間歷史上不一致（Chrome 曾因它擋下內建 PDF 檢視器），而 Content-Type 已依驗證過的副檔名決定且有 nosniff，不會被當 HTML 執行，收益小於風險。Firefox、Safari、Edge 未實測。標頭由 `test_證明文件下載_inline加安全標頭` 守住。
+
+## Story 2.7 實作（2026-11-13）
+
+- source_spec: `spec-2-7-工作人員審核身分別.md`
+  summary: **epics 2.7 與資料庫代碼不一致待更正**：epics.md Story 2.7 寫 `disability`，實際（`member.category`、`category_application`、Story 2.6）一律為 `disabled`；`category_discount` 預設資料用 `disabled`。
+  evidence: 依指示以資料庫現有值為準；本張不改 epics.md。Epic 3、4 呼叫 `get_discount_rate` 時請傳 `disabled`。
+- source_spec: `spec-2-7-工作人員審核身分別.md`
+  summary: 待審清單回應多了規格未列的 `document_type`（`pdf`｜`image`），由 `document_path` 副檔名推得，供前端決定「內嵌預覽」或「新分頁開啟」。
+  evidence: 前端不能在不下載的情況下得知檔案型別；未回傳 `document_path`（不外洩儲存路徑）。
+- source_spec: `spec-2-7-工作人員審核身分別.md`
+  summary: `get_discount_rate` 的測試需要資料庫，放在 `tests/integration/test_discount_rate.py`（不是 `tests/unit/`，專案的 unit 不連資料庫）；`tests/conftest.py` 的 `KEEP_TABLES` 加入 `category_discount`（Epic 1 的測試檔），否則並行測試的清表會洗掉預設折扣。
+  evidence: 之後新增由 migration 植入預設資料的表，也須加進 `KEEP_TABLES`。
+- source_spec: `spec-2-7-工作人員審核身分別.md`
+  summary: 「身分別審核」頁只有待審清單：沒有「已審核紀錄」檢視、沒有分頁；`GET /category-applications` 只支援 `status=pending`（其他值回 400）。
+  evidence: 規格只要求待審清單；`reviewer_id`、`reviewed_at` 已寫入但尚無畫面可查（NFR-9 的查閱介面屬 Epic 9）。待審筆數預期很少。
+- source_spec: `spec-2-7-工作人員審核身分別.md`
+  summary: 工作人員審核端點沒有稽核紀錄之外的節流，也沒有限制駁回原因的內容（僅 ≤500 字、不含 NUL）。
+  evidence: 併入 Story 2.5 條目「工作人員端點稽核與頻率限制」。
+- source_spec: `spec-2-7-工作人員審核身分別.md`
+  summary: 前端駁回原因上限 500 字（`maxLength`）是後端 `ApplicationReview.reason` 的手寫副本；審核頁的 jsdom 測試之外，瀏覽器手動確認只用 Chrome 157 在 1280px 寬做過（員工殼、清單、圖片預覽、PDF 新分頁、駁回空白與通過對話、會員個人頁駁回原因），390px 手機版面與鍵盤操作未做。
+  evidence: 手動確認以 puppeteer-core 驅動本機 Chrome 完成（腳本在暫存目錄，未納入專案）。
+- source_spec: `spec-2-7-工作人員審核身分別.md`
+  summary: dev 資料庫中 id=1 的申請（Story 2.6 手動測試留下）其證明文件是無效 PDF（只有檔頭的殘缺檔），Chrome 會顯示「無法載入 PDF 文件」，這是資料問題、不是標頭或程式問題；本次手動確認另留下 `Browser Test 1～3`（brow1～3@example.com，密碼 Abc12345）三位會員與其申請／檔案（`storage/certificates/`，已被 .gitignore），並執行過 `seed-demo`。
+  evidence: 需要乾淨資料時重建資料庫或手動刪除這些列；不影響測試（測試使用 `sports_test` 與暫存儲存目錄）。
+- source_spec: `spec-2-7-工作人員審核身分別.md`
+  summary: 本次未啟動 code-review 的獨立子代理（Blind／Edge Case／Verification Gap 三層），改由實作者自行檢視 diff；建議之後另開 session 跑 `/code-review`。
+  evidence: 工作階段指引不允許自行派生子代理；自行檢視未發現未處理的問題。

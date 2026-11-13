@@ -1,14 +1,14 @@
-"""身分別申請（Story 2.6）：上傳證明文件、下載證明文件。審核端點屬 Story 2.7。"""
-from typing import Annotated
+"""身分別申請：上傳與下載證明文件（Story 2.6）、待審清單與審核（Story 2.7）。"""
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
 from app.modules.identity import service
-from app.modules.identity.schemas import CategoryApplicationOut
+from app.modules.identity.schemas import ApplicationReview, CategoryApplicationOut, PendingApplicationOut
 from app.platform.auth import Principal, require_principal
 from app.platform.errors import DomainError, ErrorResponse
 from app.platform.permissions import allows, require
@@ -18,7 +18,18 @@ router = APIRouter(tags=["category-applications"])
 
 # 整個請求本文的上限：檔案上限加上 multipart 欄位與分隔線的額外空間。超過就停止讀取，不信任 Content-Length。
 _BODY_LIMIT = MAX_FILE_BYTES + 64 * 1024
-_NO_STORE = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+# 證明文件以 inline 提供（圖片內嵌預覽、PDF 於新分頁開啟，EXPERIENCE.md「證明文件預覽」）。
+# 安全標頭已在真實 Chrome 157 驗證：PDF 新分頁能開、`<img>` 能內嵌。
+# 刻意不加 `Content-Security-Policy: sandbox`：它對 inline PDF 的相容性在各瀏覽器版本間不一致（歷史上 Chrome 會擋下
+# 內建 PDF 檢視器），而 Content-Type 已依驗證過的副檔名決定且有 nosniff，不會被當 HTML 執行，收益有限。
+_NO_STORE = {
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
 
 
 def _invalid(field: str, reason: str) -> DomainError:
@@ -128,4 +139,51 @@ def download_certificate(
         request.app.state.settings.storage_root,
         application_id,
     )
-    return FileResponse(path, media_type=media_type, headers=_NO_STORE)
+    # inline 並帶檔名（另存時有副檔名）；副檔名取自儲存時驗證過的檔案
+    return FileResponse(
+        path,
+        media_type=media_type,
+        filename=f"certificate-{application_id}{path.suffix}",
+        content_disposition_type="inline",
+        headers=_NO_STORE,
+    )
+
+
+@router.get(
+    "/category-applications",
+    response_model=list[PendingApplicationOut],
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：無 review_category 權限"},
+    },
+)
+def list_applications(
+    request: Request,
+    status: Annotated[Literal["pending"], Query()] = "pending",
+    _: Principal = Depends(require("review_category")),
+):
+    """待審清單（目前只支援 `status=pending`）：會員編號、姓名、目前身分別、申請身分別、申請時間，由舊到新。"""
+    return service.list_pending_applications(request.app.state.engine, request.app.state.clock)
+
+
+@router.post(
+    "/category-applications/{application_id}/review",
+    response_model=CategoryApplicationOut,
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：無 review_category 權限"},
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：申請不存在"},
+        409: {"model": ErrorResponse, "description": "ALREADY_REVIEWED：已被審核過（含並行時輸給另一位）"},
+        422: {"model": ErrorResponse, "description": "REASON_REQUIRED：駁回但原因為空"},
+    },
+)
+def review_application(
+    application_id: Annotated[int, Path(ge=1, le=2**63 - 1)],
+    body: ApplicationReview,
+    request: Request,
+    principal: Principal = Depends(require("review_category")),
+):
+    """核准（會員身分別立即更新）或駁回（`reason` 必填）。記錄審核員工與時間。"""
+    return service.review_application(
+        request.app.state.engine, request.app.state.clock, principal, application_id, body
+    )

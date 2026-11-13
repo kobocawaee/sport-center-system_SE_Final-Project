@@ -152,6 +152,35 @@ describe("員工殼", () => {
     }
   });
 
+  it("側欄只為具 review_category 者顯示「身分別審核」（連到 /s/category-review）；無權限者進頁看到無權限", async () => {
+    const reviewer: Me = { kind: "staff", id: 5, role: "front_desk", permissions: ["review_category"] };
+    mockApi(reviewer);
+    renderAt("/");
+    const nav = await screen.findByRole("navigation", { name: "主選單" });
+    expect(Array.from(nav.querySelectorAll("a")).map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["身分別審核", "/s/category-review"],
+    ]);
+    cleanup();
+    for (const other of [staff, admin, member]) {
+      mockApi(other);
+      renderAt("/");
+      await screen.findByText("後端狀態");
+      expect(screen.queryByRole("link", { name: "身分別審核" })).toBeNull();
+      cleanup();
+    }
+    mockApi(admin);
+    renderAt("/s/category-review");
+    expect((await screen.findByRole("alert")).textContent).toContain("沒有權限");
+    cleanup();
+    mockApi(null);
+    renderAt("/s/category-review");
+    expect(await screen.findByRole("heading", { name: "登入" })).toBeTruthy();
+    cleanup();
+    mockApi(reviewer);
+    renderAt("/s/category-review");
+    expect(await screen.findByRole("heading", { name: "身分別審核", level: 1 })).toBeTruthy();
+  });
+
   it("/s/members：無 maintain_member 者看到無權限，訪客導向登入，工作人員看到會員查詢頁", async () => {
     mockApi(admin);
     renderAt("/s/members");

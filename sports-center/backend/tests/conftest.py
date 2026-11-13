@@ -12,8 +12,8 @@ from app.platform.db import make_engine
 from app.platform.settings import Settings
 
 ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
-# 清表時保留：Alembic 版本表與 migration 植入的規則參數
-KEEP_TABLES = {"alembic_version", "rule_parameter"}
+# 清表時保留：Alembic 版本表與 migration 植入的規則參數、身分別折扣
+KEEP_TABLES = {"alembic_version", "rule_parameter", "category_discount"}
 
 
 def alembic_config(url: str) -> Config:

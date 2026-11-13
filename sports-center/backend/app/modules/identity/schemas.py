@@ -4,7 +4,7 @@
 違規回 422 `WEAK_PASSWORD`（而非 400 `VALIDATION_ERROR`）。
 """
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
@@ -118,3 +118,22 @@ class MemberMeOut(MemberOut):
     """會員自己的資料：多帶最近一筆身分別申請（沒申請過為 null）。"""
 
     latest_application: CategoryApplicationOut | None = None
+
+
+class PendingApplicationOut(BaseModel):
+    """待審清單的一列：會員編號、姓名、目前身分別、申請的身分別、申請時間。"""
+
+    id: int
+    member_no: str
+    member_name: str
+    member_category: str
+    document_type: Literal["pdf", "image"]
+    category: str
+    created_at: TaipeiDatetime
+
+
+class ApplicationReview(BaseModel):
+    """審核決定。駁回須有 `reason`（去頭尾空白後不可為空，由 Service 回 422 REASON_REQUIRED）；核准時忽略。"""
+
+    decision: Literal["approve", "reject"]
+    reason: Annotated[str | None, BeforeValidator(_strip), Field(max_length=500, pattern=r"^[^\x00]*$")] = None
