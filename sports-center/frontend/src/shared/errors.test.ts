@@ -53,3 +53,18 @@ describe("Story 2.4 員工帳號錯誤碼", () => {
     expect(errorMessage("LAST_ADMIN")).toBe("至少需保留一位啟用中的系統管理員");
   });
 });
+
+describe("付款相關錯誤", () => {
+  it("ALREADY_PAID、IDEMPOTENCY_KEY_* 有中文訊息", () => {
+    expect(errorMessage("ALREADY_PAID")).toBe("這筆已經付款完成，不需重複付款");
+    expect(errorMessage("IDEMPOTENCY_KEY_REQUIRED")).not.toBe(GENERIC_ERROR_MESSAGE);
+    expect(errorMessage("IDEMPOTENCY_KEY_REUSED")).not.toBe(GENERIC_ERROR_MESSAGE);
+  });
+  it("VALIDATION_ERROR 且 details 指出 Idempotency-Key 時改顯示付款請求訊息", () => {
+    const e = new ApiError("VALIDATION_ERROR", 400, { fields: [{ field: "Idempotency-Key", reason: "x" }] });
+    expect(messageForError(e)).toBe(errorMessage("IDEMPOTENCY_KEY_REQUIRED"));
+    expect(messageForError(new ApiError("VALIDATION_ERROR", 400, { fields: [{ field: "name" }] }))).toBe(
+      errorMessage("VALIDATION_ERROR"),
+    );
+  });
+});

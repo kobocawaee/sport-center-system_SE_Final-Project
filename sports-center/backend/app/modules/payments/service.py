@@ -1,19 +1,32 @@
 """付款核心：唯一的 payment 寫入點。不開交易、不 commit，由呼叫端的 uow 決定。"""
+import hashlib
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy.exc import IntegrityError
 
 from app.modules.payments import repository
-from app.modules.payments.source import get_source
+from app.modules.payments.source import Prepared, get_source
 from app.platform.auth import Principal
 from app.platform.errors import DomainError
 from app.platform.ownership import ensure_self
+from app.platform.uow import open_uow
 
 SOURCE_UNIQUE_INDEX = "uq_payment_source_payment"
+KEY_UNIQUE_INDEX = "uq_payment_member_key"
+CONFLICT_INDEXES = (SOURCE_UNIQUE_INDEX, KEY_UNIQUE_INDEX)
 METHODS = ("online_sim", "counter")
 
 
-def pay(uow, payer: Principal, source_type: str, target: Any, method: str, idempotency_key: str) -> int:
+def pay(
+    uow,
+    payer: Principal,
+    source_type: str,
+    target: Any,
+    method: str,
+    idempotency_key: str,
+    request_hash: str | None = None,
+) -> int:
     """回傳 payment id。
 
     `apply_paid` 與 INSERT 包在同一個 savepoint：任一失敗，來源的寫入一併回滾，
@@ -44,9 +57,10 @@ def pay(uow, payer: Principal, source_type: str, target: Any, method: str, idemp
                 staff_id=staff_id,
                 idempotency_key=idempotency_key,
                 created_at=uow.now,
+                request_hash=request_hash,
             )
     except IntegrityError as e:
-        if getattr(getattr(e.orig, "diag", None), "constraint_name", None) == SOURCE_UNIQUE_INDEX:
+        if getattr(getattr(e.orig, "diag", None), "constraint_name", None) in CONFLICT_INDEXES:
             raise DomainError("ALREADY_PAID") from e
         raise
 
@@ -54,3 +68,70 @@ def pay(uow, payer: Principal, source_type: str, target: Any, method: str, idemp
 def refund(uow, actor: Principal, source_type: str, source_id: int, amount: int) -> None:
     """退款：介面簽章固定，Story 6.1 實作。"""
     raise NotImplementedError("Story 6.1 實作")
+
+
+# ---- 會員線上模擬付款的入口（Router 直接呼叫，自己開交易）----
+
+
+@dataclass(frozen=True)
+class PaymentResult:
+    result: str  # paid | failed
+    payment_id: int | None
+    amount: int
+    item_name: str
+
+
+def request_hash(source_type: str, target: int) -> str:
+    return hashlib.sha256(f"{source_type}:{target}".encode()).hexdigest()
+
+
+def preview(engine, clock, member: Principal, source_type: str, target: int) -> Prepared:
+    """唯讀：回傳金額與項目名稱；他人的來源 404。"""
+    with open_uow(engine, clock) as uow:
+        prepared = get_source(source_type).prepare(uow, member, target)
+        ensure_self(member, prepared.member_id)
+        return prepared
+
+
+def _replay(uow, member: Principal, row, source_type: str, target: int) -> PaymentResult:
+    """同 key 的既有付款列：內容相同回同一筆，不同則 IDEMPOTENCY_KEY_REUSED。"""
+    if row["request_hash"] != request_hash(source_type, target):
+        raise DomainError("IDEMPOTENCY_KEY_REUSED")
+    try:
+        item_name = get_source(source_type).prepare(uow, member, target).item_name
+    except DomainError:  # 來源已進入不可再準備的狀態時，項目名稱留空（金額取自帳本）
+        item_name = ""
+    return PaymentResult("paid", row["id"], row["amount"], item_name)
+
+
+def _find_replay(engine, clock, member: Principal, key: str, source_type: str, target: int) -> PaymentResult | None:
+    with open_uow(engine, clock) as uow:
+        row = repository.find_by_key(uow.session, member.id, key)
+        return _replay(uow, member, row, source_type, target) if row else None
+
+
+def pay_online(
+    engine, clock, member: Principal, source_type: str, target: int, outcome: str, idempotency_key: str
+) -> PaymentResult:
+    if outcome == "failure":  # 不寫列、不改來源、不佔用 key
+        prepared = preview(engine, clock, member, source_type, target)
+        return PaymentResult("failed", None, prepared.amount, prepared.item_name)
+    replay = _find_replay(engine, clock, member, idempotency_key, source_type, target)
+    if replay:
+        return replay
+    try:
+        with open_uow(engine, clock) as uow:
+            prepared = get_source(source_type).prepare(uow, member, target)  # 付款前取（付款後來源狀態已變）
+            payment_id = pay(
+                uow, member, source_type, target, "online_sim", idempotency_key,
+                request_hash=request_hash(source_type, target),
+            )
+            return PaymentResult("paid", payment_id, prepared.amount, prepared.item_name)
+    except DomainError as e:
+        if e.code != "ALREADY_PAID":
+            raise
+    # 並發同 key：對方已提交。回滾後以新 uow 重查，找到同 key 列就走回放／衝突判斷，否則維持 ALREADY_PAID
+    replay = _find_replay(engine, clock, member, idempotency_key, source_type, target)
+    if replay:
+        return replay
+    raise DomainError("ALREADY_PAID")
