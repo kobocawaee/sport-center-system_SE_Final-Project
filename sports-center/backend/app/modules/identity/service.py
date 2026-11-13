@@ -5,7 +5,7 @@ from sqlalchemy import Engine
 
 from app.modules.identity import repository
 from app.modules.identity.initial_password import generate_initial_password
-from app.modules.identity.schemas import MemberRegister, MemberStaffUpdate, MemberUpdate
+from app.modules.identity.schemas import ApplicationReview, MemberRegister, MemberStaffUpdate, MemberUpdate
 from app.platform.auth import Principal, hash_password, verify_password
 from app.platform.clock import Clock
 from app.platform.errors import DomainError
@@ -169,3 +169,38 @@ def get_certificate(
     if not path.is_file():
         raise DomainError("NOT_FOUND")
     return path, MEDIA_TYPES.get(path.suffix.lstrip("."), "application/octet-stream")
+
+
+def list_pending_applications(engine: Engine, clock: Clock) -> list[dict]:
+    with open_uow(engine, clock) as uow:
+        return repository.list_pending_applications(uow.session)
+
+
+def review_application(
+    engine: Engine, clock: Clock, principal: Principal, application_id: int, data: ApplicationReview
+) -> dict:
+    """工作人員核准或駁回一筆 pending 申請（權限由 router 的 `review_category` 把關）。
+
+    只更新 `status='pending'` 的列：不存在回 NOT_FOUND，已審核（含並行輸家）回 ALREADY_REVIEWED。
+    核准時會員 `category` 與申請在同一交易更新；寫入 `reviewer_id`、`reviewed_at`（NFR-9）。
+    """
+    reason = data.reason
+    if data.decision == "reject" and not reason:
+        raise DomainError("REASON_REQUIRED")
+    status = "approved" if data.decision == "approve" else "rejected"
+    with open_uow(engine, clock) as uow:
+        row = repository.review_application(
+            uow.session,
+            application_id,
+            status=status,
+            reviewer_id=principal.id,
+            reviewed_at=uow.now,
+            reject_reason=reason if status == "rejected" else None,
+        )
+        if row is None:
+            raise DomainError("ALREADY_REVIEWED" if repository.application_exists(uow.session, application_id) else "NOT_FOUND")
+        if status == "approved":
+            repository.set_member_category(uow.session, row.pop("member_id"), row["category"])
+        else:
+            row.pop("member_id")
+        return row

@@ -34,14 +34,14 @@ export function StaffShell({ children }: { children: ReactNode }) {
   }, [menuOpen]);
 
   return (
-    <div data-theme="staff" className="flex min-h-screen flex-col bg-background text-sm leading-normal text-foreground md:flex-row">
+    <div data-theme="staff" className="flex min-h-screen flex-col bg-background text-sm leading-normal text-foreground lg:flex-row">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-foreground focus:ring-2 focus:ring-ring"
       >
         跳到主要內容
       </a>
-      <aside className="w-full shrink-0 bg-sidebar p-3 text-sidebar-foreground md:w-60">
+      <aside className="w-full shrink-0 bg-sidebar p-3 text-sidebar-foreground lg:w-60">
         <div className="mb-4 flex items-center gap-2 px-1">
           <span className="grid size-8 place-items-center rounded-md bg-primary text-sm font-bold text-primary-foreground" aria-hidden="true">
             運
@@ -54,6 +54,13 @@ export function StaffShell({ children }: { children: ReactNode }) {
               <li>
                 <NavLink to="/s/members" className={({ isActive }) => cn(navLink, isActive && "bg-sidebar-active font-bold text-sidebar-active-foreground underline")}>
                   會員查詢
+                </NavLink>
+              </li>
+            </Can>
+            <Can permission="review_category">
+              <li>
+                <NavLink to="/s/category-review" className={({ isActive }) => cn(navLink, isActive && "bg-sidebar-active font-bold text-sidebar-active-foreground underline")}>
+                  身分別審核
                 </NavLink>
               </li>
             </Can>

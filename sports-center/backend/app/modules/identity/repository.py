@@ -1,4 +1,6 @@
 """identity 的資料存取。不開交易、不 commit（交易由入口 Service 的 uow 負責）。"""
+from decimal import Decimal
+
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -155,3 +157,56 @@ def insert_application(session: Session, *, member_id: int, category: str, docum
             return None
         raise
     return dict(row)
+
+
+def list_pending_applications(session: Session) -> list[dict]:
+    """待審申請（含會員編號、姓名、目前身分別），依申請時間由舊到新；同時間以 id 判定。"""
+    rows = session.execute(
+        text(
+            "SELECT a.id, m.member_no, m.name AS member_name, m.category AS member_category, "
+            "CASE WHEN lower(a.document_path) LIKE '%.pdf' THEN 'pdf' ELSE 'image' END AS document_type, "
+            "a.category, a.created_at "
+            "FROM category_application a JOIN member m ON m.id = a.member_id "
+            "WHERE a.status = 'pending' ORDER BY a.created_at ASC, a.id ASC"
+        )
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def review_application(
+    session: Session, application_id: int, *, status: str, reviewer_id: int, reviewed_at, reject_reason: str | None
+) -> dict | None:
+    """審核一筆 pending 申請。只更新 `status='pending'` 的列：已審核過（或並行時輸給對手）回 None。
+
+    並行安全：兩個交易同時更新同一列時，後者等前者 commit 後重新判斷條件，已非 pending 即影響 0 筆。
+    """
+    row = session.execute(
+        text(
+            "UPDATE category_application SET status = :s, reviewer_id = :r, reviewed_at = :t, reject_reason = :why "
+            "WHERE id = :id AND status = 'pending' "
+            "RETURNING id, member_id, category, status, reject_reason, created_at"
+        ),
+        {"s": status, "r": reviewer_id, "t": reviewed_at, "why": reject_reason, "id": application_id},
+    ).mappings().first()
+    return dict(row) if row else None
+
+
+def application_exists(session: Session, application_id: int) -> bool:
+    return session.execute(
+        text("SELECT 1 FROM category_application WHERE id = :id"), {"id": application_id}
+    ).first() is not None
+
+
+def set_member_category(session: Session, member_id: int, category: str) -> None:
+    session.execute(text("UPDATE member SET category = :c WHERE id = :id"), {"c": category, "id": member_id})
+
+
+def get_discount_rate(session: Session, category: str, on_date) -> Decimal | None:
+    """`on_date` 已生效且生效日最晚的一筆折扣；查無回 None。"""
+    return session.execute(
+        text(
+            "SELECT rate FROM category_discount WHERE category = :c AND effective_date <= :d "
+            "ORDER BY effective_date DESC LIMIT 1"
+        ),
+        {"c": category, "d": on_date},
+    ).scalar()

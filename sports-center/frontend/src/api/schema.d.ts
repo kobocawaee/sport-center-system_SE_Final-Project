@@ -140,7 +140,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Applications
+         * @description 待審清單（目前只支援 `status=pending`）：會員編號、姓名、目前身分別、申請身分別、申請時間，由舊到新。
+         */
+        get: operations["list_applications_api_v1_category_applications_get"];
         put?: never;
         /**
          * Create Application
@@ -167,6 +171,26 @@ export interface paths {
         get: operations["download_certificate_api_v1_category_applications__application_id__certificate_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/category-applications/{application_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review Application
+         * @description 核准（會員身分別立即更新）或駁回（`reason` 必填）。記錄審核員工與時間。
+         */
+        post: operations["review_application_api_v1_category_applications__application_id__review_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -323,6 +347,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * ApplicationReview
+         * @description 審核決定。駁回須有 `reason`（去頭尾空白後不可為空，由 Service 回 422 REASON_REQUIRED）；核准時忽略。
+         */
+        ApplicationReview: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "reject";
+            /** Reason */
+            reason?: string | null;
+        };
         /**
          * CategoryApplicationOut
          * @description 身分別申請（不含證明文件路徑）。`reject_reason` 由 Story 2.7 的審核寫入，之前一律為 null。
@@ -536,6 +573,29 @@ export interface components {
             phone?: string | null;
             /** Email */
             email?: string | null;
+        };
+        /**
+         * PendingApplicationOut
+         * @description 待審清單的一列：會員編號、姓名、目前身分別、申請的身分別、申請時間。
+         */
+        PendingApplicationOut: {
+            /** Id */
+            id: number;
+            /** Member No */
+            member_no: string;
+            /** Member Name */
+            member_name: string;
+            /** Member Category */
+            member_category: string;
+            /**
+             * Document Type
+             * @enum {string}
+             */
+            document_type: "pdf" | "image";
+            /** Category */
+            category: string;
+            /** Created At */
+            created_at: string;
         };
         /** StaffCreate */
         StaffCreate: {
@@ -971,6 +1031,55 @@ export interface operations {
             };
         };
     };
+    list_applications_api_v1_category_applications_get: {
+        parameters: {
+            query?: {
+                status?: "pending";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingApplicationOut"][];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 review_category 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     create_application_api_v1_category_applications_post: {
         parameters: {
             query?: never;
@@ -1096,6 +1205,77 @@ export interface operations {
             };
             /** @description NOT_FOUND：不存在，或不是自己的申請 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    review_application_api_v1_category_applications__application_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationReview"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryApplicationOut"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 review_category 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：申請不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ALREADY_REVIEWED：已被審核過（含並行時輸給另一位） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REASON_REQUIRED：駁回但原因為空 */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

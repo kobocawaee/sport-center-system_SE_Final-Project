@@ -10,6 +10,7 @@ import ProfilePage from "./features/identity/ProfilePage";
 import RegisterPage from "./features/identity/RegisterPage";
 import { useMemberMe } from "./features/identity/useMemberMe";
 import { useAuth } from "./features/auth/AuthProvider";
+import CategoryReviewPage from "./features/identity/CategoryReviewPage";
 import MemberLookupPage from "./features/members/MemberLookupPage";
 import StaffAccountsPage from "./features/staff/StaffAccountsPage";
 import { StaffShell } from "./features/staff/StaffShell";
@@ -95,6 +96,14 @@ export default function App() {
           element={
             <RequireAuth permission={ROUTE_PERMISSION["/s/members"]}>
               <MemberLookupPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/category-review"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/category-review"]}>
+              <CategoryReviewPage />
             </RequireAuth>
           }
         />
