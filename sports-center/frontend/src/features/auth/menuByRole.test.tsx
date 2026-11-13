@@ -75,6 +75,7 @@ describe("員工側欄：只顯示該角色 permissions 內的項目", () => {
     const me = ME[role];
     renderApp(me);
     const nav = await screen.findByRole("navigation", { name: "主選單" });
+    expect(screen.getAllByRole("navigation", { name: "主選單" })).toHaveLength(1); // （選單開啟前）只有會員殼自己的主選單，沒有另一個員工側欄
     const expected = STAFF_NAV.filter(([path]) => me.permissions.includes(ROUTE_PERMISSION[path])).map(([path, label]) => [label, path]);
     expect(links(nav)).toEqual(expected);
     // 沒有會員頁首

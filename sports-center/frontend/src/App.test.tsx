@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation, type To } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -68,6 +68,57 @@ describe("會員殼（走真實路由）", () => {
     expect(await screen.findByRole("menuitem", { name: "登出" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "個人頁" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "改密碼" })).toBeTruthy();
+  });
+
+  it("會員桌面帳號選單：登出呼叫登出 API，個人頁與改密碼會導向對應路由", async () => {
+    mockApi(member);
+    vi.mocked(api.POST).mockResolvedValue(res(204) as never);
+    renderAt("/");
+    const account = (await screen.findByText("劉阿杰（M000388）")).closest("button")!;
+    openMenu(account);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "個人頁" }));
+    await waitFor(() => expect(screen.getByTestId("pathname").textContent).toBe("/m/profile"));
+    openMenu(account);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "改密碼" }));
+    await waitFor(() => expect(screen.getByTestId("pathname").textContent).toBe("/change-password"));
+    openMenu(account);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "登出" }));
+    await waitFor(() => expect(api.POST).toHaveBeenCalledWith("/api/v1/auth/logout"));
+    expect(await screen.findByRole("link", { name: "登入" })).toBeTruthy();
+  });
+
+  it("會員手機底部分頁：QR 連到個人頁；「更多」含通知、個人頁、改密碼、登出，登出呼叫登出 API", async () => {
+    mockApi(member);
+    vi.mocked(api.POST).mockResolvedValue(res(204) as never);
+    renderAt("/");
+    await screen.findByText("劉阿杰（M000388）");
+    const mobile = screen.getByRole("navigation", { name: "手機主選單" });
+    expect(within(mobile).getByRole("link", { name: "QR" }).getAttribute("href")).toBe("/m/profile");
+    const more = within(mobile).getByRole("button", { name: "更多" });
+    openMenu(more);
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["通知", "個人頁", "改密碼", "登出"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "通知" }));
+    await waitFor(() => expect(screen.getByTestId("pathname").textContent).toBe("/m/notifications"));
+    openMenu(more);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "登出" }));
+    await waitFor(() => expect(api.POST).toHaveBeenCalledWith("/api/v1/auth/logout"));
+  });
+
+  it("身分確認中（/auth/me 載入中）只有 Logo 頁首，沒有登入／註冊；確認後換成會員殼", async () => {
+    let resolveMe: (v: unknown) => void = () => undefined;
+    vi.mocked(api.GET).mockImplementation((async (path: string) => {
+      if (path === "/api/v1/auth/me") return new Promise((r) => (resolveMe = r));
+      if (path === "/api/v1/members/me") return res(200, profile);
+      return res(404);
+    }) as never);
+    renderAt("/");
+    expect(screen.getByRole("link", { name: "運動中心" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "登入" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "註冊" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "訪客選單" })).toBeNull();
+    resolveMe(res(200, member));
+    expect(await screen.findByText("劉阿杰（M000388）")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "登入" })).toBeNull();
   });
 
   it("帳號選單的「登出」會呼叫登出 API 並導回登入頁", async () => {

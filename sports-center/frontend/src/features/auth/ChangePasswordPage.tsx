@@ -13,7 +13,7 @@ type Errors = { old?: string; next?: string; form?: string };
 
 /** 改密碼（會員與員工共用）。成功後後端已換發本次 session 的新 token，不需重新登入。 */
 export default function ChangePasswordPage() {
-  const { logout } = useAuth();
+  const { me, logout } = useAuth();
   const [oldPassword, setOld] = useState("");
   const [newPassword, setNew] = useState("");
   const [errors, setErrors] = useState<Errors>({});
@@ -62,7 +62,10 @@ export default function ChangePasswordPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4">
-      <h1 tabIndex={-1} className="m-0 text-display-member">
+      <h1
+        tabIndex={-1}
+        className={me?.kind === "staff" ? "m-0 text-xl font-bold outline-none" : "m-0 text-display-member"} // 員工殼沿用員工頁 h1 樣式
+      >
         修改密碼
       </h1>
       <Card>

@@ -153,6 +153,20 @@ export function MemberShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** 身分確認中（/auth/me 載入中）的中性頁首：只有 Logo，不含登入／註冊，確認後才換成對應的殼。 */
+export function PendingShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-screen flex-col bg-background text-base leading-relaxed text-foreground">
+      <header className="border-b border-border bg-white">
+        <div className="mx-auto flex h-16 w-full max-w-content-member items-center px-4 sm:px-6">
+          <Logo />
+        </div>
+      </header>
+      <Main>{children}</Main>
+    </div>
+  );
+}
+
 /** 訪客頁首：Logo＋「登入」「註冊」。 */
 export function GuestShell({ children }: { children: ReactNode }) {
   useMemberTheme();

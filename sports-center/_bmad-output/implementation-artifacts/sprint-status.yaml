@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-10-2026 12:00
-last_updated: 11-13-2026 22:40
+last_updated: 11-13-2026 14:33
 project: sports-center_SE
 project_key: NOKEY
 tracking_system: file-system
@@ -46,7 +46,7 @@ development_status:
   1-8-cli-create-admin-與-seed-demo: done
   epic-1-retrospective: optional
 
-  epic-2: in-progress
+  epic-2: done
   2-1-會員線上註冊: done
   2-2-登入-登出與修改密碼: done
   2-3-個人資料與會員-qr-code: done
@@ -56,7 +56,7 @@ development_status:
   2-7-工作人員審核身分別: done
   2-8-角色權限矩陣整合測試: done
   2-9-站內通知: done
-  2-10-會員端版型與既有頁面改用-shadcn: review
+  2-10-會員端版型與既有頁面改用-shadcn: done
   epic-2-retrospective: optional
 
   epic-3: backlog

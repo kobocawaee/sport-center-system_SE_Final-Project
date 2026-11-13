@@ -127,7 +127,7 @@ export default function CategoryApplication({ member }: { member: MemberMe }) {
               證明文件
             </Label>
             <Input
-              className="h-auto py-2 file:mr-3 file:h-auto file:rounded-full file:bg-neutral-tint file:px-3 file:py-1"
+              className="h-auto member:h-auto py-2 file:mr-3 file:h-auto file:rounded-full file:bg-neutral-tint file:px-3 file:py-1"
               id="ca-file"
               ref={fileRef}
               type="file"

@@ -65,7 +65,7 @@ export default function NotificationsPage() {
             const to = notificationLink(n.event_type); // 目標頁未建立或未知事件：null → 純文字
             const body = (
               <>
-                <span className="notification-content">{n.content}</span>
+                <span>{n.content}</span>
                 <time dateTime={n.created_at} className="mt-1 block text-sm text-muted-foreground">
                   {" "}
                   {formatTime(n.created_at)}

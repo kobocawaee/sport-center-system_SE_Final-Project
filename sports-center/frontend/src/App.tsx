@@ -10,7 +10,7 @@ import ProfilePage from "./features/identity/ProfilePage";
 import RegisterPage from "./features/identity/RegisterPage";
 import { useAuth } from "./features/auth/AuthProvider";
 import CategoryReviewPage from "./features/identity/CategoryReviewPage";
-import { GuestShell, MemberShell } from "./features/member/MemberShell";
+import { GuestShell, MemberShell, PendingShell } from "./features/member/MemberShell";
 import MemberLookupPage from "./features/members/MemberLookupPage";
 import NotificationsPage from "./features/notifications/NotificationsPage";
 import StaffAccountsPage from "./features/staff/StaffAccountsPage";
@@ -26,7 +26,15 @@ async function fetchHealth() {
 
 /** 共用版型：員工走 StaffShell、會員走 MemberShell、訪客為 Logo＋登入／註冊頁首（登入、註冊頁自成版面，不經此處）。 */
 function AppShell() {
-  const { me } = useAuth();
+  const { me, loading } = useAuth();
+  // 身分確認前只顯示中性頁首（Logo），避免已登入者先看到登入／註冊再跳成會員殼
+  if (loading) {
+    return (
+      <PendingShell>
+        <Outlet />
+      </PendingShell>
+    );
+  }
   if (me?.kind === "staff") {
     return (
       <StaffShell>
@@ -51,7 +59,7 @@ function AppShell() {
 function Home() {
   const { data, error, isLoading } = useQuery({ queryKey: ["health"], queryFn: fetchHealth });
   return (
-    <main className="mx-auto w-full max-w-4xl">
+    <div className="mx-auto w-full max-w-4xl">
       <h1 className="mb-4 mt-0 text-[clamp(1.25rem,5vw,2rem)] font-bold">運動中心整合管理系統</h1>
       <section className="mb-4 rounded-md border border-border bg-white p-4 [overflow-wrap:anywhere]">
         <h2 className="mt-0 text-xl font-bold">後端狀態</h2>
@@ -64,7 +72,7 @@ function Home() {
         )}
       </section>
       <ClockPanel />
-    </main>
+    </div>
   );
 }
 
