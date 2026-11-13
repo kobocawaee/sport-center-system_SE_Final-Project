@@ -1,4 +1,3 @@
-
 from datetime import date
 from typing import Annotated
 
@@ -8,10 +7,14 @@ from app.modules.payments import service
 from app.modules.payments.schemas import INT64_MAX, PaymentListOut, PaymentOut, PaymentPreviewOut, PaymentRequest, SourceType
 from app.platform.auth import Principal, require_principal
 from app.platform.errors import DomainError, ErrorResponse
+from app.platform.permissions import allows
 
 router = APIRouter(tags=["payments"])
 
 KEY_MAX = 100
+# 查詢日期的合理範圍；超出回 400（避免 date_to + 1 天溢位或超出資料庫時間範圍而回 500）
+DATE_MIN = date(2000, 1, 1)
+DATE_MAX = date(2100, 12, 31)
 _ERRORS = {
     401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
     403: {"model": ErrorResponse, "description": "FORBIDDEN：非會員（員工）"},
@@ -22,6 +25,15 @@ _ERRORS = {
 def require_member(principal: Principal = Depends(require_principal)) -> Principal:
     """只有會員可用：依身分分流，不使用權限鍵。"""
     if principal.kind != "member":
+        raise DomainError("FORBIDDEN")
+    return principal
+
+
+def require_payment_viewer(principal: Principal = Depends(require_principal)) -> Principal:
+    """查詢付款的身分檢查：具 view_all_payments 或 view_own_payments 才放行，否則 403。
+    作為 dependency 先於查詢參數的格式驗證，使無權者無論帶什麼參數一律 403（Service 層仍以 allows() 分流）。
+    只用既有權限鍵，不新增 require_any。"""
+    if not (allows(principal, "view_all_payments") or allows(principal, "view_own_payments")):
         raise DomainError("FORBIDDEN")
     return principal
 
@@ -43,23 +55,24 @@ def _clean_key(raw: str | None) -> str:
     "/payments",
     response_model=PaymentListOut,
     responses={
-        400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：篩選參數格式錯誤或起日晚於迄日"},
+        400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：篩選參數格式錯誤、日期超出 2000-01-01～2100-12-31 或起日晚於迄日"},
         401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
         403: {"model": ErrorResponse, "description": "FORBIDDEN：教練／系統管理員，或會員指定他人的 member"},
     },
 )
 def list_payments(
     request: Request,
-    principal: Principal = Depends(require_principal),
+    principal: Principal = Depends(require_payment_viewer),
     member: Annotated[str | None, Query(pattern=r"^M[0-9]{6}$", description="會員編號（member_no）")] = None,
-    date_from: date | None = None,
-    date_to: date | None = None,
+    date_from: Annotated[date | None, Query(ge=DATE_MIN, le=DATE_MAX, description="起日（台北日期，含當天），2000-01-01～2100-12-31")] = None,
+    date_to: Annotated[date | None, Query(ge=DATE_MIN, le=DATE_MAX, description="迄日（台北日期，含當天），2000-01-01～2100-12-31")] = None,
     source_type: SourceType | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
 ):
     """付款紀錄查詢：具 view_all_payments 看全部並可篩選；會員只看本人（帶他人 member 回 403）；其他身分 403。
-    只要求登入，於 Service 層用 allows() 分流（一個端點不掛多個權限鍵）。結果依時間新到舊，分頁。"""
+    不掛權限鍵（一個端點不掛多個權限鍵）：先由 require_payment_viewer 擋無權者（403 先於參數驗證），再於 Service 層用 allows() 分流。
+    結果依時間新到舊，分頁。"""
     return service.list_payments(
         request.app.state.engine, request.app.state.clock, principal,
         member=member, date_from=date_from, date_to=date_to, source_type=source_type, limit=limit, offset=offset,

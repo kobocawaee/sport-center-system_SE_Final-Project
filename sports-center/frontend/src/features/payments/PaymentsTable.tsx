@@ -1,6 +1,15 @@
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatDateTime, METHOD_LABELS, PAGE_SIZE, SOURCE_LABELS, TYPE_LABELS, type PaymentList } from "./paymentsApi";
+import { formatDateTime, METHOD_LABELS, PAGE_SIZE, SOURCE_LABELS, TYPE_LABELS, type PaymentItem, type PaymentList } from "./paymentsApi";
+
+const SourceHead = () => <TableHead scope="col">來源</TableHead>;
+const TypeHead = () => <TableHead scope="col">類型</TableHead>;
+const sourceCell = (p: PaymentItem) => (
+  <TableCell>
+    {SOURCE_LABELS[p.source_type]} #{p.source_id}
+  </TableCell>
+);
+const typeCell = (p: PaymentItem) => <TableCell>{TYPE_LABELS[p.type]}</TableCell>;
 
 /** 付款紀錄表格（唯讀）。員工版多「會員」與「經手員工」欄；經手員工無則空白。 */
 export function PaymentsTable({ data, staffView, caption }: { data: PaymentList; staffView: boolean; caption: string }) {
@@ -11,8 +20,9 @@ export function PaymentsTable({ data, staffView, caption }: { data: PaymentList;
         <TableRow>
           <TableHead scope="col">時間</TableHead>
           {staffView && <TableHead scope="col">會員</TableHead>}
-          <TableHead scope="col">來源</TableHead>
-          <TableHead scope="col">類型</TableHead>
+          {/* 欄序依規格：會員版「類型、來源」，員工版「來源、類型」 */}
+          {staffView ? <SourceHead /> : <TypeHead />}
+          {staffView ? <TypeHead /> : <SourceHead />}
           <TableHead scope="col" className="text-right">金額</TableHead>
           <TableHead scope="col">方式</TableHead>
           {staffView && <TableHead scope="col">經手員工</TableHead>}
@@ -29,10 +39,8 @@ export function PaymentsTable({ data, staffView, caption }: { data: PaymentList;
                 {p.member_name}（{p.member_no}）
               </TableCell>
             )}
-            <TableCell>
-              {SOURCE_LABELS[p.source_type]} #{p.source_id}
-            </TableCell>
-            <TableCell>{TYPE_LABELS[p.type]}</TableCell>
+            {staffView ? sourceCell(p) : typeCell(p)}
+            {staffView ? typeCell(p) : sourceCell(p)}
             <TableCell className="text-right tabular-nums">NT$ {p.amount.toLocaleString("en-US")}</TableCell>
             <TableCell>{METHOD_LABELS[p.method]}</TableCell>
             {staffView && <TableCell>{p.staff_name ?? ""}</TableCell>}

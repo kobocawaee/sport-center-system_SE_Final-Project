@@ -2,10 +2,10 @@
 title: '3-3 付款紀錄查詢'
 type: 'feature'
 created: '2026-11-13'
-status: 'in-review'
+status: 'done'
 baseline_commit: 'b738e92de8f8f41b8e234016e7522200110a5a56'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -103,3 +103,38 @@ context: []
 - 未使用子代理：實作直接在主對話完成；審查層（Blind／Edge Case／Verification Gap）未執行，改由實作者自審下表，建議另開 `bmad-code-review`。
 - 既有檔案連動：`App.test.tsx`、`auth/menuByRole.test.tsx`（會員導覽與員工側欄的預期值）。
 - 自審紀錄：`member` 查詢參數格式錯誤（400）先於身分判斷，教練／系統管理員帶不合格式的 `member` 會得 400 而非 403（不含資料，無洩漏）；會員帶不存在編號與他人編號同為 403；`limit` 前端固定 20、後端上限 100。
+
+### Review Findings
+
+（code review 2026-11-13，範圍 `main...story-3.3`；Blind／Edge Case／Verification Gap／Acceptance 四層）
+
+- [x] [Review][Decision] 會員版表格欄序與規格不同（規格：時間、類型、來源、金額、方式；實作：時間、來源、類型…，員工版與規格相符）[frontend/src/features/payments/PaymentsTable.tsx] — 選項：(a) 會員版改成規格欄序（需依 staffView 分支）；(b) 維持現狀。
+- [x] [Review][Patch] 無權者帶格式錯誤的參數應回 403 而非 400：教練／系統管理員帶 `member=xyz` 現回 400（權限檢查晚於 Query 驗證）；於 router 以區域 dependency 先做 allows() 檢查（不新增 require_any、不動 permissions.py），並補測試：教練／sys_admin 帶壞 member 或 limit=0 → 403、訪客 → 401 [backend/app/modules/payments/router.py:42-67]
+- [x] [Review][Patch] 我的紀錄的分頁標籤與內容標題都是「付款紀錄」，移除內容區 h2（連同 section 的 aria-labelledby）[frontend/src/features/payments/MyPaymentsTab.tsx:22-26]
+- [x] [Review][Patch] 換頁或套用篩選時 queryKey 改變，表格與分頁列被「載入中…」取代，鍵盤焦點隨按鈕卸載而遺失；兩處 useQuery 加 `placeholderData: keepPreviousData` [frontend/src/features/payments/MyPaymentsTab.tsx:10-15, StaffPaymentsPage.tsx:30-34]
+- [x] [Review][Patch] 前端互動缺測試：①「上一頁」與會員分頁在 total>20 時的換頁 ②「清除篩選」重置 ③ App 層 `/s/payments`（教練被擋、櫃台可進）與 `/m/records` 路由 [StaffPaymentsPage.test.tsx, RecordsPage.test.tsx, App.test.tsx]
+- [x] [Review][Patch] 會員分頁遇 `UNAUTHENTICATED` 只顯示錯誤訊息，未像員工頁一樣登出導回登入頁 [frontend/src/features/payments/MyPaymentsTab.tsx:10-24]
+- [x] [Review][Patch] router.py 檔首多了一個空行 [backend/app/modules/payments/router.py:1]
+- [x] [Review][Defer] 員工預設查詢（無 member 篩選）需排序並 count 全表，且各篩選以 `CAST(:p AS …) IS NULL OR …` 寫成固定 SQL，可能使 `ix_payment_member_created` 在通用計畫下用不上 [backend/app/modules/payments/repository.py:list_payments] — deferred: 未驗證的 medium；資料量大時以 EXPLAIN 確認，必要時改動態組 WHERE 或補 created_at 索引。
+
+#### Rejected
+
+- `date_to=9999-12-31` 使 `date_to + 1 day` 溢位成 500（原判 low 不採納）：經你指示改列 patch 並已修正，見修正紀錄。
+- `offset` 上限 1,000,000 規格未載（false）：它擋住超過 int64 的 OFFSET 造成的 DB 錯誤，是保護而非偏差。
+- 權限矩陣缺逐角色請求（false）：`test_依身分分流的端點_逐角色` 由 `SPLIT` 參數化，GET /payments 不需額外 kwargs，已被執行。
+- 會員殼永遠顯示「我的紀錄」（low）：會員身分必具 view_own_payments，實務不會出現空頁。
+- 員工進 `/m/records` 無路由守衛（low）：頁面顯示「目前沒有可檢視的紀錄」，後端本來就 403，無資料外洩。
+- count 與分頁分成兩個查詢（low）：付款只增不改不刪，兩者短暫不一致可忽略。
+- 退款金額無正負號（low）：由「類型」欄區分，規格如此。
+- `RecordTab.permission` 型別為 string（low）：尚無實際出錯情境。
+- offset 超過 total 的空頁（low）：付款只增不減，且分頁列仍可點上一頁。
+- 無效日期 `formatDateTime`、member 列不存在、`setParams` 洗掉其他參數（false）：API 只回有效時間；會員 principal 必有 member 列；目前沒有其他查詢參數。
+- 路由測試接受 404/405（low）：同測試已用 openapi 方法集合斷言。
+- 規格檔的 Implementation Notes 重複、Triage Log 空白、deferred-work 的限流措辭（rejected）：修法是改規格／文件，不屬程式修正。
+
+#### 修正紀錄（2026-11-13）
+
+- D1：選 (a)，會員版欄序改為「時間、類型、來源、金額、方式」。
+- P1：新增 router 區域 dependency `require_payment_viewer`（先於參數驗證，無權者一律 403、訪客 401；矩陣分類仍為 SPLIT）。
+- P2：移除我的紀錄內容區的「付款紀錄」h2。P3：兩處查詢加 `keepPreviousData`。P4：補前端測試。P5：會員分頁 `UNAUTHENTICATED` 登出。P6：移除檔首空行。
+- 追加：查詢日期限 2000-01-01～2100-12-31，超出回 400 `VALIDATION_ERROR`（原 `date_to=9999-12-31` 溢位回 500）；API 型別已重新產生。

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +30,7 @@ export default function StaffPaymentsPage() {
     queryKey: ["payments", "all", applied, offset],
     queryFn: () => fetchPayments(applied, offset),
     retry: false,
+    placeholderData: keepPreviousData, // 換頁或套用篩選時保留舊資料，避免表格與分頁按鈕卸載而遺失焦點
   });
   const unauthenticated = error instanceof ApiError && error.code === "UNAUTHENTICATED";
   useEffect(() => {

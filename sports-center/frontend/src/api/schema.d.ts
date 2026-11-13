@@ -335,7 +335,8 @@ export interface paths {
         /**
          * List Payments
          * @description 付款紀錄查詢：具 view_all_payments 看全部並可篩選；會員只看本人（帶他人 member 回 403）；其他身分 403。
-         *     只要求登入，於 Service 層用 allows() 分流（一個端點不掛多個權限鍵）。結果依時間新到舊，分頁。
+         *     不掛權限鍵（一個端點不掛多個權限鍵）：先由 require_payment_viewer 擋無權者（403 先於參數驗證），再於 Service 層用 allows() 分流。
+         *     結果依時間新到舊，分頁。
          */
         get: operations["list_payments_api_v1_payments_get"];
         put?: never;
@@ -1867,7 +1868,9 @@ export interface operations {
             query?: {
                 /** @description 會員編號（member_no） */
                 member?: string | null;
+                /** @description 起日（台北日期，含當天），2000-01-01～2100-12-31 */
                 date_from?: string | null;
+                /** @description 迄日（台北日期，含當天），2000-01-01～2100-12-31 */
                 date_to?: string | null;
                 source_type?: ("reservation" | "member_ticket" | "enrollment") | null;
                 limit?: number;

@@ -149,6 +149,15 @@ def test_教練與系統管理員_403_訪客_401(seeded):
     assert r.status_code == 401 and "items" not in r.json()
 
 
+@pytest.mark.parametrize("params", [{"member": "xyz"}, {"limit": 0}, {"offset": -1}, {"date_from": "abc"}, {"source_type": "x"}])
+def test_無權者帶格式錯誤的參數_一律403_訪客401(seeded, params):
+    for who in ("co", "sa"):
+        r = _get(getattr(seeded, who), **params)
+        assert r.status_code == 403 and r.json()["error"]["code"] == "FORBIDDEN"
+    assert _get(seeded.guest, **params).status_code == 401
+    assert _get(seeded.fd, **params).status_code == 400  # 有權者仍是 400
+
+
 def test_員工以會員編號篩選(seeded):
     assert _get(seeded.fd, member=seeded.b_no).json()["total"] == 1
     assert _get(seeded.fd, member="M999999").json() == {"items": [], "total": 0, "limit": 50, "offset": 0}
@@ -179,6 +188,20 @@ def test_日期含當天_迄日23_59_59納入_次日00_00_00不納入(env):
 def test_起日晚於迄日_400(seeded):
     r = _get(seeded.fd, date_from="2026-11-06", date_to="2026-11-05")
     assert r.status_code == 400 and r.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{"date_to": "9999-12-31"}, {"date_from": "9999-12-31"}, {"date_from": "0001-01-01"}, {"date_to": "1999-12-31"}, {"date_from": "2101-01-01"}],
+)
+def test_日期超出合理範圍_400_不回500(seeded, params):
+    r = _get(seeded.fd, **params)
+    assert r.status_code == 400 and r.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert "9999" not in r.text and "0001" not in r.text  # 錯誤訊息不含使用者輸入值
+
+
+def test_日期範圍邊界值可用(seeded):
+    assert _get(seeded.fd, date_from="2000-01-01", date_to="2100-12-31").json()["total"] == 3
 
 
 def test_篩選組合取交集(seeded):

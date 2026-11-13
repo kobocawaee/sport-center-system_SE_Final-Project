@@ -101,6 +101,47 @@ describe("員工付款查詢頁", () => {
     expect((screen.getByRole("button", { name: "下一頁" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("分頁：到第二頁後按「上一頁」以 offset 0 查詢並回到第一頁", async () => {
+    setup((q) => (q.offset === 20 ? page([row(21)], 21, 20) : page(Array.from({ length: 20 }, (_, i) => row(i + 1)), 21)));
+    await screen.findByRole("table");
+    fireEvent.click(screen.getByRole("button", { name: "下一頁" }));
+    expect(await screen.findByText("共 21 筆，第 21–21 筆")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "上一頁" }));
+    expect(await screen.findByText("共 21 筆，第 1–20 筆")).toBeTruthy();
+    expect(queries().at(-1)).toMatchObject({ offset: 0 });
+  });
+
+  it("換頁載入中保留舊表格與分頁按鈕（不卸載，焦點不遺失）", async () => {
+    let release: (v: unknown) => void = () => undefined;
+    setup((q) =>
+      q.offset === 20
+        ? new Promise((r) => (release = r))
+        : page(Array.from({ length: 20 }, (_, i) => row(i + 1)), 21),
+    );
+    await screen.findByRole("table");
+    const next = screen.getByRole("button", { name: "下一頁" });
+    next.focus();
+    fireEvent.click(next);
+    await waitFor(() => expect(queries().at(-1)).toMatchObject({ offset: 20 }));
+    expect(screen.getByRole("table")).toBeTruthy();
+    expect(document.activeElement).toBe(next);
+    release(page([row(21)], 21, 20));
+    expect(await screen.findByText("共 21 筆，第 21–21 筆")).toBeTruthy();
+  });
+
+  it("「清除篩選」清空欄位、回到第一頁並以無篩選重新查詢", async () => {
+    setup(() => page([row(1)]));
+    await screen.findByRole("table");
+    fireEvent.change(screen.getByLabelText("會員編號"), { target: { value: "M000002" } });
+    fireEvent.change(screen.getByLabelText("起日"), { target: { value: "2026-11-05" } });
+    fireEvent.click(screen.getByRole("button", { name: "查詢" }));
+    await waitFor(() => expect(queries().at(-1)).toMatchObject({ member: "M000002", date_from: "2026-11-05" }));
+    fireEvent.click(screen.getByRole("button", { name: "清除篩選" }));
+    await waitFor(() => expect(queries().at(-1)).toEqual({ limit: 20, offset: 0 }));
+    expect((screen.getByLabelText("會員編號") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("起日") as HTMLInputElement).value).toBe("");
+  });
+
   it("錯誤依 code 顯示（含 403）", async () => {
     setup(() => res(403, undefined, { error: { code: "FORBIDDEN", message: "x", details: {} } }));
     expect((await screen.findByRole("alert")).textContent).toContain("您沒有權限執行此操作");

@@ -294,3 +294,7 @@
 - source_spec: `spec-3-3-付款紀錄查詢.md`
   summary: 員工付款查詢以會員編號精確比對，沒有以姓名／Email／電話查詢；且 `GET /payments` 的 `member` 篩選與 `GET /members?q=` 同樣沒有頻率限制（併入「公開端點防濫用策略」那一筆）。
   evidence: 規格決定 `member` 用 `member_no`；員工可先用會員查詢頁找到編號再貼過來。
+
+## Deferred from: code review of spec-3-3-付款紀錄查詢.md (2026-11-13)
+
+- 員工付款查詢預設（無 `member` 篩選）需排序並 count 全表，且各篩選以 `CAST(:p AS …) IS NULL OR …` 寫成固定 SQL，通用計畫下可能用不上 `ix_payment_member_created`。未驗證的 medium；資料量大時以 EXPLAIN 確認，必要時改動態組 WHERE 或補 `created_at` 索引。
