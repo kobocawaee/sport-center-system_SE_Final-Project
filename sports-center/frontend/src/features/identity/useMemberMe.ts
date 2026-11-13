@@ -5,6 +5,14 @@ import { useAuth } from "../auth/AuthProvider";
 
 export const MEMBER_ME_KEY = ["members", "me"] as const;
 
+export type LatestApplication = {
+  id: number;
+  category: string;
+  status: string;
+  reject_reason: string | null;
+  created_at: string;
+};
+
 export type MemberMe = {
   id: number;
   member_no: string;
@@ -13,6 +21,7 @@ export type MemberMe = {
   phone: string;
   email: string;
   category: string;
+  latest_application: LatestApplication | null;
 };
 
 export async function fetchMemberMe(): Promise<MemberMe> {

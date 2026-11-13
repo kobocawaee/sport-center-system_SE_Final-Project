@@ -27,6 +27,10 @@ export const ERROR_MESSAGES: Record<string, string> = {
   TOO_MANY_ATTEMPTS: "嘗試次數過多，請稍後再試",
   USERNAME_TAKEN: "此員工帳號已存在",
   LAST_ADMIN: "至少需保留一位啟用中的系統管理員",
+  FILE_TOO_LARGE: "檔案超過 5 MB",
+  FILE_TYPE_NOT_ALLOWED: "僅接受 JPG、PNG 或 PDF 檔",
+  APPLICATION_PENDING: "您已有一筆審核中的申請",
+  INVALID_TARGET_CATEGORY: "不能申請目前的身分別或一般身分別",
   HTTP_ERROR: "請求無法處理，請稍後再試",
   INTERNAL_ERROR: "系統發生錯誤，請稍後再試",
 };
@@ -61,6 +65,8 @@ export const ERROR_SUGGESTIONS: Record<string, string> = {
   USERNAME_TAKEN: "請改用其他帳號。",
   EMAIL_TAKEN: "請改用其他 Email。", // 代註冊、個人頁；註冊頁另有自己的建議行（含登入連結）
   LAST_ADMIN: "請先新增另一位系統管理員。",
+  FILE_TOO_LARGE: "請換一個較小的檔案（JPG、PNG 或 PDF，5 MB 以內）。",
+  FILE_TYPE_NOT_ALLOWED: "請改上傳 JPG、PNG 或 PDF，5 MB 以內。",
 };
 
 export function suggestionForError(code: string | undefined | null): string | null {

@@ -161,3 +161,27 @@
 - source_spec: `spec-2-5-工作人員代註冊與會員資料維護.md`
   summary: 本張前端沒有做瀏覽器手動／截圖確認（員工殼新增「會員查詢」、會員查詢頁、代註冊 Dialog、初始密碼 AlertDialog 在 1280px 與 390px 的版面）；只有 jsdom 元件測試。
   evidence: 在 Windows bind mount 下 dev 的 vite 對新檔不一定重新載入（見 Story 2.4 條目），需 `docker compose restart web` 後人工看一次；新增的 `components/ui/dialog.tsx`、`checkbox.tsx` 為手寫（未跑 shadcn CLI）。
+- source_spec: `spec-2-6-申請身分別與上傳證明文件.md`
+  summary: **Story 2.7 要寫 `reject_reason`／`reviewer_id`／`reviewed_at` 並提供待審清單、審核端點**；本張 `GET /members/me` 的 `latest_application.reject_reason` 一律為 null，個人頁已備好駁回原因顯示。
+  evidence: epics 2.6 與使用者指示的範圍切分；`category_application` 已有這三個欄位與 `status` 的 `approved／rejected` 檢查約束，2.7 不需再改表。
+- source_spec: `spec-2-6-申請身分別與上傳證明文件.md`
+  summary: 證明文件只增不刪：被駁回、被取代的申請其檔案仍留在 `storage/certificates/`，沒有清理或保存期限政策；另外「寫檔後、commit 前」行程被強制終止（kill -9、容器被停）時會留下孤兒檔，沒有掃描清理工作。
+  evidence: 本張只在例外（資料庫失敗、並行衝突）時補償刪檔；行程崩潰無法在同一個請求內補償，需另有排程（Epic 1 的 tick 骨架）比對資料庫與檔案目錄。
+- source_spec: `spec-2-6-申請身分別與上傳證明文件.md`
+  summary: 上傳進度條是不定量的（`<progress>` 無 value），沒有百分比。
+  evidence: 前端以 `fetch` 送 multipart，瀏覽器 fetch 沒有上傳進度事件；要百分比需改 XMLHttpRequest。EXPERIENCE.md 只要求「上傳中…」與 `role="progressbar"`，故本張不做。
+- source_spec: `spec-2-6-申請身分別與上傳證明文件.md`
+  summary: 上傳的整份請求（最多約 5 MB）會先由 Starlette 的 multipart 解析器暫存（記憶體／暫存檔）再檢查檔案大小，並把檔案全讀進記憶體再寫檔；本張以「本文超過 5 MB＋64 KB 即停止讀取」限制風險，但沒有限制同時上傳的並行數量或反向代理層的本文上限。
+  evidence: 單機展示規模不成問題；若上線需在反向代理（nginx）設 `client_max_body_size` 並限制並行上傳。
+- source_spec: `spec-2-6-申請身分別與上傳證明文件.md`
+  summary: 證明文件只有 `front_desk`（`review_category`）能下載；`sys_admin` 得 403，系統管理員無法協助查看證明文件。
+  evidence: 依使用者指示只用 permissions.py 既有的 `review_category` 鍵；若需要 sys_admin 查看，須先問人新增或調整權限鍵。
+- source_spec: `spec-2-6-申請身分別與上傳證明文件.md`
+  summary: 本張前端沒有做瀏覽器手動確認（個人頁「身分別與申請」區塊在 1280px 與 390px 的版面、實際選檔上傳）；只有 jsdom 元件測試。另外舊的「會員狀態」資訊卡已併入新區塊，`.info-card` 樣式現已無使用處。
+  evidence: 同 Story 2.5 的手動確認條目；`layout.css` 的 `.info-card` 可在下次整理樣式時移除。
+
+## Deferred from: code review of spec-2-6-申請身分別與上傳證明文件.md (2026-11-13)
+
+- source_spec: `spec-2-6-申請身分別與上傳證明文件.md`
+  summary: 證明文件下載回應（`FileResponse`）沒有 `Content-Disposition` 與 `Content-Security-Policy: sandbox`；PDF 會 inline 開在同源。
+  evidence: 目前有 `X-Content-Type-Options: nosniff`，Content-Type 依儲存時驗證過的副檔名決定，不會被當 HTML 執行。Story 2.7 做審核畫面時決定用 `attachment` 或 inline 預覽（預覽則加 CSP sandbox）。

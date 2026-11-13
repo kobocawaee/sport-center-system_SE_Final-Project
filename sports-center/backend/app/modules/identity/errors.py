@@ -11,5 +11,9 @@ register_errors(
         "TOO_MANY_ATTEMPTS": ErrorSpec(429, "嘗試次數過多，請稍後再試"),
         "USERNAME_TAKEN": ErrorSpec(409, "此員工帳號已存在"),
         "LAST_ADMIN": ErrorSpec(422, "至少需保留一位啟用中的系統管理員"),
+        "FILE_TOO_LARGE": ErrorSpec(422, "檔案超過 5 MB"),
+        "FILE_TYPE_NOT_ALLOWED": ErrorSpec(422, "僅接受 JPG、PNG 或 PDF 檔"),
+        "APPLICATION_PENDING": ErrorSpec(409, "您已有一筆審核中的申請"),
+        "INVALID_TARGET_CATEGORY": ErrorSpec(422, "不能申請目前的身分別或一般身分別"),
     }
 )

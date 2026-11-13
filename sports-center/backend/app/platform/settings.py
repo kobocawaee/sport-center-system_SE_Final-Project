@@ -1,4 +1,5 @@
 """單一設定入口（pydantic-settings）。APP_ENV 缺省為 production（安全預設）。"""
+from pathlib import Path
 from typing import Literal
 
 from pydantic import model_validator
@@ -21,6 +22,8 @@ class Settings(BaseSettings):
     # token 簽章金鑰：非 production 未設定時用固定開發金鑰；production 未設定則簽發 token 時拋錯
     secret_key: str | None = None
     auth_token_hours: int = 8
+    # 上傳檔案（證明文件）的儲存根目錄：預設為專案的 storage/（容器內 /srv/storage）；測試改用暫存目錄
+    storage_root: Path = Path(__file__).resolve().parents[3] / "storage"
 
     @property
     def dev_tools_enabled(self) -> bool:

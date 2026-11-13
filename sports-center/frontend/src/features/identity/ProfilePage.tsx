@@ -3,8 +3,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api/client";
 import { ApiError, messageForError, parseApiError } from "../../shared/errors";
-import { statusLabel } from "../../shared/statusLabels";
 import { useAuth } from "../auth/AuthProvider";
+import CategoryApplication from "./CategoryApplication";
 import MemberQr from "./MemberQr";
 import { mapProfileError, validateProfile, type ProfileErrors } from "./profileForm";
 import { MEMBER_ME_KEY, useMemberMe, type MemberMe } from "./useMemberMe";
@@ -77,12 +77,7 @@ function ProfileBody({ member }: { member: MemberMe }) {
         <p className="qr-hint">掃不到時，請口述上方編號。可先調高螢幕亮度。</p>
       </section>
 
-      <section className="card info-card" aria-label="會員狀態">
-        <dl>
-          <dt>身分別</dt>
-          <dd>{statusLabel("member_category", member.category)}</dd>
-        </dl>
-      </section>
+      <CategoryApplication member={member} />
 
       <form id="profile-form" className="card form-card" onSubmit={submit} noValidate>
         <h2>我的資料</h2>
