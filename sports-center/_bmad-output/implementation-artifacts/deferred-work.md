@@ -266,3 +266,16 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-1-付款帳本與-payablesource-協定.md`
   summary: Story 5.4（櫃台售票）與 Epic 4 的櫃台預約：呼叫 `payments.pay(method="counter")` 的路由必須自行 `require("sell_ticket")` 或對應的既有權限鍵。`pay` 內的 `payer.kind == "staff"` 只是備援，不是權限檢查，目前會放行教練與系統管理員。
   evidence: `backend/app/modules/payments/service.py:30` 只檢查 `kind`。決定 `pay` 內不用 `payer.role` 縮小範圍，以免在 `permissions.py` 之外另寫權限表（AGENTS.md）。目前沒有任何路由呼叫 `pay`，故尚無實際漏洞；風險在日後路由漏掉 `require`。Story 3.2 的 `POST /payments` 只服務會員的 `online_sim`，不會用到 counter。
+
+- source_spec: `spec-3-2-模擬付款畫面-失敗與重複送出.md`
+  summary: 「我的紀錄」（Epic 4）建立後，付款成功改為依來源類型導回對應分頁（預約→預約分頁、購票→票券分頁、報名→報名分頁）；目前只顯示成功結果與（站內相對路徑的）`return_to` 返回連結。`ALREADY_PAID` 的建議行「請到『我的紀錄』查看狀態」在該頁建立前是純文字。
+  evidence: EXPERIENCE.md「模擬付款」；`PaymentPage.tsx`。
+- source_spec: `spec-3-2-模擬付款畫面-失敗與重複送出.md`
+  summary: 冪等回放的 `item_name` 靠重新呼叫來源的 `prepare` 取得（帳本沒有項目名稱欄位）；若真實來源在付款後 `prepare` 會拋 `DomainError`，回放的 `item_name` 會是空字串，金額仍取自帳本。接入 Story 4.x／5.x 的 PayableSource 時須確認 `prepare` 在已付款狀態下仍可唯讀呼叫，或改於帳本存名稱。
+  evidence: `payments/service.py` 的 `_replay`。
+- source_spec: `spec-3-2-模擬付款畫面-失敗與重複送出.md`
+  summary: 舊的 payment 列（`request_hash` 為 NULL，0009 之前寫入）以同 key 重送時會回 `IDEMPOTENCY_KEY_REUSED`；目前沒有任何路由在 0009 前寫入過 payment，故無實際影響。`pay` 現把 `uq_payment_member_key` 衝突也轉為 `ALREADY_PAID`（原本只轉來源索引），由入口 Service 重查後決定回放或維持 `ALREADY_PAID`。
+  evidence: `payments/service.py`。
+- source_spec: `spec-3-2-模擬付款畫面-失敗與重複送出.md`
+  summary: Epic 4／5／8 接入 PayableSource 時須約定 `prepare` 對已付款來源的行為：`pay_online` 在 `pay` 前先呼叫 `prepare`，若來源對已付款項目的 `prepare` 拋自己的 `DomainError`，新 key 重付會看到該錯誤而非 `ALREADY_PAID`；`outcome=failure` 也只呼叫 `prepare`，對已付款來源會回 `failed`（依 `prepare` 是否擋下而定）。建議來源的 `prepare` 對已付款狀態拋 `ALREADY_PAID`，並加契約測試。
+  evidence: `payments/service.py` 的 `pay_online`；3.2 審查（Blind Hunter、Edge Case Hunter）。目前只有測試用 FakeSource，尚無實際影響。

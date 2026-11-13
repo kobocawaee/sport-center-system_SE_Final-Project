@@ -78,6 +78,14 @@ SPLIT: dict[str, dict[str, int]] = {
         "guest": 401, "member": 200, "member_other": 200, "front_desk": 403,
         "coach": 403, "ops_manager": 403, "sys_admin": 403,
     },
+    "POST /api/v1/payments": {  # Story 3.2：只有會員；以未註冊的來源呼叫，會員通過權限檢查後得 404
+        "guest": 401, "member": 404, "member_other": 404, "front_desk": 403,
+        "coach": 403, "ops_manager": 403, "sys_admin": 403,
+    },
+    "GET /api/v1/payments/preview": {  # Story 3.2：只有會員（本人來源）；同上得 404
+        "guest": 401, "member": 404, "member_other": 404, "front_desk": 403,
+        "coach": 403, "ops_manager": 403, "sys_admin": 403,
+    },
 }
 
 # 需權限鍵的路由 → 預期允許呼叫的角色（寫角色，不寫權限鍵）。
@@ -470,6 +478,13 @@ def test_依身分分流的端點_逐角色(env, key, role, status):
         if role == "guest":
             body["password"] = PW  # 訪客自註冊須帶密碼；代註冊不可帶
         kwargs = {"json": body}
+    elif key == "POST /api/v1/payments":
+        kwargs = {
+            "json": {"source_type": "enrollment", "target": 1, "outcome": "success"},
+            "headers": {"Idempotency-Key": "matrix-key"},
+        }
+    elif key == "GET /api/v1/payments/preview":
+        kwargs = {"params": {"source_type": "enrollment", "target": 1}}
     res = env.client(role).request(method, path, **kwargs)
     _assert_status(res, key, role, status, "（依身分分流）")
     if status in (401, 403):

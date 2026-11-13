@@ -325,6 +325,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Payment
+         * @description 會員線上模擬付款。以 Idempotency-Key 冪等：同 key 同內容回同一筆，同 key 不同內容 409。
+         */
+        post: operations["create_payment_api_v1_payments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Payment
+         * @description 付款前預覽金額與項目名稱（唯讀）。
+         */
+        get: operations["preview_payment_api_v1_payments_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/scheduler/tick": {
         parameters: {
             query?: never;
@@ -607,6 +647,47 @@ export interface components {
             content: string;
             /** Created At */
             created_at: string;
+        };
+        /** PaymentOut */
+        PaymentOut: {
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "paid" | "failed";
+            /** Payment Id */
+            payment_id: number | null;
+            /** Amount */
+            amount: number;
+            /** Item Name */
+            item_name: string;
+        };
+        /** PaymentPreviewOut */
+        PaymentPreviewOut: {
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "reservation" | "member_ticket" | "enrollment";
+            /** Item Name */
+            item_name: string;
+            /** Amount */
+            amount: number;
+        };
+        /** PaymentRequest */
+        PaymentRequest: {
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "reservation" | "member_ticket" | "enrollment";
+            /** Target */
+            target: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "success" | "failure";
         };
         /**
          * PendingApplicationOut
@@ -1723,6 +1804,136 @@ export interface operations {
                 };
             };
             /** @description NOT_FOUND：會員不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_payment_api_v1_payments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：非會員（員工） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：來源不存在、未註冊或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ALREADY_PAID／IDEMPOTENCY_KEY_REUSED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    preview_payment_api_v1_payments_preview_get: {
+        parameters: {
+            query: {
+                source_type: "reservation" | "member_ticket" | "enrollment";
+                target: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentPreviewOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：非會員（員工） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：來源不存在、未註冊或不屬於本人 */
             404: {
                 headers: {
                     [name: string]: unknown;

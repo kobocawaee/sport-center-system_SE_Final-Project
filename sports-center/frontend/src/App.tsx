@@ -13,6 +13,7 @@ import CategoryReviewPage from "./features/identity/CategoryReviewPage";
 import { GuestShell, MemberShell, PendingShell } from "./features/member/MemberShell";
 import MemberLookupPage from "./features/members/MemberLookupPage";
 import NotificationsPage from "./features/notifications/NotificationsPage";
+import PaymentPage from "./features/payments/PaymentPage";
 import StaffAccountsPage from "./features/staff/StaffAccountsPage";
 import { StaffShell } from "./features/staff/StaffShell";
 import { parseApiError } from "./shared/errors";
@@ -96,6 +97,14 @@ export default function App() {
           element={
             <RequireAuth>
               <NotificationsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/pay"
+          element={
+            <RequireAuth>
+              <PaymentPage />
             </RequireAuth>
           }
         />

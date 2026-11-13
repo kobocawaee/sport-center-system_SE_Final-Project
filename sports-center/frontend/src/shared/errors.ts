@@ -33,6 +33,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   INVALID_TARGET_CATEGORY: "不能申請目前的身分別或一般身分別",
   REASON_REQUIRED: "駁回時須填寫原因",
   ALREADY_REVIEWED: "此申請已被審核過",
+  ALREADY_PAID: "這筆已經付款完成，不需重複付款",
+  IDEMPOTENCY_KEY_REQUIRED: "付款請求不完整，請重新整理頁面後再試",
+  IDEMPOTENCY_KEY_REUSED: "付款請求已變更，請重新整理頁面後再試",
   HTTP_ERROR: "請求無法處理，請稍後再試",
   INTERNAL_ERROR: "系統發生錯誤，請稍後再試",
 };
@@ -59,6 +62,12 @@ export function messageForError(err: ApiError | null | undefined): string {
     const n = err.details.retry_after_minutes;
     if (typeof n === "number" && Number.isFinite(n) && n > 0) return `嘗試次數過多，請 ${n} 分鐘後再試`;
   }
+  if (err?.code === "VALIDATION_ERROR") {
+    const fields = err.details.fields;
+    if (Array.isArray(fields) && fields.some((f) => (f as { field?: unknown })?.field === "Idempotency-Key")) {
+      return errorMessage("IDEMPOTENCY_KEY_REQUIRED"); // 付款請求的 key 異常：請重新整理頁面取得新 key
+    }
+  }
   return errorMessage(err?.code);
 }
 
@@ -70,6 +79,7 @@ export const ERROR_SUGGESTIONS: Record<string, string> = {
   ALREADY_REVIEWED: "請按「返回」，清單已重新整理。",
   FILE_TOO_LARGE: "請換一個較小的檔案（JPG、PNG 或 PDF，5 MB 以內）。",
   FILE_TYPE_NOT_ALLOWED: "請改上傳 JPG、PNG 或 PDF，5 MB 以內。",
+  ALREADY_PAID: "請到「我的紀錄」查看狀態。",
 };
 
 export function suggestionForError(code: string | undefined | null): string | null {
