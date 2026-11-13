@@ -298,3 +298,9 @@
 ## Deferred from: code review of spec-3-3-付款紀錄查詢.md (2026-11-13)
 
 - 員工付款查詢預設（無 `member` 篩選）需排序並 count 全表，且各篩選以 `CAST(:p AS …) IS NULL OR …` 寫成固定 SQL，通用計畫下可能用不上 `ix_payment_member_created`。未驗證的 medium；資料量大時以 EXPLAIN 確認，必要時改動態組 WHERE 或補 `created_at` 索引。
+
+## 人工檢查發現（2026-11-13）
+
+- source_spec: `EXPERIENCE.md`（開發用時鐘面板）
+  summary: **Epic 4 中與時間有關的 Story（例如 4.5 繳費期限、逾期取消）開工前先處理**：開發用時間控制目前只是 `/` 首頁上的一張卡片（`features/devtools/ClockPanel.tsx`），EXPERIENCE.md 第 419 行規定應為「固定於視窗右下角的可收合面板（預設收合），所有頁面（會員殼與員工殼，不只首頁）可見；收合時為小標籤『開發用 12:34』」。目前在其他頁面測試時間相關功能須先跑回首頁。
+  evidence: 沒有任何 Story 負責；`ClockPanel.tsx` 屬 Epic 1（Story 1.4），修改需在該 Story 中明確授權。只在 dev tools 啟用時顯示，正式環境不存在，不影響功能正確性。
