@@ -411,7 +411,7 @@ export interface paths {
         head?: never;
         /**
          * Update Venue
-         * @description 修改欄位或切換狀態（開放／維修中／停用）。受影響預約的處理在 Story 6.4。
+         * @description 修改欄位或切換狀態（開放／維修中／停用）。有未來待繳費或已確認預約時改維修中／停用回 409；自動取消與退款在 Story 6.4。
          */
         patch: operations["update_venue_api_v1_venues__venue_id__patch"];
         trace?: never;
@@ -479,6 +479,26 @@ export interface paths {
         get: operations["list_slots_api_v1_venues__venue_id__slots_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Reservation
+         * @description 預約場地：一筆預約＝一段連續整點時段。建立後為待繳費，回應含繳費期限與伺服器現在時間。
+         */
+        post: operations["create_reservation_api_v1_reservations_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -955,6 +975,48 @@ export interface components {
              */
             state: "current" | "scheduled" | "superseded";
         };
+        /** ReservationCreate */
+        ReservationCreate: {
+            /** Venue Id */
+            venue_id: number;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /** Hours */
+            hours: number;
+        };
+        /** ReservationOut */
+        ReservationOut: {
+            /** Id */
+            id: number;
+            /** Status */
+            status: string;
+            venue: components["schemas"]["ReservationVenueOut"];
+            /**
+             * Use Date
+             * Format: date
+             */
+            use_date: string;
+            /** Start At */
+            start_at: string;
+            /** End At */
+            end_at: string;
+            /** Amount Payable */
+            amount_payable: number;
+            /** Payment Deadline */
+            payment_deadline: string | null;
+            /** Server Now */
+            server_now: string;
+        };
+        /** ReservationVenueOut */
+        ReservationVenueOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
         /** SlotOut */
         SlotOut: {
             /** Start At */
@@ -1003,6 +1065,10 @@ export interface components {
             booked_hours: number;
             /** Cap Hours */
             cap_hours: number;
+            /** Server Now */
+            server_now: string;
+            /** Payment Deadline Hours */
+            payment_deadline_hours: number;
         };
         /** StaffCreate */
         StaffCreate: {
@@ -2533,6 +2599,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description VENUE_HAS_FUTURE_RESERVATIONS：改為維修中／停用但仍有未來預約 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     list_price_rules_api_v1_price_rules_get: {
@@ -2810,6 +2885,84 @@ export interface operations {
                 };
             };
             /** @description OUT_OF_WINDOW：使用日不在預約窗口內（今天至第 N 天） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_reservation_api_v1_reservations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReservationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：欄位缺漏或格式不正確 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 reserve 權限（僅會員） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：場地不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESERVATION_OVERLAP：該時段已被預約 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VENUE_NOT_RESERVABLE／VENUE_CLOSED／INVALID_SLOT／OUTSIDE_OPENING_HOURS／OUT_OF_WINDOW／SLOT_IN_PAST／NO_PRICE_RULE：規則檢查依序，第一個失敗者決定錯誤 */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -122,6 +122,16 @@ def test_use_date格式錯回400(env, params):
     assert res.status_code == 400 and res.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
+def test_server_now與繳費期限小時數(env):
+    app, engine = env
+    body = slots(app, engine, "羽球場A", "2026-11-06").json()
+    assert datetime.fromisoformat(body["server_now"]) == NOW and body["server_now"].endswith("+08:00")
+    assert body["payment_deadline_hours"] == 24
+    with engine.begin() as c:
+        c.execute(text("UPDATE rule_parameter SET param_value = '12' WHERE param_key = 'payment_deadline_hours'"))
+    assert slots(app, engine, "羽球場A", "2026-11-06").json()["payment_deadline_hours"] == 12
+
+
 def test_已訂與已過去與開放時間外(env):
     app, engine = env
     reserve(engine, "o@x.com", "羽球場A", "2026-11-05", 19)

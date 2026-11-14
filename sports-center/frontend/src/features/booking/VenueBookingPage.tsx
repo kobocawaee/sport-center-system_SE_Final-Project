@@ -1,16 +1,18 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Toast, ToastDescription, ToastProvider, ToastViewport } from "@/components/ui/toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { ApiError, messageForError } from "../../shared/errors";
+import { ApiError, messageForError, suggestionForError } from "../../shared/errors";
 import { formatTaipei } from "../devtools/clockMath";
 import {
-  BOOKING_VENUES_KEY, boundsFromError, getSlots, listBookableVenues, slotsKey, type SlotOut, type SlotsOut,
+  BOOKING_VENUES_KEY, boundsFromError, createReservation, getSlots, listBookableVenues, slotsKey,
+  type ReservationOut, type SlotOut, type SlotsOut,
 } from "./bookingApi";
 import {
-  addDays, capCheck, clickCell, hh, hourOf, mmdd, mmddWeekday, rowRange, type ClickEffect, type Selection,
+  addDays, capCheck, clickCell, estimateDeadline, formatDeadline, hh, hourOf, mmdd, mmddWeekday, remainingLabel, rowRange,
+  type ClickEffect, type Selection,
 } from "./bookingRules";
 
 const NOT_CONTIGUOUS = "一次只能預約連續時段，請先送出這段，再預約下一段";
@@ -25,7 +27,7 @@ function browserToday(): string {
   return formatTaipei(new Date()).slice(0, 10);
 }
 
-/** 會員的場地空檔頁 `/m/venues`：場地類型分頁、使用日選擇器、場地×小時格、預約摘要。送出預約在 Story 4.5。 */
+/** 會員的場地空檔頁 `/m/venues`：場地類型分頁、使用日選擇器、場地×小時格、預約摘要與送出（建立待繳費預約，付款在 Story 4.7）。 */
 export default function VenueBookingPage() {
   const h1Ref = useRef<HTMLHeadingElement>(null);
   const venuesQ = useQuery({ queryKey: BOOKING_VENUES_KEY, queryFn: listBookableVenues, retry: false });
@@ -37,7 +39,20 @@ export default function VenueBookingPage() {
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const toastSeq = useRef(0);
   const [focus, setFocus] = useState({ r: 0, c: 0 });
+  const [done, setDone] = useState<{ res: ReservationOut; offsetMs: number } | null>(null); // offset＝伺服器時間－瀏覽器時間
+  const [submitError, setSubmitError] = useState<{ message: string; hint: string | null } | null>(null);
+  const [, setTick] = useState(0);
+  const qc = useQueryClient();
+  const doneRef = useRef<HTMLSpanElement>(null);
   const cellRefs = useRef(new Map<string, HTMLDivElement>());
+
+  useEffect(() => {
+    const t = setInterval(() => setTick((n) => n + 1), 30_000); // 剩餘時間不逐秒倒數，每 30 秒重算
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    if (done) doneRef.current?.focus();
+  }, [done]);
 
   useEffect(() => {
     document.title = "預約場地｜運動中心";
@@ -96,20 +111,55 @@ export default function VenueBookingPage() {
   // 資料刷新後，選取的格若已不可預約就視為清除
   const effSel: Selection = sel && sel.hours.every((h) => isAvailable(sel.venueId, h)) ? sel : null;
 
+  const submit = useMutation({
+    mutationFn: (v: { venueId: number; startAt: string; hours: number }) => createReservation(v.venueId, v.startAt, v.hours),
+    onSuccess: (r) => {
+      setDone({ res: r, offsetMs: new Date(r.server_now).getTime() - Date.now() });
+      setSubmitError(null);
+      setSel(null);
+      setHint("none");
+      void qc.invalidateQueries({ queryKey: ["booking", "slots"] }); // 空檔與已預約時數刷新
+    },
+    onError: (e) => {
+      const err = e instanceof ApiError ? e : null;
+      setSubmitError({ message: messageForError(err), hint: suggestionForError(err?.code, err?.details) });
+      setSel(null); // 失敗多半因時段狀態已變：清除選取並重抓最新格狀態
+      void qc.invalidateQueries({ queryKey: ["booking", "slots"] });
+    },
+  });
+  function onSubmit() {
+    if (!effSel || !selData || cap?.over || submit.isPending) return;
+    setSubmitError(null);
+    submit.mutate({ venueId: effSel.venueId, startAt: `${requested}T${String(effSel.hours[0]).padStart(2, "0")}:00:00+08:00`, hours: effSel.hours.length });
+  }
+  function continueSameDay() {
+    setDone(null);
+    setSubmitError(null);
+    setSel(null);
+    setHint("none");
+    cellRefs.current.get(`${focus.r}-${focus.c}`)?.focus();
+  }
+
   function changeType(t: string) {
     setTypeSel(t);
     setSel(null);
+    setSubmitError(null);
+    setDone(null);
     setHint("none");
     setFocus({ r: 0, c: 0 });
   }
   function changeDate(d: string) {
     setUseDate(d);
     setSel(null);
+    setSubmitError(null);
+    setDone(null);
     setHint("none");
   }
   function click(venueId: number, h: number) {
     const r = clickCell(effSel, venueId, h, isAvailable(venueId, h));
     if (r.effect === "none" && r.sel === effSel) return;
+    setDone(null);
+    setSubmitError(null);
     setSel(r.sel);
     setHint(r.effect === "switched" || r.effect === "none" ? "none" : r.effect);
     if (r.effect === "switched") setToast({ id: ++toastSeq.current, text: `已改選 ${typeVenues.find((v) => v.id === venueId)?.name ?? ""}` });
@@ -143,6 +193,24 @@ export default function VenueBookingPage() {
   const cap = effSel && selData ? capCheck(selData.booked_hours, effSel.hours.length, selData.cap_hours) : null;
   const amount = effSel ? effSel.hours.reduce((sum, h) => sum + (slotAt(effSel.venueId, h)?.amount ?? 0), 0) : 0;
   const day = requested;
+  // 系統（伺服器）時間與瀏覽器時間的時差：取最新一次成功的 slots 查詢（server_now－取得當下的瀏覽器時間）。
+  // slots 會在預約成功、時鐘面板快轉後重新查詢，故剩餘時間會依新系統時間立即重算；沒有 slots 資料時退回建立回應的時差
+  const latest = slotQs.filter((q) => q.data).sort((a, b) => b.dataUpdatedAt - a.dataUpdatedAt)[0];
+  const offsetMs = latest?.data ? new Date(latest.data.server_now).getTime() - latest.dataUpdatedAt : (done?.offsetMs ?? 0);
+  // 確認步驟的預估期限（以後端建立回應為準）：以「現在的系統時間」估算
+  const estDeadline =
+    effSel && selData
+      ? estimateDeadline(new Date(Date.now() + offsetMs).toISOString(), `${requested}T${String(effSel.hours[0]).padStart(2, "0")}:00:00+08:00`, selData.payment_deadline_hours)
+      : null;
+  const deadlineSentence = (iso: string, off: number) => {
+    const rem = remainingLabel(iso, Date.now() + off);
+    return (
+      <>
+        請於 <strong>{formatDeadline(iso)}</strong> 前完成繳費（{rem.text}）
+        {rem.overdue && <span className="block text-sm text-ink-muted">系統將取消這筆預約</span>}
+      </>
+    );
+  };
 
   const dates = bounds
     ? Array.from({ length: bounds.windowDays + 1 + EXTRA_DISABLED_DAYS }, (_, i) => ({ d: addDays(bounds.today, i), off: i > bounds.windowDays, i }))
@@ -300,6 +368,16 @@ export default function VenueBookingPage() {
 
         <aside aria-label="預約摘要" className="rounded-3xl border border-border bg-white p-6 shadow-sm">
           <h2 className="mb-3 mt-0 text-xl font-bold">預約摘要</h2>
+          {done ? (
+            <div>
+              <span ref={doneRef} tabIndex={-1} className="inline-block rounded-full bg-warning-tint px-3 py-1 text-sm font-bold text-warning-on-tint outline-none">待繳費</span>
+              <p className="mb-1 mt-3">{done.res.venue.name}　{mmddWeekday(done.res.use_date)}{done.res.start_at.slice(11, 16)}–{done.res.end_at.slice(11, 16)}</p>
+              <p className="mb-1 mt-0">實付金額 NT$ {done.res.amount_payable}</p>
+              {done.res.payment_deadline && <p className="mb-3 mt-0">{deadlineSentence(done.res.payment_deadline, offsetMs)}</p>}
+              <Button type="button" variant="outline" className="w-full" onClick={continueSameDay}>繼續預約同一天</Button>
+            </div>
+          ) : (
+            <>
           {effSel && selVenue && cap ? (
             <dl className="m-0 mb-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
               <dt className="text-ink-muted">場地</dt>
@@ -310,6 +388,12 @@ export default function VenueBookingPage() {
               </dd>
               <dt className="text-ink-muted">實付金額</dt>
               <dd className="m-0 font-bold">NT$ {amount}</dd>
+              {estDeadline && (
+                <>
+                  <dt className="text-ink-muted">繳費期限</dt>
+                  <dd className="m-0">{deadlineSentence(estDeadline, offsetMs)}</dd>
+                </>
+              )}
               <dt className="text-ink-muted">{selVenue.venue_type}已預約時數</dt>
               <dd className="m-0">{mmdd(day)} {selVenue.venue_type}已預約 {cap.booked} 小時／上限 {cap.cap} 小時</dd>
             </dl>
@@ -326,10 +410,19 @@ export default function VenueBookingPage() {
               </div>
             )}
           </div>
-          {/* 送出預約在 Story 4.5；本張只呈現按鈕與超過上限時的文字，恆為停用 */}
-          <Button type="button" disabled className="w-full">
-            {cap?.over ? "超過每日上限" : "確認預約"}
+          <div role="status" aria-live="polite">
+            {submitError && (
+              <div className="mb-3 rounded-lg bg-warning-tint px-3 py-2 text-warning-on-tint">
+                <b>{submitError.message}</b>
+                {submitError.hint && <div className="text-sm">{submitError.hint}</div>}
+              </div>
+            )}
+          </div>
+          <Button type="button" disabled={!effSel || !!cap?.over || submit.isPending} onClick={onSubmit} className="w-full">
+            {submit.isPending ? "處理中…" : cap?.over ? "超過每日上限" : "確認預約"}
           </Button>
+            </>
+          )}
         </aside>
       </div>
       <ToastProvider label="通知">

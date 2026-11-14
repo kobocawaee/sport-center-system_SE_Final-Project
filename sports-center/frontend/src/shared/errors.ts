@@ -38,6 +38,13 @@ export const ERROR_MESSAGES: Record<string, string> = {
   PRICE_RULE_EXISTS: "同場地、同時段類型、同生效日已有價格規則",
   OUT_OF_WINDOW: "僅開放今天至第 14 天的使用日",
   PAST_EFFECTIVE_DATE: "生效日不可早於今天",
+  RESERVATION_OVERLAP: "時段已被預約",
+  VENUE_CLOSED: "此場地目前無法預約",
+  VENUE_NOT_RESERVABLE: "此場地目前不開放預約",
+  INVALID_SLOT: "所選時段不是連續的整點時段",
+  OUTSIDE_OPENING_HOURS: "所選時段不在開放時間內",
+  SLOT_IN_PAST: "這個時段已開始或已過去",
+  VENUE_HAS_FUTURE_RESERVATIONS: "此場地仍有未來的預約，無法改為維修中或停用",
   IDEMPOTENCY_KEY_REQUIRED: "付款請求不完整，請重新整理頁面後再試",
   IDEMPOTENCY_KEY_REUSED: "付款請求已變更，請重新整理頁面後再試",
   HTTP_ERROR: "請求無法處理，請稍後再試",
@@ -66,6 +73,14 @@ export function messageForError(err: ApiError | null | undefined): string {
     const n = err.details.retry_after_minutes;
     if (typeof n === "number" && Number.isFinite(n) && n > 0) return `嘗試次數過多，請 ${n} 分鐘後再試`;
   }
+  if (err?.code === "VENUE_CLOSED") {
+    if (err.details.reason === "maintenance") return "此場地維修中，暫停開放";
+    if (err.details.reason === "disabled") return "此場地已停用";
+  }
+  if (err?.code === "OUTSIDE_OPENING_HOURS") {
+    const { open_time: o, close_time: c } = err.details;
+    if (typeof o === "string" && typeof c === "string") return `所選時段不在開放時間內（開放 ${o}–${c}）`;
+  }
   if (err?.code === "VALIDATION_ERROR") {
     const fields = err.details.fields;
     if (Array.isArray(fields) && fields.some((f) => (f as { field?: unknown })?.field === "Idempotency-Key")) {
@@ -86,8 +101,19 @@ export const ERROR_SUGGESTIONS: Record<string, string> = {
   ALREADY_PAID: "請到「我的紀錄」查看狀態。",
   PRICE_RULE_EXISTS: "價格規則不能修改；要更正請改用其他生效日新增。",
   PAST_EFFECTIVE_DATE: "請選今天或之後的日期。",
+  RESERVATION_OVERLAP: "請改選其他時段或其他場地。",
+  VENUE_NOT_RESERVABLE: "請改選其他場地。",
+  INVALID_SLOT: "一次只能預約同一場地的連續整點時段，請重新選擇。",
+  OUTSIDE_OPENING_HOURS: "請改選開放時間內的整點時段。",
+  SLOT_IN_PAST: "請改選其他時段（時段狀態已更新）。",
+  NO_PRICE_RULE: "請改選其他場地。",
 };
 
-export function suggestionForError(code: string | undefined | null): string | null {
+export function suggestionForError(code: string | undefined | null, details?: Record<string, unknown>): string | null {
+  if (code === "VENUE_CLOSED") {
+    // 預約：維修中／停用→改選其他場地；不在開放時間→改選開放時間內時段（EXPERIENCE.md 錯誤碼節）
+    if (details?.reason === "outside_hours") return "請改選開放時間內的時段。";
+    return "請改選其他場地。";
+  }
   return (code && ERROR_SUGGESTIONS[code]) || null;
 }

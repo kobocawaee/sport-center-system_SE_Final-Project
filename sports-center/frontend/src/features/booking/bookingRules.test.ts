@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, capCheck, clickCell, mmddWeekday, rowRange } from "./bookingRules";
+import { addDays, capCheck, clickCell, estimateDeadline, formatDeadline, mmddWeekday, remainingLabel, rowRange } from "./bookingRules";
 
 describe("日期", () => {
   it("addDays 跨月、跨年", () => {
@@ -53,5 +53,35 @@ describe("capCheck", () => {
   it("合計超過上限才警示", () => {
     expect(capCheck(0, 2, 2).over).toBe(false);
     expect(capCheck(1, 2, 2)).toEqual({ booked: 1, selected: 2, total: 3, cap: 2, over: true });
+  });
+});
+
+describe("繳費期限（Story 4.5）", () => {
+  const DL = "2026-11-05T14:00:00+08:00";
+  const at = (iso: string) => new Date(iso).getTime();
+
+  it.each([
+    ["2026-11-05T10:00:00+08:00", "剩約 4 小時", false],
+    ["2026-11-05T10:00:01+08:00", "剩約 3 小時", false], // 無條件捨去
+    ["2026-11-05T13:00:00+08:00", "剩約 1 小時", false], // 恰 1 小時屬「≥1 小時」
+    ["2026-11-05T13:00:01+08:00", "剩約 59 分鐘", true],
+    ["2026-11-05T13:30:00+08:00", "剩約 30 分鐘", true],
+    ["2026-11-05T13:59:30+08:00", "即將逾期", true],
+    ["2026-11-05T14:00:00+08:00", "已逾期", true],
+    ["2026-11-05T15:00:00+08:00", "已逾期", true],
+  ])("remainingLabel 現在 %s → %s", (now, text, urgent) => {
+    const r = remainingLabel(DL, at(now));
+    expect(r.text).toBe(text);
+    expect(r.urgent).toBe(urgent);
+  });
+
+  it("formatDeadline 以台北時間顯示 MM/DD HH:mm", () => {
+    expect(formatDeadline("2026-11-05T06:05:00Z")).toBe("11/05 14:05");
+  });
+
+  it("estimateDeadline：24 小時後與開始時間取較早者", () => {
+    const now = "2026-11-05T10:00:00+08:00";
+    expect(estimateDeadline(now, "2026-11-05T14:00:00+08:00", 24)).toBe(new Date("2026-11-05T14:00:00+08:00").toISOString());
+    expect(estimateDeadline(now, "2026-11-07T10:00:00+08:00", 24)).toBe(new Date("2026-11-06T10:00:00+08:00").toISOString());
   });
 });

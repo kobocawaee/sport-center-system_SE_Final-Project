@@ -7,7 +7,8 @@ from sqlalchemy import Engine
 
 from app.domain.pricing import Slot, reservation_amount
 from app.modules.booking import repository as repo
-from app.modules.booking.schemas import CategoryDiscountSet, PriceRuleCreate
+from app.domain.reservation_rules import check_slot_rules, payment_deadline, to_taipei
+from app.modules.booking.schemas import CategoryDiscountSet, PriceRuleCreate, ReservationCreate
 from app.modules.identity import public as identity
 from app.modules.venues import public as venues
 from app.platform.clock import Clock, taipei_date
@@ -133,4 +134,63 @@ def list_slots(engine: Engine, clock: Clock, member_id: int, venue_id: int, use_
             "slots": slots,
             "booked_hours": repo.sum_booked_hours(uow.session, member_id, type_ids, use_date, uow.now),
             "cap_hours": cap,
+            "server_now": uow.now,
+            "payment_deadline_hours": int(uow.rules.get("payment_deadline_hours")),
         }
+
+
+def create_reservation(engine: Engine, clock: Clock, member_id: int, data: ReservationCreate) -> dict:
+    """建立待繳費預約（Story 4.5）。檢查清單依序，第一個失敗者決定錯誤；失敗時整個交易回滾、無新列。"""
+    with open_uow(engine, clock) as uow:
+        now = uow.now
+        # 鎖定場地列：同場地的建立排隊執行。兩筆重疊的 INSERT 並行時，EXCLUDE 約束會讓雙方互相等待而死結（500），
+        # 先鎖場地則後到者在此等候，之後由約束正常回 RESERVATION_OVERLAP。
+        # 目前鎖順序 venue → reservation；Story 4.6 補 member 鎖時須排在 venue 之前（member → venue → reservation）。
+        venue = venues.get_venue(uow, data.venue_id, for_update=True)
+        if venue is None:
+            raise DomainError("NOT_FOUND")
+
+        # ① 場地開放
+        if venue["usage_mode"] != "reservation":
+            raise DomainError("VENUE_NOT_RESERVABLE")
+        if venue["status"] != "open":
+            raise DomainError("VENUE_CLOSED", {"reason": venue["status"]})
+
+        # ②④⑤ 整點、營業時間內且同日；R9 窗口；時段尚未開始（順序由純函式固定）
+        # ③ 會員不在停權期間（R7）：清單順序在 ② 之後、④ 之前；Story 7.2 接 ComplianceService.assert_not_suspended 時須把 check_slot_rules 拆成兩段
+        start = to_taipei(data.start_at)
+        today = taipei_date(now)
+        end, use_date = check_slot_rules(
+            start, data.hours, venue["open_time"], venue["close_time"], today,
+            int(uow.rules.get("reservation_window_days")), now,
+        )
+
+        # ⑥ R1 不重疊：先惰性取消已逾期的待繳費，再靠 EXCLUDE 約束擋下其餘重疊（含並行）
+        repo.cancel_expired_overlapping(uow.session, venue["id"], start, end, now)
+
+        category = identity.get_member_category(uow, member_id)
+        if category is None:
+            raise DomainError("NOT_FOUND")
+        discount = identity.get_discount_rate(uow, category, today)
+        rules = [SimpleNamespace(**r) for r in repo.list_price_rules(uow.session, venue["id"])]
+        amount = reservation_amount(
+            [Slot(venue["id"], start + timedelta(hours=h)) for h in range(data.hours)], rules, discount
+        )
+
+        # ⑦ R10 每日上限：Story 4.6 補上
+        row = repo.insert_reservation(
+            uow.session,
+            {
+                "member_id": member_id,
+                "venue_id": venue["id"],
+                "use_date": use_date,
+                "start_at": start,
+                "end_at": end,
+                "amount_payable": amount,
+                "payment_deadline": payment_deadline(now, start, int(uow.rules.get("payment_deadline_hours"))),
+                "created_at": now,
+            },
+        )
+        if row is None:
+            raise DomainError("RESERVATION_OVERLAP", {"venue_id": venue["id"]})
+        return {**row, "venue": {"id": venue["id"], "name": venue["name"]}, "server_now": now}

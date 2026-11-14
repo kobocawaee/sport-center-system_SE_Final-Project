@@ -1,3 +1,4 @@
+import { formatTaipei } from "../devtools/clockMath";
 // 場地空檔頁的純函式：日期、列範圍、連續選取規則（不碰 DOM／網路，便於測試）
 import type { SlotOut } from "./bookingApi";
 
@@ -58,4 +59,28 @@ export function clickCell(sel: Selection, venueId: number, hour: number, availab
 export function capCheck(booked: number, selected: number, cap: number) {
   const total = booked + selected;
   return { booked, selected, total, cap, over: total > cap };
+}
+
+/** 台北時間的「MM/DD HH:mm」（繳費期限句用）。 */
+export function formatDeadline(iso: string): string {
+  const t = formatTaipei(new Date(iso)); // 2026-11-05 14:00:00
+  return `${t.slice(5, 7)}/${t.slice(8, 10)} ${t.slice(11, 16)}`;
+}
+
+/**
+ * 繳費剩餘時間（EXPERIENCE.md Voice）：≥1 小時「剩約 N 小時」（無條件捨去）、<1 小時「剩約 N 分鐘」、
+ * <1 分鐘「即將逾期」、已逾期「已逾期」。nowMs 須是系統（伺服器）的現在，不是瀏覽器時間。
+ */
+export function remainingLabel(deadlineIso: string, nowMs: number): { text: string; overdue: boolean; urgent: boolean } {
+  const diff = new Date(deadlineIso).getTime() - nowMs;
+  if (diff <= 0) return { text: "已逾期", overdue: true, urgent: true };
+  if (diff < 60_000) return { text: "即將逾期", overdue: false, urgent: true };
+  if (diff < 3_600_000) return { text: `剩約 ${Math.floor(diff / 60_000)} 分鐘`, overdue: false, urgent: true };
+  return { text: `剩約 ${Math.floor(diff / 3_600_000)} 小時`, overdue: false, urgent: false };
+}
+
+/** 確認步驟的預估期限（R16）：建立後 `deadlineHours` 小時，但不晚於使用開始；實際以建立回應為準。 */
+export function estimateDeadline(serverNowIso: string, startIso: string, deadlineHours: number): string {
+  const byHours = new Date(serverNowIso).getTime() + deadlineHours * 3_600_000;
+  return new Date(Math.min(byHours, new Date(startIso).getTime())).toISOString();
 }

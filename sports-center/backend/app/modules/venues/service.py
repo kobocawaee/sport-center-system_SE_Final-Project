@@ -1,11 +1,16 @@
 """場地維護的入口 Service（Story 4.1）。"""
+from zoneinfo import ZoneInfo
+
 from sqlalchemy import Engine
 
+from app.modules.booking import public as booking
 from app.modules.venues import repository as repo
 from app.modules.venues.schemas import VenueCreate, VenueUpdate, normalize_venue_type
 from app.platform.clock import Clock
 from app.platform.errors import DomainError
 from app.platform.uow import open_uow
+
+_TAIPEI = ZoneInfo("Asia/Taipei")
 
 
 def list_venues(
@@ -42,4 +47,21 @@ def update_venue(engine: Engine, clock: Clock, venue_id: int, data: VenueUpdate)
         if after["open_time"] >= after["close_time"]:
             field = "close_time" if "close_time" in changes else "open_time"
             raise DomainError("VALIDATION_ERROR", {"fields": [{"field": field, "reason": "開始時間須早於結束時間"}]})
+        if changes.get("status") in ("maintenance", "disabled"):
+            future = booking.list_future_reservations(uow, venue_id)  # Story 6.4 起改為確認後自動取消並退款
+            if future:
+                raise DomainError(
+                    "VENUE_HAS_FUTURE_RESERVATIONS",
+                    {
+                        "reservations": [
+                            {
+                                "id": r["id"],
+                                "status": r["status"],
+                                "start_at": r["start_at"].astimezone(_TAIPEI).isoformat(),
+                                "end_at": r["end_at"].astimezone(_TAIPEI).isoformat(),
+                            }
+                            for r in future
+                        ]
+                    },
+                )
         return repo.update_venue(uow.session, venue_id, changes)

@@ -69,6 +69,7 @@ def create_venue(body: VenueCreate, request: Request, _: Principal = Depends(req
         **_AUTH,
         400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：含不接受的欄位、格式錯誤或開閉館時間順序不正確"},
         404: {"model": ErrorResponse, "description": "NOT_FOUND：場地不存在"},
+        409: {"model": ErrorResponse, "description": "VENUE_HAS_FUTURE_RESERVATIONS：改為維修中／停用但仍有未來預約"},
     },
 )
 def update_venue(
@@ -77,5 +78,5 @@ def update_venue(
     request: Request,
     _: Principal = Depends(require("manage_venue")),
 ):
-    """修改欄位或切換狀態（開放／維修中／停用）。受影響預約的處理在 Story 6.4。"""
+    """修改欄位或切換狀態（開放／維修中／停用）。有未來待繳費或已確認預約時改維修中／停用回 409；自動取消與退款在 Story 6.4。"""
     return service.update_venue(request.app.state.engine, request.app.state.clock, venue_id, body)
