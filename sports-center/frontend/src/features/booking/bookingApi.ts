@@ -4,6 +4,7 @@ import type { VenueOut } from "../venues/venueApi";
 
 export type SlotsOut = components["schemas"]["SlotsOut"];
 export type SlotOut = components["schemas"]["SlotOut"];
+export type ReservationOut = components["schemas"]["ReservationOut"];
 
 export const BOOKING_VENUES_KEY = ["booking", "venues"];
 export const slotsKey = (venueId: number, useDate: string) => ["booking", "slots", venueId, useDate];
@@ -29,4 +30,13 @@ export function boundsFromError(e: unknown): { today: string; windowDays: number
   if (!(e instanceof ApiError) || e.code !== "OUT_OF_WINDOW") return null;
   const { today, window_days } = e.details as { today?: unknown; window_days?: unknown };
   return typeof today === "string" && typeof window_days === "number" ? { today, windowDays: window_days } : null;
+}
+
+/** 建立待繳費預約：一筆＝同一場地的一段連續整點時段。 */
+export async function createReservation(venueId: number, startAt: string, hours: number): Promise<ReservationOut> {
+  const { data, error, response } = await api.POST("/api/v1/reservations", {
+    body: { venue_id: venueId, start_at: startAt, hours },
+  });
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
 }

@@ -1,5 +1,5 @@
 """價格規則與身分別折扣的請求／回應型別（Story 4.3）。自訂訊息不含使用者輸入值。"""
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -82,3 +82,28 @@ class SlotsOut(BaseModel):
     slots: list[SlotOut]  # 全天 24 個整點格（00:00～23:00）
     booked_hours: int  # 該會員同使用日、同場地類型已預約小時（R10）
     cap_hours: int  # 每日上限（規則參數）
+    server_now: TaipeiDatetime  # Clock.now()；前端據此估算確認步驟的繳費期限與剩餘時間
+    payment_deadline_hours: int  # 繳費期限小時數（規則參數）；估算期限＝min(server_now＋此值, 使用開始時間)，以建立回應為準
+
+
+class ReservationCreate(BaseModel):
+    venue_id: Annotated[int, Field(ge=1, le=2**63 - 1)]
+    start_at: datetime  # 無時區者視為台北時間
+    hours: Annotated[int, Field(strict=True, ge=1, le=24)]
+
+
+class ReservationVenueOut(BaseModel):
+    id: int
+    name: str
+
+
+class ReservationOut(BaseModel):
+    id: int
+    status: str
+    venue: ReservationVenueOut
+    use_date: date
+    start_at: TaipeiDatetime
+    end_at: TaipeiDatetime
+    amount_payable: int
+    payment_deadline: TaipeiDatetime | None
+    server_now: TaipeiDatetime  # Clock.now()；前端據此算與瀏覽器的時差

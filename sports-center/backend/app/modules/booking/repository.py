@@ -70,3 +70,51 @@ def sum_booked_hours(session: Session, member_id: int, venue_ids: list[int], use
         {"m": member_id, "v": venue_ids, "d": use_date, "st": list(_OCCUPYING), "now": now},
     ).scalar_one()
     return int(hours)
+
+
+_RES_COLUMNS = "id, member_id, venue_id, use_date, start_at, end_at, status, amount_payable, payment_deadline, created_at"
+
+
+def cancel_expired_overlapping(session: Session, venue_id: int, start_at: datetime, end_at: datetime, now: datetime) -> int:
+    """把與 [start_at, end_at) 重疊且已逾期的待繳費預約改為 cancelled／payment_timeout（惰性逾期，AD-5）。"""
+    return session.execute(
+        text(
+            "UPDATE reservation SET status = 'cancelled', cancel_reason = 'payment_timeout' "
+            "WHERE venue_id = :v AND status = 'pending_payment' AND payment_deadline <= :now "
+            "AND start_at < :e AND end_at > :s"
+        ),
+        {"v": venue_id, "s": start_at, "e": end_at, "now": now},
+    ).rowcount
+
+
+def insert_reservation(session: Session, data: dict) -> dict | None:
+    """新增待繳費預約；違反 EXCLUDE（時段重疊，含並行）回 None。"""
+    try:
+        with session.begin_nested():  # savepoint：衝突時外層交易仍可用
+            row = session.execute(
+                text(
+                    "INSERT INTO reservation (member_id, venue_id, use_date, start_at, end_at, status, "
+                    "amount_payable, payment_deadline, created_at) VALUES (:member_id, :venue_id, :use_date, "
+                    ":start_at, :end_at, 'pending_payment', :amount_payable, :payment_deadline, :created_at) "
+                    f"RETURNING {_RES_COLUMNS}"
+                ),
+                data,
+            ).mappings().one()
+    except IntegrityError as exc:
+        if getattr(getattr(exc.orig, "diag", None), "constraint_name", None) == "ex_reservation_no_overlap":
+            return None
+        raise
+    return dict(row)
+
+
+def list_future_reservations(session: Session, venue_id: int, now: datetime) -> list[dict]:
+    """場地尚未開始、仍有效的預約：已確認，或未逾期的待繳費。"""
+    rows = session.execute(
+        text(
+            "SELECT id, start_at, end_at, status FROM reservation WHERE venue_id = :v AND start_at > :now "
+            "AND (status = 'confirmed' OR (status = 'pending_payment' AND payment_deadline > :now)) "
+            "ORDER BY start_at"
+        ),
+        {"v": venue_id, "now": now},
+    ).mappings().all()
+    return [dict(r) for r in rows]

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api/client";
 import { currentFrom, formatTaipei, localInputToTaipeiIso } from "./clockMath";
@@ -18,6 +19,8 @@ export default function ClockPanel() {
   const [minutes, setMinutes] = useState("60");
   const [message, setMessage] = useState("");
   const [tickResult, setTickResult] = useState("");
+  const [open, setOpen] = useState(false); // 預設收合
+  const queryClient = useQueryClient();
 
   const sync = useCallback(async () => {
     const { data, response } = await api.GET("/api/dev/clock");
@@ -53,6 +56,8 @@ export default function ClockPanel() {
       return;
     }
     setAnchor({ serverNow: data.now, at: performance.now() });
+    // 系統時間改變後，含 server_now／payment_deadline 的資料要重新查詢，剩餘時間才會立即以新時間重算
+    void queryClient.invalidateQueries();
   }
 
   async function triggerTick() {
@@ -70,13 +75,54 @@ export default function ClockPanel() {
     setTickResult(data.jobs.map((j) => `${j.name}：處理 ${j.processed}、失敗 ${j.failed}`).join("；"));
   }
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false); // Esc 收合
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
   if (!enabled || !anchor) return null;
   void tick; // 每秒觸發重新渲染
   const shown = currentFrom(anchor.serverNow, performance.now() - anchor.at);
 
+  // 固定於右下角；<640px 手機寬度隱藏，以免遮住底部分頁與 QR 鈕
+  const dock = "fixed bottom-4 right-4 z-50 hidden sm:block";
+  if (!open) {
+    return (
+      <div className={dock}>
+        <button
+          type="button"
+          className="cursor-pointer rounded-md border border-input bg-white px-3 py-1 text-sm shadow-md hover:bg-accent"
+          aria-expanded={false}
+          aria-label="展開時間控制（開發用）"
+          onClick={() => setOpen(true)}
+        >
+          開發用 {formatTaipei(shown).slice(11, 16)}
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <section className="mb-4 rounded-md border border-border bg-white p-4 [overflow-wrap:anywhere]" aria-label="時間控制（開發用）">
-      <h2 className="mt-0 text-xl font-bold">時間控制（開發用）</h2>
+    <div className={dock}>
+    <section
+      className="max-h-[80vh] w-80 overflow-y-auto rounded-md border border-border bg-white p-4 shadow-lg [overflow-wrap:anywhere]"
+      aria-label="時間控制（開發用）"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="mt-0 text-xl font-bold">時間控制（開發用）</h2>
+        <button
+          type="button"
+          className="cursor-pointer rounded-md border border-input bg-white px-2 py-1 text-sm hover:bg-accent"
+          aria-expanded
+          onClick={() => setOpen(false)}
+        >
+          收合
+        </button>
+      </div>
       <p>
         系統時間：<strong>{formatTaipei(shown)}</strong>（台北）
       </p>
@@ -119,5 +165,6 @@ export default function ClockPanel() {
       {tickResult && <p>{tickResult}</p>}
       {message && <p role="alert">{message}</p>}
     </section>
+    </div>
   );
 }

@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query, Request
 
 from app.modules.booking import service
-from app.modules.booking.schemas import CategoryDiscountOut, CategoryDiscountSet, PriceRuleCreate, PriceRuleOut, SlotsOut
+from app.modules.booking.schemas import CategoryDiscountOut, CategoryDiscountSet, PriceRuleCreate, PriceRuleOut, ReservationCreate, ReservationOut, SlotsOut
 from app.platform.auth import Principal
 from app.platform.errors import ErrorResponse
 from app.platform.permissions import require
@@ -84,3 +84,25 @@ def list_slots(
     """該場地該使用日每小時格的狀態（available／booked／closed）、本人折後金額，
     以及本人同使用日、同場地類型的已預約小時與每日上限（供前端即時警示；後端仍為最終裁決）。"""
     return service.list_slots(request.app.state.engine, request.app.state.clock, principal.id, venue_id, use_date)
+
+
+@router.post(
+    "/reservations",
+    status_code=201,
+    response_model=ReservationOut,
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：無 reserve 權限（僅會員）"},
+        400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：欄位缺漏或格式不正確"},
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：場地不存在"},
+        409: {"model": ErrorResponse, "description": "RESERVATION_OVERLAP：該時段已被預約"},
+        422: {
+            "model": ErrorResponse,
+            "description": "VENUE_NOT_RESERVABLE／VENUE_CLOSED／INVALID_SLOT／OUTSIDE_OPENING_HOURS／"
+            "OUT_OF_WINDOW／SLOT_IN_PAST／NO_PRICE_RULE：規則檢查依序，第一個失敗者決定錯誤",
+        },
+    },
+)
+def create_reservation(body: ReservationCreate, request: Request, principal: Principal = Depends(require("reserve"))):
+    """預約場地：一筆預約＝一段連續整點時段。建立後為待繳費，回應含繳費期限與伺服器現在時間。"""
+    return service.create_reservation(request.app.state.engine, request.app.state.clock, principal.id, body)

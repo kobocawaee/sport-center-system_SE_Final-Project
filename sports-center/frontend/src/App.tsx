@@ -77,13 +77,13 @@ function Home() {
           </p>
         )}
       </section>
-      <ClockPanel />
     </div>
   );
 }
 
 export default function App() {
   return (
+    <>
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
@@ -187,5 +187,7 @@ export default function App() {
         />
       </Route>
     </Routes>
+    <ClockPanel />
+    </>
   );
 }
