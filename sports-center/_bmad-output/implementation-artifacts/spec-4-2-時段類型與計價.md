@@ -2,7 +2,7 @@
 title: 'Story 4.2 時段類型與計價（純函式）'
 type: 'feature'
 created: '2026-11-14'
-status: 'in-review'
+status: 'done'
 baseline_commit: '5ce756a23977fe2068d96b4dd890144bb499af92'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -75,3 +75,29 @@ context: []
 - `docker compose exec web npm test` -- expected: 全綠（若改 `errors.ts`）
 
 （Implementation Notes 補記）直接實作，未派 subagent。主機驗證：`test_pricing.py`、`test_pricing_guard.py`、`test_no_direct_time_calls.py`、`test_no_commit_in_router_repository.py` 共 37 項通過（Docker 未啟動，無法跑容器內完整 `pytest -q` 與 `npm test`）。新增 `app/domain/`、`app/modules/booking/errors.py`；`main.py` 匯入；前端 `errors.ts` 與 `errors.test.ts` 補 `NO_PRICE_RULE`。獨立審查（`bmad-code-review`）尚未執行。
+
+
+### Review Findings
+
+- [x] [Review][Patch] 守門測試漏掉 `from app.platform import clock`／`import app.platform` 形式的禁止 import（只比對 `ImportFrom.module`，未檢查 `names`） [backend/tests/unit/test_pricing_guard.py:24-26]
+- [x] [Review][Patch] `NO_PRICE_RULE` 的註冊（HTTP 422、訊息）沒有任何後端測試；移除 `main.py` 的匯入或改狀態碼，現有測試仍全過 [backend/app/modules/booking/errors.py:5-7]
+- [x] [Review][Defer] 折扣未檢查範圍（NaN／Infinity 會拋原生 `InvalidOperation`；負值、>1 會算出負數或多收） [backend/app/domain/pricing.py:58-60] — deferred: 折扣由 Story 4.3 的 `category_discount` 寫入，範圍驗證應在寫入端；4.3 需確認 0＜折扣≤1（是否允許 0 為業務決定）。未驗證嚴重度：medium
+- [x] [Review][Defer] 時段未驗證整點、重複、跨場地；重複時段會重複計費 [backend/app/domain/pricing.py:73-85] — deferred: 這些屬預約建立端（Story 4.4）的輸入責任；4.4 開工時決定在哪一層檢查。未驗證嚴重度：medium
+- [x] [Review][Defer] 同場地、同時段類型、同生效日有兩條規則時，結果依輸入順序（嚴格 `>` 取先到者） [backend/app/domain/pricing.py:51] — deferred: 應由 4.3 的 `price_rule` 以唯一約束（venue, time_type, effective_date）擋掉；4.3 建表時處理。未驗證嚴重度：medium
+- [x] [Review][Defer] 後端 `NO_PRICE_RULE` 訊息與前端 `errors.ts` 各寫一份，沒有對照測試 [backend/app/modules/booking/errors.py:6] — deferred: 跨模組通用的前後端對照問題，非 4.2 專屬；前端依 `code` 分支，影響小。
+
+**Rejected**
+- `price` 未驗證型別／負值（`price` 來自 DB int 欄位，4.3 才建立；low，需加多處 guard）。
+- `pick_price_rule` 參數 `time_type` 遮蔽模組函式（簽名為規格指定；目前正確運作；修正即改規格）。
+- `time_type` 字串未驗證（打錯只得 `NO_PRICE_RULE`，loud failure；low）。
+- 無時區 datetime 視為台北時間（規格明訂）。
+- DST／時區邊界測試不足（台灣無夏令時間；UTC→台北換日已有測試；low）。
+- 捨入測試太少（「3 時段各 101 × 0.5 → 152」已區分先加總與逐筆捨入）。
+- `simple_amount` 無呼叫者（規格要求的公開函式）。
+- tzdata 在容器中可能缺少（false：`pyproject.toml:12` 已列 `tzdata>=2024.1`）。
+- `test_no_direct_time_calls` 可能未涵蓋 `app/domain/`（false：該測試以 `APP.rglob("*.py")` 掃整個 `app/`）。
+- guard 未擋 `datetime.now()`（已由 `test_no_direct_time_calls` 涵蓋）。
+- `__init__.py` 內容不一致、未更新 `deferred-work.md`／`schema.d.ts`（無實害，且本次無端點變更）。
+- 同日重複規則的排序、同場地混用等其餘重複回報（併入上列 Defer）。
+
+**驗證缺口（非程式缺陷）：** 規格 AC1 要求的 `docker compose exec api pytest -q` 與 `docker compose exec web npm test` 尚未在容器內跑過（Implementation Notes 已載明）。

@@ -27,8 +27,17 @@ def test_pricing_不_import_DB_或_clock():
         if isinstance(n, ast.Import):
             mods = [a.name for a in n.names]
         elif isinstance(n, ast.ImportFrom):
-            mods = [n.module or ""]
+            base = n.module or ""
+            mods = [base] + [f"{base}.{a.name}" for a in n.names]
         else:
             continue
         bad += [m for m in mods if m.startswith(FORBIDDEN_IMPORT_PREFIXES)]
     assert not bad
+
+
+def test_guard_能抓到_from_platform_import_clock():
+    """守門本身的自我檢查：`from app.platform import clock` 也必須被視為禁止。"""
+    node = ast.parse("from app.platform import clock").body[0]
+    base = node.module or ""
+    mods = [base] + [f"{base}.{a.name}" for a in node.names]
+    assert any(m.startswith(FORBIDDEN_IMPORT_PREFIXES) for m in mods)

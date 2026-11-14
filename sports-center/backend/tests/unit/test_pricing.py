@@ -108,3 +108,10 @@ def test_折扣非_Decimal_丟_TypeError(bad):
         simple_amount(100, bad)
     with pytest.raises(TypeError):
         reservation_amount([Slot(1, dt(2026, 11, 12, 17))], RULES, bad)
+
+
+def test_NO_PRICE_RULE_已註冊為_422():
+    import app.main  # noqa: F401  確認 main.py 有匯入 booking.errors
+    from app.platform.errors import _REGISTRY, ErrorSpec
+
+    assert _REGISTRY["NO_PRICE_RULE"] == ErrorSpec(422, "此場地尚未設定價格")
