@@ -402,3 +402,8 @@
 
 - 後端「全綠」與 `check:api` 無差異未見驗證證據（嚴重度未驗證，若失敗為 high/medium）：需在無 `APP_ENV=demo` 環境執行 `docker compose exec api pytest -q` 與 `npm run check:api` 才能判定。
 - Story 4.10 須補「待繳費列的前往付款／逾期訊息」，但 epics.md 與 sprint 規格尚未載明（目前只在上方 deferred 條目）：4.10 開工前須確認 epics.md 補上，避免需求遺失。
+
+## Deferred from: code review of spec-4-8-待繳費逾時自動取消 (2026-11-14)
+
+- 「逾時取消不記違規（R16）」目前只以靜態檢查 `booking/jobs.py` 不 import compliance 鎖定（`tests/integration/test_reservation_expiry.py::test_不呼叫compliance`），擋不住經其他模組的間接呼叫；因 compliance 模組與違規資料表尚未建立（Epic 7）。Story 7.1 建立違規表後，須在該測試補「逾時取消後該會員違規筆數為 0」。
+- `find_due` 一次取回所有到期 id，無分批上限（`booking/repository.py` `list_expired_pending_ids`）；目前資料量無虞，資料量大時再考慮分批。
