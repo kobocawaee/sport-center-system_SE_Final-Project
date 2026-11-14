@@ -44,6 +44,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   INVALID_SLOT: "所選時段不是連續的整點時段",
   OUTSIDE_OPENING_HOURS: "所選時段不在開放時間內",
   SLOT_IN_PAST: "這個時段已開始或已過去",
+  DAILY_CAP_EXCEEDED: "已超過每日預約上限",
   VENUE_HAS_FUTURE_RESERVATIONS: "此場地仍有未來的預約，無法改為維修中或停用",
   IDEMPOTENCY_KEY_REQUIRED: "付款請求不完整，請重新整理頁面後再試",
   IDEMPOTENCY_KEY_REUSED: "付款請求已變更，請重新整理頁面後再試",
@@ -81,6 +82,10 @@ export function messageForError(err: ApiError | null | undefined): string {
     const { open_time: o, close_time: c } = err.details;
     if (typeof o === "string" && typeof c === "string") return `所選時段不在開放時間內（開放 ${o}–${c}）`;
   }
+  if (err?.code === "DAILY_CAP_EXCEEDED") {
+    const { booked_hours: b, requested_hours: r, cap_hours: c } = err.details;
+    if ([b, r, c].every((n) => typeof n === "number")) return `已預約 ${b} 小時，本次 ${r} 小時，合計超過每日上限 ${c} 小時`;
+  }
   if (err?.code === "VALIDATION_ERROR") {
     const fields = err.details.fields;
     if (Array.isArray(fields) && fields.some((f) => (f as { field?: unknown })?.field === "Idempotency-Key")) {
@@ -107,6 +112,7 @@ export const ERROR_SUGGESTIONS: Record<string, string> = {
   OUTSIDE_OPENING_HOURS: "請改選開放時間內的整點時段。",
   SLOT_IN_PAST: "請改選其他時段（時段狀態已更新）。",
   NO_PRICE_RULE: "請改選其他場地。",
+  DAILY_CAP_EXCEEDED: "請減少選取的時段，或改選其他使用日。",
 };
 
 export function suggestionForError(code: string | undefined | null, details?: Record<string, unknown>): string | null {

@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.domain.reservation_rules import check_slot_rules, payment_deadline, to_taipei
+from app.domain.reservation_rules import check_daily_cap, check_slot_rules, payment_deadline, to_taipei
 from app.platform.errors import DomainError
 
 pytestmark = pytest.mark.unit
@@ -73,3 +73,20 @@ def test_時段檢查順序_多項違規時先檢查者決定錯誤():
     assert _code(datetime(2026, 11, 5, 6, 30, tzinfo=TZ)) == "INVALID_SLOT"
     assert _code(datetime(2026, 12, 25, 7, tzinfo=TZ)) == "OUTSIDE_OPENING_HOURS"
     assert _code(datetime(2026, 11, 5, 7, tzinfo=TZ)) == "OUTSIDE_OPENING_HOURS"  # 過去且營業時間外 → 營業時間先
+
+
+@pytest.mark.parametrize("booked,requested,cap,ok", [
+    (0, 1, 2, True), (0, 2, 2, True), (0, 3, 2, False),
+    (1, 1, 2, True), (1, 2, 2, False), (2, 1, 2, False),
+    (2, 1, 3, True),  # 規則參數改為 3
+])
+def test_R10每日上限_合計不得超過上限(booked, requested, cap, ok):
+    from datetime import date
+    if ok:
+        check_daily_cap(date(2026, 11, 6), "羽球場", booked, requested, cap)
+        return
+    with pytest.raises(DomainError) as e:
+        check_daily_cap(date(2026, 11, 6), "羽球場", booked, requested, cap)
+    assert e.value.code == "DAILY_CAP_EXCEEDED"
+    assert e.value.details == {"use_date": "2026-11-06", "venue_type": "羽球場", "booked_hours": booked,
+                               "requested_hours": requested, "cap_hours": cap}

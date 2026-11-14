@@ -42,3 +42,21 @@ def check_slot_rules(
     if start <= now:
         raise DomainError("SLOT_IN_PAST")
     return end, use_date
+
+
+def check_daily_cap(use_date: date, venue_type: str, booked_hours: int, requested_hours: int, cap_hours: int) -> None:
+    """清單 ⑦ R10 每日上限：同會員、同使用日、同場地類型已占時數＋本次時數不得超過上限（等於上限可）。
+
+    `booked_hours` 為 pending_payment（未逾期）＋confirmed＋in_use＋completed 的合計，由呼叫端統計。
+    """
+    if booked_hours + requested_hours > cap_hours:
+        raise DomainError(
+            "DAILY_CAP_EXCEEDED",
+            {
+                "use_date": use_date.isoformat(),
+                "venue_type": venue_type,
+                "booked_hours": booked_hours,
+                "requested_hours": requested_hours,
+                "cap_hours": cap_hours,
+            },
+        )

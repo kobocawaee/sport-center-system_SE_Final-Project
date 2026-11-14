@@ -12,6 +12,7 @@ register_errors(
         "INVALID_SLOT": ErrorSpec(422, "預約時段必須是整點開始的連續時段"),
         "OUTSIDE_OPENING_HOURS": ErrorSpec(422, "預約時段超出場地開放時間"),
         "SLOT_IN_PAST": ErrorSpec(422, "預約時段已經開始，請改選之後的時段"),
+        "DAILY_CAP_EXCEEDED": ErrorSpec(422, "已超過每日預約上限"),
         "VENUE_HAS_FUTURE_RESERVATIONS": ErrorSpec(409, "此場地仍有未來的預約，無法改為維修中或停用"),
         "PAST_EFFECTIVE_DATE": ErrorSpec(422, "生效日不可早於今天"),
     }
