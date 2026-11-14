@@ -336,10 +336,24 @@
   evidence: 未驗證嚴重度 medium。折扣由 Story 4.3 的 `category_discount` 寫入，應在寫入端驗證 0＜折扣≤1（是否允許 0 需業務決定）。
 - source_spec: `spec-4-2-時段類型與計價.md`
   summary: `reservation_amount` 不驗證時段整點、重複、跨場地；重複時段會重複計費。
-  evidence: 未驗證嚴重度 medium。Story 4.4 建立預約時決定在哪一層檢查。
+  evidence: 未驗證嚴重度 medium。Story 4.4 只查詢、不建立預約，改由 Story 4.5 建立預約時決定在哪一層檢查。
 - source_spec: `spec-4-2-時段類型與計價.md`
   summary: 同場地、同時段類型、同生效日有兩條價格規則時，結果依輸入順序。
   evidence: 未驗證嚴重度 medium。Story 4.3 建 `price_rule` 時加唯一約束（venue, time_type, effective_date）。
 - source_spec: `spec-4-2-時段類型與計價.md`
   summary: 錯誤訊息（如 `NO_PRICE_RULE`）後端與前端各寫一份，無對照測試。
   evidence: 跨模組通用議題；可加「每個後端註冊碼在 `errors.ts` 都有訊息」的對照測試。
+
+## Story 4.4 實作（2026-11-14）
+
+- source_spec: `spec-4-4-查詢場地空檔.md`
+  summary: Story 4.5 建立預約的確認步驟，實付金額須以後端回傳的 `amount_payable` 為準；4.4 空檔頁摘要的金額是各格金額（已各自折扣、四捨五入）的加總。
+  evidence: `pricing.reservation_amount` 多時段先加總再乘折扣、四捨五入一次；折扣比例為 0.85 等非整除值時，逐格四捨五入後加總可能差幾元。4.4 的 slots 回應只帶每格折後金額。4.5 確認步驟若顯示金額，應改用建立前的試算或回傳值，避免畫面與實收不同。
+- source_spec: `spec-4-4-查詢場地空檔.md`
+  summary: （已完成 2026-11-14）空檔頁 `/m/venues` 的人工瀏覽器檢查。
+  evidence: 人工檢查鍵盤、已過去時段、桌面與手機版面、Toast 皆通過；過程發現手機版橫向溢出與 Toast 播報為 assertive，已於 code review 後修正。
+
+## Deferred from: code review of spec-4-4-查詢場地空檔.md (2026-11-14)
+
+- 折扣取「今天」而非 use_date 沒有測試鎖定（`service.py:325`）。未驗證嚴重度 low；4.5 可補「未來生效折扣」案例。
+- reservation 表無整點／同日 CHECK，`sum_booked_hours` 用 `int()` 截斷（`repository.py:204`）。未驗證嚴重度 medium；4.5 建立預約時須限制整點與時長，或改用 `ceil`。

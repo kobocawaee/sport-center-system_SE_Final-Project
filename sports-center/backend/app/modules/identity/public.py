@@ -37,3 +37,9 @@ def set_category_discount(uow: UnitOfWork, category: str, rate: Decimal, effecti
     """設定身分別折扣（Story 4.3）：同身分別、同生效日已有紀錄則覆寫 rate，否則新增。
     範圍（0＜rate≤1）與生效日不得早於今天由呼叫端（入口 Service）檢查；資料庫 CHECK 為最後防線。"""
     return repository.upsert_category_discount(uow.session, category, rate, effective_date)
+
+
+def get_member_category(uow: UnitOfWork, member_id: int) -> str | None:
+    """會員目前的身分別（`general`／`senior`／`disabled`／`local_resident`）；查無會員回 None。"""
+    member = repository.get_member(uow.session, member_id)
+    return member["category"] if member else None

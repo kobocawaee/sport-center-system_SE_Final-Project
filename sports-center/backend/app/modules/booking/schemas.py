@@ -54,3 +54,31 @@ class CategoryDiscountOut(BaseModel):
     rate: Decimal
     effective_date: date
     state: RuleState
+
+
+SlotStatus = Literal["available", "booked", "closed"]
+
+
+class SlotOut(BaseModel):
+    start_at: TaipeiDatetime
+    end_at: TaipeiDatetime
+    status: SlotStatus
+    amount: int | None  # 僅 available 有金額（本人身分別折後）
+
+
+class SlotVenueOut(BaseModel):
+    id: int
+    name: str
+    venue_type: str
+    open_time: str  # HH:MM
+    close_time: str  # HH:MM
+
+
+class SlotsOut(BaseModel):
+    use_date: date
+    today: date  # 伺服器（Clock）的今天；日期選擇器的起點，避免依賴瀏覽器時鐘
+    window_days: int  # 預約窗口天數（規則參數）；可選使用日為 today 至 today+window_days
+    venue: SlotVenueOut
+    slots: list[SlotOut]  # 全天 24 個整點格（00:00～23:00）
+    booked_hours: int  # 該會員同使用日、同場地類型已預約小時（R10）
+    cap_hours: int  # 每日上限（規則參數）

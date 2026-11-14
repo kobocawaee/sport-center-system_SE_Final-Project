@@ -60,6 +60,10 @@ describe("計價相關錯誤", () => {
     expect(errorMessage("PAST_EFFECTIVE_DATE")).toBe("生效日不可早於今天");
   });
 
+  it("OUT_OF_WINDOW 有中文訊息", () => {
+    expect(errorMessage("OUT_OF_WINDOW")).toBe("僅開放今天至第 14 天的使用日");
+  });
+
   it("NO_PRICE_RULE 有中文訊息", () => {
     expect(errorMessage("NO_PRICE_RULE")).toBe("此場地尚未設定價格");
   });

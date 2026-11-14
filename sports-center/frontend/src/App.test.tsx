@@ -63,7 +63,7 @@ describe("會員殼（走真實路由）", () => {
     const account = await screen.findByText("劉阿杰（M000388）");
     const nav = screen.getByRole("navigation", { name: "主選單" });
     const hrefs = Array.from(nav.querySelectorAll("a")).map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(["/m/records", "/m/notifications", "/m/profile"]);
+    expect(hrefs).toEqual(["/m/venues", "/m/records", "/m/notifications", "/m/profile"]);
     openMenu(account.closest("button")!);
     expect(await screen.findByRole("menuitem", { name: "登出" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "個人頁" })).toBeTruthy();
@@ -94,6 +94,7 @@ describe("會員殼（走真實路由）", () => {
     await screen.findByText("劉阿杰（M000388）");
     const mobile = screen.getByRole("navigation", { name: "手機主選單" });
     expect(within(mobile).getByRole("link", { name: "QR" }).getAttribute("href")).toBe("/m/profile");
+    expect(within(mobile).getByRole("link", { name: "預約" }).getAttribute("href")).toBe("/m/venues");
     const more = within(mobile).getByRole("button", { name: "更多" });
     openMenu(more);
     expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["通知", "個人頁", "改密碼", "登出"]);
@@ -350,6 +351,23 @@ describe("付款紀錄路由（走真實路由）", () => {
     mockApi({ kind: "staff", id: 9, role: "ops_manager", permissions: ["manage_price"] });
     renderAt("/s/pricing");
     expect(await screen.findByRole("heading", { name: "價格設定", level: 1 })).toBeTruthy();
+  });
+
+  it("/m/venues：無 reserve 者（員工、缺權限的會員）看到無權限頁，訪客導向登入，具權限的會員看到預約場地頁", async () => {
+    for (const other of [staff, member]) {
+      mockApi(other);
+      renderAt("/m/venues");
+      expect((await screen.findByRole("alert")).textContent).toContain("沒有權限");
+      expect(screen.queryByRole("heading", { name: "預約場地", level: 1 })).toBeNull();
+      cleanup();
+    }
+    mockApi(null);
+    renderAt("/m/venues");
+    expect(await screen.findByRole("heading", { name: "登入" })).toBeTruthy();
+    cleanup();
+    mockApi({ ...member, permissions: ["edit_profile", "reserve"] });
+    renderAt("/m/venues");
+    expect(await screen.findByRole("heading", { name: "預約場地", level: 1 })).toBeTruthy();
   });
 
   it("/m/records：會員看到我的紀錄與「付款紀錄」分頁，訪客導向登入", async () => {

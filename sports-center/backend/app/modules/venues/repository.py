@@ -66,3 +66,12 @@ def update_venue(session: Session, venue_id: int, changes: dict) -> dict | None:
         text(f"UPDATE venue SET {sets} WHERE id = :id RETURNING {_COLUMNS}"), {**allowed, "id": venue_id}
     ).mappings().first()
     return dict(row) if row else None
+
+
+def list_venue_ids_by_type_of(session: Session, venue_id: int) -> list[int]:
+    """與 `venue_id` 同場地類型（不分大小寫，不論狀態）的所有場地 id，含自己。"""
+    rows = session.execute(
+        text("SELECT id FROM venue WHERE lower(venue_type) = (SELECT lower(venue_type) FROM venue WHERE id = :id) ORDER BY id"),
+        {"id": venue_id},
+    ).scalars().all()
+    return list(rows)
