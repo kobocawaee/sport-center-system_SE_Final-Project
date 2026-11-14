@@ -30,3 +30,15 @@ def handle(session: Session, reservation_id: int, now: datetime) -> None:
 
 
 EXPIRE_JOB = Job("expire_pending_reservations", find_due, handle)
+
+
+def find_finished(session: Session, now: datetime) -> list[int]:
+    return repo.list_finished_in_use_ids(session, now)
+
+
+def handle_finished(session: Session, reservation_id: int, now: datetime) -> None:
+    """使用中到結束時間改為已完成（Story 4.9）；鎖內重查，已處理或被鎖就略過，冪等。completed 仍占時段（EXCLUDE 已涵蓋）。"""
+    repo.complete_if_finished(session, reservation_id, now)
+
+
+COMPLETE_JOB = Job("complete_finished_reservations", find_finished, handle_finished)

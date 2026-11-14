@@ -177,3 +177,51 @@ def cancel_for_timeout(session: Session, reservation_id: int) -> None:
         text("UPDATE reservation SET status = 'cancelled', cancel_reason = 'payment_timeout' WHERE id = :id"),
         {"id": reservation_id},
     )
+
+
+def list_confirmed_on(session: Session, member_id: int, use_date) -> list[dict]:
+    """會員在使用日的已確認預約（含場地名），依開始時間。"""
+    rows = session.execute(
+        text(
+            "SELECT r.id, r.use_date, r.start_at, r.end_at, v.id AS venue_id, v.name AS venue_name "
+            "FROM reservation r JOIN venue v ON v.id = r.venue_id "
+            "WHERE r.member_id = :m AND r.use_date = :d AND r.status = 'confirmed' ORDER BY r.start_at, r.id"
+        ),
+        {"m": member_id, "d": use_date},
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def mark_in_use(session: Session, reservation_id: int) -> bool:
+    """已確認才改為使用中；回傳是否更新到。"""
+    return (
+        session.execute(
+            text("UPDATE reservation SET status = 'in_use' WHERE id = :id AND status = 'confirmed'"),
+            {"id": reservation_id},
+        ).rowcount
+        == 1
+    )
+
+
+def list_finished_in_use_ids(session: Session, now: datetime) -> list[int]:
+    """已到結束時間（end_at <= now）的使用中預約 id；不持鎖。"""
+    rows = session.execute(
+        text("SELECT id FROM reservation WHERE status = 'in_use' AND end_at <= :now ORDER BY end_at, id"),
+        {"now": now},
+    ).all()
+    return [r[0] for r in rows]
+
+
+def complete_if_finished(session: Session, reservation_id: int, now: datetime) -> bool:
+    """FOR UPDATE SKIP LOCKED 鎖內重查，仍為到期的使用中才改為已完成；回傳是否處理。"""
+    row = session.execute(
+        text(
+            "SELECT id FROM reservation WHERE id = :id AND status = 'in_use' AND end_at <= :now "
+            "FOR UPDATE SKIP LOCKED"
+        ),
+        {"id": reservation_id, "now": now},
+    ).first()
+    if row is None:
+        return False
+    session.execute(text("UPDATE reservation SET status = 'completed' WHERE id = :id"), {"id": reservation_id})
+    return True

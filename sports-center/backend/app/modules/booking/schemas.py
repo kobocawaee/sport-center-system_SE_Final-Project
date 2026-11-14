@@ -107,3 +107,34 @@ class ReservationOut(BaseModel):
     amount_payable: int
     payment_deadline: TaipeiDatetime | None
     server_now: TaipeiDatetime  # Clock.now()；前端據此算與瀏覽器的時差
+
+
+class CheckinMemberOut(BaseModel):
+    id: int
+    member_no: str
+    name: str
+
+
+class CheckinCandidateOut(BaseModel):
+    id: int
+    venue: ReservationVenueOut
+    use_date: date
+    start_at: TaipeiDatetime
+    end_at: TaipeiDatetime
+    window_start: TaipeiDatetime
+    window_end: TaipeiDatetime
+    in_window: bool  # 僅供畫面提示；點交端點才是最終裁決
+
+
+class CheckinCandidatesOut(BaseModel):
+    member: CheckinMemberOut
+    server_now: TaipeiDatetime
+    candidates: list[CheckinCandidateOut]
+
+
+class CheckinOut(BaseModel):
+    id: int
+    status: str
+    venue: ReservationVenueOut
+    start_at: TaipeiDatetime
+    end_at: TaipeiDatetime

@@ -407,3 +407,8 @@
 
 - 「逾時取消不記違規（R16）」目前只以靜態檢查 `booking/jobs.py` 不 import compliance 鎖定（`tests/integration/test_reservation_expiry.py::test_不呼叫compliance`），擋不住經其他模組的間接呼叫；因 compliance 模組與違規資料表尚未建立（Epic 7）。Story 7.1 建立違規表後，須在該測試補「逾時取消後該會員違規筆數為 0」。
 - `find_due` 一次取回所有到期 id，無分批上限（`booking/repository.py` `list_expired_pending_ids`）；目前資料量無虞，資料量大時再考慮分批。
+
+## Deferred from: code review of spec-4-9-場地點交 (2026-11-14)
+
+- 點交沒有留下操作員與時間（`booking/repository.py` `mark_in_use` 只改 `status`，`reservation` 表無 `checked_in_at`／操作員欄）；epics 4.9 未要求且規格禁止新增 migration。若需稽核（例如爭議時查「誰何時放行」），要另立 Story 加欄位。未驗證，成立的話為 medium。
+- 候選清單與 `check_in` 不檢查會員帳號狀態（停權、待審、停用）；epics 4.9 未規定。須先確認「停權會員已有的 `confirmed` 預約是否仍可點交」（Story 7.2 停權規則）才能判斷是缺陷。未驗證，成立的話為 medium。

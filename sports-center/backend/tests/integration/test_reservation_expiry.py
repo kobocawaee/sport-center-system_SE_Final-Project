@@ -55,7 +55,8 @@ def test_已確認與使用中不受影響(env):
     seed_reservation(engine, "m@x.com", "羽球場A", DAY, 9, status="confirmed")
     seed_reservation(engine, "m@x.com", "羽球場A", DAY, 11, status="in_use")
     seed_reservation(engine, "m@x.com", "羽球場A", DAY, 13, status="completed")
-    assert _job(_tick(engine, at(DAY, 20))).processed == 0
+    # now 取 11:30：使用中（11–12 點）尚未到結束時間，不會被 Story 4.9 的完成 job 改為已完成
+    assert _job(_tick(engine, at(DAY, 11, 30))).processed == 0
     assert [s[1] for s in _status(engine)] == ["confirmed", "in_use", "completed"]
 
 

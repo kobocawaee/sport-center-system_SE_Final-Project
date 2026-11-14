@@ -60,3 +60,24 @@ def check_daily_cap(use_date: date, venue_type: str, booked_hours: int, requeste
                 "cap_hours": cap_hours,
             },
         )
+
+
+def checkin_window(start_at: datetime, minutes: int) -> tuple[datetime, datetime]:
+    """可點交時間窗（FR 2.6）：以整筆預約的開始時間為準，開始前後各 `minutes` 分鐘，兩端都算。"""
+    delta = timedelta(minutes=minutes)
+    return start_at - delta, start_at + delta
+
+
+def check_checkin_window(start_at: datetime, now: datetime, minutes: int) -> None:
+    """不在時間窗內拋 `CHECKIN_WINDOW_CLOSED`；details 帶台北時間 ISO 字串與 reason（too_early｜too_late）。"""
+    ws, we = checkin_window(start_at, minutes)
+    if ws <= now <= we:
+        return
+    raise DomainError(
+        "CHECKIN_WINDOW_CLOSED",
+        {
+            "window_start": ws.astimezone(_TAIPEI).isoformat(),
+            "window_end": we.astimezone(_TAIPEI).isoformat(),
+            "reason": "too_early" if now < ws else "too_late",
+        },
+    )

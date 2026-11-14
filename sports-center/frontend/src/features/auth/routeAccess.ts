@@ -8,6 +8,7 @@ export const ROUTE_PERMISSION = {
   "/m/profile": "edit_profile",
   "/m/venues": "reserve",
   "/s/members": "maintain_member",
+  "/s/checkin": "venue_checkin",
   "/s/payments": "view_all_payments",
   "/s/category-review": "review_category",
   "/s/venues": "manage_venue",

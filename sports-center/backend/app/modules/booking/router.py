@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query, Request
 
 from app.modules.booking import service
-from app.modules.booking.schemas import CategoryDiscountOut, CategoryDiscountSet, PriceRuleCreate, PriceRuleOut, ReservationCreate, ReservationOut, SlotsOut
+from app.modules.booking.schemas import CategoryDiscountOut, CheckinCandidatesOut, CheckinOut, CategoryDiscountSet, PriceRuleCreate, PriceRuleOut, ReservationCreate, ReservationOut, SlotsOut
 from app.platform.auth import Principal
 from app.platform.errors import ErrorResponse
 from app.platform.permissions import require
@@ -106,3 +106,49 @@ def list_slots(
 def create_reservation(body: ReservationCreate, request: Request, principal: Principal = Depends(require("reserve"))):
     """預約場地：一筆預約＝一段連續整點時段。建立後為待繳費，回應含繳費期限與伺服器現在時間。"""
     return service.create_reservation(request.app.state.engine, request.app.state.clock, principal.id, body)
+
+
+_STAFF_AUTH = {
+    401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+    403: {"model": ErrorResponse, "description": "FORBIDDEN：無 venue_checkin 權限（僅工作人員）"},
+}
+
+
+@router.get(
+    "/counter/checkin-candidates",
+    response_model=CheckinCandidatesOut,
+    responses={
+        **_STAFF_AUTH,
+        400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：member_no 缺漏或過長"},
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：會員編號不存在／NO_CHECKIN_CANDIDATE：查無可點交的場地預約"},
+    },
+)
+def list_checkin_candidates(
+    member_no: Annotated[str, Query(min_length=1, max_length=64)],
+    request: Request,
+    _: Principal = Depends(require("venue_checkin")),
+):
+    """會員當日已確認的場地預約及是否在可點交時間內。"""
+    return service.list_checkin_candidates(request.app.state.engine, request.app.state.clock, member_no)
+
+
+@router.post(
+    "/reservations/{reservation_id}/check-in",
+    response_model=CheckinOut,
+    responses={
+        **_STAFF_AUTH,
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：預約不存在"},
+        422: {
+            "model": ErrorResponse,
+            "description": "RESERVATION_NOT_CONFIRMED（details.reservation_status）／"
+            "CHECKIN_WINDOW_CLOSED（details.window_start、window_end、reason）",
+        },
+    },
+)
+def check_in(
+    reservation_id: Annotated[int, Path(ge=1, le=2**63 - 1)],
+    request: Request,
+    _: Principal = Depends(require("venue_checkin")),
+):
+    """場地點交：已確認的預約在開始前後各 N 分鐘內改為使用中。"""
+    return service.check_in(request.app.state.engine, request.app.state.clock, reservation_id)
