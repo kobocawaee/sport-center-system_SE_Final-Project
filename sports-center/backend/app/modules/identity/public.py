@@ -26,3 +26,14 @@ def get_discount_rate(uow: UnitOfWork, category: str, on_date: date) -> Decimal:
     if rate is None:
         raise ValueError(f"查無 {category} 在 {on_date} 的折扣")
     return rate
+
+
+def list_category_discounts(uow: UnitOfWork) -> list[dict]:
+    """全部身分別折扣紀錄（含已被取代與尚未生效者），依身分別、生效日新到舊。"""
+    return repository.list_category_discounts(uow.session)
+
+
+def set_category_discount(uow: UnitOfWork, category: str, rate: Decimal, effective_date: date) -> dict:
+    """設定身分別折扣（Story 4.3）：同身分別、同生效日已有紀錄則覆寫 rate，否則新增。
+    範圍（0＜rate≤1）與生效日不得早於今天由呼叫端（入口 Service）檢查；資料庫 CHECK 為最後防線。"""
+    return repository.upsert_category_discount(uow.session, category, rate, effective_date)

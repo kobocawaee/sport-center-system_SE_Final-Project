@@ -68,7 +68,7 @@ development_status:
   epic-4: in-progress
   4-1-維護場地: done
   4-2-時段類型與計價-純函式: done
-  4-3-價格規則與身分別折扣維護: backlog
+  4-3-價格規則與身分別折扣維護: done
   4-4-查詢場地空檔: backlog
   4-5-預約場地-規則檢查鏈: backlog
   4-6-每日預約上限-r10: backlog

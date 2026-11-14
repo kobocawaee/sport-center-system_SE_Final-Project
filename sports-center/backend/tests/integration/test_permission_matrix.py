@@ -116,6 +116,10 @@ EXPECTED_ROLES: dict[str, frozenset[str]] = {
     "PATCH /api/v1/staff/{staff_id}": frozenset({"sys_admin"}),
     "POST /api/v1/venues": frozenset({"sys_admin"}),  # Story 4.1：場地維護（manage_venue）
     "PATCH /api/v1/venues/{venue_id}": frozenset({"sys_admin"}),
+    "GET /api/v1/price-rules": frozenset({"ops_manager"}),  # Story 4.3：價格規則與身分別折扣（manage_price）
+    "POST /api/v1/price-rules": frozenset({"ops_manager"}),
+    "GET /api/v1/category-discounts": frozenset({"ops_manager"}),
+    "PUT /api/v1/category-discounts": frozenset({"ops_manager"}),
 }
 
 # 只在 dev tools 啟用時存在的路由（例外）：新增 /api/dev/* 路由須同步更新此集合

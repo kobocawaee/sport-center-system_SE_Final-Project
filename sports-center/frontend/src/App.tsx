@@ -15,6 +15,7 @@ import MemberLookupPage from "./features/members/MemberLookupPage";
 import NotificationsPage from "./features/notifications/NotificationsPage";
 import PaymentPage from "./features/payments/PaymentPage";
 import StaffPaymentsPage from "./features/payments/StaffPaymentsPage";
+import PricingPage from "./features/pricing/PricingPage";
 import RecordsPage from "./features/records/RecordsPage";
 import VenuesPage from "./features/venues/VenuesPage";
 import StaffAccountsPage from "./features/staff/StaffAccountsPage";
@@ -148,6 +149,14 @@ export default function App() {
           element={
             <RequireAuth permission={ROUTE_PERMISSION["/s/venues"]}>
               <VenuesPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/pricing"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/pricing"]}>
+              <PricingPage />
             </RequireAuth>
           }
         />

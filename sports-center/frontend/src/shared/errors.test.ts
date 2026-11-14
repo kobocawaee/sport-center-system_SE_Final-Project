@@ -55,6 +55,11 @@ describe("Story 2.4 員工帳號錯誤碼", () => {
 });
 
 describe("計價相關錯誤", () => {
+  it("PRICE_RULE_EXISTS、PAST_EFFECTIVE_DATE 有中文訊息", () => {
+    expect(errorMessage("PRICE_RULE_EXISTS")).toBe("同場地、同時段類型、同生效日已有價格規則");
+    expect(errorMessage("PAST_EFFECTIVE_DATE")).toBe("生效日不可早於今天");
+  });
+
   it("NO_PRICE_RULE 有中文訊息", () => {
     expect(errorMessage("NO_PRICE_RULE")).toBe("此場地尚未設定價格");
   });
