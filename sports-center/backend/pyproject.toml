@@ -31,4 +31,5 @@ markers = [
     "unit: 純函式與設定測試",
     "integration: 連真 PostgreSQL",
     "concurrency: 並行測試",
+    "R8: 預約並行正確性（Story 4.11）",
 ]
