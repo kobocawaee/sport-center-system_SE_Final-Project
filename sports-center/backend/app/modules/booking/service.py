@@ -7,7 +7,7 @@ from sqlalchemy import Engine
 
 from app.domain.pricing import Slot, reservation_amount
 from app.modules.booking import repository as repo
-from app.domain.reservation_rules import check_daily_cap, check_slot_rules, payment_deadline, to_taipei
+from app.domain.reservation_rules import check_checkin_window, check_daily_cap, check_slot_rules, checkin_window, payment_deadline, to_taipei
 from app.modules.booking.schemas import CategoryDiscountSet, PriceRuleCreate, ReservationCreate
 from app.modules.identity import public as identity
 from app.modules.venues import public as venues
@@ -200,3 +200,60 @@ def create_reservation(engine: Engine, clock: Clock, member_id: int, data: Reser
         if row is None:
             raise DomainError("RESERVATION_OVERLAP", {"venue_id": venue["id"]})
         return {**row, "venue": {"id": venue["id"], "name": venue["name"]}, "server_now": now}
+
+
+def list_checkin_candidates(engine: Engine, clock: Clock, member_no: str) -> dict:
+    """會員當日（台北）已確認預約，附可點交時間窗與是否在窗內（Story 4.9）。"""
+    with open_uow(engine, clock) as uow:
+        member = identity.find_member_by_no_or_qr(uow, member_no)
+        if member is None:
+            raise DomainError("NOT_FOUND")
+        minutes = int(uow.rules.get("checkin_window_minutes"))
+        rows = repo.list_confirmed_on(uow.session, member["id"], taipei_date(uow.now))
+        if not rows:
+            raise DomainError("NO_CHECKIN_CANDIDATE")
+        candidates = []
+        for r in rows:
+            ws, we = checkin_window(r["start_at"], minutes)
+            candidates.append(
+                {
+                    "id": r["id"],
+                    "venue": {"id": r["venue_id"], "name": r["venue_name"]},
+                    "use_date": r["use_date"],
+                    "start_at": r["start_at"],
+                    "end_at": r["end_at"],
+                    "window_start": ws,
+                    "window_end": we,
+                    "in_window": ws <= uow.now <= we,
+                }
+            )
+        return {
+            "member": {"id": member["id"], "member_no": member["member_no"], "name": member["name"]},
+            "server_now": uow.now,
+            "candidates": candidates,
+        }
+
+
+def check_in(engine: Engine, clock: Clock, reservation_id: int) -> dict:
+    """點交：已確認且在時間窗內才改為使用中。鎖順序 member → venue → reservation。"""
+    with open_uow(engine, clock) as uow:
+        peek = repo.get_reservation(uow.session, reservation_id)
+        if peek is None:
+            raise DomainError("NOT_FOUND")
+        identity.lock_member(uow, peek["member_id"])
+        venues.get_venue(uow, peek["venue_id"], for_update=True)
+        r = repo.get_reservation(uow.session, reservation_id, for_update=True)
+        if r is None:
+            raise DomainError("NOT_FOUND")
+        if r["status"] != "confirmed":
+            raise DomainError("RESERVATION_NOT_CONFIRMED", {"reservation_status": r["status"]})
+        check_checkin_window(r["start_at"], uow.now, int(uow.rules.get("checkin_window_minutes")))
+        if not repo.mark_in_use(uow.session, r["id"]):  # 已鎖列，正常不會發生
+            raise DomainError("RESERVATION_NOT_CONFIRMED", {"reservation_status": r["status"]})
+        return {
+            "id": r["id"],
+            "status": "in_use",
+            "venue": {"id": r["venue_id"], "name": r["venue_name"]},
+            "start_at": r["start_at"],
+            "end_at": r["end_at"],
+        }

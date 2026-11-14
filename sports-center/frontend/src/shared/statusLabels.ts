@@ -1,6 +1,9 @@
 // 狀態值（英文 snake_case）→ 中文字典骨架；中文只出現在前端。各 Epic 補自己的狀態。
 export const STATUS_LABELS: Record<string, Record<string, string>> = {
   // 例：reservation: { pending_payment: "待付款", confirmed: "已確認" },
+  reservation: {
+    pending_payment: "待繳費", confirmed: "已確認", in_use: "使用中", completed: "已完成", cancelled: "已取消", no_show: "未到場",
+  },
   staff_status: { active: "啟用中", disabled: "已停用" },
   member_category: { general: "一般", senior: "長者", disabled: "身心障礙", local_resident: "在地居民" },
   venue_status: { open: "開放", maintenance: "維修中", disabled: "停用" },

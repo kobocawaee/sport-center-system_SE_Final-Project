@@ -505,6 +505,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/counter/checkin-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Checkin Candidates
+         * @description 會員當日已確認的場地預約及是否在可點交時間內。
+         */
+        get: operations["list_checkin_candidates_api_v1_counter_checkin_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/{reservation_id}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check In
+         * @description 場地點交：已確認的預約在開始前後各 N 分鐘內改為使用中。
+         */
+        post: operations["check_in_api_v1_reservations__reservation_id__check_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/scheduler/tick": {
         parameters: {
             query?: never;
@@ -622,6 +662,56 @@ export interface components {
             old_password: string;
             /** New Password */
             new_password: string;
+        };
+        /** CheckinCandidateOut */
+        CheckinCandidateOut: {
+            /** Id */
+            id: number;
+            venue: components["schemas"]["ReservationVenueOut"];
+            /**
+             * Use Date
+             * Format: date
+             */
+            use_date: string;
+            /** Start At */
+            start_at: string;
+            /** End At */
+            end_at: string;
+            /** Window Start */
+            window_start: string;
+            /** Window End */
+            window_end: string;
+            /** In Window */
+            in_window: boolean;
+        };
+        /** CheckinCandidatesOut */
+        CheckinCandidatesOut: {
+            member: components["schemas"]["CheckinMemberOut"];
+            /** Server Now */
+            server_now: string;
+            /** Candidates */
+            candidates: components["schemas"]["CheckinCandidateOut"][];
+        };
+        /** CheckinMemberOut */
+        CheckinMemberOut: {
+            /** Id */
+            id: number;
+            /** Member No */
+            member_no: string;
+            /** Name */
+            name: string;
+        };
+        /** CheckinOut */
+        CheckinOut: {
+            /** Id */
+            id: number;
+            /** Status */
+            status: string;
+            venue: components["schemas"]["ReservationVenueOut"];
+            /** Start At */
+            start_at: string;
+            /** End At */
+            end_at: string;
         };
         /** ClockRequest */
         ClockRequest: {
@@ -2963,6 +3053,122 @@ export interface operations {
                 };
             };
             /** @description VENUE_NOT_RESERVABLE／VENUE_CLOSED／INVALID_SLOT／OUTSIDE_OPENING_HOURS／OUT_OF_WINDOW／SLOT_IN_PAST／NO_PRICE_RULE：規則檢查依序，第一個失敗者決定錯誤 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_checkin_candidates_api_v1_counter_checkin_candidates_get: {
+        parameters: {
+            query: {
+                member_no: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckinCandidatesOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 venue_checkin 權限（僅工作人員） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：會員編號不存在／NO_CHECKIN_CANDIDATE：查無可點交的場地預約 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    check_in_api_v1_reservations__reservation_id__check_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckinOut"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 venue_checkin 權限（僅工作人員） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：預約不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESERVATION_NOT_CONFIRMED（details.reservation_status）／CHECKIN_WINDOW_CLOSED（details.window_start、window_end、reason） */
             422: {
                 headers: {
                     [name: string]: unknown;

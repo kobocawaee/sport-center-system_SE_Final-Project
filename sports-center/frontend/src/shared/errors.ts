@@ -48,6 +48,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   VENUE_HAS_FUTURE_RESERVATIONS: "此場地仍有未來的預約，無法改為維修中或停用",
   PAYMENT_DEADLINE_PASSED: "已超過繳費期限，無法付款",
   RESERVATION_NOT_PAYABLE: "此預約目前無法付款",
+  NO_CHECKIN_CANDIDATE: "查無可點交的場地預約",
+  CHECKIN_WINDOW_CLOSED: "不在可點交時間內",
+  RESERVATION_NOT_CONFIRMED: "這筆預約不是「已確認」狀態，無法點交",
   IDEMPOTENCY_KEY_REQUIRED: "付款請求不完整，請重新整理頁面後再試",
   IDEMPOTENCY_KEY_REUSED: "付款請求已變更，請重新整理頁面後再試",
   HTTP_ERROR: "請求無法處理，請稍後再試",
@@ -88,6 +91,11 @@ export function messageForError(err: ApiError | null | undefined): string {
     const { booked_hours: b, requested_hours: r, cap_hours: c } = err.details;
     if ([b, r, c].every((n) => typeof n === "number")) return `已預約 ${b} 小時，本次 ${r} 小時，合計超過每日上限 ${c} 小時`;
   }
+  if (err?.code === "CHECKIN_WINDOW_CLOSED") {
+    const { window_start: s, window_end: e } = err.details;
+    const a = hhmm(s), b = hhmm(e);
+    if (a && b) return `不在可點交時間內（可點交時間為 ${a}–${b}）`;
+  }
   if (err?.code === "VALIDATION_ERROR") {
     const fields = err.details.fields;
     if (Array.isArray(fields) && fields.some((f) => (f as { field?: unknown })?.field === "Idempotency-Key")) {
@@ -95,6 +103,12 @@ export function messageForError(err: ApiError | null | undefined): string {
     }
   }
   return errorMessage(err?.code);
+}
+
+/** 後端以台北時間 ISO 字串（例 2026-11-05T18:45:00+08:00）傳時間；只取 HH:mm 顯示 */
+export function hhmm(v: unknown): string | null {
+  const m = typeof v === "string" ? /T(\d{2}:\d{2})/.exec(v) : null;
+  return m ? m[1] : null;
 }
 
 // 失敗訊息的「建議行」（EXPERIENCE.md 錯誤碼節）；無可靠建議者不列
@@ -117,6 +131,7 @@ export const ERROR_SUGGESTIONS: Record<string, string> = {
   DAILY_CAP_EXCEEDED: "請減少選取的時段，或改選其他使用日。",
   PAYMENT_DEADLINE_PASSED: "請重新預約。",
   RESERVATION_NOT_PAYABLE: "請重新預約。",
+  NO_CHECKIN_CANDIDATE: "請確認會員編號；僅「已確認」且為今天的預約可點交。",
 };
 
 export function suggestionForError(code: string | undefined | null, details?: Record<string, unknown>): string | null {
@@ -124,6 +139,14 @@ export function suggestionForError(code: string | undefined | null, details?: Re
     // 預約：維修中／停用→改選其他場地；不在開放時間→改選開放時間內時段（EXPERIENCE.md 錯誤碼節）
     if (details?.reason === "outside_hours") return "請改選開放時間內的時段。";
     return "請改選其他場地。";
+  }
+  if (code === "CHECKIN_WINDOW_CLOSED") {
+    // too_early 才有建議；too_late 不給建議（預約將由排程改為「未到場」）
+    const s = hhmm(details?.window_start);
+    return details?.reason === "too_early" && s ? `請於 ${s} 起辦理。` : null;
+  }
+  if (code === "RESERVATION_NOT_CONFIRMED") {
+    return details?.reservation_status === "pending_payment" ? "請會員先在線上完成付款（櫃台無法代收）。" : null;
   }
   return (code && ERROR_SUGGESTIONS[code]) || null;
 }

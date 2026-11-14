@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 
 from app.health import router as health_router
 from app.modules.booking import errors as _booking_errors  # noqa: F401  匯入即註冊錯誤碼
-from app.modules.booking.jobs import EXPIRE_JOB
+from app.modules.booking.jobs import COMPLETE_JOB, EXPIRE_JOB
 from app.modules.booking.payable import ReservationSource
 from app.modules.booking.router import router as booking_router
 from app.modules.identity import errors as _identity_errors  # noqa: F401  匯入即註冊錯誤碼
@@ -57,6 +57,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_source_if_absent("reservation", ReservationSource())
     # 排程 job（Story 4.8）：以真實實作取代空殼，重複建立 app 無副作用
     scheduler_registry.replace(EXPIRE_JOB)
+    scheduler_registry.replace(COMPLETE_JOB)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):
