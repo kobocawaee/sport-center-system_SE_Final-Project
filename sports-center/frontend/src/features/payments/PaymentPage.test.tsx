@@ -44,6 +44,18 @@ describe("PaymentPage", () => {
     expect(screen.getByRole("button", { name: "付款失敗" })).toBeTruthy();
   });
 
+  it("預約付款成功顯示「預約已確認」；逾期的預覽顯示「已超過繳費期限，無法付款」", async () => {
+    vi.mocked(api.GET).mockResolvedValue(res(200, { source_type: "reservation", item_name: "羽球場A 11/05 12:00–14:00", amount: 400 }) as never);
+    vi.mocked(api.POST).mockResolvedValue(res(200, { result: "paid", payment_id: 1, amount: 400, item_name: "羽球場A 11/05 12:00–14:00" }) as never);
+    setup("/pay?source_type=reservation&target=9");
+    fireEvent.click(await screen.findByRole("button", { name: "付款成功" }));
+    expect(await screen.findByText("預約已確認")).toBeTruthy();
+    cleanup();
+    vi.mocked(api.GET).mockResolvedValue({ data: undefined, error: { error: { code: "PAYMENT_DEADLINE_PASSED", message: "x", details: {} } }, response: { status: 422 } } as never);
+    setup("/pay?source_type=reservation&target=9");
+    expect((await screen.findByRole("alert")).textContent).toContain("已超過繳費期限，無法付款");
+  });
+
   it("連點「付款成功」3 次只送出 1 個請求；送出中兩鈕停用並顯示處理中", async () => {
     vi.mocked(api.GET).mockResolvedValue(res(200, PREVIEW) as never);
     let resolve!: (v: unknown) => void;

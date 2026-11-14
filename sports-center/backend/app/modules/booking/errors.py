@@ -14,6 +14,8 @@ register_errors(
         "SLOT_IN_PAST": ErrorSpec(422, "預約時段已經開始，請改選之後的時段"),
         "DAILY_CAP_EXCEEDED": ErrorSpec(422, "已超過每日預約上限"),
         "VENUE_HAS_FUTURE_RESERVATIONS": ErrorSpec(409, "此場地仍有未來的預約，無法改為維修中或停用"),
+        "PAYMENT_DEADLINE_PASSED": ErrorSpec(422, "已超過繳費期限，無法付款"),
+        "RESERVATION_NOT_PAYABLE": ErrorSpec(422, "此預約目前無法付款"),
         "PAST_EFFECTIVE_DATE": ErrorSpec(422, "生效日不可早於今天"),
     }
 )

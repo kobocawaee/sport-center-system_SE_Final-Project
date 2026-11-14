@@ -7,12 +7,14 @@ from fastapi import FastAPI, Request
 
 from app.health import router as health_router
 from app.modules.booking import errors as _booking_errors  # noqa: F401  匯入即註冊錯誤碼
+from app.modules.booking.payable import ReservationSource
 from app.modules.booking.router import router as booking_router
 from app.modules.identity import errors as _identity_errors  # noqa: F401  匯入即註冊錯誤碼
 from app.modules.identity.notification_service import NotificationService
 from app.modules.identity.router import router as identity_router
 from app.modules.payments import errors as _payments_errors  # noqa: F401  匯入即註冊錯誤碼
 from app.modules.payments.router import router as payments_router
+from app.modules.payments.source import register_source_if_absent
 from app.modules.venues.router import router as venues_router
 from app.platform.notify import register_notifier
 from app.platform.auth import auth_router
@@ -49,6 +51,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_error_handlers(app)
     # 站內通知（Story 2.9）：以 identity 的實作取代預設 no-op；測試以 conftest 的 fixture 還原
     register_notifier(NotificationService())
+    # 付款來源（Story 4.7）：建立 app 時若尚無註冊就掛上；測試可先放 FakeSource
+    register_source_if_absent("reservation", ReservationSource())
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):

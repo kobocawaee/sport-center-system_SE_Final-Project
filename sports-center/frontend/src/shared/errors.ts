@@ -46,6 +46,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   SLOT_IN_PAST: "這個時段已開始或已過去",
   DAILY_CAP_EXCEEDED: "已超過每日預約上限",
   VENUE_HAS_FUTURE_RESERVATIONS: "此場地仍有未來的預約，無法改為維修中或停用",
+  PAYMENT_DEADLINE_PASSED: "已超過繳費期限，無法付款",
+  RESERVATION_NOT_PAYABLE: "此預約目前無法付款",
   IDEMPOTENCY_KEY_REQUIRED: "付款請求不完整，請重新整理頁面後再試",
   IDEMPOTENCY_KEY_REUSED: "付款請求已變更，請重新整理頁面後再試",
   HTTP_ERROR: "請求無法處理，請稍後再試",
@@ -113,6 +115,8 @@ export const ERROR_SUGGESTIONS: Record<string, string> = {
   SLOT_IN_PAST: "請改選其他時段（時段狀態已更新）。",
   NO_PRICE_RULE: "請改選其他場地。",
   DAILY_CAP_EXCEEDED: "請減少選取的時段，或改選其他使用日。",
+  PAYMENT_DEADLINE_PASSED: "請重新預約。",
+  RESERVATION_NOT_PAYABLE: "請重新預約。",
 };
 
 export function suggestionForError(code: string | undefined | null, details?: Record<string, unknown>): string | null {

@@ -1,0 +1,55 @@
+"""場地預約的付款來源（PayableSource，source_type=reservation）。不開交易、不 commit。"""
+from app.domain.reservation_rules import to_taipei
+from app.modules.booking import repository as repo
+from app.modules.identity import public as identity
+from app.modules.payments.source import Prepared
+from app.modules.venues import public as venues
+from app.platform.errors import DomainError
+
+_PAID = ("confirmed", "in_use", "completed", "no_show")
+
+
+def _check_payable(r: dict, now) -> None:
+    if r["status"] in _PAID:
+        raise DomainError("ALREADY_PAID")
+    if r["status"] != "pending_payment":
+        raise DomainError("RESERVATION_NOT_PAYABLE")
+    if r["payment_deadline"] is None or now >= r["payment_deadline"]:  # 剛好等於期限即逾期
+        raise DomainError("PAYMENT_DEADLINE_PASSED")
+
+
+def _lock_and_load(uow, payer, reservation_id: int) -> dict:
+    """鎖順序 member → venue → reservation（與 create_reservation 一致，避免死結）。"""
+    r = repo.get_reservation(uow.session, reservation_id)
+    if r is None or (payer.kind == "member" and payer.id != r["member_id"]):
+        raise DomainError("NOT_FOUND")  # 他人的預約不鎖，也不洩漏存在
+    if not identity.lock_member(uow, r["member_id"]):
+        raise DomainError("NOT_FOUND")
+    if venues.get_venue(uow, r["venue_id"], for_update=True) is None:
+        raise DomainError("NOT_FOUND")
+    locked = repo.get_reservation(uow.session, reservation_id, for_update=True)
+    if locked is None:
+        raise DomainError("NOT_FOUND")
+    return locked
+
+
+class ReservationSource:
+    def prepare(self, uow, payer, target: int) -> Prepared:
+        r = _lock_and_load(uow, payer, target)
+        _check_payable(r, uow.now)
+        s, e = to_taipei(r["start_at"]), to_taipei(r["end_at"])
+        return Prepared(
+            member_id=r["member_id"],
+            amount=r["amount_payable"],
+            item_name=f"{r['venue_name']} {s:%m/%d %H:%M}–{e:%H:%M}",
+        )
+
+    def apply_paid(self, uow, payer, target: int, method: str) -> int:
+        r = _lock_and_load(uow, payer, target)
+        _check_payable(r, uow.now)
+        if not repo.confirm_reservation(uow.session, r["id"], uow.now):
+            raise DomainError("RESERVATION_NOT_PAYABLE")
+        return r["id"]
+
+    def apply_refunded(self, uow, source_id: int, amount: int) -> None:
+        raise NotImplementedError("Story 6.1 實作")

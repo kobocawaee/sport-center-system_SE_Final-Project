@@ -130,6 +130,7 @@ function PaymentForm() {
           <p className="m-0">
             {outcome.item_name}，已付 {formatAmount(outcome.amount)}
           </p>
+          {sourceType === "reservation" && <p className="m-0">預約已確認</p>}
           {returnTo && (
             <p className="m-0">
               <Link to={returnTo}>返回</Link>

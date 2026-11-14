@@ -118,3 +118,31 @@ def list_future_reservations(session: Session, venue_id: int, now: datetime) -> 
         {"v": venue_id, "now": now},
     ).mappings().all()
     return [dict(r) for r in rows]
+
+
+def get_reservation(session: Session, reservation_id: int, *, for_update: bool = False) -> dict | None:
+    """依 id 取預約（含場地名）；`for_update` 只鎖 reservation 列（`OF r`），不連帶鎖場地。"""
+    lock = " FOR UPDATE OF r" if for_update else ""
+    row = session.execute(
+        text(
+            "SELECT r.id, r.member_id, r.venue_id, r.status, r.start_at, r.end_at, r.amount_payable, "
+            f"r.payment_deadline, v.name AS venue_name FROM reservation r JOIN venue v ON v.id = r.venue_id "
+            f"WHERE r.id = :id{lock}"
+        ),
+        {"id": reservation_id},
+    ).mappings().first()
+    return dict(row) if row else None
+
+
+def confirm_reservation(session: Session, reservation_id: int, now: datetime) -> bool:
+    """待繳費且未逾期才改為已確認；回傳是否更新到。"""
+    return (
+        session.execute(
+            text(
+                "UPDATE reservation SET status = 'confirmed' "
+                "WHERE id = :id AND status = 'pending_payment' AND payment_deadline > :now"
+            ),
+            {"id": reservation_id, "now": now},
+        ).rowcount
+        == 1
+    )
