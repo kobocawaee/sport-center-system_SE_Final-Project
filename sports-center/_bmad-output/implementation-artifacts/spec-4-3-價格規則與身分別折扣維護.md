@@ -109,3 +109,28 @@ context: []
 
 **Manual checks:**
 - `APP_ENV=demo` 以 `demo_ops` 登入，開 `/s/pricing`：新增規則、設定折扣、看到錯誤訊息；先 `docker compose restart web`
+
+### Review Findings
+
+審查日期 2026-11-14（bmad-code-review，四層：Blind Hunter、Edge Case Hunter、Verification Gap、Acceptance Auditor）。審查前提：價格規則不可修改、折扣同身分別同生效日為覆寫，皆為已知決定，不列為問題。
+
+- [x] [Review][Patch] 價格設定頁只顯示開放中的預約制場地，頁面需加一句說明（使用者決定：維持現狀，不新增讀取入口） [frontend/src/features/pricing/PricingPage.tsx:37]
+- [x] [Review][Patch] `/s/pricing` 路由的權限守衛沒有任何前端測試 — 把 `RequireAuth` 的權限改錯或拿掉，現有測試都不會失敗；規格 Tasks 也要求元件測試含「無權限」。在 `App.test.tsx` 仿 `/s/venues`（約第 321 行）補：櫃台／會員看到無權限頁、訪客導向登入、營運主管看到「價格設定」。 [frontend/src/App.test.tsx]
+- [x] [Review][Patch] `rateLabel` 對小於 0.10 且非 0.10 倍數的比例顯示錯誤的「折」數 — 0.05 顯示「5 折」，與 0.50 相同（實為 0.5 折）；0.07 顯示「7 折」。測試只涵蓋 0.50、0.85、1.00。 [frontend/src/features/pricing/pricingRules.ts:42]
+- [x] [Review][Patch] 資料庫 CHECK 只擋 `price > 0`，沒有 1,000,000 上限 — 規格寫價格為 1～1,000,000，上限目前只由 pydantic 與前端把關，直接寫入資料庫或 seed 可繞過。0011 尚未合併，可直接改為 `price BETWEEN 1 AND 1000000`。 [backend/migrations/versions/0011_price_rule.py]
+- [x] [Review][Patch] `repository.py` 匯入未使用的 `date` [backend/app/modules/booking/repository.py:2]
+
+#### Rejected
+
+- 價格規則不擋過去生效日（/code-review 第 1 點、Edge Case Hunter）：凍結區明訂價格規則不檢查生效日並記為已知限制，且您已明示不可修改為已知限制；不是缺陷。
+- 折扣 PUT 在生效日＝今天時覆寫已生效比例（Edge Case Hunter）：屬您同意的「同日覆寫」，規格 I/O 矩陣亦明列。
+- 重複判斷只靠 `constraint_name`，取不到時變 500；場地被並行移除時變 500（Edge Case Hunter、Acceptance Auditor）：專案只用 psycopg，`constraint_name` 可取得，並行測試已通過；場地沒有刪除端點，不會發生。
+- 生效日沒有範圍限制（Edge Case Hunter）：低風險；要訂範圍需業務決定，加護欄的成本高於好處。
+- `demo-price-rules` seed 在場地改名時靜默略過（Edge Case Hunter、Blind Hunter）：seed 先建立同名示範場地，情境不會自然發生。
+- API 接受非預約制或非開放場地（Blind Hunter、Verification Gap）：規格未禁止，這類規則不會被計價用到，無實際傷害。
+- 沒有稽核欄位（建立者、更新時間）（Blind Hunter）：不在 Story 範圍，屬新需求。
+- 桌球室 seed 容量 2、規格 Code Map 寫 4（Acceptance Auditor、Blind Hunter、Edge Case Hunter）：epics 未指定容量；修正方式是改規格，依規則不採。
+- 規格 `status: done` 與 sprint-status `review` 不一致、Verification 段落自相矛盾（Blind Hunter、Acceptance Auditor）：修正方式是改規格；本流程結束時會更新狀態。
+- `test_category_discount_admin.py` 未另建（Acceptance Auditor）：折扣各列已併入 `test_price_rules.py`，覆蓋完整。
+- 折扣日期欄無 `min`、前端未驗證過去日（/code-review 第 2 點、Blind Hunter）：伺服器已回 `PAST_EFFECTIVE_DATE` 並有清楚訊息與測試；前端要加「今天」判定會增加複雜度。
+- `set_category_discount` 讀回全表再過濾、venues 快取不重抓、`setTimeout` 未清除、日期顯示格式不一致、常數重複、折扣並行測試缺口（各層）：影響微小，修法不是直接修正。

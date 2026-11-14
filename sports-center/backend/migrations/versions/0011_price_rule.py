@@ -23,7 +23,7 @@ def upgrade() -> None:
         sa.Column("effective_date", sa.Date, nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.CheckConstraint("time_type IN ('weekday','holiday')", name="ck_price_rule_time_type"),
-        sa.CheckConstraint("price > 0", name="ck_price_rule_price_positive"),
+        sa.CheckConstraint("price BETWEEN 1 AND 1000000", name="ck_price_rule_price_range"),
         sa.UniqueConstraint("venue_id", "time_type", "effective_date", name="uq_price_rule_venue_type_date"),
     )
 

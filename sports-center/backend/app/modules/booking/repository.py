@@ -1,5 +1,5 @@
 """價格規則的資料存取。不開交易、不 commit。"""
-from datetime import date, datetime
+from datetime import datetime
 
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError

@@ -65,6 +65,7 @@ export default function PricingPage() {
     <div>
       <h1 ref={h1Ref} tabIndex={-1} className="mb-4 mt-0 text-xl font-bold outline-none">價格設定</h1>
       <p role="status" className="m-0 mb-3 min-h-5 text-success-on-tint">{notice}</p>
+      <p className="m-0 mb-4 text-sm text-muted-foreground">價格規則表只列出開放中的預約制場地；維護中或停用的場地不會顯示。</p>
 
       <section aria-labelledby="rules-heading" className="mb-8">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">

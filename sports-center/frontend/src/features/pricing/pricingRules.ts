@@ -37,11 +37,11 @@ export function discountCell(rows: CategoryDiscountOut[], category: string) {
   return { current, scheduled };
 }
 
-/** 折扣比例顯示：0.50 → 「0.50（5 折）」；0.85 → 「0.85（85 折）」。 */
+/** 折扣比例顯示：0.50 → 「0.50（5 折）」；0.85 → 「0.85（85 折）」；0.05 → 「0.05（0.5 折）」。 */
 export function rateLabel(rate: string): string {
   const n = Number(rate);
   const fold = Math.round(n * 100);
-  return `${n.toFixed(2)}（${fold % 10 === 0 ? fold / 10 : fold} 折）`;
+  return `${n.toFixed(2)}（${fold % 10 === 0 || fold < 10 ? fold / 10 : fold} 折）`;
 }
 
 export function validatePriceRule(v: { venue: string; time_type: string; price: string; effective_date: string }): PricingErrors {

@@ -37,6 +37,8 @@ describe("pricingRules", () => {
     expect(rateLabel("0.50")).toBe("0.50（5 折）");
     expect(rateLabel("0.85")).toBe("0.85（85 折）");
     expect(rateLabel("1.00")).toBe("1.00（10 折）");
+    expect(rateLabel("0.05")).toBe("0.05（0.5 折）");
+    expect(rateLabel("0.07")).toBe("0.07（0.7 折）");
   });
 
   it("validatePriceRule：價格須為 1～1,000,000 整數、日期必填", () => {

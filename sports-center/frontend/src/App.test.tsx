@@ -335,6 +335,23 @@ describe("付款紀錄路由（走真實路由）", () => {
     expect(await screen.findByRole("heading", { name: "場地維護", level: 1 })).toBeTruthy();
   });
 
+  it("/s/pricing：無 manage_price 者（櫃台、會員）看到無權限頁，訪客導向登入，營運主管看到價格設定頁", async () => {
+    for (const other of [staff, member]) {
+      mockApi(other);
+      renderAt("/s/pricing");
+      expect((await screen.findByRole("alert")).textContent).toContain("沒有權限");
+      expect(screen.queryByRole("heading", { name: "價格設定", level: 1 })).toBeNull();
+      cleanup();
+    }
+    mockApi(null);
+    renderAt("/s/pricing");
+    expect(await screen.findByRole("heading", { name: "登入" })).toBeTruthy();
+    cleanup();
+    mockApi({ kind: "staff", id: 9, role: "ops_manager", permissions: ["manage_price"] });
+    renderAt("/s/pricing");
+    expect(await screen.findByRole("heading", { name: "價格設定", level: 1 })).toBeTruthy();
+  });
+
   it("/m/records：會員看到我的紀錄與「付款紀錄」分頁，訪客導向登入", async () => {
     mockWithPayments({ kind: "member", id: 1, role: null, permissions: ["view_own_payments"] });
     renderAt("/m/records");
