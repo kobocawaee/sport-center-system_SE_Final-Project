@@ -42,3 +42,6 @@ desktop.ini
 ai-usage-log.config.json
 sports-center/ai-log/.ai-usage-log-state.json
 sports-center/ai-log/.draft/
+
+# Word 開啟文件時產生的鎖檔
+~$*

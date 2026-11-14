@@ -397,3 +397,8 @@
 - source_spec: `spec-4-7-預約付款並確認.md`
   summary: 4.7 完成後，待繳費預約的唯一付款入口是「剛送出預約的成功卡」；離開或重新整理後就沒有入口（含逾期後看不到「已超過繳費期限，無法付款」）。Story 4.10 的預約紀錄頁須補待繳費列的「前往付款」，逾期列顯示該主訊息（以重新查詢的 `server_now` 計算）。
   evidence: `VenueBookingPage.tsx` 的 `done` 狀態只存在於本次送出後；epics.md Story 4.7、4.10 分工。2026-11-14 決定不在 4.7 先做臨時入口。
+
+## Deferred from: code review of spec-4-7-預約付款並確認 (2026-11-14)
+
+- 後端「全綠」與 `check:api` 無差異未見驗證證據（嚴重度未驗證，若失敗為 high/medium）：需在無 `APP_ENV=demo` 環境執行 `docker compose exec api pytest -q` 與 `npm run check:api` 才能判定。
+- Story 4.10 須補「待繳費列的前往付款／逾期訊息」，但 epics.md 與 sprint 規格尚未載明（目前只在上方 deferred 條目）：4.10 開工前須確認 epics.md 補上，避免需求遺失。

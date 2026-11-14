@@ -71,6 +71,17 @@ def test_已確認再付_409(env):
     assert len(_state(engine, r["id"])[1]) == 1
 
 
+@pytest.mark.parametrize("status", ["in_use", "completed", "no_show"])
+def test_已使用或完成的預約再付_409(env, status):
+    app, engine = env
+    seed_reservation(engine, "m@x.com", "羽球場A", "2026-11-06", 10, status=status)
+    with engine.connect() as c:
+        rid = c.execute(text("SELECT id FROM reservation")).scalar_one()
+    res = _pay(app, "m@x.com", rid)
+    assert res.status_code == 409 and code(res) == "ALREADY_PAID"
+    assert _state(engine, rid) == (status, [])
+
+
 def test_已取消_422_無付款(env):
     app, engine = env
     seed_reservation(engine, "m@x.com", "羽球場A", "2026-11-06", 10, status="cancelled", reason="payment_timeout")
