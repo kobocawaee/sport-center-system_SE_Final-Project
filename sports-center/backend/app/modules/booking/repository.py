@@ -146,3 +146,34 @@ def confirm_reservation(session: Session, reservation_id: int, now: datetime) ->
         ).rowcount
         == 1
     )
+
+
+def list_expired_pending_ids(session: Session, now: datetime) -> list[int]:
+    """已到期（deadline <= now）的待繳費預約 id；不持鎖，供 job 的 find_due 使用。"""
+    rows = session.execute(
+        text(
+            "SELECT id FROM reservation WHERE status = 'pending_payment' AND payment_deadline <= :now "
+            "ORDER BY payment_deadline, id"
+        ),
+        {"now": now},
+    ).all()
+    return [r[0] for r in rows]
+
+
+def lock_expired_pending(session: Session, reservation_id: int, now: datetime) -> dict | None:
+    """FOR UPDATE SKIP LOCKED 並在鎖內重查仍為到期的待繳費；查不到（已處理或被鎖）回 None。"""
+    row = session.execute(
+        text(
+            "SELECT id, member_id, venue_id FROM reservation WHERE id = :id AND status = 'pending_payment' "
+            "AND payment_deadline <= :now FOR UPDATE SKIP LOCKED"
+        ),
+        {"id": reservation_id, "now": now},
+    ).mappings().first()
+    return dict(row) if row else None
+
+
+def cancel_for_timeout(session: Session, reservation_id: int) -> None:
+    session.execute(
+        text("UPDATE reservation SET status = 'cancelled', cancel_reason = 'payment_timeout' WHERE id = :id"),
+        {"id": reservation_id},
+    )

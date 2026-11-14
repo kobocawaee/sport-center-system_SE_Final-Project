@@ -52,6 +52,12 @@ class JobRegistry:
             raise ValueError(f"job 名稱重複：{job.name}")
         self._jobs[job.name] = job
 
+    def replace(self, job: Job) -> None:
+        """以同名實作取代既有 job（例如把空殼換成真實 job）；保留原順序，名稱不存在則拋錯。"""
+        if job.name not in self._jobs:
+            raise ValueError(f"job 不存在：{job.name}")
+        self._jobs[job.name] = job
+
     def jobs(self) -> list[Job]:
         return list(self._jobs.values())
 
