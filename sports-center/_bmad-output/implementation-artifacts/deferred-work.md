@@ -328,3 +328,18 @@
 - source_spec: `spec-4-1-維護場地.md`
   summary: `test_並行修改開閉館不會破壞約束` 兩個執行緒間沒有同步點，移除 `FOR UPDATE` 時可能仍通過。
   evidence: 以 `threading.Barrier` 或讓第一個交易持鎖等待後才放行第二個，才能穩定偵測；有 DB CHECK 兜底，風險低。
+
+## Deferred from: code review of spec-4-2-時段類型與計價 (2026-11-14)
+
+- source_spec: `spec-4-2-時段類型與計價.md`
+  summary: `pricing.py` 的折扣未檢查範圍（NaN／Infinity 拋原生 `InvalidOperation`；負值、>1 算出負數或多收）。
+  evidence: 未驗證嚴重度 medium。折扣由 Story 4.3 的 `category_discount` 寫入，應在寫入端驗證 0＜折扣≤1（是否允許 0 需業務決定）。
+- source_spec: `spec-4-2-時段類型與計價.md`
+  summary: `reservation_amount` 不驗證時段整點、重複、跨場地；重複時段會重複計費。
+  evidence: 未驗證嚴重度 medium。Story 4.4 建立預約時決定在哪一層檢查。
+- source_spec: `spec-4-2-時段類型與計價.md`
+  summary: 同場地、同時段類型、同生效日有兩條價格規則時，結果依輸入順序。
+  evidence: 未驗證嚴重度 medium。Story 4.3 建 `price_rule` 時加唯一約束（venue, time_type, effective_date）。
+- source_spec: `spec-4-2-時段類型與計價.md`
+  summary: 錯誤訊息（如 `NO_PRICE_RULE`）後端與前端各寫一份，無對照測試。
+  evidence: 跨模組通用議題；可加「每個後端註冊碼在 `errors.ts` 都有訊息」的對照測試。

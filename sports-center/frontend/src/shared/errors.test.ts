@@ -54,6 +54,12 @@ describe("Story 2.4 員工帳號錯誤碼", () => {
   });
 });
 
+describe("計價相關錯誤", () => {
+  it("NO_PRICE_RULE 有中文訊息", () => {
+    expect(errorMessage("NO_PRICE_RULE")).toBe("此場地尚未設定價格");
+  });
+});
+
 describe("付款相關錯誤", () => {
   it("ALREADY_PAID、IDEMPOTENCY_KEY_* 有中文訊息", () => {
     expect(errorMessage("ALREADY_PAID")).toBe("這筆已經付款完成，不需重複付款");

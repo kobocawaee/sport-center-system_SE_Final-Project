@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 
 from app.health import router as health_router
+from app.modules.booking import errors as _booking_errors  # noqa: F401  匯入即註冊錯誤碼
 from app.modules.identity import errors as _identity_errors  # noqa: F401  匯入即註冊錯誤碼
 from app.modules.identity.notification_service import NotificationService
 from app.modules.identity.router import router as identity_router
