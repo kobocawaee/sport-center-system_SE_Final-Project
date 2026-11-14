@@ -2,7 +2,7 @@
 title: 'Story 4.10 查詢場地預約紀錄'
 type: 'feature'
 created: '2026-11-14'
-status: 'in-review'
+status: 'done'
 baseline_commit: '79eff09b0c2525eb75e6115b140236b26667836b'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -103,3 +103,23 @@ context: []
 - `docker compose exec api env -u APP_ENV -u ENABLE_DEV_TOOLS pytest -q` -- expected: 全綠
 - `docker compose exec web npm test` -- expected: 全綠
 - `docker compose exec web npm run gen:api`、主機 `frontend/` 執行 `npm run check:api` -- expected: 無差異
+
+### Review Findings
+
+（code review 2026-11-14；4 層審查：Blind Hunter、Edge Case Hunter、Verification Gap、Acceptance Auditor）
+
+- [x] [Review][Patch] 頁面開著時期限跨過沒有重算：`nowMs()` 只在 render 時求值、重取 effect 只依 `data` 變動，待繳費列跨過期限後仍顯示「前往付款」與舊的剩餘時間，直到別的事件觸發 render。`VenueBookingPage` 已有 30 秒 tick 的作法，可照辦 [frontend/src/features/booking/reservationRows.tsx:555-583]
+- [x] [Review][Patch] 首頁 `can(me, "reserve") && <PendingPaymentPanel />` 沒有測試：現有測試都直接 render `PendingPaymentPanel`；拿掉權限判斷時，員工進首頁會多打一次 `/reservations/me`（403）而測試不會失敗。補一個 render `Home` 的測試：會員出現待繳費區、員工不出現且不呼叫該端點 [frontend/src/App.tsx:69-74]
+- [x] [Review][Defer] 列表沒有分頁／筆數上限：長期會員每次進首頁（`refetchOnMount: "always"`）都下載全部預約 [backend/app/modules/booking/repository.py:229-242] — deferred: 規格與 epics 明定回純陣列、首頁只取待繳費不新增欄位；資料量大時再加分頁或首頁專用查詢
+
+### Rejected
+
+- schema.d.ts／sprint-status.yaml 不在 diff（Blind Hunter、Acceptance Auditor）：false，兩者在 `main...HEAD` 內有變動，是審查時刻意排除於 diff 檔之外。
+- 路由 `/reservations/me` 被 `/reservations/{id}` 吃掉：false，router 內沒有 `GET /reservations/{id}`。
+- `?tab=reservations` 未被 RecordsPage 讀取：false，`RecordsPage.tsx:14` 依 `params.get("tab")` 選分頁。
+- 規則 `checkin_window_minutes` 缺值會讓整個列表 500：low，同樣的讀法已用於 `check_in`、候選清單，規則由 seed 提供；修法要加分支。
+- 逾期重取失敗後不再重查／每個 hook 實例各自一份 `refetched`：low，規格要求「每筆只觸發一次，避免無限重查」，行為符合。
+- 首頁待繳費區忽略錯誤與載入中：low，規格寫「無待繳費整區不顯示」；UNAUTHENTICATED 仍會登出。
+- 「違規點數 1 點」寫死：false，規格指定採 EXPERIENCE.md L162 原文，只要求分鐘數取規則參數。
+- `pending_payment` 無期限時沒有動作、未知狀態的 `VARIANT`、`slice(11,16)` 取時間、無待繳費列時時差為 0：low／false，後端保證待繳費列有期限，`TaipeiDatetime` 固定格式，時差只在有待繳費列時被使用。
+- 後端測試缺 `no_show`、`use_date`／`id` 排序、`status=pending_payment` 篩選，前端缺 `UNAUTHENTICATED`／錯誤／首頁逾期列測試：low，覆蓋面較窄但沒有未驗證的規格條款。

@@ -383,6 +383,40 @@ describe("付款紀錄路由（走真實路由）", () => {
   });
 });
 
+describe("首頁待繳費區的權限", () => {
+  const reservationCalls = () => vi.mocked(api.GET).mock.calls.filter((c) => (c[0] as string) === "/api/v1/reservations/me").length;
+  const pendingRow = {
+    id: 7, status: "pending_payment", venue: { id: 1, name: "羽球場A" }, use_date: "2026-11-06",
+    start_at: "2026-11-06T09:00:00+08:00", end_at: "2026-11-06T10:00:00+08:00", amount_payable: 200,
+    cancel_reason: null, payment_deadline: "2026-11-05T20:00:00+08:00", server_now: "2026-11-05T10:00:00+08:00",
+    checkin_window_minutes: null,
+  };
+  function mockHome(me: Me) {
+    vi.mocked(api.GET).mockImplementation((async (path: string) => {
+      if (path === "/api/v1/auth/me") return res(200, me);
+      if (path === "/api/v1/members/me") return res(200, profile);
+      if (path === "/api/v1/reservations/me") return res(200, [pendingRow]);
+      return res(404);
+    }) as never);
+  }
+
+  it("有 reserve 的會員在首頁看到待繳費區；無 reserve 的會員與員工看不到且不查詢預約", async () => {
+    mockHome({ ...member, permissions: ["reserve"] });
+    renderAt("/");
+    expect(await screen.findByRole("region", { name: /待繳費/ })).toBeTruthy();
+    cleanup();
+    vi.mocked(api.GET).mockClear();
+    for (const other of [member, staff]) {
+      mockHome(other);
+      renderAt("/");
+      await screen.findByText("後端狀態");
+      expect(screen.queryByRole("region", { name: /待繳費/ })).toBeNull();
+      expect(reservationCalls()).toBe(0);
+      cleanup();
+    }
+  });
+});
+
 describe("非會員的帳號列", () => {
   it("訪客在首頁只有註冊與登入，且不呼叫 /members/me", async () => {
     mockApi(null);

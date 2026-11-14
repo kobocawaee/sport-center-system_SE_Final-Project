@@ -412,3 +412,7 @@
 
 - 點交沒有留下操作員與時間（`booking/repository.py` `mark_in_use` 只改 `status`，`reservation` 表無 `checked_in_at`／操作員欄）；epics 4.9 未要求且規格禁止新增 migration。若需稽核（例如爭議時查「誰何時放行」），要另立 Story 加欄位。未驗證，成立的話為 medium。
 - 候選清單與 `check_in` 不檢查會員帳號狀態（停權、待審、停用）；epics 4.9 未規定。須先確認「停權會員已有的 `confirmed` 預約是否仍可點交」（Story 7.2 停權規則）才能判斷是缺陷。未驗證，成立的話為 medium。
+
+## Deferred from: code review of spec-4-10-查詢場地預約紀錄 (2026-11-14)
+
+- `GET /reservations/me` 沒有分頁或筆數上限（`booking/repository.py` `list_member_reservations`）；首頁待繳費區與分頁共用同一查詢且每次進頁都重新載入，長期會員會下載全部預約。epics 4.10 規定回純陣列、不新增欄位，故本 Story 不處理；資料量大時再加分頁或首頁專用查詢。

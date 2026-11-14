@@ -101,6 +101,20 @@ describe("MyReservationsTab", () => {
     expect(listCalls()).toBe(3);
   });
 
+  it("頁面開著時期限跨過：每 30 秒重算，改顯示已逾期並重新取得一次", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    vi.setSystemTime(new Date(NOW));
+    const first = pending(1, 9, "2026-11-05T10:01:30+08:00");
+    mockSeq([first], [{ ...first, server_now: "2026-11-05T10:02:00+08:00" }]); // 重新取得時，伺服器時間已前進
+    setup(<MyReservationsTab />);
+    expect(await screen.findByRole("link", { name: /前往付款/ })).toBeTruthy();
+    expect(listCalls()).toBe(1);
+    await act(async () => { vi.advanceTimersByTime(120_000); });
+    expect(await screen.findByText("已超過繳費期限，無法付款")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /前往付款/ })).toBeNull();
+    await vi.waitFor(() => expect(listCalls()).toBe(2));
+  });
+
   it("文案：前往付款 aria-label、金額「NT$ ‹金額›」", async () => {
     mock([pending(1, 19, "2026-11-05T22:00:00+08:00")]);
     setup(<MyReservationsTab />);

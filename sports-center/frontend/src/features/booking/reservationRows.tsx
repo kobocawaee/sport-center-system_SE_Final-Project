@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "../../shared/errors";
@@ -19,6 +19,12 @@ export function useMyReservations(enabled = true) {
     retry: false,
     refetchOnMount: "always",
   });
+  // 剩餘時間不逐秒倒數，每 30 秒重算一次（與 VenueBookingPage 同法），頁面開著時期限跨過也會更新
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setTick((n) => n + 1), 30_000);
+    return () => clearInterval(t);
+  }, []);
   const unauthenticated = q.error instanceof ApiError && q.error.code === "UNAUTHENTICATED";
   useEffect(() => {
     if (unauthenticated) void logout().catch(() => undefined); // session 失效：登出後由 RequireAuth 導回登入頁
@@ -37,7 +43,7 @@ export function useMyReservations(enabled = true) {
     if (due.length === 0) return;
     due.forEach((r) => refetched.current.add(r.id));
     void refetch();
-  }, [data, dataUpdatedAt, offsetMs, refetch]);
+  }, [data, dataUpdatedAt, offsetMs, refetch, tick]);
   return { ...q, unauthenticated, nowMs: () => Date.now() + offsetMs };
 }
 
