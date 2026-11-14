@@ -2,7 +2,7 @@
 title: 'Story 4.8 待繳費逾時自動取消'
 type: 'feature'
 created: '2026-11-14'
-status: 'in-review'
+status: 'done'
 baseline_commit: '772ec20'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -57,11 +57,11 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `scheduler.py` -- `JobRegistry.replace`
-- [ ] `booking/repository.py`、`booking/jobs.py`、`main.py` -- job 實作與註冊
-- [ ] 後端整合與並行測試（依矩陣；含惰性取消失敗回滾的補測）
-- [ ] 前端字典與單元測試
-- [ ] `sprint-status.yaml` 4-8 改 `review`
+- [x] `scheduler.py` -- `JobRegistry.replace`
+- [x] `booking/repository.py`、`booking/jobs.py`、`main.py` -- job 實作與註冊
+- [x] 後端整合與並行測試（依矩陣；含惰性取消失敗回滾的補測）
+- [x] 前端字典與單元測試
+- [x] `sprint-status.yaml` 4-8 改 `review`
 
 **Acceptance Criteria:**
 - Given 全套後端／前端測試，when 執行，then 全綠

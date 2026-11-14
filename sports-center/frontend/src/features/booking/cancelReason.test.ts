@@ -9,4 +9,8 @@ describe("cancelledLabel", () => {
     expect(cancelledLabel("other")).toBe("已取消")
     expect(cancelledLabel(null)).toBe("已取消")
   })
+  it("Object 原型上的鍵名不被當成原因", () => {
+    expect(cancelledLabel("toString")).toBe("已取消")
+    expect(cancelledLabel("constructor")).toBe("已取消")
+  })
 })

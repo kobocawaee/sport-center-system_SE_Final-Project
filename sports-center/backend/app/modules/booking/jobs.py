@@ -17,6 +17,7 @@ def find_due(session: Session, now: datetime) -> list[int]:
 def handle(session: Session, reservation_id: int, now: datetime) -> None:
     """鎖順序 member → venue → reservation（與建立預約、付款一致）；鎖內重查，已處理或被鎖就略過。"""
     uow = UnitOfWork(session, now)
+    # 先不加鎖取 member_id／venue_id，才能依固定順序上鎖；真正的判斷在下方 lock_expired_pending 鎖內重查
     peek = repo.get_reservation(session, reservation_id)
     if peek is None or peek["status"] != "pending_payment":
         return

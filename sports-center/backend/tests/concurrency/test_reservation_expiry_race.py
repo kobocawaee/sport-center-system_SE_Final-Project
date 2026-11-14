@@ -17,7 +17,7 @@ ROUNDS = 8
 def test_job與付款並行_不會取消卻有帳(env):
     app, engine = env
     c = client(app, "m@x.com")
-    outcomes = set()
+    # 每輪誰先拿到鎖不固定，故只斷言不變量，不要求兩種結果都出現
     for i in range(ROUNDS):
         day = f"2026-11-{10 + i:02d}"
         seed_reservation(engine, "m@x.com", "羽球場A", day, 14, status="pending_payment", deadline=at(day, 10))
@@ -42,5 +42,9 @@ def test_job與付款並行_不會取消卻有帳(env):
             status = conn.execute(text("SELECT status FROM reservation WHERE id=:i"), {"i": rid}).scalar_one()
             pays = conn.execute(text("SELECT count(*) FROM payment WHERE source_id=:i"), {"i": rid}).scalar_one()
         assert (status, pays) in {("confirmed", 1), ("cancelled", 0)}, (status, pays, res.text)
-        assert res.status_code in (200, 422), res.text
-        outcomes.add(status)
+        # 付款成功 ⇔ 已確認；job 先取消則付款因狀態不符被拒（付款時鐘在期限前，不會是 PAYMENT_DEADLINE_PASSED）
+        if status == "confirmed":
+            assert res.status_code == 200, res.text
+        else:
+            assert res.status_code == 422, res.text
+            assert res.json()["error"]["code"] == "RESERVATION_NOT_PAYABLE", res.text
