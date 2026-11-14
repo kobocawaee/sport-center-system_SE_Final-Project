@@ -210,3 +210,23 @@ def get_discount_rate(session: Session, category: str, on_date) -> Decimal | Non
         ),
         {"c": category, "d": on_date},
     ).scalar()
+
+
+def list_category_discounts(session: Session) -> list[dict]:
+    rows = session.execute(
+        text("SELECT id, category, rate, effective_date FROM category_discount ORDER BY category, effective_date DESC")
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def upsert_category_discount(session: Session, category: str, rate: Decimal, effective_date) -> dict:
+    """同 (category, effective_date) 已有紀錄時覆寫 rate，否則新增；回傳該筆。"""
+    row = session.execute(
+        text(
+            "INSERT INTO category_discount (category, rate, effective_date) VALUES (:c, :r, :d) "
+            "ON CONFLICT ON CONSTRAINT uq_category_discount_category_date DO UPDATE SET rate = EXCLUDED.rate "
+            "RETURNING id, category, rate, effective_date"
+        ),
+        {"c": category, "r": rate, "d": effective_date},
+    ).mappings().one()
+    return dict(row)

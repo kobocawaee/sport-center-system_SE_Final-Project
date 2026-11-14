@@ -99,6 +99,7 @@ DEMO_VENUES = [
     # (name, venue_type, usage_mode, capacity, open_time, close_time)
     ("羽球場A", "羽球場", "reservation", 4, "08:00", "22:00"),
     ("羽球場B", "羽球場", "reservation", 4, "08:00", "22:00"),
+    ("桌球室", "桌球室", "reservation", 2, "08:00", "22:00"),  # Story 4.3：epics 指定的預約制示範場地
     ("健身房", "健身房", "entry", 60, "06:00", "22:00"),
     ("泳池", "泳池", "entry", 40, "06:00", "21:00"),
     ("瑜伽教室", "教室", "course", 20, "08:00", "22:00"),
@@ -119,3 +120,24 @@ def _seed_demo_venues(uow: UnitOfWork) -> None:
             ),
             {"n": name, "vt": venue_type, "um": usage_mode, "c": capacity, "o": open_time, "cl": close_time, "now": uow.now},
         )
+
+
+# 示範價格規則（Story 4.3）：預約制示範場地的平日 200、假日 400，生效日 2026-01-01
+DEMO_PRICE_VENUES = ("羽球場A", "羽球場B", "桌球室")
+DEMO_PRICES = {"weekday": 200, "holiday": 400}
+
+
+@register_seed("demo-price-rules")
+def _seed_demo_price_rules(uow: UnitOfWork) -> None:
+    """示範價格規則：同 (場地, 時段類型, 生效日) 已存在則略過（冪等），不改動既有價格。須在 demo-venues 之後。"""
+    s = uow.session
+    for name in DEMO_PRICE_VENUES:
+        for time_type, price in DEMO_PRICES.items():
+            s.execute(
+                text(
+                    "INSERT INTO price_rule (venue_id, time_type, price, effective_date, created_at) "
+                    "SELECT id, :t, :p, DATE '2026-01-01', :now FROM venue WHERE name = :n "
+                    "ON CONFLICT ON CONSTRAINT uq_price_rule_venue_type_date DO NOTHING"
+                ),
+                {"n": name, "t": time_type, "p": price, "now": uow.now},
+            )

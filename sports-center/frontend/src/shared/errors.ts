@@ -35,6 +35,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   ALREADY_REVIEWED: "此申請已被審核過",
   ALREADY_PAID: "這筆已經付款完成，不需重複付款",
   NO_PRICE_RULE: "此場地尚未設定價格",
+  PRICE_RULE_EXISTS: "同場地、同時段類型、同生效日已有價格規則",
+  PAST_EFFECTIVE_DATE: "生效日不可早於今天",
   IDEMPOTENCY_KEY_REQUIRED: "付款請求不完整，請重新整理頁面後再試",
   IDEMPOTENCY_KEY_REUSED: "付款請求已變更，請重新整理頁面後再試",
   HTTP_ERROR: "請求無法處理，請稍後再試",
@@ -81,6 +83,8 @@ export const ERROR_SUGGESTIONS: Record<string, string> = {
   FILE_TOO_LARGE: "請換一個較小的檔案（JPG、PNG 或 PDF，5 MB 以內）。",
   FILE_TYPE_NOT_ALLOWED: "請改上傳 JPG、PNG 或 PDF，5 MB 以內。",
   ALREADY_PAID: "請到「我的紀錄」查看狀態。",
+  PRICE_RULE_EXISTS: "價格規則不能修改；要更正請改用其他生效日新增。",
+  PAST_EFFECTIVE_DATE: "請選今天或之後的日期。",
 };
 
 export function suggestionForError(code: string | undefined | null): string | null {

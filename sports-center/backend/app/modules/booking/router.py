@@ -1,0 +1,63 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, Request
+
+from app.modules.booking import service
+from app.modules.booking.schemas import CategoryDiscountOut, CategoryDiscountSet, PriceRuleCreate, PriceRuleOut
+from app.platform.auth import Principal
+from app.platform.errors import ErrorResponse
+from app.platform.permissions import require
+
+router = APIRouter(tags=["pricing"])
+
+_AUTH = {
+    401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+    403: {"model": ErrorResponse, "description": "FORBIDDEN：無 manage_price 權限"},
+}
+_VALIDATION = {400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：欄位缺漏或格式不正確"}}
+
+
+@router.get("/price-rules", response_model=list[PriceRuleOut], responses={**_AUTH, **_VALIDATION})
+def list_price_rules(
+    request: Request,
+    _: Principal = Depends(require("manage_price")),
+    venue_id: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None,
+):
+    """價格規則，依場地、時段類型、生效日新到舊；每筆附 state（current／scheduled／superseded，以台北今天判定）。"""
+    return service.list_price_rules(request.app.state.engine, request.app.state.clock, venue_id)
+
+
+@router.post(
+    "/price-rules",
+    status_code=201,
+    response_model=PriceRuleOut,
+    responses={
+        **_AUTH,
+        **_VALIDATION,
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：場地不存在"},
+        409: {"model": ErrorResponse, "description": "PRICE_RULE_EXISTS：同場地、時段類型、生效日已有規則"},
+    },
+)
+def create_price_rule(body: PriceRuleCreate, request: Request, _: Principal = Depends(require("manage_price"))):
+    """新增價格規則（不提供修改／刪除；更正價格請以新的生效日新增）。"""
+    return service.create_price_rule(request.app.state.engine, request.app.state.clock, body)
+
+
+@router.get("/category-discounts", response_model=list[CategoryDiscountOut], responses=_AUTH)
+def list_category_discounts(request: Request, _: Principal = Depends(require("manage_price"))):
+    """全部身分別折扣紀錄，每筆附 state。"""
+    return service.list_category_discounts(request.app.state.engine, request.app.state.clock)
+
+
+@router.put(
+    "/category-discounts",
+    response_model=CategoryDiscountOut,
+    responses={
+        **_AUTH,
+        **_VALIDATION,
+        422: {"model": ErrorResponse, "description": "PAST_EFFECTIVE_DATE：生效日早於今天"},
+    },
+)
+def set_category_discount(body: CategoryDiscountSet, request: Request, _: Principal = Depends(require("manage_price"))):
+    """設定身分別折扣；同身分別、同生效日已有紀錄則覆寫比例。只影響之後建立的交易。"""
+    return service.set_category_discount(request.app.state.engine, request.app.state.clock, body)

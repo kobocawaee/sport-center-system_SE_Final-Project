@@ -416,6 +416,54 @@ export interface paths {
         patch: operations["update_venue_api_v1_venues__venue_id__patch"];
         trace?: never;
     };
+    "/api/v1/price-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Price Rules
+         * @description 價格規則，依場地、時段類型、生效日新到舊；每筆附 state（current／scheduled／superseded，以台北今天判定）。
+         */
+        get: operations["list_price_rules_api_v1_price_rules_get"];
+        put?: never;
+        /**
+         * Create Price Rule
+         * @description 新增價格規則（不提供修改／刪除；更正價格請以新的生效日新增）。
+         */
+        post: operations["create_price_rule_api_v1_price_rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/category-discounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Category Discounts
+         * @description 全部身分別折扣紀錄，每筆附 state。
+         */
+        get: operations["list_category_discounts_api_v1_category_discounts_get"];
+        /**
+         * Set Category Discount
+         * @description 設定身分別折扣；同身分別、同生效日已有紀錄則覆寫比例。只影響之後建立的交易。
+         */
+        put: operations["set_category_discount_api_v1_category_discounts_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/scheduler/tick": {
         parameters: {
             query?: never;
@@ -486,6 +534,43 @@ export interface components {
             reject_reason: string | null;
             /** Created At */
             created_at: string;
+        };
+        /** CategoryDiscountOut */
+        CategoryDiscountOut: {
+            /** Id */
+            id: number;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "general" | "senior" | "disabled" | "local_resident";
+            /** Rate */
+            rate: string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "current" | "scheduled" | "superseded";
+        };
+        /** CategoryDiscountSet */
+        CategoryDiscountSet: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "general" | "senior" | "disabled" | "local_resident";
+            /** Rate */
+            rate: number | string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
         };
         /**
          * ChangePassword
@@ -805,6 +890,49 @@ export interface components {
             category: string;
             /** Created At */
             created_at: string;
+        };
+        /** PriceRuleCreate */
+        PriceRuleCreate: {
+            /** Venue Id */
+            venue_id: number;
+            /**
+             * Time Type
+             * @enum {string}
+             */
+            time_type: "weekday" | "holiday";
+            /** Price */
+            price: number;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+        };
+        /** PriceRuleOut */
+        PriceRuleOut: {
+            /** Id */
+            id: number;
+            /** Venue Id */
+            venue_id: number;
+            /**
+             * Time Type
+             * @enum {string}
+             */
+            time_type: "weekday" | "holiday";
+            /** Price */
+            price: number;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /** Created At */
+            created_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "current" | "scheduled" | "superseded";
         };
         /** StaffCreate */
         StaffCreate: {
@@ -2328,6 +2456,222 @@ export interface operations {
             };
             /** @description NOT_FOUND：場地不存在 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_price_rules_api_v1_price_rules_get: {
+        parameters: {
+            query?: {
+                venue_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceRuleOut"][];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_price 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_price_rule_api_v1_price_rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceRuleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceRuleOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_price 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：場地不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PRICE_RULE_EXISTS：同場地、時段類型、生效日已有規則 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_category_discounts_api_v1_category_discounts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryDiscountOut"][];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_price 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_category_discount_api_v1_category_discounts_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryDiscountSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryDiscountOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：欄位缺漏或格式不正確 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_price 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PAST_EFFECTIVE_DATE：生效日早於今天 */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
