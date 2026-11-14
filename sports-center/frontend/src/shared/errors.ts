@@ -34,6 +34,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   REASON_REQUIRED: "駁回時須填寫原因",
   ALREADY_REVIEWED: "此申請已被審核過",
   ALREADY_PAID: "這筆已經付款完成，不需重複付款",
+  NO_PRICE_RULE: "此場地尚未設定價格",
   IDEMPOTENCY_KEY_REQUIRED: "付款請求不完整，請重新整理頁面後再試",
   IDEMPOTENCY_KEY_REUSED: "付款請求已變更，請重新整理頁面後再試",
   HTTP_ERROR: "請求無法處理，請稍後再試",
