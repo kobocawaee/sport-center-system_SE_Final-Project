@@ -1,0 +1,242 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { api } from "../../api/client";
+import VenueBookingPage from "./VenueBookingPage";
+
+vi.mock("../../api/client", () => ({ api: { GET: vi.fn() } }));
+
+const venue = (id: number, name: string, venue_type = "羽球場", open_time = "08:00", close_time = "22:00") => ({
+  id, name, venue_type, usage_mode: "reservation", capacity: 4, open_time, close_time, status: "open", created_at: "2026-11-13T10:00:00+08:00",
+});
+const res = (status: number, data?: unknown, error?: unknown) => ({ data, error, response: { status } });
+const fail = (status: number, code: string, details: unknown = {}) => res(status, undefined, { error: { code, message: "x", details } });
+
+type Status = "available" | "booked" | "closed";
+type Venue = ReturnType<typeof venue>;
+const p2 = (n: number) => String(n).padStart(2, "0");
+
+function slotsBody(v: Venue, date: string, status: (h: number) => Status, extra: Partial<{ booked_hours: number; cap_hours: number }> = {}) {
+  const slots = Array.from({ length: 24 }, (_, h) => {
+    const s = status(h);
+    return { start_at: `${date}T${p2(h)}:00:00+08:00`, end_at: `${date}T${p2((h + 1) % 24)}:00:00+08:00`, status: s, amount: s === "available" ? 200 : null };
+  });
+  return { use_date: date, today: "2026-11-05", window_days: 14, venue: v, slots, booked_hours: 0, cap_hours: 2, ...extra };
+}
+const openHours = (h: number): Status => (h >= 8 && h < 22 ? "available" : "closed");
+
+const A = venue(1, "羽球場A");
+const B = venue(2, "羽球場B");
+const T = venue(3, "桌球室", "桌球室");
+
+function setup(opts: { venues?: Venue[]; slots?: (venueId: number, date: string) => unknown; browserNow?: string } = {}) {
+  // 只假造 Date：瀏覽器的今天與伺服器（slotsBody 的 today）一致，避免日期選擇器起點改變而重查
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(opts.browserNow ?? "2026-11-05T10:00:00+08:00"));
+  const venues = opts.venues ?? [A, B, T];
+  const slots = opts.slots ?? ((id: number, date: string) => res(200, slotsBody(venues.find((v) => v.id === id)!, date, openHours)));
+  vi.mocked(api.GET).mockImplementation((async (path: string, init?: { params?: { path?: { venue_id: number }; query?: { use_date: string } } }) => {
+    if (path === "/api/v1/venues") return res(200, venues);
+    if (path === "/api/v1/venues/{venue_id}/slots") return slots(init!.params!.path!.venue_id, init!.params!.query!.use_date);
+    return res(404);
+  }) as never);
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>
+        <VenueBookingPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const cell = (name: RegExp | string) => screen.getByRole("gridcell", { name });
+const press = (el: HTMLElement, key: string) => fireEvent.keyDown(el, { key });
+const slotCalls = () => vi.mocked(api.GET).mock.calls.filter((c) => c[0] === "/api/v1/venues/{venue_id}/slots");
+const NOT_CONTIGUOUS = "一次只能預約連續時段，請先送出這段，再預約下一段";
+
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+  vi.resetAllMocks();
+});
+
+describe("VenueBookingPage", () => {
+  it("日期選擇器：伺服器今天起共 15 顆可選、其後為停用；窗口文案取自伺服器", async () => {
+    setup();
+    const group = await screen.findByRole("group", { name: "選擇使用日" });
+    const buttons = within(group).getAllByRole("button") as HTMLButtonElement[];
+    expect(buttons.filter((b) => !b.disabled)).toHaveLength(15);
+    expect(buttons.filter((b) => b.disabled).length).toBeGreaterThan(0);
+    expect(buttons[0].textContent).toContain("11/05（四）");
+    expect(buttons[0].textContent).toContain("今天");
+    expect(buttons[14].textContent).toContain("11/19");
+    expect(buttons[15].getAttribute("aria-describedby")).toBe("win-hint");
+    expect(screen.getByText("僅開放今天至第 14 天的使用日（共 15 個使用日）。")).toBeTruthy();
+  });
+
+  it("場地類型分頁：預設第一個類型、tablist 有螢幕閱讀器名稱；換類型清掉選取", async () => {
+    setup();
+    expect(await screen.findByRole("tablist", { name: "選擇場地類型" })).toBeTruthy();
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual(["羽球場", "桌球室"]);
+    expect(tabs[0].getAttribute("aria-selected")).toBe("true");
+    await screen.findByRole("grid");
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["", "羽球場A", "羽球場B"]);
+    press(cell(/羽球場A，11\/05 12:00–13:00，可預約/), " ");
+    expect(screen.getByText("NT$ 200", { selector: "dd" })).toBeTruthy();
+    fireEvent.mouseDown(tabs[1]);
+    fireEvent.click(tabs[1]);
+    await waitFor(() => expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["", "桌球室"]));
+    expect(screen.getByText(/還沒選時段/)).toBeTruthy();
+  });
+
+  it("列範圍取所有場地開放時間的聯集；場地自己開放時間外顯示未開放", async () => {
+    const wide = venue(2, "羽球場B", "羽球場", "06:00", "23:00");
+    setup({
+      venues: [A, wide],
+      slots: (id, date) => res(200, slotsBody(id === 1 ? A : wide, date, id === 1 ? openHours : (h) => (h >= 6 && h < 23 ? "available" : "closed"))),
+    });
+    await screen.findByRole("grid");
+    const rowHeaders = screen.getAllByRole("rowheader").map((h) => h.textContent);
+    expect(rowHeaders[0]).toBe("06:00");
+    expect(rowHeaders.at(-1)).toBe("22:00");
+    expect(rowHeaders).toHaveLength(17);
+    expect(cell("羽球場A，11/05 06:00–07:00，未開放").getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("鍵盤：單一 Tab 停點、方向鍵移動、Space 選取並延伸；選取後焦點留在原格", async () => {
+    setup();
+    await screen.findByRole("grid");
+    const cells = screen.getAllByRole("gridcell");
+    expect(cells.filter((c) => c.getAttribute("tabindex") === "0")).toHaveLength(1);
+    const first = cell("羽球場A，11/05 11:00–12:00，可預約，NT$ 200");
+    first.focus();
+    press(first, " ");
+    const selected = cell("羽球場A，11/05 11:00–12:00，已選取，NT$ 200");
+    expect(selected.textContent).toBe("已選 NT$ 200");
+    expect(document.activeElement).toBe(selected);
+    press(selected, "ArrowDown");
+    const next = cell("羽球場A，11/05 12:00–13:00，可預約，NT$ 200");
+    expect(document.activeElement).toBe(next);
+    press(next, "Enter");
+    expect(screen.getByText("11/05（四）11:00–13:00（2 小時）")).toBeTruthy();
+    expect(screen.getByText("NT$ 400", { selector: "dd" })).toBeTruthy();
+  });
+
+  it("不可預約的格（未開放、已預約）帶 aria-disabled，Space／Enter 沒有動作", async () => {
+    setup({ slots: (id, date) => res(200, slotsBody(id === 1 ? A : B, date, (h) => (h === 12 ? "booked" : h === 13 ? "closed" : openHours(h)))) });
+    await screen.findByRole("grid");
+    const booked = cell("羽球場A，11/05 12:00–13:00，已預約");
+    const closed = cell("羽球場A，11/05 13:00–14:00，未開放");
+    for (const c of [booked, closed]) {
+      expect(c.getAttribute("aria-disabled")).toBe("true");
+      press(c, " ");
+      press(c, "Enter");
+    }
+    expect(screen.getByText(/還沒選時段/)).toBeTruthy();
+    expect(screen.getAllByRole("rowheader")[0].textContent).toBe("08:00"); // 列範圍只畫開放時間
+  });
+
+  it("同場地不相連：選取不變並顯示提示；中間格不動作並提示只能從兩端取消", async () => {
+    setup();
+    await screen.findByRole("grid");
+    press(cell(/羽球場A，11\/05 12:00–13:00/), " ");
+    press(cell(/羽球場A，11\/05 16:00–17:00/), " ");
+    expect(screen.getByText(NOT_CONTIGUOUS)).toBeTruthy();
+    expect(cell(/羽球場A，11\/05 12:00–13:00，已選取/)).toBeTruthy();
+    expect(cell(/羽球場A，11\/05 16:00–17:00，可預約/)).toBeTruthy();
+    press(cell(/羽球場A，11\/05 13:00–14:00/), " ");
+    press(cell(/羽球場A，11\/05 11:00–12:00/), " ");
+    press(cell(/羽球場A，11\/05 12:00–13:00/), " "); // 中間格
+    expect(screen.getByText("只能從兩端取消已選格，以維持連續")).toBeTruthy();
+    expect(screen.queryByText(NOT_CONTIGUOUS)).toBeNull();
+    press(cell(/羽球場A，11\/05 11:00–12:00，已選取/), " "); // 兩端可取消
+    expect(cell(/羽球場A，11\/05 11:00–12:00，可預約/)).toBeTruthy();
+  });
+
+  it("改選另一場地：清除原選取、Toast「已改選 羽球場B」、不顯示不相連提示", async () => {
+    setup();
+    await screen.findByRole("grid");
+    press(cell(/羽球場A，11\/05 12:00–13:00/), " ");
+    press(cell(/羽球場B，11\/05 15:00–16:00/), " ");
+    expect(screen.getByText("已改選 羽球場B")).toBeTruthy();
+    expect(screen.queryByText(NOT_CONTIGUOUS)).toBeNull();
+    expect(cell(/羽球場A，11\/05 12:00–13:00，可預約/)).toBeTruthy();
+    expect(cell(/羽球場B，11\/05 15:00–16:00，已選取/)).toBeTruthy();
+  });
+
+  it("每日上限：已預約＋選取超過上限時顯示警示、按鈕文字改為「超過每日上限」；減少選取後恢復；按鈕恆停用", async () => {
+    setup({ slots: (id, date) => res(200, slotsBody(id === 1 ? A : B, date, openHours, { booked_hours: 1, cap_hours: 2 })) });
+    await screen.findByRole("grid");
+    const btn = () => screen.getByRole("button", { name: /確認預約|超過每日上限/ }) as HTMLButtonElement;
+    expect(btn().textContent).toBe("確認預約");
+    expect(btn().disabled).toBe(true);
+    press(cell(/羽球場A，11\/05 12:00–13:00/), " ");
+    expect(screen.getByText("11/05 羽球場已預約 1 小時／上限 2 小時")).toBeTruthy();
+    expect(screen.queryByText(/超過每日上限 2 小時/)).toBeNull();
+    press(cell(/羽球場A，11\/05 13:00–14:00/), " ");
+    expect(screen.getByText("11/05 羽球場已預約 1 小時，本次選取 2 小時，合計 3 小時，超過每日上限 2 小時。")).toBeTruthy();
+    expect(screen.getByText("請減少選取的時段。")).toBeTruthy();
+    expect(btn().textContent).toBe("超過每日上限");
+    expect(btn().disabled).toBe(true);
+    press(cell(/羽球場A，11\/05 13:00–14:00，已選取/), " ");
+    expect(screen.queryByText(/超過每日上限 2 小時/)).toBeNull();
+    expect(btn().textContent).toBe("確認預約");
+    expect(btn().disabled).toBe(true);
+  });
+
+  it("換日期：以新使用日重新查詢並清掉選取", async () => {
+    setup();
+    await screen.findByRole("grid");
+    press(cell(/羽球場A，11\/05 12:00–13:00/), " ");
+    fireEvent.click(screen.getByRole("button", { name: /11\/06（五）/ }));
+    await waitFor(() =>
+      expect(slotCalls().some((c) => (c[1] as unknown as { params: { query: { use_date: string } } }).params.query.use_date === "2026-11-06")).toBe(true),
+    );
+    await waitFor(() => expect(screen.getByText(/還沒選時段/)).toBeTruthy());
+    expect(screen.getByRole("button", { name: /11\/06（五）/ }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("空狀態：有已預約格但沒有可預約格 → 「這一天的時段都已被預約」", async () => {
+    setup({ slots: (id, date) => res(200, slotsBody(id === 1 ? A : B, date, (h) => (h >= 8 && h < 22 ? "booked" : "closed"))) });
+    expect(await screen.findByText("這一天的時段都已被預約")).toBeTruthy();
+    expect(screen.getByText("請改選其他使用日")).toBeTruthy();
+    expect(screen.queryByRole("grid")).toBeNull();
+  });
+
+  it("空狀態：沒有已預約格也沒有可預約格 → 「這一天沒有開放的時段」", async () => {
+    setup({ slots: (id, date) => res(200, slotsBody(id === 1 ? A : B, date, () => "closed")) });
+    expect(await screen.findByText("這一天沒有開放的時段")).toBeTruthy();
+    expect(screen.getByText("請改選其他使用日")).toBeTruthy();
+  });
+
+  it("空狀態：沒有任何可預約場地 → 「這一天沒有開放的時段」", async () => {
+    setup({ venues: [] });
+    expect(await screen.findByText("這一天沒有開放的時段")).toBeTruthy();
+    expect(screen.getByText("請改選其他使用日")).toBeTruthy();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(slotCalls()).toHaveLength(0);
+  });
+
+  it("OUT_OF_WINDOW：瀏覽器時鐘與伺服器不同天時，依 details 的伺服器今天重設日期並重查", async () => {
+    setup({
+      browserNow: "2026-11-20T10:00:00+08:00", // 瀏覽器的今天在伺服器窗口外
+      slots: (id, date) =>
+        date === "2026-11-05"
+          ? res(200, slotsBody(id === 1 ? A : B, date, openHours))
+          : fail(422, "OUT_OF_WINDOW", { today: "2026-11-05", window_days: 14 }),
+    });
+    expect(await screen.findByRole("grid")).toBeTruthy();
+    const group = screen.getByRole("group", { name: "選擇使用日" });
+    expect(within(group).getAllByRole("button")[0].getAttribute("aria-pressed")).toBe("true");
+    expect(within(group).getAllByRole("button")[0].textContent).toContain("11/05");
+  });
+
+  it("查詢失敗顯示錯誤訊息", async () => {
+    setup({ slots: () => fail(404, "NOT_FOUND") });
+    expect((await screen.findByRole("alert")).textContent).toContain("找不到指定的資料");
+  });
+});

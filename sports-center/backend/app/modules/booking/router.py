@@ -1,9 +1,10 @@
+from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 
 from app.modules.booking import service
-from app.modules.booking.schemas import CategoryDiscountOut, CategoryDiscountSet, PriceRuleCreate, PriceRuleOut
+from app.modules.booking.schemas import CategoryDiscountOut, CategoryDiscountSet, PriceRuleCreate, PriceRuleOut, SlotsOut
 from app.platform.auth import Principal
 from app.platform.errors import ErrorResponse
 from app.platform.permissions import require
@@ -61,3 +62,25 @@ def list_category_discounts(request: Request, _: Principal = Depends(require("ma
 def set_category_discount(body: CategoryDiscountSet, request: Request, _: Principal = Depends(require("manage_price"))):
     """設定身分別折扣；同身分別、同生效日已有紀錄則覆寫比例。只影響之後建立的交易。"""
     return service.set_category_discount(request.app.state.engine, request.app.state.clock, body)
+
+
+@router.get(
+    "/venues/{venue_id}/slots",
+    response_model=SlotsOut,
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：無 reserve 權限（僅會員）"},
+        400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：use_date 缺漏或格式不正確"},
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：場地不存在、非開放中或非預約制"},
+        422: {"model": ErrorResponse, "description": "OUT_OF_WINDOW：使用日不在預約窗口內（今天至第 N 天）"},
+    },
+)
+def list_slots(
+    venue_id: Annotated[int, Path(ge=1, le=2**63 - 1)],
+    use_date: date,
+    request: Request,
+    principal: Principal = Depends(require("reserve")),
+):
+    """該場地該使用日每小時格的狀態（available／booked／closed）、本人折後金額，
+    以及本人同使用日、同場地類型的已預約小時與每日上限（供前端即時警示；後端仍為最終裁決）。"""
+    return service.list_slots(request.app.state.engine, request.app.state.clock, principal.id, venue_id, use_date)

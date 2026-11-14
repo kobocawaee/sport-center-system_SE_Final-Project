@@ -464,6 +464,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/venues/{venue_id}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Slots
+         * @description 該場地該使用日每小時格的狀態（available／booked／closed）、本人折後金額，
+         *     以及本人同使用日、同場地類型的已預約小時與每日上限（供前端即時警示；後端仍為最終裁決）。
+         */
+        get: operations["list_slots_api_v1_venues__venue_id__slots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/scheduler/tick": {
         parameters: {
             query?: never;
@@ -933,6 +954,55 @@ export interface components {
              * @enum {string}
              */
             state: "current" | "scheduled" | "superseded";
+        };
+        /** SlotOut */
+        SlotOut: {
+            /** Start At */
+            start_at: string;
+            /** End At */
+            end_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "available" | "booked" | "closed";
+            /** Amount */
+            amount: number | null;
+        };
+        /** SlotVenueOut */
+        SlotVenueOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Venue Type */
+            venue_type: string;
+            /** Open Time */
+            open_time: string;
+            /** Close Time */
+            close_time: string;
+        };
+        /** SlotsOut */
+        SlotsOut: {
+            /**
+             * Use Date
+             * Format: date
+             */
+            use_date: string;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Window Days */
+            window_days: number;
+            venue: components["schemas"]["SlotVenueOut"];
+            /** Slots */
+            slots: components["schemas"]["SlotOut"][];
+            /** Booked Hours */
+            booked_hours: number;
+            /** Cap Hours */
+            cap_hours: number;
         };
         /** StaffCreate */
         StaffCreate: {
@@ -2671,6 +2741,75 @@ export interface operations {
                 };
             };
             /** @description PAST_EFFECTIVE_DATE：生效日早於今天 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_slots_api_v1_venues__venue_id__slots_get: {
+        parameters: {
+            query: {
+                use_date: string;
+            };
+            header?: never;
+            path: {
+                venue_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotsOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：use_date 缺漏或格式不正確 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 reserve 權限（僅會員） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：場地不存在、非開放中或非預約制 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description OUT_OF_WINDOW：使用日不在預約窗口內（今天至第 N 天） */
             422: {
                 headers: {
                     [name: string]: unknown;
