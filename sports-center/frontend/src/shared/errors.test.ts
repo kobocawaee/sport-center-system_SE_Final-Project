@@ -70,6 +70,11 @@ describe("計價相關錯誤", () => {
 });
 
 describe("每日預約上限（R10）", () => {
+  it("預約付款的錯誤碼有中文訊息，逾期不聲稱已取消", () => {
+    expect(errorMessage("PAYMENT_DEADLINE_PASSED")).toBe("已超過繳費期限，無法付款");
+    expect(errorMessage("RESERVATION_NOT_PAYABLE")).toBe("此預約目前無法付款");
+  });
+
   it("DAILY_CAP_EXCEEDED 有中文訊息；帶 details 時含已預約、本次與上限小時數", () => {
     expect(errorMessage("DAILY_CAP_EXCEEDED")).toBe("已超過每日預約上限");
     const e = new ApiError("DAILY_CAP_EXCEEDED", 422, { booked_hours: 1, requested_hours: 2, cap_hours: 2 });

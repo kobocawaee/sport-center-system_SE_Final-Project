@@ -312,7 +312,7 @@ describe("VenueBookingPage", () => {
       payment_deadline: "2026-11-05T12:00:00+08:00", server_now: "2026-11-05T10:00:00+08:00",
     };
 
-    it("摘要顯示預估繳費期限（取較早者）；送出帶場地、起點與時數；成功只顯示「待繳費」與期限句，沒有「前往付款」", async () => {
+    it("摘要顯示預估繳費期限（取較早者）；送出帶場地、起點與時數；成功顯示「待繳費」、期限句與「立即付款」連結（帶預約 id）", async () => {
       setup();
       vi.mocked(api.POST).mockResolvedValue(res(201, created) as never);
       await screen.findByRole("grid");
@@ -327,7 +327,8 @@ describe("VenueBookingPage", () => {
       });
       expect(screen.getByText(/剩約 2 小時/)).toBeTruthy();
       expect(screen.getByText("實付金額 NT$ 400")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: /前往付款|立即付款/ })).toBeNull();
+      const pay = screen.getByRole("link", { name: "立即付款" });
+      expect(pay.getAttribute("href")).toBe("/pay?source_type=reservation&target=9&return_to=%2Fm%2Frecords%3Ftab%3Dpayments");
       expect(screen.queryByRole("button", { name: "確認預約" })).toBeNull();
     });
 
@@ -406,6 +407,21 @@ describe("VenueBookingPage", () => {
       fireEvent.click(screen.getByRole("button", { name: "確認預約" }));
       expect(await screen.findByText("所選時段不在開放時間內（開放 08:00–22:00）")).toBeTruthy();
       expect(screen.getByText("請改選開放時間內的整點時段。")).toBeTruthy();
+    });
+
+    it("成功後時鐘快轉過期限：改顯示「已超過繳費期限，無法付款」並隱藏「立即付款」", async () => {
+      const qc = setup();
+      vi.mocked(api.POST).mockResolvedValue(res(201, created) as never);
+      await screen.findByRole("grid");
+      press(cell(/羽球場A，11\/05 12:00–13:00/), " ");
+      fireEvent.click(screen.getByRole("button", { name: "確認預約" }));
+      await screen.findByRole("link", { name: "立即付款" });
+      sysNow = "2026-11-05T12:00:00+08:00"; // 剛好等於期限即逾期
+      await act(async () => {
+        await qc.invalidateQueries();
+      });
+      await waitFor(() => expect(screen.getByText("已超過繳費期限，無法付款")).toBeTruthy());
+      expect(screen.queryByRole("link", { name: "立即付款" })).toBeNull();
     });
 
     it("送出中按鈕停用並顯示「處理中…」，不會重複送出", async () => {

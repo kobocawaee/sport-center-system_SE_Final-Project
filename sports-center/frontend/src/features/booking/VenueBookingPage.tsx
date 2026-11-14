@@ -1,5 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Toast, ToastDescription, ToastProvider, ToastViewport } from "@/components/ui/toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -374,6 +375,13 @@ export default function VenueBookingPage() {
               <p className="mb-1 mt-3">{done.res.venue.name}　{mmddWeekday(done.res.use_date)}{done.res.start_at.slice(11, 16)}–{done.res.end_at.slice(11, 16)}</p>
               <p className="mb-1 mt-0">實付金額 NT$ {done.res.amount_payable}</p>
               {done.res.payment_deadline && <p className="mb-3 mt-0">{deadlineSentence(done.res.payment_deadline, offsetMs)}</p>}
+              {done.res.payment_deadline && remainingLabel(done.res.payment_deadline, Date.now() + offsetMs).overdue ? (
+                <p role="alert" className="mb-3 mt-0 font-bold text-destructive">已超過繳費期限，無法付款</p>
+              ) : (
+                <Button asChild className="mb-2 w-full">
+                  <Link to={`/pay?source_type=reservation&target=${done.res.id}&return_to=${encodeURIComponent("/m/records?tab=payments")}`}>立即付款</Link>
+                </Button>
+              )}
               <Button type="button" variant="outline" className="w-full" onClick={continueSameDay}>繼續預約同一天</Button>
             </div>
           ) : (

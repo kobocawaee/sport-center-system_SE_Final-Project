@@ -33,6 +33,11 @@ def register_source(source_type: str, source: PayableSource) -> None:
     _REGISTRY[source_type] = source
 
 
+def register_source_if_absent(source_type: str, source: PayableSource) -> None:
+    """已有註冊（例如測試先放的 FakeSource）就保留，否則註冊。供 `create_app` 啟動時掛上真實來源。"""
+    _REGISTRY.setdefault(source_type, source)
+
+
 def unregister_source(source_type: str) -> None:
     _REGISTRY.pop(source_type, None)
 

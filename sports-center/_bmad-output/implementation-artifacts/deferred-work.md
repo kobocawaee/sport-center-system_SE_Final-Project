@@ -385,3 +385,15 @@
 - 鎖順序 member → venue → reservation 目前只有 `create_reservation` 遵守；Story 4.7（付款）、4.8（逾時取消）、6.4（場地改狀態）實作時若需鎖 member 列，須維持此順序，否則與 R10 的 member 鎖有死結風險（`booking/service.py:148`）。
 - R10（⑦）與 `NO_PRICE_RULE`、`RESERVATION_OVERLAP` 同時違反時的優先順序沒有測試鎖住；規格未規定 ⑦ 與 R1 的先後，若日後要固定順序再補。
 - 前端缺少「送出後回 `DAILY_CAP_EXCEEDED`」的元件層測試（`VenueBookingPage.tsx:125` 既有 `setSubmitError` 路徑）；目前只有 `errors.test.ts` 單元測試。
+
+## Deferred from: Story 4.7 預約付款並確認 (2026-11-14)
+
+- source_spec: `spec-4-7-預約付款並確認.md`
+  summary: Story 4.10 建立「預約」分頁後，付款成功卡與預約成功卡的「立即付款」`return_to` 由 `/m/records?tab=payments` 改指預約分頁（epics 4.7：付款成功後回到預約列表並顯示「已確認」）。
+  evidence: 預約列表在 4.7 時尚不存在；`VenueBookingPage.tsx` 的「立即付款」連結。
+- source_spec: `spec-4-7-預約付款並確認.md`
+  summary: 已付款預約以同 key 回放時，`_replay` 重新呼叫 `prepare`，因已付款拋 `ALREADY_PAID` 而 `item_name` 為空字串（金額仍取自帳本）；前端成功卡會顯示「，已付 NT$…」前面無項目名。
+  evidence: `ReservationSource.prepare` 依 3.2 待辦對已付款拋 `ALREADY_PAID`；`payments/service.py` `_replay`。
+- source_spec: `spec-4-7-預約付款並確認.md`
+  summary: 4.7 完成後，待繳費預約的唯一付款入口是「剛送出預約的成功卡」；離開或重新整理後就沒有入口（含逾期後看不到「已超過繳費期限，無法付款」）。Story 4.10 的預約紀錄頁須補待繳費列的「前往付款」，逾期列顯示該主訊息（以重新查詢的 `server_now` 計算）。
+  evidence: `VenueBookingPage.tsx` 的 `done` 狀態只存在於本次送出後；epics.md Story 4.7、4.10 分工。2026-11-14 決定不在 4.7 先做臨時入口。
