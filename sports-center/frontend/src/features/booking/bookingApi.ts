@@ -40,3 +40,14 @@ export async function createReservation(venueId: number, startAt: string, hours:
   if (error || !data) throw parseApiError(response.status, error);
   return data;
 }
+
+export type MyReservationOut = components["schemas"]["MyReservationOut"];
+
+export const MY_RESERVATIONS_KEY = ["reservations", "me"];
+
+/** 本人的場地預約（由新到舊）。待繳費列附 `payment_deadline`、`server_now`。 */
+export async function listMyReservations(): Promise<MyReservationOut[]> {
+  const { data, error, response } = await api.GET("/api/v1/reservations/me");
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
+}

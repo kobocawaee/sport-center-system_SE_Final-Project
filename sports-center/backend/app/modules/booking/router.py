@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query, Request
 
 from app.modules.booking import service
-from app.modules.booking.schemas import CategoryDiscountOut, CheckinCandidatesOut, CheckinOut, CategoryDiscountSet, PriceRuleCreate, PriceRuleOut, ReservationCreate, ReservationOut, SlotsOut
+from app.modules.booking.schemas import CategoryDiscountOut, CheckinCandidatesOut, CheckinOut, CategoryDiscountSet, MyReservationOut, ReservationStatus, PriceRuleCreate, PriceRuleOut, ReservationCreate, ReservationOut, SlotsOut
 from app.platform.auth import Principal
 from app.platform.errors import ErrorResponse
 from app.platform.permissions import require
@@ -106,6 +106,24 @@ def list_slots(
 def create_reservation(body: ReservationCreate, request: Request, principal: Principal = Depends(require("reserve"))):
     """預約場地：一筆預約＝一段連續整點時段。建立後為待繳費，回應含繳費期限與伺服器現在時間。"""
     return service.create_reservation(request.app.state.engine, request.app.state.clock, principal.id, body)
+
+
+@router.get(
+    "/reservations/me",
+    response_model=list[MyReservationOut],
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：無 reserve 權限（僅會員）"},
+        400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：status 不是預約狀態值"},
+    },
+)
+def list_my_reservations(
+    request: Request,
+    principal: Principal = Depends(require("reserve")),
+    status: ReservationStatus | None = None,
+):
+    """本人的場地預約，依使用日由新到舊；可用 status 篩選。待繳費列附 payment_deadline 與 server_now。"""
+    return service.list_my_reservations(request.app.state.engine, request.app.state.clock, principal.id, status)
 
 
 _STAFF_AUTH = {

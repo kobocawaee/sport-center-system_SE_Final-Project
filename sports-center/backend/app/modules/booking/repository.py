@@ -225,3 +225,18 @@ def complete_if_finished(session: Session, reservation_id: int, now: datetime) -
         return False
     session.execute(text("UPDATE reservation SET status = 'completed' WHERE id = :id"), {"id": reservation_id})
     return True
+
+
+def list_member_reservations(session: Session, member_id: int, status: str | None) -> list[dict]:
+    """會員本人的預約（含場地名），依使用日、開始時間由新到舊。"""
+    where = " AND r.status = :st" if status else ""
+    rows = session.execute(
+        text(
+            "SELECT r.id, r.status, r.venue_id, v.name AS venue_name, r.use_date, r.start_at, r.end_at, "
+            "r.amount_payable, r.cancel_reason, r.payment_deadline FROM reservation r "
+            f"JOIN venue v ON v.id = r.venue_id WHERE r.member_id = :m{where} "
+            "ORDER BY r.use_date DESC, r.start_at DESC, r.id DESC"
+        ),
+        {"m": member_id, "st": status},
+    ).mappings().all()
+    return [dict(r) for r in rows]

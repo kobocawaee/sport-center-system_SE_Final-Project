@@ -122,6 +122,7 @@ EXPECTED_ROLES: dict[str, frozenset[str]] = {
     "PUT /api/v1/category-discounts": frozenset({"ops_manager"}),
     "GET /api/v1/venues/{venue_id}/slots": frozenset({"member"}),  # Story 4.4：會員查場地空檔（reserve）
     "POST /api/v1/reservations": frozenset({"member"}),  # Story 4.5：會員預約場地（reserve）
+    "GET /api/v1/reservations/me": frozenset({"member"}),  # Story 4.10：本人場地預約紀錄（reserve）
     "GET /api/v1/counter/checkin-candidates": frozenset({"front_desk"}),  # Story 4.9：場地點交（venue_checkin）
     "POST /api/v1/reservations/{reservation_id}/check-in": frozenset({"front_desk"}),
 }

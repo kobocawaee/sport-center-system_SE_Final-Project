@@ -17,6 +17,8 @@ import NotificationsPage from "./features/notifications/NotificationsPage";
 import PaymentPage from "./features/payments/PaymentPage";
 import StaffPaymentsPage from "./features/payments/StaffPaymentsPage";
 import VenueBookingPage from "./features/booking/VenueBookingPage";
+import PendingPaymentPanel from "./features/booking/PendingPaymentPanel";
+import { can } from "./features/auth/permissions";
 import PricingPage from "./features/pricing/PricingPage";
 import RecordsPage from "./features/records/RecordsPage";
 import VenuesPage from "./features/venues/VenuesPage";
@@ -64,10 +66,12 @@ function AppShell() {
 }
 
 function Home() {
+  const { me } = useAuth();
   const { data, error, isLoading } = useQuery({ queryKey: ["health"], queryFn: fetchHealth });
   return (
     <div className="mx-auto w-full max-w-4xl">
       <h1 className="mb-4 mt-0 text-[clamp(1.25rem,5vw,2rem)] font-bold">運動中心整合管理系統</h1>
+      {can(me, "reserve") && <PendingPaymentPanel />}
       <section className="mb-4 rounded-md border border-border bg-white p-4 [overflow-wrap:anywhere]">
         <h2 className="mt-0 text-xl font-bold">後端狀態</h2>
         {isLoading && <p>檢查中…</p>}

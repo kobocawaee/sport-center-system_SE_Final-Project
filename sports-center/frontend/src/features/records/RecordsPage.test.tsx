@@ -38,11 +38,19 @@ afterEach(() => {
 });
 
 describe("我的紀錄頁", () => {
-  it("目前只有「付款紀錄」一個分頁，分頁列有 aria-label", async () => {
+  it("僅有付款權限時只顯示「付款紀錄」分頁，分頁列有 aria-label", async () => {
     setup(member, res(200, { items: [], total: 0, limit: 20, offset: 0 }));
     expect(await screen.findByRole("tablist", { name: "我的紀錄分頁" })).toBeTruthy();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["付款紀錄"]);
-    expect(RECORD_TABS.map((t) => t.value)).toEqual(["payments"]);
+    expect(RECORD_TABS.map((t) => t.value)).toEqual(["reservations", "payments"]);
+  });
+
+  it("同時有預約與付款權限：「場地預約」在前，預設開啟場地預約分頁", async () => {
+    const both: Me = { kind: "member", id: 1, role: null, permissions: ["reserve", "view_own_payments"] };
+    setup(both, res(200, []));
+    expect(await screen.findByRole("tablist", { name: "我的紀錄分頁" })).toBeTruthy();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["場地預約", "付款紀錄"]);
+    expect(await screen.findByText("目前沒有場地預約")).toBeTruthy();
   });
 
   it("無付款紀錄顯示「尚無付款紀錄」", async () => {
