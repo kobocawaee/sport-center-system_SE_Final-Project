@@ -155,6 +155,48 @@ def test_規則違反_回對應錯誤且無新列(env, kw, expected):
     assert rows(engine) == 0
 
 
+@pytest.mark.parametrize("start_at,use_date,hour", [
+    ("2026-11-06T10:00:00", "2026-11-06", 10),  # 沒帶時區 → 視為台北時間
+    ("2026-11-06T02:00:00Z", "2026-11-06", 10),  # UTC 換算為台北 10:00
+    ("2026-11-05T16:00:00Z", "2026-11-06", 0),  # UTC 傍晚換算後跨到台北隔天（00:00，營業時間外）
+])
+def test_start_at時區正規化(env, start_at, use_date, hour):
+    app, engine = env
+    res = client(app, "m@x.com").post(URL, json={"venue_id": vid(engine, "羽球場A"), "start_at": start_at, "hours": 1})
+    if hour == 0:
+        assert res.status_code == 422 and code(res) == "OUTSIDE_OPENING_HOURS" and rows(engine) == 0
+        return
+    assert res.status_code == 201, res.text
+    with engine.connect() as c:
+        row = c.execute(text("SELECT use_date::text, start_at FROM reservation")).one()
+    assert row[0] == use_date and row[1].astimezone(TZ).hour == hour
+
+
+def test_無價格規則_回422且不取消逾期待繳費(env):
+    app, engine = env
+    with engine.begin() as c:
+        c.execute(text("INSERT INTO venue(name,venue_type,usage_mode,capacity,open_time,close_time,status,created_at) "
+                       "VALUES ('無價場','羽球場','reservation',4,'08:00','22:00','open',now())"))
+    with engine.begin() as c:
+        c.execute(
+            text("INSERT INTO reservation(member_id,venue_id,use_date,start_at,end_at,status,amount_payable,payment_deadline,created_at) "
+                 "SELECT :m,id,'2026-11-05',:s,:e,'pending_payment',200,:dl,now() FROM venue WHERE name='無價場'"),
+            {"m": mid(engine, "o@x.com"), "s": at("2026-11-05", 19), "e": at("2026-11-05", 20), "dl": NOW},
+        )
+    res = book(app, engine, venue="無價場", hour=19)
+    assert res.status_code == 422 and code(res) == "NO_PRICE_RULE", res.text
+    with engine.connect() as c:
+        assert c.execute(text("SELECT status FROM reservation")).scalar_one() == "pending_payment"  # 回滾，舊列未被取消
+
+
+def test_折扣取建立當天_未來生效的折扣不套用(env):
+    app, engine = env
+    with engine.begin() as c:
+        c.execute(text("INSERT INTO category_discount (category, rate, effective_date) VALUES ('senior', 0.60, '2026-11-06')"))
+    res = book(app, engine, who="s@x.com", day="2026-11-06", hour=10)  # 使用日 11/06 已生效 0.60，但建立當天是 11/05 → 仍 0.50
+    assert res.status_code == 201 and res.json()["amount_payable"] == 100, res.text
+
+
 def test_維修與停用的reason(env):
     app, engine = env
     assert book(app, engine, venue="維修場").json()["error"]["details"] == {"reason": "maintenance"}

@@ -372,3 +372,10 @@
 - source_spec: `spec-4-5-預約場地-規則檢查鏈.md`
   summary: 建立預約時，與目標時段重疊的逾期待繳費預約會在同一交易被取消，但若之後因別的原因失敗（例如 `RESERVATION_OVERLAP`），整個交易回滾、舊預約不會被取消；排程取消屬 Story 4.8。另外 `hours` 上限為 24，場地營業時間外由 `OUTSIDE_OPENING_HOURS` 擋下。
   evidence: 惰性取消與新預約同一交易（epics 4.5）；失敗回滾是刻意行為。
+
+## Deferred from: code review of spec-4-5-預約場地-規則檢查鏈.md (2026-11-14)
+
+- 惰性取消後續失敗時整個交易回滾（舊待繳費不被取消）沒有測試鎖定（`booking/service.py:185`）。刻意行為；排程取消屬 Story 4.8，屆時一併補測。
+- 進行中（`start_at ≤ now < end_at`）的 confirmed 預約不會擋場地改維護／停用（`booking/repository.py:114`）。Story 6.4 的受影響預約清單與退款流程須決定是否納入。
+- 場地維護頁收到 `VENUE_HAS_FUTURE_RESERVATIONS` 時只顯示通用訊息，不顯示 `details.reservations`，也沒有前端測試。Story 6.4 取代為清單對話。
+- api 容器以 `APP_ENV=demo` 啟動時，settings／auth／clock／dev 路由的 12 個測試會失敗（需 `env -u APP_ENV -u ENABLE_DEV_TOOLS pytest`）。環境脆弱性，後續 Story 跑測試前須留意。

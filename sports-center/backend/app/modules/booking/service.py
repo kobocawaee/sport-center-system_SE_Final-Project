@@ -7,7 +7,7 @@ from sqlalchemy import Engine
 
 from app.domain.pricing import Slot, reservation_amount
 from app.modules.booking import repository as repo
-from app.domain.reservation_rules import payment_deadline
+from app.domain.reservation_rules import check_slot_rules, payment_deadline, to_taipei
 from app.modules.booking.schemas import CategoryDiscountSet, PriceRuleCreate, ReservationCreate
 from app.modules.identity import public as identity
 from app.modules.venues import public as venues
@@ -144,7 +144,8 @@ def create_reservation(engine: Engine, clock: Clock, member_id: int, data: Reser
     with open_uow(engine, clock) as uow:
         now = uow.now
         # 鎖定場地列：同場地的建立排隊執行。兩筆重疊的 INSERT 並行時，EXCLUDE 約束會讓雙方互相等待而死結（500），
-        # 先鎖場地則後到者在此等候，之後由約束正常回 RESERVATION_OVERLAP。鎖順序：member → venue → reservation
+        # 先鎖場地則後到者在此等候，之後由約束正常回 RESERVATION_OVERLAP。
+        # 目前鎖順序 venue → reservation；Story 4.6 補 member 鎖時須排在 venue 之前（member → venue → reservation）。
         venue = venues.get_venue(uow, data.venue_id, for_update=True)
         if venue is None:
             raise DomainError("NOT_FOUND")
@@ -155,31 +156,14 @@ def create_reservation(engine: Engine, clock: Clock, member_id: int, data: Reser
         if venue["status"] != "open":
             raise DomainError("VENUE_CLOSED", {"reason": venue["status"]})
 
-        # ② 整點、營業時間內且同一天
-        start = data.start_at.replace(tzinfo=_TAIPEI) if data.start_at.tzinfo is None else data.start_at.astimezone(_TAIPEI)
-        if start.minute or start.second or start.microsecond:
-            raise DomainError("INVALID_SLOT")
-        end = start + timedelta(hours=data.hours)
-        use_date = start.date()
-        open_at = datetime.combine(use_date, venue["open_time"], tzinfo=_TAIPEI)
-        close_at = datetime.combine(use_date, venue["close_time"], tzinfo=_TAIPEI)
-        if start < open_at or end > close_at:
-            raise DomainError(
-                "OUTSIDE_OPENING_HOURS",
-                {"open_time": venue["open_time"].strftime("%H:%M"), "close_time": venue["close_time"].strftime("%H:%M")},
-            )
-
-        # ③ 會員不在停權期間（R7）：Story 7.2 的 ComplianceService.assert_not_suspended 接在這裡
-
-        # ④ R9 窗口
+        # ②④⑤ 整點、營業時間內且同日；R9 窗口；時段尚未開始（順序由純函式固定）
+        # ③ 會員不在停權期間（R7）：清單順序在 ② 之後、④ 之前；Story 7.2 接 ComplianceService.assert_not_suspended 時須把 check_slot_rules 拆成兩段
+        start = to_taipei(data.start_at)
         today = taipei_date(now)
-        window = int(uow.rules.get("reservation_window_days"))
-        if not (today <= use_date <= today + timedelta(days=window)):
-            raise DomainError("OUT_OF_WINDOW", {"today": today.isoformat(), "window_days": window})
-
-        # ⑤ 時段尚未開始
-        if start <= now:
-            raise DomainError("SLOT_IN_PAST")
+        end, use_date = check_slot_rules(
+            start, data.hours, venue["open_time"], venue["close_time"], today,
+            int(uow.rules.get("reservation_window_days")), now,
+        )
 
         # ⑥ R1 不重疊：先惰性取消已逾期的待繳費，再靠 EXCLUDE 約束擋下其餘重疊（含並行）
         repo.cancel_expired_overlapping(uow.session, venue["id"], start, end, now)

@@ -1,7 +1,44 @@
 """場地預約的純函式規則（Story 4.5）：無 I/O、不取時間，時間一律由呼叫端傳入。"""
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+from app.platform.errors import DomainError
+
+_TAIPEI = ZoneInfo("Asia/Taipei")  # 刻意不 import clock：本模組不得依賴時間來源
 
 
 def payment_deadline(created_at: datetime, start_at: datetime, deadline_hours: int = 24) -> datetime:
     """繳費期限（R16）：建立後 `deadline_hours` 小時，但不晚於使用開始時間。"""
     return min(created_at + timedelta(hours=deadline_hours), start_at)
+
+
+def to_taipei(start_at: datetime) -> datetime:
+    """請求時間換算為台北時間；沒帶時區者視為台北時間。"""
+    return start_at.replace(tzinfo=_TAIPEI) if start_at.tzinfo is None else start_at.astimezone(_TAIPEI)
+
+
+def check_slot_rules(
+    start: datetime, hours: int, open_time: time, close_time: time, today: date, window_days: int, now: datetime
+) -> tuple[datetime, date]:
+    """清單 ②④⑤ 依序檢查（第一個失敗者決定錯誤），回傳 (結束時間, 使用日)。
+
+    ② 整點、同日且在營業時間內（INVALID_SLOT／OUTSIDE_OPENING_HOURS）
+    ④ R9 預約窗口（OUT_OF_WINDOW）  ⑤ 時段尚未開始（SLOT_IN_PAST，開始時間 ≤ 現在即失敗）
+    `start` 須為 aware 的台北時間（見 `to_taipei`）。
+    """
+    if start.minute or start.second or start.microsecond:
+        raise DomainError("INVALID_SLOT")
+    end = start + timedelta(hours=hours)
+    use_date = start.date()
+    open_at = datetime.combine(use_date, open_time, tzinfo=_TAIPEI)
+    close_at = datetime.combine(use_date, close_time, tzinfo=_TAIPEI)
+    if start < open_at or end > close_at:
+        raise DomainError(
+            "OUTSIDE_OPENING_HOURS",
+            {"open_time": open_time.strftime("%H:%M"), "close_time": close_time.strftime("%H:%M")},
+        )
+    if not (today <= use_date <= today + timedelta(days=window_days)):
+        raise DomainError("OUT_OF_WINDOW", {"today": today.isoformat(), "window_days": window_days})
+    if start <= now:
+        raise DomainError("SLOT_IN_PAST")
+    return end, use_date

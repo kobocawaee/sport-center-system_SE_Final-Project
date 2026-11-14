@@ -1,10 +1,11 @@
 """Story 4.5：繳費期限純函式（R16）。"""
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.domain.reservation_rules import payment_deadline
+from app.domain.reservation_rules import check_slot_rules, payment_deadline, to_taipei
+from app.platform.errors import DomainError
 
 pytestmark = pytest.mark.unit
 TZ = ZoneInfo("Asia/Taipei")
@@ -28,3 +29,47 @@ def test_開始時間早1分鐘_期限為開始時間():
 
 def test_期限小時數可由規則參數調整():
     assert payment_deadline(CREATED, CREATED + timedelta(days=3), 2) == CREATED + timedelta(hours=2)
+
+
+OPEN, CLOSE = time(8), time(22)
+TODAY = CREATED.date()
+
+
+def _check(start, hours=1, window=14, now=CREATED):
+    return check_slot_rules(start, hours, OPEN, CLOSE, TODAY, window, now)
+
+
+def _code(start, **kw):
+    with pytest.raises(DomainError) as e:
+        _check(start, **kw)
+    return e.value.code
+
+
+def test_to_taipei_無時區視為台北_UTC會換算():
+    assert to_taipei(datetime(2026, 11, 6, 10, 0)) == datetime(2026, 11, 6, 10, 0, tzinfo=TZ)
+    assert to_taipei(datetime(2026, 11, 6, 2, 0, tzinfo=ZoneInfo("UTC"))) == datetime(2026, 11, 6, 10, 0, tzinfo=TZ)
+    assert to_taipei(datetime(2026, 11, 6, 16, 0, tzinfo=ZoneInfo("UTC"))).date().isoformat() == "2026-11-07"
+
+
+def test_時段檢查通過_回傳結束時間與使用日():
+    end, use_date = _check(datetime(2026, 11, 6, 10, tzinfo=TZ), hours=2)
+    assert end == datetime(2026, 11, 6, 12, tzinfo=TZ) and use_date.isoformat() == "2026-11-06"
+
+
+@pytest.mark.parametrize("start,hours,expected", [
+    (datetime(2026, 11, 6, 10, 30, tzinfo=TZ), 1, "INVALID_SLOT"),
+    (datetime(2026, 11, 6, 7, tzinfo=TZ), 1, "OUTSIDE_OPENING_HOURS"),
+    (datetime(2026, 11, 6, 21, tzinfo=TZ), 2, "OUTSIDE_OPENING_HOURS"),  # 跨出閉館
+    (datetime(2026, 11, 6, 20, tzinfo=TZ), 6, "OUTSIDE_OPENING_HOURS"),  # 跨日一律歸營業時間
+    (datetime(2026, 11, 25, 10, tzinfo=TZ), 1, "OUT_OF_WINDOW"),
+    (datetime(2026, 11, 5, 10, tzinfo=TZ), 1, "SLOT_IN_PAST"),  # 開始時間 ＝ 現在
+])
+def test_時段檢查_各錯誤碼(start, hours, expected):
+    assert _code(start, hours=hours) == expected
+
+
+def test_時段檢查順序_多項違規時先檢查者決定錯誤():
+    # 同時「非整點」＋「營業時間外」＋「過去」→ INVALID_SLOT；營業時間外＋窗口外 → OUTSIDE_OPENING_HOURS；窗口外＋過去不可能同時
+    assert _code(datetime(2026, 11, 5, 6, 30, tzinfo=TZ)) == "INVALID_SLOT"
+    assert _code(datetime(2026, 12, 25, 7, tzinfo=TZ)) == "OUTSIDE_OPENING_HOURS"
+    assert _code(datetime(2026, 11, 5, 7, tzinfo=TZ)) == "OUTSIDE_OPENING_HOURS"  # 過去且營業時間外 → 營業時間先

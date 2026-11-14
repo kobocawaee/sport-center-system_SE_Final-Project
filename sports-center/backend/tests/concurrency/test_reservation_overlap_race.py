@@ -16,6 +16,7 @@ from tests.conftest import truncate_business_tables
 
 pytestmark = pytest.mark.concurrency
 PW = "Abc12345"
+ROUNDS = 8  # 每輪用不同使用日（11/06 起），窗口內 14 天
 TZ = ZoneInfo("Asia/Taipei")
 
 
@@ -42,17 +43,19 @@ def test_並行預約同一時段恰一筆成功(migrated_engine, test_database_
             client = TestClient(app)
             assert client.post("/api/v1/auth/member/login", json={"email": email, "password": PW}).status_code == 200
             clients.append(client)
-        barrier = Barrier(2)
-        body = {"venue_id": venue_id, "start_at": "2026-11-06T10:00:00+08:00", "hours": 1}
+        # 重複多輪：拿掉場地列鎖時死結（500）約三分之一機率出現，單輪不足以穩定偵測
+        for rnd in range(ROUNDS):
+            barrier = Barrier(2)
+            body = {"venue_id": venue_id, "start_at": f"2026-11-{6 + rnd:02d}T10:00:00+08:00", "hours": 1}
 
-        def post(client: TestClient) -> int:
-            barrier.wait()
-            return client.post("/api/v1/reservations", json=body).status_code
+            def post(client: TestClient) -> int:
+                barrier.wait()
+                return client.post("/api/v1/reservations", json=body).status_code
 
-        with ThreadPoolExecutor(2) as pool:
-            codes = sorted(pool.map(post, clients))
-        assert codes == [201, 409]
+            with ThreadPoolExecutor(2) as pool:
+                codes = sorted(pool.map(post, clients))
+            assert codes == [201, 409], (rnd, codes)
         with migrated_engine.connect() as c:
-            assert c.execute(text("SELECT count(*) FROM reservation")).scalar() == 1
+            assert c.execute(text("SELECT count(*) FROM reservation")).scalar() == ROUNDS
     finally:
         truncate_business_tables(migrated_engine)
