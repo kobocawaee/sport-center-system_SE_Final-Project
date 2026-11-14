@@ -75,7 +75,7 @@ development_status:
   4-7-預約付款並確認: done
   4-8-待繳費逾時自動取消: done
   4-9-場地點交: done
-  4-10-查詢場地預約紀錄: backlog
+  4-10-查詢場地預約紀錄: review
   4-11-預約並行正確性-r8: backlog
   epic-4-retrospective: optional
 

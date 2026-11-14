@@ -138,3 +138,20 @@ class CheckinOut(BaseModel):
     venue: ReservationVenueOut
     start_at: TaipeiDatetime
     end_at: TaipeiDatetime
+
+
+ReservationStatus = Literal["pending_payment", "confirmed", "in_use", "completed", "cancelled", "no_show"]
+
+
+class MyReservationOut(BaseModel):
+    id: int
+    status: ReservationStatus
+    venue: ReservationVenueOut
+    use_date: date
+    start_at: TaipeiDatetime
+    end_at: TaipeiDatetime
+    amount_payable: int
+    cancel_reason: str | None
+    payment_deadline: TaipeiDatetime | None  # 僅待繳費
+    server_now: TaipeiDatetime | None  # 僅待繳費：Clock.now()，前端據此算剩餘時間
+    checkin_window_minutes: int | None  # 僅已確認：點交時間窗（規則參數），供點交白話說明

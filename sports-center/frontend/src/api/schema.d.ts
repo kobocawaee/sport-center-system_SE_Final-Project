@@ -505,6 +505,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reservations/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Reservations
+         * @description 本人的場地預約，依使用日由新到舊；可用 status 篩選。待繳費列附 payment_deadline 與 server_now。
+         */
+        get: operations["list_my_reservations_api_v1_reservations_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/counter/checkin-candidates": {
         parameters: {
             query?: never;
@@ -900,6 +920,36 @@ export interface components {
             phone?: string | null;
             /** Email */
             email?: string | null;
+        };
+        /** MyReservationOut */
+        MyReservationOut: {
+            /** Id */
+            id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_payment" | "confirmed" | "in_use" | "completed" | "cancelled" | "no_show";
+            venue: components["schemas"]["ReservationVenueOut"];
+            /**
+             * Use Date
+             * Format: date
+             */
+            use_date: string;
+            /** Start At */
+            start_at: string;
+            /** End At */
+            end_at: string;
+            /** Amount Payable */
+            amount_payable: number;
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Payment Deadline */
+            payment_deadline: string | null;
+            /** Server Now */
+            server_now: string | null;
+            /** Checkin Window Minutes */
+            checkin_window_minutes: number | null;
         };
         /**
          * NotificationOut
@@ -3054,6 +3104,55 @@ export interface operations {
             };
             /** @description VENUE_NOT_RESERVABLE／VENUE_CLOSED／INVALID_SLOT／OUTSIDE_OPENING_HOURS／OUT_OF_WINDOW／SLOT_IN_PAST／NO_PRICE_RULE：規則檢查依序，第一個失敗者決定錯誤 */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_my_reservations_api_v1_reservations_me_get: {
+        parameters: {
+            query?: {
+                status?: ("pending_payment" | "confirmed" | "in_use" | "completed" | "cancelled" | "no_show") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyReservationOut"][];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 reserve 權限（僅會員） */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -112,15 +112,17 @@ describe("notificationLink（事件 → 對應頁面）", () => {
       promotion_expired: "/m/records/enrollments",
       waitlist_cancelled: "/m/records/enrollments",
       session_cancelled: "/m/records/enrollments",
-      reservation_venue_closed: "/m/records/reservations",
+      reservation_venue_closed: "/m/records?tab=reservations",
       violation_recorded: "/m/records/violations",
       suspension_started: "/m/records/violations",
     });
   });
 
-  it("目前沒有任何目標頁已建立 → 全部回 null", () => {
-    expect(AVAILABLE_TARGETS.size).toBe(0);
-    for (const t of Object.keys(NOTIFICATION_TARGETS)) expect(notificationLink(t)).toBeNull();
+  it("目前只有場地預約分頁已建立 → 只有 reservation_venue_closed 可點擊，其餘回 null", () => {
+    expect([...AVAILABLE_TARGETS]).toEqual(["/m/records?tab=reservations"]);
+    for (const t of Object.keys(NOTIFICATION_TARGETS)) {
+      expect(notificationLink(t)).toBe(t === "reservation_venue_closed" ? "/m/records?tab=reservations" : null);
+    }
   });
 
   it("目標頁建立後（加入 available）對應事件變為可點擊；未知事件與原型鍵仍為 null", () => {

@@ -379,7 +379,7 @@ export default function VenueBookingPage() {
                 <p role="alert" className="mb-3 mt-0 font-bold text-destructive">已超過繳費期限，無法付款</p>
               ) : (
                 <Button asChild className="mb-2 w-full">
-                  <Link to={`/pay?source_type=reservation&target=${done.res.id}&return_to=${encodeURIComponent("/m/records?tab=payments")}`}>立即付款</Link>
+                  <Link to={`/pay?source_type=reservation&target=${done.res.id}&return_to=${encodeURIComponent("/m/records?tab=reservations")}`}>立即付款</Link>
                 </Button>
               )}
               <Button type="button" variant="outline" className="w-full" onClick={continueSameDay}>繼續預約同一天</Button>

@@ -328,7 +328,7 @@ describe("VenueBookingPage", () => {
       expect(screen.getByText(/剩約 2 小時/)).toBeTruthy();
       expect(screen.getByText("實付金額 NT$ 400")).toBeTruthy();
       const pay = screen.getByRole("link", { name: "立即付款" });
-      expect(pay.getAttribute("href")).toBe("/pay?source_type=reservation&target=9&return_to=%2Fm%2Frecords%3Ftab%3Dpayments");
+      expect(pay.getAttribute("href")).toBe("/pay?source_type=reservation&target=9&return_to=%2Fm%2Frecords%3Ftab%3Dreservations");
       expect(screen.queryByRole("button", { name: "確認預約" })).toBeNull();
     });
 

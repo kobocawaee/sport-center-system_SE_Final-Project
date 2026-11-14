@@ -257,3 +257,28 @@ def check_in(engine: Engine, clock: Clock, reservation_id: int) -> dict:
             "start_at": r["start_at"],
             "end_at": r["end_at"],
         }
+
+
+def list_my_reservations(engine: Engine, clock: Clock, member_id: int, status: str | None) -> list[dict]:
+    """會員本人的場地預約（Story 4.10）。期限、server_now 只給待繳費；點交時間窗只給已確認。"""
+    with open_uow(engine, clock) as uow:
+        minutes = int(uow.rules.get("checkin_window_minutes"))
+        out = []
+        for r in repo.list_member_reservations(uow.session, member_id, status):
+            pending = r["status"] == "pending_payment"
+            out.append(
+                {
+                    "id": r["id"],
+                    "status": r["status"],
+                    "venue": {"id": r["venue_id"], "name": r["venue_name"]},
+                    "use_date": r["use_date"],
+                    "start_at": r["start_at"],
+                    "end_at": r["end_at"],
+                    "amount_payable": r["amount_payable"],
+                    "cancel_reason": r["cancel_reason"],
+                    "payment_deadline": r["payment_deadline"] if pending else None,
+                    "server_now": uow.now if pending else None,
+                    "checkin_window_minutes": minutes if r["status"] == "confirmed" else None,
+                }
+            )
+        return out
