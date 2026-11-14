@@ -43,3 +43,8 @@ def get_member_category(uow: UnitOfWork, member_id: int) -> str | None:
     """會員目前的身分別（`general`／`senior`／`disabled`／`local_resident`）；查無會員回 None。"""
     member = repository.get_member(uow.session, member_id)
     return member["category"] if member else None
+
+
+def lock_member(uow: UnitOfWork, member_id: int) -> bool:
+    """鎖定會員列直到交易結束，讓同一會員的並行建立預約排隊（R10 統計前先鎖，鎖順序 member → venue → reservation）；查無回 False。"""
+    return repository.lock_member(uow.session, member_id)

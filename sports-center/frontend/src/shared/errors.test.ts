@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, errorMessage, GENERIC_ERROR_MESSAGE, messageForError, parseApiError } from "./errors";
+import { ApiError, errorMessage, GENERIC_ERROR_MESSAGE, messageForError, parseApiError, suggestionForError } from "./errors";
 import { statusLabel } from "./statusLabels";
 
 describe("錯誤處理", () => {
@@ -66,6 +66,15 @@ describe("計價相關錯誤", () => {
 
   it("NO_PRICE_RULE 有中文訊息", () => {
     expect(errorMessage("NO_PRICE_RULE")).toBe("此場地尚未設定價格");
+  });
+});
+
+describe("每日預約上限（R10）", () => {
+  it("DAILY_CAP_EXCEEDED 有中文訊息；帶 details 時含已預約、本次與上限小時數", () => {
+    expect(errorMessage("DAILY_CAP_EXCEEDED")).toBe("已超過每日預約上限");
+    const e = new ApiError("DAILY_CAP_EXCEEDED", 422, { booked_hours: 1, requested_hours: 2, cap_hours: 2 });
+    expect(messageForError(e)).toBe("已預約 1 小時，本次 2 小時，合計超過每日上限 2 小時");
+    expect(suggestionForError("DAILY_CAP_EXCEEDED", e.details)).toBe("請減少選取的時段，或改選其他使用日。");
   });
 });
 

@@ -193,8 +193,12 @@ def test_折扣取建立當天_未來生效的折扣不套用(env):
     app, engine = env
     with engine.begin() as c:
         c.execute(text("INSERT INTO category_discount (category, rate, effective_date) VALUES ('senior', 0.60, '2026-11-06')"))
-    res = book(app, engine, who="s@x.com", day="2026-11-06", hour=10)  # 使用日 11/06 已生效 0.60，但建立當天是 11/05 → 仍 0.50
-    assert res.status_code == 201 and res.json()["amount_payable"] == 100, res.text
+    try:
+        res = book(app, engine, who="s@x.com", day="2026-11-06", hour=10)  # 使用日 11/06 已生效 0.60，但建立當天是 11/05 → 仍 0.50
+        assert res.status_code == 201 and res.json()["amount_payable"] == 100, res.text
+    finally:
+        with engine.begin() as c:  # category_discount 不會被 truncate，必須清掉
+            c.execute(text("DELETE FROM category_discount WHERE effective_date = '2026-11-06'"))
 
 
 def test_維修與停用的reason(env):
@@ -226,8 +230,8 @@ def test_頭尾相接與已取消可預約(env):
     seed_reservation(engine, "o@x.com", "羽球場A", "2026-11-05", 19)
     seed_reservation(engine, "o@x.com", "羽球場A", "2026-11-05", 15, status="cancelled", reason="member_cancelled")
     assert book(app, engine, hour=18).status_code == 201
-    assert book(app, engine, hour=20).status_code == 201
-    assert book(app, engine, hour=15).status_code == 201
+    assert book(app, engine, who="s@x.com", hour=20).status_code == 201  # 換會員：避免同日累計觸及 R10 上限
+    assert book(app, engine, who="o@x.com", hour=15).status_code == 201
 
 
 def test_惰性逾期_取消舊待繳費並成功(env):
@@ -281,3 +285,88 @@ def test_場地改狀態_只有已過去或已取消時成功(env):
     seed_reservation(engine, "o@x.com", "羽球場A", "2026-11-06", 12, status="pending_payment", deadline=NOW)  # 已逾期
     res = client(app, "sys_admin").patch(f"/api/v1/venues/{vid(engine, '羽球場A')}", json={"status": "maintenance"})
     assert res.status_code == 200 and res.json()["status"] == "maintenance"
+
+
+# ---- Story 4.6 每日預約上限（R10）----
+D = "2026-11-06"
+
+
+def add_venue(engine, name, vtype="羽球場"):
+    with engine.begin() as c:
+        c.execute(text("INSERT INTO venue(name,venue_type,usage_mode,capacity,open_time,close_time,status,created_at) "
+                       "VALUES (:n,:t,'reservation',4,'08:00','22:00','open',now())"), {"n": name, "t": vtype})
+        for tt, price in (("weekday", 200), ("holiday", 400)):
+            c.execute(text("INSERT INTO price_rule(venue_id,time_type,price,effective_date,created_at) "
+                           "SELECT id,:tt,:p,'2026-01-01',now() FROM venue WHERE name=:n"), {"tt": tt, "p": price, "n": name})
+
+
+@pytest.mark.parametrize("hours,status", [(1, 201), (2, 201), (3, 422)])
+def test_R10_一次預約1_2_3小時(env, hours, status):
+    app, engine = env
+    res = book(app, engine, day=D, hour=10, hours=hours)
+    assert res.status_code == status, res.text
+    if status == 422:
+        assert code(res) == "DAILY_CAP_EXCEEDED" and rows(engine) == 0
+        assert res.json()["error"]["details"] == {
+            "use_date": D, "venue_type": "羽球場", "booked_hours": 0, "requested_hours": 3, "cap_hours": 2}
+
+
+def test_R10_已有1小時_再1小時成功_再2小時失敗(env):
+    app, engine = env
+    seed_reservation(engine, "m@x.com", "羽球場A", D, 8)
+    assert book(app, engine, day=D, hour=10, hours=2).status_code == 422
+    assert book(app, engine, day=D, hour=10, hours=1).status_code == 201
+
+
+@pytest.mark.parametrize("statuses", [
+    ("pending_payment", "confirmed"), ("in_use", "confirmed"), ("completed", "confirmed"),
+])
+def test_R10_各占用狀態都計入(env, statuses):
+    app, engine = env
+    for i, st in enumerate(statuses):
+        seed_reservation(engine, "m@x.com", "羽球場A", D, 8 + i, status=st,
+                         deadline=at(D, 20) if st == "pending_payment" else None)
+    res = book(app, engine, day=D, hour=15)
+    assert res.status_code == 422 and code(res) == "DAILY_CAP_EXCEEDED", res.text
+    assert res.json()["error"]["details"]["booked_hours"] == 2
+
+
+def test_R10_不同類型_不同使用日_分別計算(env):
+    app, engine = env
+    add_venue(engine, "桌球室", "桌球室")
+    seed_reservation(engine, "m@x.com", "羽球場A", D, 8, hours=2)
+    assert book(app, engine, venue="桌球室", day=D, hour=10).status_code == 201
+    assert book(app, engine, day="2026-11-07", hour=10).status_code == 201
+
+
+def test_R10_同類型不同場地合計(env):
+    app, engine = env
+    add_venue(engine, "羽球場C", "羽球場")
+    seed_reservation(engine, "m@x.com", "羽球場A", D, 8, hours=2)
+    assert code(book(app, engine, venue="羽球場C", day=D, hour=12)) == "DAILY_CAP_EXCEEDED"
+
+
+def test_R10_已取消與逾期待繳費不計入(env):
+    app, engine = env
+    seed_reservation(engine, "m@x.com", "羽球場A", D, 8, status="cancelled", reason="member_cancelled")
+    seed_reservation(engine, "m@x.com", "羽球場A", D, 9, status="pending_payment", deadline=NOW)  # deadline ≤ now：逾期
+    assert book(app, engine, day=D, hour=12, hours=2).status_code == 201
+
+
+def test_R10_他人的預約不計入(env):
+    app, engine = env
+    seed_reservation(engine, "o@x.com", "羽球場A", D, 8, hours=2)
+    assert book(app, engine, day=D, hour=12, hours=2).status_code == 201
+
+
+def test_R10_規則參數上限改為3_第3小時成功(env):
+    app, engine = env
+    def set_cap(v):
+        with engine.begin() as c:
+            c.execute(text("UPDATE rule_parameter SET param_value=:v WHERE param_key='reservation_daily_cap_hours'"), {"v": v})
+    set_cap("3")
+    try:
+        seed_reservation(engine, "m@x.com", "羽球場A", D, 8, hours=2)
+        assert book(app, engine, day=D, hour=12).status_code == 201
+    finally:
+        set_cap("2")  # rule_parameter 不會被 truncate，必須還原

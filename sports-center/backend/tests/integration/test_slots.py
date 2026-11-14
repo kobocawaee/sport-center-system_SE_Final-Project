@@ -127,9 +127,14 @@ def test_server_now與繳費期限小時數(env):
     body = slots(app, engine, "羽球場A", "2026-11-06").json()
     assert datetime.fromisoformat(body["server_now"]) == NOW and body["server_now"].endswith("+08:00")
     assert body["payment_deadline_hours"] == 24
-    with engine.begin() as c:
-        c.execute(text("UPDATE rule_parameter SET param_value = '12' WHERE param_key = 'payment_deadline_hours'"))
-    assert slots(app, engine, "羽球場A", "2026-11-06").json()["payment_deadline_hours"] == 12
+    def set_hours(v):
+        with engine.begin() as c:
+            c.execute(text("UPDATE rule_parameter SET param_value = :v WHERE param_key = 'payment_deadline_hours'"), {"v": v})
+    set_hours("12")
+    try:
+        assert slots(app, engine, "羽球場A", "2026-11-06").json()["payment_deadline_hours"] == 12
+    finally:
+        set_hours("24")  # rule_parameter 不會被 truncate，必須還原
 
 
 def test_已訂與已過去與開放時間外(env):

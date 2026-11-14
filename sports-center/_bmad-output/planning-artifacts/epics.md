@@ -1324,7 +1324,7 @@ I want 同一會員在同一使用日、同一場地類型最多預約 2 小時,
 So that 熱門場地不被少數人包場。
 
 **對應：** FR 2.4（條件 7）｜R10｜AD-3、AD-9、AD-15
-**分工：** 後端：`ReservationService.create` 的檢查 ⑦：INSERT 前先 `SELECT … FOR UPDATE` 鎖定該 `member` 列，再統計同 `use_date`、同 `venue_type`、狀態 `pending_payment`＋`confirmed`＋`in_use`＋`completed` 的時數；上限讀 `RuleParams`；錯誤 `DAILY_CAP_EXCEEDED`（422）。鎖順序固定 member → venue → reservation。`DAILY_CAP_EXCEEDED` 的 `details` 含 `use_date`、`venue_type`、`booked_hours`、`requested_hours`、`cap_hours`，後端文案含本次時數；`booked_hours` 範圍同 Story 4.4。前端：預約確認步驟顯示「{MM/DD} {場地類型}已預約 N 小時／上限 {cap_hours} 小時」（使用日、同場地類型合計、上限讀規則參數；資料來自 Story 4.4 的 slots 回應），選取時即時警示（已預約、本次選取、合計、上限）並停用送出。
+**分工：** 後端：`ReservationService.create` 的檢查 ⑦：INSERT 前先 `SELECT … FOR UPDATE` 鎖定該 `member` 列，再統計同 `use_date`、同 `venue_type`、狀態 `pending_payment`＋`confirmed`＋`in_use`＋`completed` 的時數；上限讀 `RuleParams`；錯誤 `DAILY_CAP_EXCEEDED`（422）。鎖順序固定 member → venue → reservation。`DAILY_CAP_EXCEEDED` 的 `details` 含 `use_date`、`venue_type`、`booked_hours`、`requested_hours`、`cap_hours`，後端 message 為靜態字串，前端依 `details` 組出含已預約、本次、上限小時數的文案；`booked_hours` 範圍同 Story 4.4。前端：預約確認步驟顯示「{MM/DD} {場地類型}已預約 N 小時／上限 {cap_hours} 小時」（使用日、同場地類型合計、上限讀規則參數；資料來自 Story 4.4 的 slots 回應），選取時即時警示（已預約、本次選取、合計、上限）並停用送出。
 
 **Acceptance Criteria:**
 

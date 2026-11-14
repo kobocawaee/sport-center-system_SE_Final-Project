@@ -379,3 +379,9 @@
 - 進行中（`start_at ≤ now < end_at`）的 confirmed 預約不會擋場地改維護／停用（`booking/repository.py:114`）。Story 6.4 的受影響預約清單與退款流程須決定是否納入。
 - 場地維護頁收到 `VENUE_HAS_FUTURE_RESERVATIONS` 時只顯示通用訊息，不顯示 `details.reservations`，也沒有前端測試。Story 6.4 取代為清單對話。
 - api 容器以 `APP_ENV=demo` 啟動時，settings／auth／clock／dev 路由的 12 個測試會失敗（需 `env -u APP_ENV -u ENABLE_DEV_TOOLS pytest`）。環境脆弱性，後續 Story 跑測試前須留意。
+
+## Deferred from: code review of spec-4-6-每日預約上限-r10 (2026-11-14)
+
+- 鎖順序 member → venue → reservation 目前只有 `create_reservation` 遵守；Story 4.7（付款）、4.8（逾時取消）、6.4（場地改狀態）實作時若需鎖 member 列，須維持此順序，否則與 R10 的 member 鎖有死結風險（`booking/service.py:148`）。
+- R10（⑦）與 `NO_PRICE_RULE`、`RESERVATION_OVERLAP` 同時違反時的優先順序沒有測試鎖住；規格未規定 ⑦ 與 R1 的先後，若日後要固定順序再補。
+- 前端缺少「送出後回 `DAILY_CAP_EXCEEDED`」的元件層測試（`VenueBookingPage.tsx:125` 既有 `setSubmitError` 路徑）；目前只有 `errors.test.ts` 單元測試。

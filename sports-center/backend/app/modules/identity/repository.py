@@ -54,6 +54,13 @@ def get_member(session: Session, member_id: int) -> dict | None:
     return dict(row) if row else None
 
 
+def lock_member(session: Session, member_id: int) -> bool:
+    """鎖定會員列（FOR UPDATE，直到交易結束）；查無回 False。供 R10 每日上限統計前序列化同會員的建立。"""
+    return session.execute(
+        text("SELECT 1 FROM member WHERE id = :id FOR UPDATE"), {"id": member_id}
+    ).first() is not None
+
+
 def update_member_contact(
     session: Session, member_id: int, *, phone: str | None, email: str | None
 ) -> dict | None:
