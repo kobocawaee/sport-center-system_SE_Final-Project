@@ -1,6 +1,7 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { Toast, ToastDescription, ToastProvider, ToastViewport } from "@/components/ui/toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { ApiError, messageForError } from "../../shared/errors";
@@ -33,7 +34,8 @@ export default function VenueBookingPage() {
   const [bounds, setBounds] = useState<{ today: string; windowDays: number } | null>(null);
   const [sel, setSel] = useState<Selection>(null);
   const [hint, setHint] = useState<ClickEffect>("none");
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const toastSeq = useRef(0);
   const [focus, setFocus] = useState({ r: 0, c: 0 });
   const cellRefs = useRef(new Map<string, HTMLDivElement>());
 
@@ -41,11 +43,6 @@ export default function VenueBookingPage() {
     document.title = "預約場地｜運動中心";
     h1Ref.current?.focus();
   }, []);
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(""), 3000);
-    return () => clearTimeout(t);
-  }, [toast]);
 
   const venues = venuesQ.data ?? [];
   const types = useMemo(() => {
@@ -115,7 +112,7 @@ export default function VenueBookingPage() {
     if (r.effect === "none" && r.sel === effSel) return;
     setSel(r.sel);
     setHint(r.effect === "switched" || r.effect === "none" ? "none" : r.effect);
-    if (r.effect === "switched") setToast(`已改選 ${typeVenues.find((v) => v.id === venueId)?.name ?? ""}`);
+    if (r.effect === "switched") setToast({ id: ++toastSeq.current, text: `已改選 ${typeVenues.find((v) => v.id === venueId)?.name ?? ""}` });
   }
   function onKey(e: KeyboardEvent, r: number, c: number, venueId: number, h: number) {
     const move: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
@@ -154,7 +151,7 @@ export default function VenueBookingPage() {
   return (
     <div>
       <h1 ref={h1Ref} tabIndex={-1} className="mb-4 mt-0 text-3xl font-extrabold outline-none">預約場地</h1>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         <section aria-label="查空檔" className="rounded-3xl border border-border bg-white p-6 shadow-sm">
           {venuesQ.isPending ? (
             <div className="h-40 animate-pulse rounded-xl bg-neutral-tint" aria-hidden="true" />
@@ -172,8 +169,8 @@ export default function VenueBookingPage() {
                   <TabsContent value={activeType} />
                 </Tabs>
               )}
-              <h2 className="mb-3 mt-4 text-xl font-bold">選擇使用日</h2>
-              {bounds ? (
+              {!noVenues && <h2 className="mb-3 mt-4 text-xl font-bold">選擇使用日</h2>}
+              {noVenues ? null : bounds ? (
                 <>
                   <div role="group" aria-label="選擇使用日" className="mb-2 flex gap-1.5 overflow-x-auto pb-2">
                     {dates.map(({ d, off, i }) => (
@@ -239,7 +236,7 @@ export default function VenueBookingPage() {
                   <div
                     role="grid"
                     aria-label="場地時段格（方向鍵移動，空白鍵或 Enter 選取）"
-                    className="grid gap-1.5"
+                    className="grid gap-1.5 overflow-x-auto p-1"
                     style={{ gridTemplateColumns: `3.5rem repeat(${typeVenues.length}, minmax(5.5rem, 1fr))` }}
                   >
                     <div role="row" className="contents">
@@ -335,9 +332,15 @@ export default function VenueBookingPage() {
           </Button>
         </aside>
       </div>
-      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-4">
-        {toast && <p className="m-0 rounded-full bg-foreground px-4 py-2 text-sm text-white shadow-md">{toast}</p>}
-      </div>
+      <ToastProvider label="通知">
+        {/* key 隨每次提示遞增：相同文字連續出現也會重新播報；Viewport 常駐 DOM */}
+        {toast && (
+          <Toast key={toast.id} open onOpenChange={(o) => !o && setToast(null)}>
+            <ToastDescription>{toast.text}</ToastDescription>
+          </Toast>
+        )}
+        <ToastViewport />
+      </ToastProvider>
     </div>
   );
 }

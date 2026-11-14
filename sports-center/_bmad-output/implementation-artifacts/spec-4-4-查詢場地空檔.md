@@ -2,7 +2,7 @@
 title: 'Story 4.4 查詢場地空檔'
 type: 'feature'
 created: '2026-11-14'
-status: 'in-review'
+status: 'done'
 baseline_commit: 'e5c4369f700ea303d83f0282ba261288df002e07'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -27,7 +27,7 @@ context: []
 - `booked_hours`＝該會員、該 `use_date`、同場地類型（比對須經 venues 正規化，不分大小寫）、狀態 `pending_payment`（未逾期）＋`confirmed`＋`in_use`＋`completed` 的預約總小時；`cap_hours` 取規則參數。回應另帶 `venue`（id、name、venue_type、open_time、close_time）。
 - `reservation` 欄位／約束／索引照 epics Story 4.4 分工原文（含 `EXCLUDE USING gist`，`btree_gist` 已安裝）；epics 未寫可否為 NULL，自行決定：`amount_payable` NOT NULL、`payment_deadline` 可為 NULL、`cancel_reason` 可為 NULL，並**加強** CHECK `status <> 'pending_payment' OR payment_deadline IS NOT NULL`（待繳費必有期限，否則永遠不逾期、占住時段；不在 epics CHECK 清單內，屬加強而非衝突）；列舉 CHECK：`status IN ('pending_payment','confirmed','in_use','completed','cancelled','no_show')`（`no_show` 見 Story 7.1）、`cancel_reason IS NULL OR cancel_reason IN ('payment_timeout','member_cancelled','staff_cancelled','venue_closed')`（`payment_timeout` 見 Story 4.8、`member_cancelled`／`staff_cancelled` 見 Story 6.2、`venue_closed` 見 Story 6.4）；`use_date` 與 `start_at` 台北日期一致的 CHECK 實作時驗證可行；migration `0012_reservation.py` 手寫，`down_revision="0011"`；`member_id` FK `member`、`venue_id` FK `venue`；本張不寫入任何預約。
 - 時間只經 `Clock`；Router／Repository 不 commit；時間型別用 `TaipeiDatetime`；`amount_payable` 由 4.5 寫入。
-- 前端：`/m/venues` 掛在 `RequireAuth`（會員）；日期選擇器容器 `role="group"` `aria-label="選擇使用日"`，共 15 個按鈕、窗口外停用；格子區 `role="grid"`、roving tabindex、方向鍵、Space／Enter 切換；格名稱含場地、日期時段、狀態、金額；**畫哪些列**：以該場地類型下所有開放中場地的最早 `open_time` 到最晚 `close_time` 為列範圍（每列一個整點，結束時間不含），某場地自己開放時間外的格顯示「未開放」；全天 24 格中範圍以外的列不畫；**場地類型分頁**：類型清單取自 `GET /venues?usage_mode=reservation`（已只含開放中場地）的 `venue_type` 去重，依回傳順序；預設選第一個；用 shadcn `Tabs`（標準 tab 結構，方向鍵切換），tablist 帶隱藏的 `aria-label="選擇場地類型"`（僅給螢幕閱讀器，畫面不顯示；這是「不新增非定稿文案」的唯一例外）；換類型時清掉已選格子，換日期時停在原類型（選取同樣清除，因格狀態已刷新）；沒有任何可預約場地時顯示 EXPERIENCE.md 既有空狀態文案，不另寫新句；每場地各呼叫一次 slots；選取規則照 EXPERIENCE.md（同場地連續、只能從兩端取消、改選另一場地 Toast「已改選 {場地名稱}」、不相連提示「一次只能預約連續時段，請先送出這段，再預約下一段」）；選取後在預約摘要區顯示場地、時段、金額；依 `booked_hours`＋選取時數＞`cap_hours` 顯示琥珀警示（含已預約、本次選取、合計、上限四個數字，文案照 EXPERIENCE.md 第 364 行與草圖）；**一律渲染「確認預約」鈕，本張恆為停用**（尚未接送出功能，4.5 才接），超過上限時文字改為「超過每日上限」，減少選取後警示消失、文字恢復「確認預約」（仍停用）；不新增任何非定稿文案；空狀態（文案照 EXPERIENCE.md，皆附「請改選其他使用日」）：該類型沒有任何可預約場地 →「這一天沒有開放的時段」；有場地但沒有任何 `available` 格、且至少一格 `booked` →「這一天的時段都已被預約」；其餘沒有 `available` 格的情況 →「這一天沒有開放的時段」。用 `components/ui/` 與既有 Tailwind token；補入口進 `MemberShell`（桌面「預約場地」、手機底部左側「預約」格）。
+- 前端：`/m/venues` 掛在 `RequireAuth`（會員）；日期選擇器容器 `role="group"` `aria-label="選擇使用日"`，15 個可選使用日，另照草圖多畫 5 個窗口外停用日期；格子區 `role="grid"`、roving tabindex、方向鍵、Space／Enter 切換；格名稱含場地、日期時段、狀態、金額；**畫哪些列**：以該場地類型下所有開放中場地的最早 `open_time` 到最晚 `close_time` 為列範圍（每列一個整點，結束時間不含），某場地自己開放時間外的格顯示「未開放」；全天 24 格中範圍以外的列不畫；**場地類型分頁**：類型清單取自 `GET /venues?usage_mode=reservation`（已只含開放中場地）的 `venue_type` 去重，依回傳順序；預設選第一個；用 shadcn `Tabs`（標準 tab 結構，方向鍵切換），tablist 帶隱藏的 `aria-label="選擇場地類型"`（僅給螢幕閱讀器，畫面不顯示；這是「不新增非定稿文案」的唯一例外）；換類型時清掉已選格子，換日期時停在原類型（選取同樣清除，因格狀態已刷新）；沒有任何可預約場地時顯示 EXPERIENCE.md 既有空狀態文案，不另寫新句；每場地各呼叫一次 slots；選取規則照 EXPERIENCE.md（同場地連續、只能從兩端取消、改選另一場地 Toast「已改選 {場地名稱}」、不相連提示「一次只能預約連續時段，請先送出這段，再預約下一段」）；選取後在預約摘要區顯示場地、時段、金額；依 `booked_hours`＋選取時數＞`cap_hours` 顯示琥珀警示（含已預約、本次選取、合計、上限四個數字，文案照 EXPERIENCE.md 第 364 行與草圖）；**一律渲染「確認預約」鈕，本張恆為停用**（尚未接送出功能，4.5 才接），超過上限時文字改為「超過每日上限」，減少選取後警示消失、文字恢復「確認預約」（仍停用）；不新增任何非定稿文案；空狀態（文案照 EXPERIENCE.md，皆附「請改選其他使用日」）：該類型沒有任何可預約場地 →「這一天沒有開放的時段」；有場地但沒有任何 `available` 格、且至少一格 `booked` →「這一天的時段都已被預約」；其餘沒有 `available` 格的情況 →「這一天沒有開放的時段」。用 `components/ui/` 與既有 Tailwind token；補入口進 `MemberShell`（桌面「預約場地」、手機底部左側「預約」格）。
 
 **Never:**
 - 不寫入預約、不做預約送出／付款／確認步驟（4.5～4.7）；「確認預約」鈕的送出行為留給 4.5。不新增權限鍵、套件、不改 Epic 1 與 `pricing.py`、不 commit。
@@ -91,6 +91,9 @@ context: []
 
 ## Spec Change Log
 
+- 2026-11-14（code review，人已同意）：凍結段「日期選擇器…共 15 個按鈕、窗口外停用」改為「15 個可選使用日，另照草圖多畫 5 個窗口外停用日期」。原因：定稿草圖 mock-member-venue-booking.html 畫 20 天（i<20、i>14 停用），EXPERIENCE.md 第 306 行要求窗口外日期以停用態顯示；原文字面與草圖不一致。
+- 2026-11-14（code review，人已同意）：「已改選」Toast 改用 shadcn／Radix Toast（`components/ui/toast.tsx`），約 6 秒消失、滑鼠移入暫停、容器常駐 DOM，符合 EXPERIENCE.md 第 316 行；原先自製浮層不符。
+
 ## Review Triage Log
 
 ## Design Notes
@@ -98,3 +101,30 @@ context: []
 自行決定（使用者不一定在意）：slots 權限用 `reserve`（員工 403 是最終行為，不是暫時的）；金額折扣取「查詢當天」，畫面不加「實際金額以預約當下為準」小字；`closed` 不細分原因；已過去的已預約格仍顯示 `booked`；`reservation` 的 NULL 規則與待繳費期限 CHECK（見 Boundaries）；逾期的 `pending_payment` 在查詢畫面顯示為可預約（epics 4.4 AC），建立預約時由 epics Story 4.5 規定先惰性取消與目標時段重疊且已逾期的待繳費預約，故不會被 EXCLUDE 擋下，本張不處理。
 
 本張不處理、延到 4.5：開發用時鐘面板（deferred-work「人工檢查發現」，4.5 開工前處理）；`reservation_amount` 不驗證整點、重複、跨場地（deferred-work 4.2 審查項，本張不建立預約；該條去向已更新為 Story 4.5）。
+
+### Review Findings
+
+（code review 2026-11-14；範圍：story-4.4 相對 main 的 commit 6465842）
+
+- [x] [Review][Decision] （已決議 (b)：保留 20 顆，spec 凍結段已改，見 Spec Change Log）日期選擇器畫出 20 顆按鈕，spec 寫「15 個可選使用日，另照草圖多畫 5 個窗口外停用日期」 — `VenueBookingPage.tsx` 以 `windowDays + 1 + EXTRA_DISABLED_DAYS(5)` 畫出 15 顆可選＋5 顆停用，與 frozen 段落的字面「共 15 個」不符；Implementation Notes 已自述此偏離，EXPERIENCE.md 只說「窗口外日期為停用態」。選項：(a) 改成剛好 15 顆（窗口外不畫或不加額外停用鈕）；(b) 保留 20 顆並與人重新協商 spec 文字。 [VenueBookingPage.tsx:150]
+- [x] [Review][Patch] （已修）沒有任何可預約場地時，使用日選擇器永遠停在 skeleton — `bounds` 只在 slots 回應或 OUT_OF_WINDOW 後才設定；無場地就沒有 slots 查詢，`animate-pulse` 佔位與空狀態文案並存且不會結束。無場地時不應渲染日期選擇器區（或隱藏 skeleton）；並補測試斷言。 [VenueBookingPage.tsx:176]
+- [x] [Review][Patch] （已修）補多小時預約的測試 — `test_slots.py` 的 `reserve()` 預設 1 小時，從未驗證 2 小時以上預約會讓每個涵蓋的小時都 `booked`、`booked_hours` 能正確加總（把重疊判斷改成 `==` 或把 `sum_booked_hours` 改成 `COUNT(*)` 現有測試仍全過）。新增一個 `hours=2` 的 slots 案例，並在 `test_booked_hours依會員使用日同類型合計` 加一筆 2 小時列。 [backend/tests/integration/test_slots.py]
+- [x] [Review][Patch] （已修，人追加）「已改選」Toast 改用 `components/ui/toast.tsx`（Radix Toast）：約 6 秒消失、滑鼠移入暫停、容器常駐 DOM；補 3 個測試。 [VenueBookingPage.tsx, toast.tsx]
+- [x] [Review][Defer] 折扣取「今天」而非 use_date 沒有測試鎖定 — deferred: spec 已明定取查詢當天；可在 4.5 補「未來生效折扣」案例。（未驗證嚴重度 low） [service.py:325]
+- [x] [Review][Defer] reservation 無整點／同日 CHECK，`sum_booked_hours` 以 `int()` 截斷 — deferred: 4.4 不寫入預約，4.5 建立預約時應限制整點與時長（或改用 `ceil`）；目前資料皆由 4.5 之後產生。（未驗證嚴重度 medium） [repository.py:204, 0012_reservation.py]
+
+#### Rejected
+
+- 閉館跨午夜／`close_time=00:00` 使 slots 全為 closed、`rowRange` 為空（Blind＋Edge）— false：venue 有 `CHECK (open_time < close_time)`（0010_venue.py），閉館不跨午夜，不會出現。
+- `OUT_OF_WINDOW` 訊息寫死 14 天 — low：文案為 EXPERIENCE.md 第 211 行逐字，且修正需改定稿文案。
+- 畫面出現非定稿文案 — false：「還沒選時段」「顯示您的實付金額」「日期與時段」「預約摘要」「方向鍵移動」等皆見於定稿的 `mock-member-venue-booking.html`／EXPERIENCE.md。
+- `get_discount_rate` 的 `ValueError` 未處理 — false：`category_discount` 由 migration 0006 預置各身分別資料，當日必有生效列。
+- `except DomainError` 範圍過寬 — low：`reservation_amount` 僅拋 `NO_PRICE_RULE`，修法需加分支，不值得。
+- `boundsFromError` 在 `details` 為 null 時崩潰 — false：後端 `OUT_OF_WINDOW` 恆帶 `today`／`window_days`。
+- Toast 同字串不重啟計時 — false：連續兩次相同字串需同場地不改選，不會觸發。
+- 單一場地 slots 失敗讓整格被 alert 取代、focus 座標在列／欄縮小後越界、選取在刷新後悄悄復原 — low：需場地中途停用或刷新才會遇到，修法需加防護邏輯。
+- 跨 spec 的 `cancel_reason` 與 `status` 一致性 CHECK — low：epics 已列定 CHECK 清單，加強屬 4.8／6.x 範圍。
+- `ix_reservation_venue_date` 用不到、`btree_gist` 未 CREATE EXTENSION — false／low：索引為 epics 原文，擴充套件 spec 明載已安裝。
+- `formatTaipei` 自 devtools 匯入 — low：純函式，搬動會動到 Epic 1 程式。
+- 實付金額為逐格加總 — 已記於 deferred-work（Story 4.4 實作）。
+- 1+N 請求、live region 重複播報、後端 `get_member_category` 為 None 與非整點閉館缺測試 — low：不常遇到，修法需加複雜度。

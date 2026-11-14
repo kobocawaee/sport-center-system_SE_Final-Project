@@ -158,6 +158,14 @@ def test_使用中與已完成仍占時段(env, status):
     assert by_hour(slots(app, engine, "羽球場A", "2026-11-06").json())[15]["status"] == "booked"
 
 
+def test_多小時預約涵蓋的每個整點都是booked(env):
+    app, engine = env
+    reserve(engine, "o@x.com", "羽球場A", "2026-11-06", 15, hours=2)  # 15:00–17:00
+    s = by_hour(slots(app, engine, "羽球場A", "2026-11-06").json())
+    assert [s[h]["status"] for h in (14, 15, 16, 17)] == ["available", "booked", "booked", "available"]
+    assert s[15]["amount"] is None and s[16]["amount"] is None
+
+
 def test_已取消與未出席不占時段(env):
     app, engine = env
     reserve(engine, "o@x.com", "羽球場A", "2026-11-06", 15, status="cancelled", reason="member_cancelled")
@@ -198,6 +206,14 @@ def test_booked_hours依會員使用日同類型合計(env):
     reserve(engine, "m@x.com", "桌球室", "2026-11-06", 15)  # 他類型不計
     body = slots(app, engine, "羽球場A", "2026-11-06").json()
     assert body["booked_hours"] == 2 and body["cap_hours"] == 2
+
+
+def test_booked_hours多小時預約依實際時數加總(env):
+    app, engine = env
+    reserve(engine, "m@x.com", "羽球場A", "2026-11-06", 15, hours=2)  # 2 小時
+    reserve(engine, "m@x.com", "羽球場B", "2026-11-06", 19, hours=3)  # 同類型他場地、3 小時
+    body = slots(app, engine, "羽球場A", "2026-11-06").json()
+    assert body["booked_hours"] == 5
 
 
 def test_booked_hours不分類型大小寫(env):

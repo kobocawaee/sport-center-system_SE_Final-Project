@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
@@ -64,6 +64,13 @@ afterEach(() => {
 });
 
 describe("VenueBookingPage", () => {
+  it("手機版不被撐寬：外層單欄用 minmax(0,1fr)、時段格自己橫向捲動", async () => {
+    setup();
+    const grid = await screen.findByRole("grid");
+    expect(grid.className).toContain("overflow-x-auto");
+    expect(grid.closest("section")!.parentElement!.className).toContain("grid-cols-[minmax(0,1fr)]");
+  });
+
   it("日期選擇器：伺服器今天起共 15 顆可選、其後為停用；窗口文案取自伺服器", async () => {
     setup();
     const group = await screen.findByRole("group", { name: "選擇使用日" });
@@ -157,6 +164,56 @@ describe("VenueBookingPage", () => {
     expect(cell(/羽球場A，11\/05 11:00–12:00，可預約/)).toBeTruthy();
   });
 
+  describe("「已改選」Toast（Radix Toast：約 6 秒消失、滑鼠移入暫停、容器常駐）", () => {
+    async function switchVenue() {
+      setup();
+      await screen.findByRole("grid");
+      // 只在這裡才假造計時器，讓 Radix 的 6 秒計時可控；Date 維持與伺服器同一天
+      vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+      vi.setSystemTime(new Date("2026-11-05T10:00:00+08:00"));
+      press(cell(/羽球場A，11\/05 12:00–13:00/), " ");
+      press(cell(/羽球場B，11\/05 15:00–16:00/), " ");
+    }
+
+    it("容器一開始就在 DOM，尚未改選時沒有提示", async () => {
+      setup();
+      await screen.findByRole("grid");
+      expect(screen.getByRole("region", { name: /通知/ })).toBeTruthy();
+      expect(screen.queryByText("已改選 羽球場B")).toBeNull();
+    });
+
+    it("約 6 秒後消失", async () => {
+      await switchVenue();
+      // 資訊型以 polite 播報（Radix type="background"）；foreground 會變成 assertive
+      await act(async () => {
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))); // Radix 於下一個畫面才送出播報
+      });
+      const live = Array.from(document.querySelectorAll('[role="status"]')).filter(
+        (e) => e.getAttribute("aria-live") !== "off" && e.textContent?.includes("已改選 羽球場B"),
+      );
+      expect(live).toHaveLength(1);
+      expect(live[0].getAttribute("aria-live")).toBe("polite");
+      expect(screen.getByText("已改選 羽球場B")).toBeTruthy();
+      act(() => void vi.advanceTimersByTime(5000));
+      expect(screen.getByText("已改選 羽球場B")).toBeTruthy();
+      act(() => void vi.advanceTimersByTime(1500));
+      expect(screen.queryByText("已改選 羽球場B")).toBeNull();
+      expect(screen.getByRole("region", { name: /通知/ })).toBeTruthy(); // 容器仍在
+    });
+
+    it("滑鼠移入暫停計時，移出後繼續", async () => {
+      await switchVenue();
+      const viewport = screen.getByRole("region", { name: /通知/ });
+      act(() => void vi.advanceTimersByTime(4000));
+      fireEvent.pointerMove(viewport);
+      act(() => void vi.advanceTimersByTime(10000));
+      expect(screen.getByText("已改選 羽球場B")).toBeTruthy();
+      fireEvent.pointerLeave(viewport);
+      act(() => void vi.advanceTimersByTime(2500));
+      expect(screen.queryByText("已改選 羽球場B")).toBeNull();
+    });
+  });
+
   it("改選另一場地：清除原選取、Toast「已改選 羽球場B」、不顯示不相連提示", async () => {
     setup();
     await screen.findByRole("grid");
@@ -218,6 +275,9 @@ describe("VenueBookingPage", () => {
     expect(await screen.findByText("這一天沒有開放的時段")).toBeTruthy();
     expect(screen.getByText("請改選其他使用日")).toBeTruthy();
     expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByRole("group", { name: "選擇使用日" })).toBeNull();
+    expect(screen.queryByText("選擇使用日")).toBeNull(); // 無場地時不畫日期選擇器，也不留永遠載入的 skeleton
+    expect(document.querySelector(".animate-pulse")).toBeNull();
     expect(slotCalls()).toHaveLength(0);
   });
 

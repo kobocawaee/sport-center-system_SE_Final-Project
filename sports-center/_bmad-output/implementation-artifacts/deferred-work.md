@@ -350,5 +350,10 @@
   summary: Story 4.5 建立預約的確認步驟，實付金額須以後端回傳的 `amount_payable` 為準；4.4 空檔頁摘要的金額是各格金額（已各自折扣、四捨五入）的加總。
   evidence: `pricing.reservation_amount` 多時段先加總再乘折扣、四捨五入一次；折扣比例為 0.85 等非整除值時，逐格四捨五入後加總可能差幾元。4.4 的 slots 回應只帶每格折後金額。4.5 確認步驟若顯示金額，應改用建立前的試算或回傳值，避免畫面與實收不同。
 - source_spec: `spec-4-4-查詢場地空檔.md`
-  summary: 空檔頁開 `/m/venues` 的人工瀏覽器檢查尚未做（本次只跑了自動化測試）。
-  evidence: 格子鍵盤操作、手機版面、Toast 位置與「預約」底部分頁需實際操作確認。
+  summary: （已完成 2026-11-14）空檔頁 `/m/venues` 的人工瀏覽器檢查。
+  evidence: 人工檢查鍵盤、已過去時段、桌面與手機版面、Toast 皆通過；過程發現手機版橫向溢出與 Toast 播報為 assertive，已於 code review 後修正。
+
+## Deferred from: code review of spec-4-4-查詢場地空檔.md (2026-11-14)
+
+- 折扣取「今天」而非 use_date 沒有測試鎖定（`service.py:325`）。未驗證嚴重度 low；4.5 可補「未來生效折扣」案例。
+- reservation 表無整點／同日 CHECK，`sum_booked_hours` 用 `int()` 截斷（`repository.py:204`）。未驗證嚴重度 medium；4.5 建立預約時須限制整點與時長，或改用 `ceil`。
