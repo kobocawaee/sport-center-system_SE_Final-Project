@@ -2,7 +2,10 @@
 from sqlalchemy import Engine
 
 from app.modules.access import repository as repo
+from app.modules.access.payable import CounterTarget, MemberTicketSource
 from app.modules.access.schemas import TicketTypeCreate, TicketTypeUpdate, merged_problems
+from app.modules.identity import public as identity
+from app.modules.payments import service as payments
 from app.modules.venues import public as venues
 from app.platform.clock import Clock
 from app.platform.errors import DomainError
@@ -48,3 +51,43 @@ def update_ticket_type(engine: Engine, clock: Clock, ticket_type_id: int, data: 
             _check_venue(uow, changes["venue_id"])
         repo.update_ticket_type(uow.session, ticket_type_id, changes)
         return repo.get_ticket_type(uow.session, ticket_type_id)
+
+
+# ---- 櫃台售票（Story 5.4）：路由已檢查 sell_ticket ----
+
+
+def _find_member(uow: UnitOfWork, member_no: str) -> dict:
+    member = identity.find_member_by_no_or_qr(uow, member_no)
+    if member is None:
+        raise DomainError("NOT_FOUND")
+    return member
+
+
+def quote_counter_ticket(engine: Engine, clock: Clock, staff, member_no: str, ticket_type_id: int) -> dict:
+    """唯讀報價：金額經 MemberTicketSource.prepare（與線上購買、售票同一套），不寫入。"""
+    with open_uow(engine, clock) as uow:
+        member = _find_member(uow, member_no)
+        prepared = MemberTicketSource().prepare(uow, staff, CounterTarget(member["id"], ticket_type_id))
+        return {
+            "member_no": member["member_no"],
+            "member_name": member["name"],
+            "member_category": member["category"],
+            "ticket_type_id": ticket_type_id,
+            "item_name": prepared.item_name,
+            "amount": prepared.amount,
+        }
+
+
+def sell_counter_ticket(engine: Engine, clock: Clock, staff, member_no: str, ticket_type_id: int, key: str) -> dict:
+    with open_uow(engine, clock) as uow:
+        member = _find_member(uow, member_no)
+    result = payments.pay_counter(
+        engine, clock, staff, "member_ticket", CounterTarget(member["id"], ticket_type_id), member["id"], key
+    )
+    return {
+        "payment_id": result.payment_id,
+        "member_no": member["member_no"],
+        "member_name": member["name"],
+        "item_name": result.item_name,
+        "amount": result.amount,
+    }

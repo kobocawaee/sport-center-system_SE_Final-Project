@@ -609,6 +609,46 @@ export interface paths {
         patch: operations["update_ticket_type_api_v1_ticket_types__ticket_type_id__patch"];
         trace?: never;
     };
+    "/api/v1/counter/tickets/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quote Ticket
+         * @description 櫃台售票前的唯讀報價（會員姓名、身分別、折後金額）；金額與線上購買同一套計算。
+         */
+        get: operations["quote_ticket_api_v1_counter_tickets_quote_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/counter/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sell Ticket
+         * @description 櫃台售票並現場收款（method=counter，記錄經手員工）。同 Idempotency-Key 同內容回放同一筆。
+         */
+        post: operations["sell_ticket_api_v1_counter_tickets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/scheduler/tick": {
         parameters: {
             query?: never;
@@ -793,6 +833,26 @@ export interface components {
         ClockResponse: {
             /** Now */
             now: string;
+        };
+        /** CounterSaleOut */
+        CounterSaleOut: {
+            /** Payment Id */
+            payment_id: number;
+            /** Member No */
+            member_no: string;
+            /** Member Name */
+            member_name: string;
+            /** Item Name */
+            item_name: string;
+            /** Amount */
+            amount: number;
+        };
+        /** CounterSaleRequest */
+        CounterSaleRequest: {
+            /** Member No */
+            member_no: string;
+            /** Ticket Type Id */
+            ticket_type_id: number;
         };
         /** ErrorBody */
         ErrorBody: {
@@ -1322,6 +1382,27 @@ export interface components {
             skipped: boolean;
             /** Jobs */
             jobs: components["schemas"]["JobResultOut"][];
+        };
+        /**
+         * TicketQuoteOut
+         * @description 櫃台售票前的唯讀報價：金額與線上購買、售票同一套計算（MemberTicketSource.prepare）。
+         */
+        TicketQuoteOut: {
+            /** Member No */
+            member_no: string;
+            /** Member Name */
+            member_name: string;
+            /**
+             * Member Category
+             * @enum {string}
+             */
+            member_category: "general" | "senior" | "disabled" | "local_resident";
+            /** Ticket Type Id */
+            ticket_type_id: number;
+            /** Item Name */
+            item_name: string;
+            /** Amount */
+            amount: number;
         };
         /** TicketTypeCreate */
         TicketTypeCreate: {
@@ -3559,6 +3640,154 @@ export interface operations {
                 };
             };
             /** @description TICKET_VENUE_NOT_ENTRY：場地不是入場制 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    quote_ticket_api_v1_counter_tickets_quote_get: {
+        parameters: {
+            query: {
+                member_no: string;
+                ticket_type_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketQuoteOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：參數缺漏或格式不正確 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 sell_ticket 權限（僅工作人員） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：會員編號或票種不存在（請先代為註冊） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TICKET_TYPE_UNAVAILABLE：票種已下架 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sell_ticket_api_v1_counter_tickets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CounterSaleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterSaleOut"];
+                };
+            };
+            /** @description IDEMPOTENCY_KEY_REQUIRED／VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 sell_ticket 權限（僅工作人員） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：會員編號或票種不存在（請先代為註冊） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ALREADY_PAID／IDEMPOTENCY_KEY_REUSED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TICKET_TYPE_UNAVAILABLE：票種已下架 */
             422: {
                 headers: {
                     [name: string]: unknown;

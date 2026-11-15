@@ -5,6 +5,8 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_valida
 
 from app.platform.schemas import TaipeiDatetime
 
+MemberCategory = Literal["general", "senior", "disabled", "local_resident"]
+
 TicketKind = Literal["single", "punch_card", "monthly"]
 TicketStatus = Literal["active", "inactive"]
 USES_MAX = 999
@@ -74,3 +76,29 @@ class TicketTypeOut(BaseModel):
     price: int
     status: TicketStatus
     created_at: TaipeiDatetime
+
+
+class CounterSaleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    member_no: Annotated[str, BeforeValidator(_strip), Field(min_length=1, max_length=64)]
+    ticket_type_id: VenueId  # 1～int64 上限，與 venue_id 同範圍
+
+
+class TicketQuoteOut(BaseModel):
+    """櫃台售票前的唯讀報價：金額與線上購買、售票同一套計算（MemberTicketSource.prepare）。"""
+
+    member_no: str
+    member_name: str
+    member_category: MemberCategory
+    ticket_type_id: int
+    item_name: str
+    amount: int
+
+
+class CounterSaleOut(BaseModel):
+    payment_id: int
+    member_no: str
+    member_name: str
+    item_name: str
+    amount: int

@@ -317,3 +317,21 @@ describe("MemberLookupPage：編輯與重設密碼", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   });
 });
+
+describe("MemberLookupPage：售票按鈕（Story 5.4）", () => {
+  const seller: Me = { kind: "staff", id: 3, role: "front_desk", permissions: ["maintain_member", "sell_ticket"] };
+
+  it("具 sell_ticket：卡片有「售票」連結，帶會員編號到 /s/tickets", async () => {
+    setup(seller);
+    await lookup("M000001");
+    const link = await screen.findByRole("link", { name: "售票：王小明" });
+    expect(link.getAttribute("href")).toBe("/s/tickets?member_no=M000001");
+  });
+
+  it("沒有 sell_ticket：不顯示「售票」", async () => {
+    setup(onlyLookup);
+    await lookup("M000001");
+    await screen.findByRole("heading", { name: "王小明", level: 3 });
+    expect(screen.queryByRole("link", { name: /售票/ })).toBeNull();
+  });
+});

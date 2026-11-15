@@ -21,6 +21,7 @@ import PendingPaymentPanel from "./features/booking/PendingPaymentPanel";
 import { can } from "./features/auth/permissions";
 import PricingPage from "./features/pricing/PricingPage";
 import TicketTypesPage from "./features/ticketTypes/TicketTypesPage";
+import CounterSalePage from "./features/tickets/CounterSalePage";
 import TicketShopPage from "./features/tickets/TicketShopPage";
 import RecordsPage from "./features/records/RecordsPage";
 import VenuesPage from "./features/venues/VenuesPage";
@@ -165,6 +166,14 @@ export default function App() {
           element={
             <RequireAuth permission={ROUTE_PERMISSION["/s/checkin"]}>
               <CheckinPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/tickets"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/tickets"]}>
+              <CounterSalePage />
             </RequireAuth>
           }
         />
