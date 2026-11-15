@@ -136,6 +136,25 @@ describe("EntryPage", () => {
     expect(screen.queryByTestId("scan-result-allow")).toBeNull();
   });
 
+  it("VENUE_FULL：details 缺人數時只顯示「人數已滿」，不顯示 undefined 或 NaN", async () => {
+    scan = () => fail(409, "VENUE_FULL", {});
+    setup();
+    await select("1");
+    submit();
+    const panel = await screen.findByTestId("scan-result-deny");
+    expect(panel.textContent).toContain("人數已滿");
+    expect(panel.textContent).not.toMatch(/（目前|undefined|NaN/);
+    expect(panel.textContent).toContain("請會員稍候，有人離場後再刷卡入場。");
+  });
+
+  it("VENUE_FULL：容量被調低後在場人數超過容量，照實顯示「目前 70／60」", async () => {
+    scan = () => fail(409, "VENUE_FULL", { current: 70, capacity: 60 });
+    setup();
+    await select("1");
+    submit();
+    expect((await screen.findByTestId("scan-result-deny")).textContent).toContain("人數已滿（目前 70／60）");
+  });
+
   it("月票的剩餘次數顯示「不限」", async () => {
     scan = () => ok({ ticket: { id: 9, kind: "monthly", remaining_uses: null, end_date: "2026-12-01" } });
     setup();

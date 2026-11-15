@@ -105,6 +105,19 @@ def test_容量改大後可再入場_不寫死容量(env):
     assert scan(fd, ids["健身房"], no).status_code == 201
 
 
+def test_容量被調低到少於在場人數_仍拒絕且details照實回報(env):
+    app, engine, ids, no, fd = base(env)
+    set_capacity(engine, ids, "健身房", 3)
+    fill(engine, ids, "健身房", 3)
+    set_capacity(engine, ids, "健身房", 2)  # 營運調低容量，在場 3 人 > 容量 2
+    give(engine, ids, remaining=3)
+    res = scan(fd, ids["健身房"], no)
+    err = res.json()["error"]
+    assert (res.status_code, err["code"], err["details"]) == (409, "VENUE_FULL", {"current": 3, "capacity": 2})
+    assert [r for r in remaining(engine) if r is not None] == [3]
+    assert len(rows(engine, "SELECT * FROM entry")) == 3
+
+
 def test_有人離場就釋出名額_occupancy只算未離場(env):
     app, engine, ids, no, fd = base(env)
     set_capacity(engine, ids, "健身房", 2)
