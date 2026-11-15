@@ -79,6 +79,26 @@ context:
 - Given 任何拒絕，when 檢查資料庫，then 無 `entry` 新增、無扣次。
 - Given `NO_VALID_TICKET`，when 查看結果，then 建議行連到 `/s/tickets?member_no=…` 並預填。
 
+### Review Findings
+
+（2026-11-15 `/bmad-code-review`，範圍 c6fabf2..HEAD；四層：Blind Hunter、Edge Case Hunter、Verification Gap、Acceptance Auditor）
+
+- [x] [Review][Patch] 補「已在場內且票已用完／過期」仍回 `ALREADY_INSIDE` 的測試，釘住「不在場內」先於「選票」的檢查順序 [backend/tests/integration/test_entry_scan.py] — 已補 `test_已在場內且票已失效_仍回ALREADY_INSIDE_不回票券錯誤`（用完、過期兩例）；暫把 `has_open_entry` 移到選票後，兩例失敗、其餘 26 通過，還原後全通過；完整 `pytest -q` 1194 通過、6 略過。
+
+**Rejected：**
+- `is_open` 跨夜／00:00 關門一律判閉館（blind、edge）— false：`venue` 有 `ck_venue_hours_order`（open_time < close_time），不存在跨夜場地。
+- `deduct_use` 的 `scalar_one()` 遇 `remaining_uses` NULL 會 500（blind、edge）— false：`ck_member_ticket_uses` 保證非月票 `remaining_uses` 非 NULL，且已持有 FOR UPDATE、選票只選 active（`remaining_uses` > 0）。
+- `kind` 不在 `_KIND_RANK`／未生效票券（edge）— false：`ck_member_ticket_kind` 限三種；`member_ticket_effective` 本就無「未生效」狀態，屬 5.2 既有設計。
+- `ALREADY_INSIDE` 建議行指向尚無的「離場」模式（blind、acceptance）— false：與 EXPERIENCE.md 錯誤表第 215 行逐字一致；離場為 5.7，使用者已同意本張不做。
+- `denyCopy` 解構 `err.details` 可能丟例外（edge）— false：`ApiError.details` 預設 `{}`，不會是 undefined。
+- 處理中再按 Enter 重複送出（edge）— false：送出鈕 `disabled={busy}` 為表單預設按鈕，瀏覽器的隱式送出在預設按鈕停用時不會觸發。
+- `VENUE_CLOSED` 排在 `ALREADY_INSIDE` 之前（blind）— false：這是 spec 與 epics.md 固定的檢查順序（2026-11-05 決定）。
+- 不檢查會員停權／審核中（blind、edge）— reject：spec 明定「停權不檢查」，要改須改 spec。
+- 網路失敗後重送無冪等保護（blind）— low／reject：面板已提示先看最近結果，加冪等鍵屬新增公開介面，且網路失敗重送本就是手動。
+- 開放時間在標題與建議行重複、localStorage spy 還原順序（blind、verification-gap）— low／reject：僅外觀或測試脆弱，已實測正常。
+- 狀態 `done` 與 sprint-status `review` 不一致、Code Map 寫 `rejection_reason`（blind）— reject：修正方式是改 spec。
+- 殘留未離場紀錄、venue 鎖、並行與鎖後重讀測試、NOT_FOUND 文案（edge、verification-gap、acceptance）— 已在使用者列出的已知事項（5.6／5.8／5.11、triage log），不重複回報。
+
 ## Implementation Notes
 
 - 直接實作（未派子代理）。後端：migration 0015 `entry`；`domain/entry_rules.py`（開放時間、選票、最近失效）；`access` 的 repository／service `entry_scan`／router `entry_router`／錯誤碼；`_check_capacity` 空函式預留 5.6。前端：`features/entry/`（`EntryPage`、`entryApi`、`serviceVenue`）、路由 `/s/entry`、側欄「刷卡入場」、`shared/errors.ts` 四個碼。

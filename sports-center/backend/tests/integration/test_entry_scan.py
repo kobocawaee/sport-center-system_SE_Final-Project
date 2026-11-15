@@ -181,6 +181,19 @@ def test_已在場內_ALREADY_INSIDE_不扣次(env):
     assert remaining(engine) == [2] and len(rows(engine, "SELECT * FROM entry")) == 1
 
 
+@pytest.mark.parametrize("why", ["用完", "過期"])
+def test_已在場內且票已失效_仍回ALREADY_INSIDE_不回票券錯誤(env, why):
+    """固定檢查順序「不在場內」先於「選票」：已在場內的會員不該被引導去買票。"""
+    app, engine, ids, no, fd = base(env)
+    give(engine, ids, remaining=1, end=date(2026, 11, 5))
+    assert scan(fd, ids["健身房"], no).status_code == 201  # 入場後次數用完；沒有離場
+    if why == "過期":
+        fd = jump(app, datetime(2026, 11, 6, 10, 0, tzinfo=TZ))  # 隔天：票同時已過期
+    res = scan(fd, ids["健身房"], no)
+    assert (res.status_code, res.json()["error"]["code"]) == (409, "ALREADY_INSIDE")
+    assert remaining(engine) == [0] and len(rows(engine, "SELECT * FROM entry")) == 1
+
+
 def test_票種下架且改價後有效票券仍可入場(env):
     app, engine, ids, no, fd = base(env)
     give(engine, ids, remaining=3)
