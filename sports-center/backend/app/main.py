@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 
 from app.health import router as health_router
 from app.modules.access import errors as _access_errors  # noqa: F401  匯入即註冊錯誤碼
+from app.modules.access.jobs import AUTO_EXIT_JOB
 from app.modules.access.payable import MemberTicketSource
 from app.modules.access.router import counter_router as counter_tickets_router
 from app.modules.access.router import entry_router as entry_scan_router
@@ -64,6 +65,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # 排程 job（Story 4.8）：以真實實作取代空殼，重複建立 app 無副作用
     scheduler_registry.replace(EXPIRE_JOB)
     scheduler_registry.replace(COMPLETE_JOB)
+    scheduler_registry.replace(AUTO_EXIT_JOB)  # 閉館自動離場（Story 5.8）
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):
