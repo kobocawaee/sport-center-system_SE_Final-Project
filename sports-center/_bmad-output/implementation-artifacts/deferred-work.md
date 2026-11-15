@@ -485,3 +485,21 @@
 - source_spec: `spec-5-4-櫃台售票.md`
   summary: 本張前端沒有做瀏覽器手動確認（售票頁、會員卡片「售票」按鈕在 1280px 與 390px 的版面）；只有 jsdom 元件測試。員工殼的 `docs`／EXPERIENCE 若有側欄順序規定，需對照。
   evidence: 同 Story 2.5、5.3 的手動確認條目。
+
+## Deferred from: Story 5.5 刷卡入場 (2026-11-15)
+
+- source_spec: `spec-5-5-刷卡入場-票券驗證與扣次.md`
+  summary: Story 5.6 要做的事：`service.entry_scan` 內 `venues.get_venue(...)` 改成 `for_update=True`、在 `_check_capacity(uow, venue)` 補容量檢查與 `VENUE_FULL`，並建立 `access.occupancy(venue_id)`；入場結果面板補「目前 N／M」（EXPERIENCE 結果面板）。鎖順序已是 member → venue → member_ticket，不用改。
+  evidence: 本張依決定 2 只預留位置；`entry_scan` 的註解標出兩處。
+- source_spec: `spec-5-5-刷卡入場-票券驗證與扣次.md`
+  summary: 入場頁（`/s/entry`）與售票頁（`/s/tickets`）、點交頁（`/s/checkin`）要併入櫃台工作台；服務場地的 localStorage 鍵 `sports-center:service-venue` 與 `features/entry/serviceVenue.ts` 供 5.7 離場與工作台共用。`TICKET_EXPIRED`／`TICKET_EXHAUSTED` 的建議行目前只有文字（本張只有 `NO_VALID_TICKET` 連到售票頁）。
+  evidence: 決定 1；EXPERIENCE 錯誤碼表三者建議行皆為「引導購票」。
+- source_spec: `spec-5-5-刷卡入場-票券驗證與扣次.md`
+  summary: 服務場地下拉只列開放中的入場制場地（`GET /venues` 對非 manage_venue 只回開放中），所以 `VENUE_CLOSED` 的 `maintenance`／`disabled` 在畫面上不會出現，只有 API 層可達；場地改為維修後，若頁面仍開著舊選項才會看到。
+  evidence: `venues/router.py` `list_venues`；入場頁文案已備妥三種 reason。
+- source_spec: `spec-5-5-刷卡入場-票券驗證與扣次.md`
+  summary: 「最近失效」的失效時刻以最後一次入場時間計（不看 `exit_at`）；5.7 離場加扣把次數歸零時，若需以離場時間為準，改 `repository.list_effective_tickets` 的 `last_entry_at` 子查詢與 `entry_rules.invalid_since`。另無並行測試（同會員並行刷卡、扣次與 5.7 加扣互鎖），留給 Story 5.11。
+  evidence: Design Notes 已列取捨；`entry_scan` 以會員列鎖序列化同會員，並以 partial unique 為最後防線。
+- source_spec: `spec-5-5-刷卡入場-票券驗證與扣次.md`
+  summary: 本張前端只有 jsdom 元件測試，沒有瀏覽器手動確認（入場頁在 1280px 與 390px 的版面、掃描槍 Enter 送出、焦點回到輸入欄）。
+  evidence: 同 5.4 的紀錄。

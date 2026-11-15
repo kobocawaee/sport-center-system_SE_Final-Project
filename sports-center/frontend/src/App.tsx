@@ -12,6 +12,7 @@ import { useAuth } from "./features/auth/AuthProvider";
 import CategoryReviewPage from "./features/identity/CategoryReviewPage";
 import { GuestShell, MemberShell, PendingShell } from "./features/member/MemberShell";
 import CheckinPage from "./features/checkin/CheckinPage";
+import EntryPage from "./features/entry/EntryPage";
 import MemberLookupPage from "./features/members/MemberLookupPage";
 import NotificationsPage from "./features/notifications/NotificationsPage";
 import PaymentPage from "./features/payments/PaymentPage";
@@ -166,6 +167,14 @@ export default function App() {
           element={
             <RequireAuth permission={ROUTE_PERMISSION["/s/checkin"]}>
               <CheckinPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/entry"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/entry"]}>
+              <EntryPage />
             </RequireAuth>
           }
         />

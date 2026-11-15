@@ -1,13 +1,14 @@
 """票種維護的入口 Service（Story 5.1）。"""
 from sqlalchemy import Engine
 
+from app.domain.entry_rules import check_opening, pick_ticket, rejection_for
 from app.modules.access import repository as repo
 from app.modules.access.payable import CounterTarget, MemberTicketSource
 from app.modules.access.schemas import TicketTypeCreate, TicketTypeUpdate, merged_problems
 from app.modules.identity import public as identity
 from app.modules.payments import service as payments
 from app.modules.venues import public as venues
-from app.platform.clock import Clock
+from app.platform.clock import Clock, taipei_date
 from app.platform.errors import DomainError
 from app.platform.uow import UnitOfWork, open_uow
 
@@ -91,3 +92,50 @@ def sell_counter_ticket(engine: Engine, clock: Clock, staff, member_no: str, tic
         "item_name": result.item_name,
         "amount": result.amount,
     }
+
+
+# ---- 刷卡入場（Story 5.5）：路由已檢查 entry_scan ----
+
+
+def _check_capacity(uow: UnitOfWork, venue: dict) -> None:
+    """容量檢查的預留位置（Story 5.6）。順序固定在「不在場內」之後、選票之前；
+    5.6 只需把取場地改成 `for_update=True` 並在此檢查人數，不改鎖順序。"""
+
+
+def entry_scan(engine: Engine, clock: Clock, member_no: str, venue_id: int) -> dict:
+    """鎖順序 member → venue → member_ticket；任何拒絕整筆回滾（無 entry、無扣次）。"""
+    with open_uow(engine, clock) as uow:
+        member = _find_member(uow, member_no)
+        if not identity.lock_member(uow, member["id"]):
+            raise DomainError("NOT_FOUND")
+        venue = venues.get_venue(uow, venue_id)  # 5.6：改為 for_update=True
+        if venue is None or venue["usage_mode"] != "entry":
+            raise DomainError("NOT_FOUND")
+        check_opening(venue["status"], uow.now, venue["open_time"], venue["close_time"])
+        if repo.has_open_entry(uow.session, member["id"], venue["id"]):
+            raise DomainError("ALREADY_INSIDE")
+        _check_capacity(uow, venue)
+
+        # 先鎖票，再用另一個 statement 讀有效狀態（讀到鎖之後的值）
+        repo.lock_member_tickets(uow.session, member["id"], venue["id"])
+        tickets = repo.list_effective_tickets(uow.session, member["id"], venue["id"], taipei_date(uow.now))
+        ticket = pick_ticket(tickets)
+        if ticket is None:
+            raise rejection_for(tickets)
+        remaining = ticket["remaining_uses"]
+        if ticket["kind"] != "monthly":
+            remaining = repo.deduct_use(uow.session, ticket["id"])
+        entry_id = repo.insert_entry(
+            uow.session, member_id=member["id"], member_ticket_id=ticket["id"], venue_id=venue["id"], entry_at=uow.now
+        )
+        if entry_id is None:
+            raise DomainError("ALREADY_INSIDE")
+        return {
+            "entry_id": entry_id,
+            "member_no": member["member_no"],
+            "member_name": member["name"],
+            "venue_id": venue["id"],
+            "venue_name": venue["name"],
+            "entry_at": uow.now,
+            "ticket": {"id": ticket["id"], "kind": ticket["kind"], "remaining_uses": remaining, "end_date": ticket["end_date"]},
+        }
