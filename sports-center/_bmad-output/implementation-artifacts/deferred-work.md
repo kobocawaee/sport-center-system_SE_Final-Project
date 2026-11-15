@@ -548,3 +548,15 @@
 - source_spec: `spec-5-8-閉館自動離場.md`
   summary: 閉館時間以 job 執行當下 venue 的 `close_time` 計算；若營運主管事後改了閉館時間，已入場但尚未被補登的紀錄會依新時間判斷（可能提前或延後補登）。
   evidence: 依指示「以 job 執行時 venue 的 close_time 計算」；不另存入場當下的閉館時間。
+
+## Deferred from: Story 5.9 即時在場人數查詢 (2026-11-15)
+
+- source_spec: `spec-5-9-即時在場人數查詢.md`
+  summary: 本張沒有瀏覽器手動確認：會員殼與員工殼頁首的在場人數（1280px、390px）、Popover／Sheet 的版面與焦點回到觸發按鈕、桌面 640～900px 之間會員殼頁首（Logo＋在場人數＋導覽列＋帳號）是否擠到溢出；只有 jsdom 元件測試。
+  evidence: 會員殼桌面導覽已有 4 個連結、QR 與帳號選單，再加並列 2 個場地的 chip，窄桌面寬度可能偏擠；員工殼頂部細列已改為可換行。
+- source_spec: `spec-5-9-即時在場人數查詢.md`
+  summary: 在場人數元件未放入「入場結果」面板與營運儀表板（Epic 9）；員工端落地頁（櫃台工作台）仍待整合時重新決定。
+  evidence: 依指示本張只做頁首與訪客首頁區塊；EXPERIENCE 的 `occupancy-chip` 清單另含入場結果與儀表板。
+- source_spec: `spec-5-9-即時在場人數查詢.md`
+  summary: 首頁 `/` 的在場人數區塊對所有身分顯示（登入者的頁首已有 chip），待會員首頁 `/m` 建立後再決定 `/` 是否只給訪客。
+  evidence: 目前沒有 `/m` 首頁，登入者也落在 `/`。

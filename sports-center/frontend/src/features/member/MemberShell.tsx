@@ -11,6 +11,8 @@ import {
 import { cn } from "@/lib/utils";
 import { useAuth } from "../auth/AuthProvider";
 import { useMemberMe } from "../identity/useMemberMe";
+import { OccupancyChip } from "../occupancy/OccupancyChip";
+import { OccupancyStatusRegion } from "../occupancy/OccupancyStatusRegion";
 import { useMemberTheme } from "./useMemberTheme";
 
 /**
@@ -86,9 +88,12 @@ export function MemberShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-background text-base leading-relaxed text-foreground">
       {skipLink}
+      <OccupancyStatusRegion />
       <header className="border-b border-border bg-white">
         <div className="mx-auto flex h-16 w-full max-w-content-member items-center gap-2 px-4 sm:px-6">
           <Logo />
+          {/* 在場人數：桌面並列前 2 個場地＋「+N」，手機只有「在場人數」按鈕 */}
+          <OccupancyChip className="ml-auto sm:ml-4" />
           {/* 桌面（≥640px）頂部導覽列：Logo｜通知｜QR｜帳號選單 */}
           <nav aria-label="主選單" className="ml-auto hidden items-center gap-1 sm:flex">
             {DESKTOP_LINKS.map((l) => (

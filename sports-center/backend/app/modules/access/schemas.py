@@ -145,3 +145,12 @@ class ExitScanOut(BaseModel):
     occupancy: int  # 離場後的在場人數
     capacity: int
     ticket: EntryTicketOut
+
+
+class OccupancyOut(BaseModel):
+    """公開的即時在場人數（Story 5.9）：每個開放中的入場制場地一筆。"""
+
+    venue_id: int
+    name: str
+    current: int  # 未離場的入場筆數（即時現算）
+    capacity: int

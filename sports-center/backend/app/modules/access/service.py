@@ -104,6 +104,15 @@ def occupancy(uow: UnitOfWork, venue_id: int) -> int:
     return repo.count_open_entries(uow.session, venue_id)
 
 
+def list_occupancy(engine: Engine, clock: Clock) -> list[dict]:
+    """公開的即時在場人數：開放中的入場制場地（依 id），`current` 逐場地現算，不快取（Story 5.9）。"""
+    with open_uow(engine, clock) as uow:
+        return [
+            {"venue_id": v["id"], "name": v["name"], "current": occupancy(uow, v["id"]), "capacity": v["capacity"]}
+            for v in venues.list_open_entry_venues(uow)
+        ]
+
+
 def _check_capacity(uow: UnitOfWork, venue: dict) -> None:
     """容量取自 `venue.capacity`（不寫死）；在場人數已達容量就拒絕。
     順序固定在「不在場內」之後、選票之前；呼叫前已鎖 venue 列，故人數不會在檢查與寫入之間被並行改變。"""

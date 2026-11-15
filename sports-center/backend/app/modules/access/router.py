@@ -8,6 +8,7 @@ from app.modules.access.schemas import (
     CounterSaleRequest,
     EntryScanOut,
     ExitScanOut,
+    OccupancyOut,
     EntryScanRequest,
     TicketQuoteOut,
     TicketStatus,
@@ -134,6 +135,12 @@ def sell_ticket(
     return service.sell_counter_ticket(
         request.app.state.engine, request.app.state.clock, staff, body.member_no, body.ticket_type_id, key
     )
+
+
+@entry_router.get("/occupancy", response_model=list[OccupancyOut])
+def list_occupancy(request: Request):
+    """各開放中入場制場地的即時在場人數。公開、免登入；每次現算，不設快取。"""
+    return service.list_occupancy(request.app.state.engine, request.app.state.clock)
 
 
 @entry_router.post(

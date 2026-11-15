@@ -649,6 +649,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/venues/occupancy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Occupancy
+         * @description 各開放中入場制場地的即時在場人數。公開、免登入；每次現算，不設快取。
+         */
+        get: operations["list_occupancy_api_v1_venues_occupancy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/venues/{venue_id}/entry-scan": {
         parameters: {
             query?: never;
@@ -1181,6 +1201,20 @@ export interface components {
             content: string;
             /** Created At */
             created_at: string;
+        };
+        /**
+         * OccupancyOut
+         * @description 公開的即時在場人數（Story 5.9）：每個開放中的入場制場地一筆。
+         */
+        OccupancyOut: {
+            /** Venue Id */
+            venue_id: number;
+            /** Name */
+            name: string;
+            /** Current */
+            current: number;
+            /** Capacity */
+            capacity: number;
         };
         /** PaymentItemOut */
         PaymentItemOut: {
@@ -3907,6 +3941,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_occupancy_api_v1_venues_occupancy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OccupancyOut"][];
                 };
             };
         };

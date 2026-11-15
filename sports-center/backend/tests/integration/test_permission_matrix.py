@@ -55,9 +55,8 @@ PUBLIC: dict[str, int] = {
     "POST /api/v1/auth/member/login": 401,
     "POST /api/v1/auth/staff/login": 401,
     "POST /api/v1/auth/logout": 204,  # 偏離 AC 白名單：只清除 cookie、可重複呼叫、不回傳資料
+    "GET /api/v1/venues/occupancy": 200,  # 即時在場人數（Story 5.9，view_occupancy 為公開功能）
 }
-# 尚未建立的公開端點（Epic 5）：路由不存在時不算錯；一旦存在就視為公開並測試
-PLANNED_PUBLIC: dict[str, int] = {"GET /api/v1/venues/occupancy": 200}
 
 # 登入即可：訪客 401，其餘 {role: 狀態碼} 相同
 LOGIN_ONLY: dict[str, tuple[int, int]] = {  # (訪客, 已登入者)
@@ -198,7 +197,7 @@ def openapi_keys(app) -> set[str]:
 
 
 def declared_keys() -> set[str]:
-    return set(PUBLIC) | set(PLANNED_PUBLIC) | set(LOGIN_ONLY) | set(SPLIT)
+    return set(PUBLIC) | set(LOGIN_ONLY) | set(SPLIT)
 
 
 def classification_problems(app) -> list[str]:
@@ -221,7 +220,7 @@ def classification_problems(app) -> list[str]:
             problems.append(f"{key}：已掛 require({sorted(perms)[0]!r})，不可再列入 PUBLIC／LOGIN_ONLY／SPLIT（權限鍵會自動讀出）")
         elif not perms and key not in declared:
             problems.append(f"{key}：未宣告權限（沒有 require()，也不在 PUBLIC／LOGIN_ONLY／SPLIT）。{HOW_TO_FIX}")
-        elif key in PUBLIC or key in PLANNED_PUBLIC:
+        elif key in PUBLIC:
             if f["uses_principal"]:
                 problems.append(f"{key}：列為公開，但依賴了登入身分；請改列 LOGIN_ONLY 或 SPLIT")
         elif key in LOGIN_ONLY:
@@ -230,7 +229,7 @@ def classification_problems(app) -> list[str]:
         elif key in SPLIT:
             if not f["uses_principal"]:
                 problems.append(f"{key}：列為依身分分流，但沒有依賴登入身分")
-    for key in sorted(declared - set(facts) - set(PLANNED_PUBLIC)):
+    for key in sorted(declared - set(facts)):
         problems.append(f"{key}：資料列存在但路由不存在（已改名或移除？請更新資料列）")
     return problems
 
@@ -457,15 +456,13 @@ def test_需權限鍵的端點_逐角色(env, key, role):
 # ---- 類別 1：公開 ----
 
 def _public_cases():
-    for key, status in {**PUBLIC, **PLANNED_PUBLIC}.items():
+    for key, status in PUBLIC.items():
         for role in ROLES:
             yield pytest.param(key, role, status, id=f"{key}[{role}]")
 
 
 @pytest.mark.parametrize(("key", "role", "status"), list(_public_cases()))
 def test_公開端點_所有身分狀態相同(env, key, role, status):
-    if key not in REAL_FACTS:
-        pytest.skip("尚未建立（Epic 5）：先保留白名單位置")
     method, path = _path(key)
     if key == "POST /api/v1/auth/member/login":
         kwargs = {"json": {"email": f"nobody-{role}@x.com", "password": PW}}

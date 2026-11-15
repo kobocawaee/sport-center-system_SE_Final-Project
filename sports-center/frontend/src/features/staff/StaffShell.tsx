@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAuth } from "../auth/AuthProvider";
 import { Can } from "../auth/RequireAuth";
+import { OccupancyChip } from "../occupancy/OccupancyChip";
+import { OccupancyStatusRegion } from "../occupancy/OccupancyStatusRegion";
 import { roleLabel } from "../../shared/roles";
 
 const navLink =
@@ -41,6 +43,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
       >
         跳到主要內容
       </a>
+      <OccupancyStatusRegion />
       <aside className="w-full shrink-0 bg-sidebar p-3 text-sidebar-foreground lg:w-60">
         <div className="mb-4 flex items-center gap-2 px-1">
           <span className="grid size-8 place-items-center rounded-md bg-primary text-sm font-bold text-primary-foreground" aria-hidden="true">
@@ -124,7 +127,10 @@ export function StaffShell({ children }: { children: ReactNode }) {
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-12 items-center justify-end gap-3 border-b border-border bg-white px-4 md:px-6">
+        <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border bg-white px-4 py-1 md:px-6">
+          {/* 在場人數（與會員殼同一個響應式元件）：≥640px 並列前 2 個＋「+N」，<640px 只有按鈕開 Sheet */}
+          <OccupancyChip />
+          <div className="ml-auto flex items-center gap-3">
           <span>{roleLabel(me?.role)}</span>
           <div ref={menuRef} className="relative">
             <Button variant="outline" size="sm" aria-expanded={menuOpen} aria-controls="account-menu" onClick={() => setMenuOpen((o) => !o)}>
@@ -151,6 +157,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
                 </li>
               </ul>
             )}
+          </div>
           </div>
         </header>
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1280px] flex-1 p-4 outline-none md:p-6">
