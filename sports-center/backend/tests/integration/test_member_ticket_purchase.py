@@ -127,19 +127,73 @@ def test_不存在的票種_404(env):
     assert _pay(m, 99999).status_code == 404
 
 
-def test_購買後改價與改折扣_票券金額不變(env):
+def test_購買後改價與改折扣_舊票金額不變_新購買用新價(env):
     app, engine, ids, tt, m = _setup(env)
     with engine.begin() as c:
         c.execute(text("UPDATE member SET category='senior'"))
-    assert _pay(m, tt["id"]).status_code == 200
+    assert _pay(m, tt["id"], key="A").status_code == 200
     assert client(app, "ops_manager").patch(f"/api/v1/ticket-types/{tt['id']}", json={"price": 2000}).status_code == 200
-    with engine.begin() as c:  # category_discount 不會被清表，用完要刪，免得影響其他測試
-        c.execute(text("INSERT INTO category_discount(category, rate, effective_date) VALUES ('senior', 0.60, '2026-11-05')"))
     try:
-        assert _tickets(engine)[0]["amount_payable"] == 500
+        with engine.begin() as c:  # category_discount 不會被清表，用完要刪，免得影響其他測試
+            c.execute(text("INSERT INTO category_discount(category, rate, effective_date) VALUES ('senior', 0.60, '2026-11-05')"))
+        # 已買的票與帳本都維持購買當下的金額
+        assert [t["amount_payable"] for t in _tickets(engine)] == [500]
+        assert [p["amount"] for p in _payments(engine)] == [500]
+        # 新價格與新折扣確實生效：2000 × 0.60 = 1200，且 preview、帳本、票券三者一致
+        assert m.get(PREVIEW, params={"source_type": "member_ticket", "target": tt["id"]}).json()["amount"] == 1200
+        assert _pay(m, tt["id"], key="B").json()["amount"] == 1200
+        assert [t["amount_payable"] for t in _tickets(engine)] == [500, 1200]
+        assert [p["amount"] for p in _payments(engine)] == [500, 1200]
     finally:
         with engine.begin() as c:
-            c.execute(text("DELETE FROM category_discount WHERE effective_date = '2026-11-05'"))
+            c.execute(text("DELETE FROM category_discount WHERE category = 'senior' AND rate = 0.60 AND effective_date = '2026-11-05'"))
+
+
+def test_讀價到建票之間票種被鎖_改價被擋_票券與帳本金額一致(env, monkeypatch):
+    """prepare 讀價時就鎖住 member → ticket_type，直到交易結束；另一條連線改價必須等待。"""
+    from sqlalchemy.exc import OperationalError
+
+    from app.modules.access import payable
+
+    app, engine, ids, tt, m = _setup(env)
+    real_prepare = payable.MemberTicketSource.prepare
+    seen = {}
+
+    def prepare_then_try_reprice(self, uow, payer, target):
+        prepared = real_prepare(self, uow, payer, target)
+        try:
+            with engine.begin() as c:
+                c.execute(text("SET LOCAL lock_timeout = '300ms'"))
+                c.execute(text("UPDATE ticket_type SET price = 2000 WHERE id = :i"), {"i": target})
+            seen["blocked"] = False
+        except OperationalError:
+            seen["blocked"] = True
+        return prepared
+
+    monkeypatch.setattr(payable.MemberTicketSource, "prepare", prepare_then_try_reprice)
+    assert _pay(m, tt["id"]).status_code == 200
+    assert seen["blocked"] is True
+    (t,), (p,) = _tickets(engine), _payments(engine)
+    assert t["amount_payable"] == p["amount"] == 1000
+
+
+def test_apply_paid鎖後重驗上架狀態_prepare後被下架_422且無寫入(env, monkeypatch):
+    from app.modules.access import payable
+
+    app, engine, ids, tt, m = _setup(env)
+    real = payable.repo.get_ticket_type
+    calls = []
+
+    def flip_inactive_on_second_read(session, ticket_type_id, **kw):
+        row = real(session, ticket_type_id, **kw)
+        calls.append(kw.get("for_update", False))
+        return row if len(calls) == 1 else {**row, "status": "inactive"}  # prepare 看到上架、apply_paid 看到下架
+
+    monkeypatch.setattr(payable.repo, "get_ticket_type", flip_inactive_on_second_read)
+    res = _pay(m, tt["id"])
+    assert res.status_code == 422 and res.json()["error"]["code"] == "TICKET_TYPE_UNAVAILABLE"
+    assert calls == [True, True]  # 兩次都是 FOR UPDATE 讀
+    assert _tickets(engine) == [] and _payments(engine) == []
 
 
 def test_寫入payment前例外_票券一併回滾(env, monkeypatch):
@@ -163,3 +217,10 @@ def test_員工與訪客不能經付款端點購買(env):
     assert _pay(client(app, "front_desk"), tt["id"]).status_code == 403
     assert _pay(client(app, "guest"), tt["id"]).status_code == 401
     assert _tickets(engine) == [] and _payments(engine) == []
+
+
+def test_員工與訪客不能預覽會員票券價格(env):
+    app, engine, ids, tt, _ = _setup(env)
+    params = {"source_type": "member_ticket", "target": tt["id"]}
+    assert client(app, "front_desk").get(PREVIEW, params=params).status_code == 403
+    assert client(app, "guest").get(PREVIEW, params=params).status_code == 401

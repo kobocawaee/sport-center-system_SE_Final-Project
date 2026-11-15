@@ -82,7 +82,7 @@ development_status:
   epic-5: in-progress
   5-1-票種維護: done
   5-2-會員票券與有效狀態判定: done
-  5-3-線上購買會員票券: review
+  5-3-線上購買會員票券: done
   5-4-櫃台售票: backlog
   5-5-刷卡入場-票券驗證與扣次: backlog
   5-6-在場人數上限-r4-r14: backlog

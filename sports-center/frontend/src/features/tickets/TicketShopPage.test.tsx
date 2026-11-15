@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
+import PaymentPage from "../payments/PaymentPage";
 import TicketShopPage, { TICKET_RETURN_TO } from "./TicketShopPage";
 
 vi.mock("../../api/client", () => ({ api: { GET: vi.fn(), POST: vi.fn() } }));
@@ -39,10 +40,11 @@ describe("TicketShopPage", () => {
   it("折扣價低於原價：並列原價與折後價；無折扣只顯示一個價格", async () => {
     mock([type(1), type(2, { kind: "monthly", uses: null, valid_days: 30, price: 900 })], { 1: 500, 2: 900 });
     setup();
-    expect(await screen.findByLabelText("您的價格 NT$ 500")).toBeTruthy();
-    expect(screen.getByLabelText("原價 NT$ 1,000")).toBeTruthy();
-    expect(screen.getByLabelText("您的價格 NT$ 900")).toBeTruthy();
-    expect(screen.queryByLabelText("原價 NT$ 900")).toBeNull();
+    // 價格以視覺隱藏文字標示角色（不用 aria-label：<s>／<strong> 是 generic 角色，標籤常被忽略）
+    expect((await screen.findByText("NT$ 500")).textContent).toBe("您的價格 NT$ 500");
+    expect(screen.getByText("NT$ 1,000").textContent).toBe("原價 NT$ 1,000");
+    expect(screen.getByText("NT$ 900").textContent).toBe("您的價格 NT$ 900");
+    expect(screen.getAllByText(/原價/)).toHaveLength(1);
     expect(screen.getByText(/計次卡｜健身房｜10 次，自購買日起 90 天內有效/)).toBeTruthy();
     expect(screen.getByText(/月票｜健身房｜自購買日起 30 天內有效/)).toBeTruthy();
   });
@@ -59,12 +61,35 @@ describe("TicketShopPage", () => {
     mock([type(1), type(2)], { 1: 1000, 2: { status: 422, code: "TICKET_TYPE_UNAVAILABLE" } });
     setup();
     expect((await screen.findByRole("alert")).textContent).toBe("此票券已下架，無法購買");
-    expect(screen.getByLabelText("您的價格 NT$ 1,000")).toBeTruthy();
+    expect(screen.getByText("NT$ 1,000").textContent).toBe("您的價格 NT$ 1,000");
   });
 
   it("清單載入失敗：顯示錯誤訊息", async () => {
     vi.mocked(api.GET).mockResolvedValue(res(500, undefined, { error: { code: "INTERNAL_ERROR", message: "x" } }) as never);
     setup();
     expect((await screen.findByRole("alert")).textContent).toBe("系統發生錯誤，請稍後再試");
+  });
+
+  it("商店取得折後價後進付款頁：兩頁共用同一個 QueryClient，付款頁仍正常顯示項目與金額", async () => {
+    vi.mocked(api.GET).mockImplementation((async (path: string) => {
+      if (path === "/api/v1/ticket-types") return res(200, [type(7, { name: "10 次計次卡" })]);
+      return res(200, { source_type: "member_ticket", item_name: "10 次計次卡", amount: 500 });
+    }) as never);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/m/tickets"]}>
+          <Routes>
+            <Route path="/m/tickets" element={<TicketShopPage />} />
+            <Route path="/pay" element={<PaymentPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByText("NT$ 500"); // 商店已把折後價放進快取
+    fireEvent.click(screen.getByRole("link", { name: "購買 10 次計次卡" }));
+    expect(await screen.findByRole("button", { name: "付款成功" })).toBeTruthy();
+    expect(screen.getByText("10 次計次卡")).toBeTruthy();
+    expect(screen.getByText("NT$ 500")).toBeTruthy();
   });
 });

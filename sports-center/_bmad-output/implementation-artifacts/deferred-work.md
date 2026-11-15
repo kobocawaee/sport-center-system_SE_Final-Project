@@ -465,3 +465,8 @@
 - source_spec: `spec-5-3-線上購買會員票券.md`
   summary: `category_discount` 在測試中不會被清表（`KEEP_TABLES`），測試若插入折扣列必須自行刪除，否則會污染其他測試（本張測試曾因此失敗一次）。
   evidence: `tests/conftest.py` 的 `KEEP_TABLES`；`test_member_ticket_purchase.py::test_購買後改價與改折扣_票券金額不變`。
+
+## Deferred from: code review of spec-5-3-線上購買會員票券 (2026-11-15)
+
+- 付款成功後票種被下架，同 key 重送的回放沒有測試：行為在 3.2 的 `_replay`（下架時項目名稱為空、金額取帳本），規格已記為已知；補測試放 `test_member_ticket_purchase.py`。
+- 票種所屬場地被停用或不再是入場型，票種仍上架時仍可購買（medium，未驗證）：需先確認停用場地時是否連動下架票種；若不連動，購買端要加場地狀態檢查。

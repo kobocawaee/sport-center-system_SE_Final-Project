@@ -23,8 +23,12 @@ function Price({ t, amount, error, loading }: { t: TicketTypeOut; amount?: numbe
   if (loading || amount === undefined) return <span className="text-muted-foreground">計算中…</span>;
   return (
     <span>
-      {amount < t.price && <s className="mr-2 text-muted-foreground" aria-label={`原價 ${money(t.price)}`}>{money(t.price)}</s>}
-      <strong aria-label={`您的價格 ${money(amount)}`}>{money(amount)}</strong>
+      {amount < t.price && (
+        <s className="mr-2 text-muted-foreground">
+          <span className="sr-only">原價 </span>{money(t.price)}
+        </s>
+      )}
+      <strong><span className="sr-only">您的價格 </span>{money(amount)}</strong>
     </span>
   );
 }

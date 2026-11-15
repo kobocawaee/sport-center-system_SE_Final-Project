@@ -4,7 +4,8 @@ import { parseApiError } from "../../shared/errors";
 export type TicketTypeOut = components["schemas"]["TicketTypeOut"];
 
 export const SHOP_TICKETS_KEY = ["ticket-types", "list", "active"];
-export const shopPriceKey = (id: number) => ["payments", "preview", "member_ticket", id];
+// 不可與付款頁的 ["payments","preview",來源,目標] 相同：兩邊快取的形狀不同（這裡是數字、付款頁是物件）
+export const shopPriceKey = (id: number) => ["tickets", "shop-price", id];
 
 /** 票券商店：只列上架票種（任何已登入者可用）。 */
 export async function listActiveTicketTypes(): Promise<TicketTypeOut[]> {
