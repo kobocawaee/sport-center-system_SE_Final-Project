@@ -4,7 +4,6 @@ from datetime import date, datetime, timedelta
 import pytest
 from sqlalchemy import text
 
-from app.platform.clock import FixedClock
 from tests.integration.test_entry_scan import NOW, TZ, base, give
 from tests.integration.test_ticket_types import client, env  # noqa: F401  (env 為 fixture)
 from tests.integration.test_venue_capacity import new_member

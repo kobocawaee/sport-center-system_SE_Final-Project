@@ -85,6 +85,29 @@ context:
 - 依使用者決定（Open Question A，改用 `/counter/members/{member_no}/tickets`）刻意偏離 epics「追加到 `GET /members`」。
 - 未派審查子代理：使用者未授權；比照 5.9，由實作者對照 diff 自行審查（見下）。
 
+### Review Findings
+
+（bmad-code-review，2026-11-16；範圍 1204492..HEAD；四個 layer 皆完成）
+
+- [x] [Review][Patch] 「我的紀錄」票券分頁的登記與路由沒有測試：需補 `RecordsPage.test.tsx` 案例，會員帶 `buy_ticket` 開 `/m/records?tab=tickets`，斷言「票券與入場」分頁被選中且顯示票券列；另斷言沒有 `buy_ticket` 者看不到該分頁。把 `permission` 改錯或拿掉 `Component`，現有測試仍全過（AC1 無端到端驗證）[frontend/src/features/records/RecordsPage.test.tsx]
+- [x] [Review][Patch] `test_member_ticket_query.py` 匯入 `FixedClock` 但未使用，刪除該行 [backend/tests/integration/test_member_ticket_query.py:7]
+- [x] [Review][Defer] `MyTicketsTab` 的 UNAUTHENTICATED 自動登出沒有測試（刪掉 `useEffect` 或 `!unauthenticated` 守衛，五個測試仍全過）[frontend/src/features/tickets/MyTicketsTab.tsx] — deferred: 行為沿用既有分頁範本，風險低；補測試時順便確認 `MemberTicketsSection` 是否也要處理
+
+#### Rejected
+
+- 卡片區塊遇 UNAUTHENTICATED／403 只顯示通用錯誤（low）：員工頁面本來就由路由層守住，補處理要加分支，日常不易遇到。
+- 卡片在售票／退費後顯示舊清單（false）：`refetchOnMount: "always"`，且售票在別的頁面，回到會員查詢頁會重新載入。
+- `list_member_tickets` 的 inner JOIN 會漏票（false）：`member_ticket.ticket_type_id`、`venue_id` 皆 `nullable=False` 且有 FK（migration 0014）。
+- QR token 放在 URL 路徑可能進 access log（low）：前端傳的是卡片上的 `member_no`；改限制查詢方式要動共用的 `_find_member`。
+- 票券、卡片清單沒有 LIMIT 或分頁（low）：筆數受購買次數限制，加分頁要新增參數。
+- 兩個查詢只有一個失敗時沒有各自重試（low）：需新增控制項，非必要。
+- `TicketStatusBadge` 遇新狀態顯示英文 key／依賴 `statusLabel` 回退（low）：後端 `EffectiveStatus` 是 Literal 四值；耦合目前正確。
+- 員工卡片未檢查 `maintain_member`（false）：卡片只在 `/s/members` 顯示，路由要求 `maintain_member`，後端也回 403。
+- 票券表沒有場地欄（low）：票種名稱已帶出票券內容，EXPERIENCE 欄位定義沒有場地；若要加屬於需求變更。
+- `dateText` 重複、`usesText` 放在 Badge 檔、`formatDateTime` 跨 feature 匯入、測試 fixture 跨檔匯入、匯入排序、`deferred-work.md` 寫法（low）：專案沒有設定 ruff／isort，且修正要搬檔或重構。
+- 缺 NUL／QR 路徑測試、`entry_at` 同時間 tie-break 測試（low）：SQL 已寫 `id DESC`，日常不會碰到。
+- spec 的 `status: done` 與 sprint-status `review` 不一致、Triage Log 寫「最多 20 筆」、Code Map 的 `entries_router` 名稱與行號過時（low）：修正等於改 spec 本身；狀態會在本次審查結束時同步。
+
 ## Spec Change Log
 
 ## Review Triage Log

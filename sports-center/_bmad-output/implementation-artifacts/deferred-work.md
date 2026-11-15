@@ -1,5 +1,9 @@
 # 延後處理事項
 
+## Deferred from: code review of spec-5-10-查詢會員票券與入場紀錄 (2026-11-16)
+
+- `MyTicketsTab` 的 UNAUTHENTICATED 自動登出（`useEffect` 呼叫 `logout`）沒有前端測試。行為沿用既有分頁範本，風險低。補測試時順便確認 `MemberTicketsSection` 是否也要在 session 失效時處理。
+
 ## Story 1.3 走查（2026-11-11）
 
 - **`check:api` 對尚未 `git add` 的新產生檔不會失敗**：比對對象為工作樹與 index，新檔未加入 index 時 `git diff --exit-code -- src/api` 不會偵測到。
