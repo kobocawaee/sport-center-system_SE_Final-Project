@@ -73,6 +73,40 @@ def insert_member_ticket(
     ).scalar_one()
 
 
+# ---- 查詢會員票券與入場紀錄（Story 5.10） ----
+
+
+def list_member_tickets(session: Session, member_id: int, today: date, *, only_active: bool) -> list[dict]:
+    """會員票券，狀態沿用 `member_ticket_effective(today)`（不另寫條件）。票種名稱只供顯示，不參與選票。
+    排序：有效者在前，依到期日由近到遠、同日 id 遞減；其餘（已過期、次數用完、已退費）在後，依到期日遞減、id 遞減。"""
+    where = " AND e.effective_status = 'active'" if only_active else ""
+    rows = session.execute(
+        text(
+            "SELECT e.id, t.name AS ticket_name, e.kind, e.venue_id, v.name AS venue_name, e.total_uses, e.remaining_uses, "
+            "e.start_date, e.end_date, e.effective_status "
+            "FROM member_ticket_effective(:today) e "
+            "JOIN ticket_type t ON t.id = e.ticket_type_id JOIN venue v ON v.id = e.venue_id "
+            f"WHERE e.member_id = :m{where} "
+            "ORDER BY (e.effective_status <> 'active'), "
+            "CASE WHEN e.effective_status = 'active' THEN e.end_date END ASC, e.end_date DESC, e.id DESC"
+        ),
+        {"today": today, "m": member_id},
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def list_member_entries(session: Session, member_id: int, limit: int) -> list[dict]:
+    """會員最近的入場紀錄（入場時間遞減，同時間 id 遞減）。"""
+    rows = session.execute(
+        text(
+            "SELECT n.id, n.venue_id, v.name AS venue_name, n.entry_at, n.exit_at FROM entry n JOIN venue v ON v.id = n.venue_id "
+            "WHERE n.member_id = :m ORDER BY n.entry_at DESC, n.id DESC LIMIT :limit"
+        ),
+        {"m": member_id, "limit": limit},
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
 # ---- 刷卡入場（Story 5.5） ----
 
 

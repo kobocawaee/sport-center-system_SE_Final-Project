@@ -154,3 +154,29 @@ class OccupancyOut(BaseModel):
     name: str
     current: int  # 未離場的入場筆數（即時現算）
     capacity: int
+
+
+EffectiveStatus = Literal["active", "expired", "exhausted", "refunded"]
+
+
+class MemberTicketOut(BaseModel):
+    """會員票券（Story 5.10）。`effective_status` 於讀取時由 `member_ticket_effective(今天)` 判定，前端不推算。"""
+
+    id: int
+    ticket_name: str
+    kind: TicketKind
+    venue_id: int
+    venue_name: str
+    total_uses: int | None  # 月票為 NULL
+    remaining_uses: int | None  # 月票為 NULL（前端顯示「不限」）
+    start_date: date
+    end_date: date
+    effective_status: EffectiveStatus
+
+
+class MyEntryOut(BaseModel):
+    id: int
+    venue_id: int
+    venue_name: str
+    entry_at: TaipeiDatetime
+    exit_at: TaipeiDatetime | None  # 尚未離場為 NULL

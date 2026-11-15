@@ -1,5 +1,9 @@
 # 延後處理事項
 
+## Deferred from: code review of spec-5-10-查詢會員票券與入場紀錄 (2026-11-16)
+
+- `MyTicketsTab` 的 UNAUTHENTICATED 自動登出（`useEffect` 呼叫 `logout`）沒有前端測試。行為沿用既有分頁範本，風險低。補測試時順便確認 `MemberTicketsSection` 是否也要在 session 失效時處理。
+
 ## Story 1.3 走查（2026-11-11）
 
 - **`check:api` 對尚未 `git add` 的新產生檔不會失敗**：比對對象為工作樹與 index，新檔未加入 index 時 `git diff --exit-code -- src/api` 不會偵測到。
@@ -141,7 +145,7 @@
   summary: **各 Story 實作時，在會員查詢卡片加入對應操作按鈕**：Story 5.4「售票」（`sell_ticket`）、Story 6.3「代辦退費」（`refund_ticket_for_member`，列在有效票券各列尾）、Story 7.3「違規撤銷」（`revoke_violation`）、Story 6.2「代取消預約」（`cancel_reservation_for_member`，展開鈕，需先建 `GET /counter/members/{member_no}/reservations`）；各按鈕只為有對應權限鍵者顯示。
   evidence: 本張只做卡片（基本資料、身分別）與「編輯」「重設密碼」；EXPERIENCE.md「會員卡片」規定的四個操作與端點分屬 Epic 5、6、7，尚不存在。卡片元件在 `frontend/src/features/members/MemberCard.tsx`，按鈕區已預留，加入時用 `can(me, <權限鍵>)` 判斷；同頁多顆同名按鈕須有可區分的 `aria-label`。
 - source_spec: `spec-2-5-工作人員代註冊與會員資料維護.md`
-  summary: 會員卡片的「有效票券」（Story 5.10）、「違規點數與停權結束日」（Epic 7）區塊，以及 `GET /members` 回應追加有效會員票券（epics 2.5／5.10 AC），尚未做。
+  summary: 【有效票券已處理（Story 5.10，2026-11-15）：卡片以 `GET /counter/members/{member_no}/tickets` 取得，刻意不追加到 `GET /members`（避免 identity → access 循環引用，Epic 6.3 可重用）；「違規點數與停權結束日」（Epic 7）區塊仍待做】會員卡片的「有效票券」（Story 5.10）、「違規點數與停權結束日」（Epic 7）區塊，以及 `GET /members` 回應追加有效會員票券（epics 2.5／5.10 AC）。
   evidence: 票券與違規資料表要到 Epic 5、7 才建立；`GET /members` 目前回 `MemberOut`（不含票券）。
 - source_spec: `spec-2-5-工作人員代註冊與會員資料維護.md`
   summary: 代註冊完成後是否自動帶回售票模式並預填新會員，未規定；目前只顯示初始密碼，完成後在結果區顯示新會員卡片。
@@ -280,13 +284,13 @@
   summary: Epic 4／5／8 接入 PayableSource 時須約定 `prepare` 對已付款來源的行為：`pay_online` 在 `pay` 前先呼叫 `prepare`，若來源對已付款項目的 `prepare` 拋自己的 `DomainError`，新 key 重付會看到該錯誤而非 `ALREADY_PAID`；`outcome=failure` 也只呼叫 `prepare`，對已付款來源會回 `failed`（依 `prepare` 是否擋下而定）。建議來源的 `prepare` 對已付款狀態拋 `ALREADY_PAID`，並加契約測試。
   evidence: `payments/service.py` 的 `pay_online`；3.2 審查（Blind Hunter、Edge Case Hunter）。目前只有測試用 FakeSource，尚無實際影響。
 - source_spec: `spec-3-3-付款紀錄查詢.md`
-  summary: 「我的紀錄」（`/m/records`）其餘分頁由各 Story 加入：4.10 場地預約、5.10 票券與入場、8.9 課程報名、7.3 違規；目前只有「付款紀錄」。
+  summary: 「我的紀錄」（`/m/records`）其餘分頁由各 Story 加入：4.10 場地預約、5.10 票券與入場（已處理 2026-11-15）、8.9 課程報名、7.3 違規；目前只有「付款紀錄」。
   evidence: 分頁登記在 `frontend/src/features/records/recordTabs.ts` 的 `RECORD_TABS`（`{value, label, permission, Component}`），依 EXPERIENCE.md 順序（場地預約／票券與入場／課程報名／付款紀錄／違規）在對應位置加一項即可，不需改 `RecordsPage`；元件自己負責載入、空狀態（文案見 EXPERIENCE.md State Patterns）與錯誤顯示。`permission` 須用 `permissions.py` 既有的鍵。
 - source_spec: `spec-3-3-付款紀錄查詢.md`
   summary: 會員殼手機底部分頁已改為 5 欄（QR 在正中央、其右為「我的紀錄」、最右為「更多」），首頁、預約兩欄因頁面尚未存在而留空；對應頁面建立時（首頁 Story、4.x 預約）須把入口補進 `MemberShell.tsx` 左側兩欄，桌面導覽列同步補「首頁」「預約場地」「課程」「購買票券」。
   evidence: EXPERIENCE.md 版面框架：首頁／預約／QR／我的紀錄／更多。左側兩欄現為 `aria-hidden` 的空 `span`，只佔位使 QR 維持置中。
 - source_spec: `spec-3-3-付款紀錄查詢.md`
-  summary: 3.2 延後事項可部分處理：「我的紀錄」已存在，付款成功後的返回連結與 `ALREADY_PAID` 建議行「請到『我的紀錄』查看狀態」可改指 `/m/records?tab=payments`；依來源類型導向預約／票券／報名分頁仍待 4.10、5.10、8.9 加入對應分頁。
+  summary: 【票券部分已處理（Story 5.10，2026-11-15）：購票 `return_to` 已改指 `/m/records?tab=tickets`；`return_to` 由各呼叫端自行帶入，`recordTabs.ts` 沒有導向邏輯，不需分流；`PaymentPage.tsx` 的 ALREADY_PAID 建議行仍屬 3.2 的檔案，未改】3.2 延後事項可部分處理：「我的紀錄」已存在，付款成功後的返回連結與 `ALREADY_PAID` 建議行「請到『我的紀錄』查看狀態」可改指 `/m/records?tab=payments`；依來源類型導向預約／票券／報名分頁仍待 4.10、5.10、8.9 加入對應分頁。
   evidence: `PaymentPage.tsx` 目前仍是純文字；本張依規定不改 3.2 的檔案。
 - source_spec: `spec-3-3-付款紀錄查詢.md`
   summary: 付款紀錄的「來源」欄只顯示來源類型與編號（例：「會員票券 #7」），沒有項目名稱（帳本沒有名稱欄位）；Epic 4／5／8 註冊真實 PayableSource 後，可評估是否讓來源提供唯讀的顯示名稱。
@@ -448,10 +452,10 @@
 ## Deferred from: Story 5.3 線上購買會員票券 (2026-11-15)
 
 - source_spec: `spec-5-3-線上購買會員票券.md`
-  summary: Story 5.10 建立票券分頁後，把購票的 `return_to`（`features/tickets/TicketShopPage.tsx` 的 `TICKET_RETURN_TO`，現為 `/m/records?tab=payments`）改指票券分頁；同時把 `recordTabs.ts` 的付款成功導向依來源類型分流。
+  summary: 【已處理（Story 5.10，2026-11-15）：`TICKET_RETURN_TO` 已改為 `/m/records?tab=tickets`】Story 5.10 建立票券分頁後，把購票的 `return_to`（`features/tickets/TicketShopPage.tsx` 的 `TICKET_RETURN_TO`，現為 `/m/records?tab=payments`）改指票券分頁；同時把 `recordTabs.ts` 的付款成功導向依來源類型分流。
   evidence: epics 5.3 寫付款後回「查詢會員票券與入場紀錄」頁，但該頁屬 5.10；本張依指示先導回付款紀錄。
 - source_spec: `spec-5-3-線上購買會員票券.md`
-  summary: 文件 B UC-19 第 6 步要求購買成功後顯示會員票券內容（啟用日、到期日、剩餘次數）；目前導回付款紀錄只看得到金額，由 5.10 把 `return_to` 改為票券分頁時一併滿足。
+  summary: 【已處理（Story 5.10，2026-11-15）：購票後導回票券分頁，列出啟用日、到期日、剩餘次數】文件 B UC-19 第 6 步要求購買成功後顯示會員票券內容（啟用日、到期日、剩餘次數）；目前導回付款紀錄只看得到金額，由 5.10 把 `return_to` 改為票券分頁時一併滿足。
   evidence: 本張付款成功卡（`PaymentPage.tsx`，3.2 的檔案）只顯示項目名稱與金額，票券本身的欄位要到 5.10 的票券分頁才看得到。
 - source_spec: `spec-5-3-線上購買會員票券.md`
   summary: `MemberTicketSource.prepare` 遇員工付款（`payer.kind != "member"`）一律拋 `FORBIDDEN`；Story 5.4 櫃台售票須擴充：`target` 需同時帶會員與票種（或另設入口），`prepare` 的 `member_id` 不能再取 `payer.id`，且 `POST /counter/tickets` 路由要自行掛 `sell_ticket`。
@@ -563,3 +567,18 @@
 - source_spec: `spec-5-9-即時在場人數查詢.md`
   summary: 首頁 `/` 的在場人數區塊對所有身分顯示（登入者的頁首已有 chip），待會員首頁 `/m` 建立後再決定 `/` 是否只給訪客。
   evidence: 目前沒有 `/m` 首頁，登入者也落在 `/`。
+
+## Deferred from: Story 5.10 查詢會員票券與入場紀錄 (2026-11-15)
+
+- source_spec: `spec-5-10-查詢會員票券與入場紀錄.md`
+  summary: 票券表的「操作」欄與「申請退費」鈕（含非有效票的 `aria-disabled` 與「這張票券目前無法退費」原因字）、卡片有效票券列尾的「代辦退費」鈕，留給 Epic 6（6.3）。
+  evidence: EXPERIENCE 第 93、329、331 行規定的欄位與按鈕；本張依指示不做退費。工作人員卡片端點 `GET /counter/members/{member_no}/tickets` 與 `MemberTicketsSection.tsx` 可直接沿用；退費成功後要讓 `["member-tickets", member_no]` 與 `["tickets","me"]` 查詢失效。
+- source_spec: `spec-5-10-查詢會員票券與入場紀錄.md`
+  summary: 會員查詢卡片尚缺「違規點數與停權結束日」（Epic 7）、「預約清單」與「代取消預約」（Epic 6.2）區塊。
+  evidence: 本張只加「有效票券」區塊；卡片檔頭註解已列後續 Story。
+- source_spec: `spec-5-10-查詢會員票券與入場紀錄.md`
+  summary: 票券列表的票種名稱 JOIN `ticket_type.name`，票種改名後已售出的票券會顯示新名稱；`member_ticket` 沒有存名稱快照。
+  evidence: 5.2 只複製 `kind`、`venue_id`；改名不影響資格判斷，僅影響顯示。若需穩定名稱，須加欄位與 migration。
+- source_spec: `spec-5-10-查詢會員票券與入場紀錄.md`
+  summary: 會員殼手機底部分頁與桌面導覽已有「購買票券」入口（5.3），但「我的紀錄」票券分頁沒有 `?tab=tickets` 的通知導向目標登記；若日後有票券相關通知（例如到期提醒），須加進 `notificationTargets.ts` 的 `AVAILABLE_TARGETS`。
+  evidence: 目前沒有任何票券通知類型，僅記錄。

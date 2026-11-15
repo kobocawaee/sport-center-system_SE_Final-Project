@@ -215,3 +215,24 @@ def exit_scan(engine: Engine, clock: Clock, member_no: str, venue_id: int) -> di
             "occupancy": occupancy(uow, venue["id"]),  # 離場後的人數（已不含本筆）
             "capacity": venue["capacity"],
         }
+
+
+# ---- 查詢會員票券與入場紀錄（Story 5.10）----
+
+
+def list_my_tickets(engine: Engine, clock: Clock, principal) -> list[dict]:
+    """本人全部票券；狀態以台北今日在讀取時判定。路由已檢查 buy_ticket（僅會員）。"""
+    with open_uow(engine, clock) as uow:
+        return repo.list_member_tickets(uow.session, principal.id, taipei_date(uow.now), only_active=False)
+
+
+def list_my_entries(engine: Engine, clock: Clock, principal, limit: int) -> list[dict]:
+    with open_uow(engine, clock) as uow:
+        return repo.list_member_entries(uow.session, principal.id, limit)
+
+
+def list_member_active_tickets(engine: Engine, clock: Clock, member_no: str) -> list[dict]:
+    """工作人員會員查詢卡片：該會員狀態為有效的票券。路由已檢查 maintain_member；會員不存在回 404。"""
+    with open_uow(engine, clock) as uow:
+        member = _find_member(uow, member_no)
+        return repo.list_member_tickets(uow.session, member["id"], taipei_date(uow.now), only_active=True)

@@ -5,6 +5,8 @@ from fastapi import APIRouter, Depends, Header, Path, Query, Request
 from app.modules.access import service
 from app.modules.access.schemas import (
     CounterSaleOut,
+    MemberTicketOut,
+    MyEntryOut,
     CounterSaleRequest,
     EntryScanOut,
     ExitScanOut,
@@ -24,6 +26,9 @@ from app.platform.permissions import allows, require
 router = APIRouter(prefix="/ticket-types", tags=["ticket-types"])
 counter_router = APIRouter(prefix="/counter/tickets", tags=["counter"])
 entry_router = APIRouter(prefix="/venues", tags=["entry"])
+member_tickets_router = APIRouter(prefix="/member-tickets", tags=["member-tickets"])
+my_entries_router = APIRouter(prefix="/entries", tags=["entry"])
+counter_members_router = APIRouter(prefix="/counter/members", tags=["counter"])
 
 _AUTH = {
     401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
@@ -186,3 +191,52 @@ def exit_scan(
     """刷卡離場：補登離場時間並依時數加扣次數（月票不扣；不足扣到 0 並回報還差幾小時；不退次數）。
     不檢查開放時間與場地狀態。"""
     return service.exit_scan(request.app.state.engine, request.app.state.clock, body.member_no, venue_id)
+
+
+@member_tickets_router.get(
+    "/me",
+    response_model=list[MemberTicketOut],
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：非會員"},
+    },
+)
+def list_my_tickets(request: Request, member: Principal = Depends(require("buy_ticket"))):
+    """本人的全部票券。狀態於讀取時依台北今日判定；有效者在前（到期日由近到遠），其餘在後（到期日由新到舊）。"""
+    return service.list_my_tickets(request.app.state.engine, request.app.state.clock, member)
+
+
+@my_entries_router.get(
+    "/me",
+    response_model=list[MyEntryOut],
+    responses={
+        400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：limit 超出 1～50"},
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：非會員"},
+    },
+)
+def list_my_entries(
+    request: Request,
+    limit: Annotated[int, Query(ge=1, le=50)] = 10,
+    member: Principal = Depends(require("buy_ticket")),
+):
+    """本人最近的入場紀錄（入場時間遞減），預設 10 筆。"""
+    return service.list_my_entries(request.app.state.engine, request.app.state.clock, member, limit)
+
+
+@counter_members_router.get(
+    "/{member_no}/tickets",
+    response_model=list[MemberTicketOut],
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：無 maintain_member 權限"},
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：會員編號不存在"},
+    },
+)
+def list_member_active_tickets(
+    request: Request,
+    member_no: Annotated[str, Path(min_length=1, max_length=64)],
+    _: Principal = Depends(require("maintain_member")),
+):
+    """會員查詢卡片用：只回該會員狀態為有效的票券（Story 5.10；Epic 6.3 代辦退費沿用）。"""
+    return service.list_member_active_tickets(request.app.state.engine, request.app.state.clock, member_no)

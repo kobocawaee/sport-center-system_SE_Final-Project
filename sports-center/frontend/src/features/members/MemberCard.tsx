@@ -5,6 +5,7 @@ import { statusLabel } from "../../shared/statusLabels";
 import { useAuth } from "../auth/AuthProvider";
 import { can } from "../auth/permissions";
 import type { MemberOut } from "./memberApi";
+import MemberTicketsSection from "./MemberTicketsSection";
 
 type Props = { member: MemberOut; onEdit: (m: MemberOut) => void; onReset: (m: MemberOut) => void };
 
@@ -60,6 +61,7 @@ const MemberCard = forwardRef<HTMLHeadingElement, Props>(function MemberCard({ m
           ))}
         </dl>
       </div>
+      <MemberTicketsSection memberNo={member.member_no} />
     </section>
   );
 });

@@ -42,7 +42,7 @@ describe("我的紀錄頁", () => {
     setup(member, res(200, { items: [], total: 0, limit: 20, offset: 0 }));
     expect(await screen.findByRole("tablist", { name: "我的紀錄分頁" })).toBeTruthy();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["付款紀錄"]);
-    expect(RECORD_TABS.map((t) => t.value)).toEqual(["reservations", "payments"]);
+    expect(RECORD_TABS.map((t) => t.value)).toEqual(["reservations", "tickets", "payments"]);
   });
 
   it("同時有預約與付款權限：「場地預約」在前，預設開啟場地預約分頁", async () => {
@@ -51,6 +51,41 @@ describe("我的紀錄頁", () => {
     expect(await screen.findByRole("tablist", { name: "我的紀錄分頁" })).toBeTruthy();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["場地預約", "付款紀錄"]);
     expect(await screen.findByText("目前沒有場地預約")).toBeTruthy();
+  });
+
+  it("有 buy_ticket 開 ?tab=tickets：選中「票券與入場」分頁並顯示票券列（Story 5.10 AC1）", async () => {
+    const buyer: Me = { kind: "member", id: 1, role: null, permissions: ["buy_ticket", "view_own_payments"] };
+    const ticket = {
+      id: 1, ticket_name: "健身房計次卡", kind: "punch_card", venue_id: 1, venue_name: "健身房",
+      total_uses: 10, remaining_uses: 7, start_date: "2026-11-01", end_date: "2027-02-01", effective_status: "active",
+    };
+    vi.mocked(api.GET).mockImplementation((async (path: string) => {
+      if (path === "/api/v1/auth/me") return res(200, buyer);
+      if (path === "/api/v1/member-tickets/me") return res(200, [ticket]);
+      if (path === "/api/v1/entries/me") return res(200, []);
+      return res(200, { items: [], total: 0, limit: 20, offset: 0 });
+    }) as never);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/m/records?tab=tickets"]}>
+          <AuthProvider>
+            <RecordsPage />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const tab = await screen.findByRole("tab", { name: "票券與入場" });
+    expect(tab.getAttribute("aria-selected")).toBe("true");
+    const table = await screen.findByRole("table", { name: "票券列表" });
+    expect(table.textContent).toContain("健身房計次卡");
+    expect(table.textContent).toContain("2027/02/01");
+  });
+
+  it("沒有 buy_ticket 看不到「票券與入場」分頁", async () => {
+    setup(member, res(200, { items: [], total: 0, limit: 20, offset: 0 }), "/m/records?tab=tickets");
+    await screen.findByRole("tablist", { name: "我的紀錄分頁" });
+    expect(screen.queryByRole("tab", { name: "票券與入場" })).toBeNull();
   });
 
   it("無付款紀錄顯示「尚無付款紀錄」", async () => {

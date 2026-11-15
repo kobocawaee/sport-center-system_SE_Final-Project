@@ -10,6 +10,9 @@ export const STATUS_LABELS: Record<string, Record<string, string>> = {
   usage_mode: { reservation: "預約制", entry: "入場制", course: "課程制" },
   ticket_kind: { single: "單次票", punch_card: "計次卡", monthly: "月票" },
   ticket_status: { active: "上架", inactive: "下架" },
+  // 會員票券（Story 5.10）：後端 effective_status 直接對應，前端不另寫判斷條件（AD-8）；狀態詞維持「有效／失效」，已退費另有狀態
+  member_ticket: { active: "有效", expired: "失效", exhausted: "失效", refunded: "已退費" },
+  member_ticket_sub: { expired: "已過期", exhausted: "次數用完" },
   category_application: { pending: "審核中", approved: "已通過", rejected: "已駁回" },
 };
 
