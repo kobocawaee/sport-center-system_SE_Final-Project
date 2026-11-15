@@ -51,6 +51,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   NO_CHECKIN_CANDIDATE: "查無可點交的場地預約",
   CHECKIN_WINDOW_CLOSED: "不在可點交時間內",
   RESERVATION_NOT_CONFIRMED: "這筆預約不是「已確認」狀態，無法點交",
+  TICKET_VENUE_NOT_ENTRY: "票種只能適用於入場制場地",
   IDEMPOTENCY_KEY_REQUIRED: "付款請求不完整，請重新整理頁面後再試",
   IDEMPOTENCY_KEY_REUSED: "付款請求已變更，請重新整理頁面後再試",
   HTTP_ERROR: "請求無法處理，請稍後再試",

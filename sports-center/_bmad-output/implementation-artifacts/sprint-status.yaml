@@ -65,7 +65,7 @@ development_status:
   3-3-付款紀錄查詢: done
   epic-3-retrospective: optional
 
-  epic-4: in-progress
+  epic-4: done
   4-1-維護場地: done
   4-2-時段類型與計價-純函式: done
   4-3-價格規則與身分別折扣維護: done
@@ -79,8 +79,8 @@ development_status:
   4-11-預約並行正確性-r8: done
   epic-4-retrospective: optional
 
-  epic-5: backlog
-  5-1-票種維護: backlog
+  epic-5: in-progress
+  5-1-票種維護: done
   5-2-會員票券與有效狀態判定: backlog
   5-3-線上購買會員票券: backlog
   5-4-櫃台售票: backlog

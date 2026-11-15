@@ -14,6 +14,7 @@ export const ROUTE_PERMISSION = {
   "/s/venues": "manage_venue",
   "/s/staff": "manage_staff",
   "/s/pricing": "manage_price",
+  "/s/ticket-types": "manage_ticket_type",
 } as const;
 
 /**

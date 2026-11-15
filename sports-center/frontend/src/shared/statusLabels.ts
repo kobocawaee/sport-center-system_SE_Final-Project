@@ -8,6 +8,8 @@ export const STATUS_LABELS: Record<string, Record<string, string>> = {
   member_category: { general: "一般", senior: "長者", disabled: "身心障礙", local_resident: "在地居民" },
   venue_status: { open: "開放", maintenance: "維修中", disabled: "停用" },
   usage_mode: { reservation: "預約制", entry: "入場制", course: "課程制" },
+  ticket_kind: { single: "單次票", punch_card: "計次卡", monthly: "月票" },
+  ticket_status: { active: "上架", inactive: "下架" },
   category_application: { pending: "審核中", approved: "已通過", rejected: "已駁回" },
 };
 

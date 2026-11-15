@@ -87,6 +87,10 @@ SPLIT: dict[str, dict[str, int]] = {
         "guest": 401, "member": 200, "member_other": 200, "front_desk": 200,
         "coach": 200, "ops_manager": 200, "sys_admin": 200,
     },
+    "GET /api/v1/ticket-types": {  # Story 5.1：status=active 任何已登入者可用；不帶參數（全部）須 manage_ticket_type，由 dependency 以 allows() 檢查
+        "guest": 401, "member": 403, "member_other": 403, "front_desk": 403,
+        "coach": 403, "ops_manager": 200, "sys_admin": 403,
+    },
     "POST /api/v1/payments": {  # Story 3.2：只有會員；以未註冊的來源呼叫，會員通過權限檢查後得 404
         "guest": 401, "member": 404, "member_other": 404, "front_desk": 403,
         "coach": 403, "ops_manager": 403, "sys_admin": 403,
@@ -120,6 +124,8 @@ EXPECTED_ROLES: dict[str, frozenset[str]] = {
     "POST /api/v1/price-rules": frozenset({"ops_manager"}),
     "GET /api/v1/category-discounts": frozenset({"ops_manager"}),
     "PUT /api/v1/category-discounts": frozenset({"ops_manager"}),
+    "POST /api/v1/ticket-types": frozenset({"ops_manager"}),  # Story 5.1：票種維護（manage_ticket_type）
+    "PATCH /api/v1/ticket-types/{ticket_type_id}": frozenset({"ops_manager"}),
     "GET /api/v1/venues/{venue_id}/slots": frozenset({"member"}),  # Story 4.4：會員查場地空檔（reserve）
     "POST /api/v1/reservations": frozenset({"member"}),  # Story 4.5：會員預約場地（reserve）
     "GET /api/v1/reservations/me": frozenset({"member"}),  # Story 4.10：本人場地預約紀錄（reserve）

@@ -92,6 +92,13 @@ export function StaffShell({ children }: { children: ReactNode }) {
                 </NavLink>
               </li>
             </Can>
+            <Can permission="manage_ticket_type">
+              <li>
+                <NavLink to="/s/ticket-types" className={({ isActive }) => cn(navLink, isActive && "bg-sidebar-active font-bold text-sidebar-active-foreground underline")}>
+                  票種設定
+                </NavLink>
+              </li>
+            </Can>
             <Can permission="manage_staff">
               <li>
                 <NavLink to="/s/staff" className={({ isActive }) => cn(navLink, isActive && "bg-sidebar-active font-bold text-sidebar-active-foreground underline")}>
