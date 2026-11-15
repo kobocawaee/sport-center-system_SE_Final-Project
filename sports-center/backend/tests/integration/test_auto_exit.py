@@ -183,6 +183,51 @@ def test_逐筆交易_一筆失敗不影響其他(env, monkeypatch):
     assert entry_of(engine, good)["exit_at"] == at(5, 22) and uses_of(engine, good) == 3
 
 
+def test_鎖內重查_entry被他人鎖住_SKIP_LOCKED直接返回(env):
+    app, engine, ids, no, fd = base(env)
+    e = add_entry(engine, ids, "健身房", 1, at(5, 19), left=5)
+    with Session(engine) as holder, holder.begin():
+        # 另一條連線只鎖 entry（不鎖 member），模擬 find_due 之後 entry 被他人持鎖
+        holder.execute(text("SELECT id FROM entry WHERE id = :id FOR UPDATE"), {"id": e})
+        with Session(engine) as s, s.begin():
+            s.execute(text("SET LOCAL lock_timeout = '2s'"))  # 若退化成等鎖，會在此逾時失敗而不是卡住
+            jobs.handle(s, e, at(5, 22))
+    assert entry_of(engine, e)["exit_at"] is None and uses_of(engine, e) == 5
+
+
+@pytest.mark.parametrize("status", ["maintenance", "disabled"])
+def test_維修中或停用的場地一樣補登離場(env, status):
+    app, engine, ids, no, fd = base(env)
+    e = add_entry(engine, ids, "健身房", 1, at(5, 19), left=5)
+    with engine.begin() as c:
+        c.execute(text("UPDATE venue SET status = :s WHERE name = '健身房'"), {"s": status})
+    r = tick(engine, at(5, 22))
+    assert (r.processed, r.failed) == (1, 0)
+    assert entry_of(engine, e)["exit_at"] == at(5, 22) and uses_of(engine, e) == 3
+
+
+def test_台北清晨入場_預篩依台北日期_閉館前不處理_閉館後補登(env):
+    app, engine, ids, no, fd = base(env)
+    # 台北 11-05 07:00 ＝ UTC 11-04 23:00：若以 UTC（或 session 時區）取日期，會誤用 11-04 的閉館時間
+    e = add_entry(engine, ids, "健身房", 1, at(5, 7), left=5)
+    r = tick(engine, at(5, 21, 59))
+    assert (r.processed, r.failed) == (0, 0)
+    assert entry_of(engine, e)["exit_at"] is None
+    r = tick(engine, at(5, 22))
+    assert (r.processed, r.failed) == (1, 0)
+    assert entry_of(engine, e)["exit_at"] == at(5, 22)
+
+
+def test_main註冊的是真實job_不是空殼(env):
+    """經 create_app 註冊到全域 registry 的 job（dev 的「觸發 tick」與背景排程實際使用的那份）。"""
+    app, engine, ids, no, fd = base(env)
+    e = add_entry(engine, ids, "健身房", 1, at(5, 19), left=5)
+    result = run_due_jobs(at(5, 22), engine)  # 不傳 registry：用全域那份
+    job = next(j for j in result.jobs if j.name == "auto_exit_at_closing")
+    assert (job.processed, job.failed) == (1, 0)
+    assert entry_of(engine, e)["exit_at"] == at(5, 22)
+
+
 def test_closing_at_入場日台北日期加閉館時間():
     assert closing_at(at(5, 19), time(22, 0)) == at(5, 22)
     assert closing_at(at(6, 0, 30), time(22, 0)) == at(6, 22)  # 台北 11-06 00:30 入場，入場日是 11-06

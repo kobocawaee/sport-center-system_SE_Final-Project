@@ -111,3 +111,21 @@ context:
 
 **Manual checks:**
 - `APP_ENV=demo ENABLE_DEV_TOOLS=true docker compose up`：入場後以開發時鐘面板快轉到 22:00，按「觸發 tick」，在場人數歸零。
+
+### Review Findings
+
+（code review 2026-11-15，範圍 3c83942..HEAD；Blind／Edge Case／Verification Gap／Acceptance 四層）
+
+- [x] [Review][Patch] `main.py` 的 `scheduler_registry.replace(AUTO_EXIT_JOB)` 沒有任何測試守住（medium）[backend/app/main.py:68] — 現有測試都自建 `JobRegistry` 或直接呼叫 `handle`；`test_dev_scheduler` 只斷言空殼名稱各回 0/0。刪掉該行，測試仍全過，但正式環境的 tick 不會補登離場。建議加測：經 `create_app` 的全域 registry／dev tick 端點，斷言 `auto_exit_at_closing` 為真實 job，或實際補登 1 筆。
+- [x] [Review][Patch] 台北凌晨～早晨入場（UTC 為前一日）的預篩時區沒有測試（low）[backend/app/modules/access/repository.py:249] — 現有案例入場都在台北 19:00～21:30。把 `AT TIME ZONE 'Asia/Taipei'` 改成 `entry_at::date` 時，現有測試仍全過。建議加一筆台北 07:00 入場的案例：閉館前 `processed == 0`、閉館後 `== 1`。
+- [x] [Review][Patch] 「被他人鎖住（SKIP LOCKED 回 None）」沒有確定性測試（low）[backend/tests/integration/test_auto_exit.py:154] — I/O 矩陣「鎖內重查」列只測了「閉館時間未到」與「已離場」。並發測試先經 `lock_member` 序列化，不一定走到 SKIP LOCKED 分支。建議用另一條連線 `SELECT … FOR UPDATE` 持有該 entry（不持有 member 鎖），再呼叫 `handle`，斷言無副作用。
+- [x] [Review][Patch] 維修中／停用場地補登離場沒有測試（low）[backend/tests/integration/test_auto_exit.py] — Boundaries 規定「維修中／停用的場地一樣補登離場」；`get_venue` 不看狀態，實作應符合，但日後有人加狀態過濾不會被抓到。
+
+#### Rejected
+
+- 規格與實作不一致（測試 13 vs 12 個、Code Map 函式名、frontmatter `done` vs sprint `review`）：fix 是修改被審查的規格，依規則剔除。
+- 單筆持續失敗每個 tick 重試、無告警（Edge Case、Blind）：false／low。`scheduler.py:139-141` 已 `logger.exception` 並計 `failed`；失敗需資料異常（票券不存在、非月票但 `remaining_uses` 為 NULL），無可達路徑，且與 EXPIRE_JOB 同一引擎行為。
+- peek 為 None／`lock_member` 回 False／venue 為 None 靜默 return（Edge Case）：false。entry 以 FK 指向會員與場地，無可達路徑；Triage Log #2 已記錄。
+- `find_due` 無批次上限、SQL 運算式用不到 `entry_at` 索引（Edge Case、Blind）：low，不修。只掃未離場的 entry，數量受在場人數與停機天數限制；加 LIMIT 需新增分批邏輯，與 EXPIRE_JOB 結構不同。
+- concurrency 測試匯入 integration 測試檔的 helper／fixture、`closing_at` 第三斷言重複（Blind）：low，不修。沿用專案測試慣例，且屬風格。
+- 無獨立 code review、手動展示未做（Blind、Acceptance）：本次審查即補上；手動展示作者已實測，且 deferred-work 已記錄。
