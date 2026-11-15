@@ -246,3 +246,98 @@ describe("EntryPage", () => {
     expect(input().disabled).toBe(true);
   });
 });
+
+const exitOk = (over: object = {}) => res(200, {
+  entry_id: 1, member_no: "M000001", member_name: "王小明", venue_id: 1, venue_name: "健身房",
+  entry_at: "2026-11-05T10:00:00+08:00", exit_at: "2026-11-05T10:40:00+08:00",
+  stay_minutes: 40, billable_hours: 1, deducted: 0, shortfall_hours: 0, occupancy: 41, capacity: 60,
+  ticket: { id: 9, kind: "punch_card", remaining_uses: 5, end_date: "2026-12-01" }, ...over,
+});
+const switchToExit = () => fireEvent.mouseDown(screen.getByRole("tab", { name: "離場" }), { button: 0 });
+
+describe("EntryPage 離場模式（Story 5.7）", () => {
+  it("Tabs：預設入場；切到離場後送出鈕與表單名稱改變、焦點回輸入欄、結果面板清空", async () => {
+    setup();
+    await select("1");
+    submit();
+    await screen.findByTestId("scan-result-allow");
+    expect(screen.getByRole("tab", { name: "入場" }).getAttribute("aria-selected")).toBe("true");
+    switchToExit();
+    await waitFor(() => expect(screen.getByRole("tab", { name: "離場" }).getAttribute("aria-selected")).toBe("true"));
+    expect(screen.queryByTestId("scan-result-allow")).toBeNull();
+    expect(screen.getByRole("button", { name: "離場" })).toBeTruthy();
+    expect(screen.getByRole("search").getAttribute("aria-label")).toBe("刷卡離場");
+    await waitFor(() => expect(document.activeElement).toBe(input()));
+  });
+
+  it("離場成功：綠色「離場完成」，停留、計費、扣次、剩餘次數與「目前 N／M」；呼叫 exit-scan", async () => {
+    scan = () => exitOk();
+    setup();
+    await select("1");
+    switchToExit();
+    await waitFor(() => expect(screen.getByRole("button", { name: "離場" })).toBeTruthy());
+    submit(" m000001 ");
+    const panel = await screen.findByTestId("scan-result-allow");
+    expect(panel.textContent).toContain("離場完成");
+    expect(panel.textContent).not.toContain("還差");
+    expect(panel.textContent).toContain("停留未滿 1 小時｜計費 1 小時｜扣 0 次｜計次卡剩餘次數 5 次");
+    expect(panel.textContent).toContain("目前 41／60");
+    expect(vi.mocked(api.POST).mock.calls[0][0]).toBe("/api/v1/venues/{venue_id}/exit-scan");
+    expect(vi.mocked(api.POST).mock.calls[0][1]).toMatchObject({ params: { path: { venue_id: 1 } }, body: { member_no: "M000001" } });
+    expect(input().value).toBe("");
+  });
+
+  it("離場次數不足：標題「離場完成，還差 N 小時」仍為綠色，連到售票頁並預填會員編號", async () => {
+    scan = () => exitOk({ stay_minutes: 150, billable_hours: 3, deducted: 1, shortfall_hours: 1, ticket: { id: 9, kind: "punch_card", remaining_uses: 0, end_date: "2026-12-01" } });
+    setup();
+    await select("1");
+    switchToExit();
+    await waitFor(() => expect(screen.getByRole("button", { name: "離場" })).toBeTruthy());
+    submit();
+    const panel = await screen.findByTestId("scan-result-allow");
+    expect(panel.textContent).toContain("離場完成，還差 1 小時");
+    expect(panel.textContent).toContain("停留 2 小時 30 分");
+    expect(screen.getByRole("link", { name: "前往櫃台售票" }).getAttribute("href")).toBe("/s/tickets?member_no=M000001");
+  });
+
+  it("月票離場：剩餘次數「不限」、沒有售票連結", async () => {
+    scan = () => exitOk({ stay_minutes: 120, billable_hours: 2, ticket: { id: 9, kind: "monthly", remaining_uses: null, end_date: "2026-12-01" } });
+    setup();
+    await select("1");
+    switchToExit();
+    await waitFor(() => expect(screen.getByRole("button", { name: "離場" })).toBeTruthy());
+    submit();
+    const panel = await screen.findByTestId("scan-result-allow");
+    expect(panel.textContent).toContain("月票剩餘次數 不限");
+    expect(panel.textContent).toContain("停留 2 小時｜");
+    expect(screen.queryByRole("link", { name: "前往櫃台售票" })).toBeNull();
+  });
+
+  it("NO_ENTRY_RECORD：紅色「查無在場紀錄」＋建議行；播報前綴為「無法離場：」", async () => {
+    scan = () => fail(404, "NO_ENTRY_RECORD");
+    setup();
+    await select("1");
+    switchToExit();
+    await waitFor(() => expect(screen.getByRole("button", { name: "離場" })).toBeTruthy());
+    submit();
+    const panel = await screen.findByTestId("scan-result-deny");
+    expect(panel.textContent).toContain("查無在場紀錄");
+    expect(panel.textContent).toContain("請確認會員編號與目前服務場地；閉館時系統已自動離場。");
+    expect(document.querySelector('[role="alert"]')!.textContent).toContain("無法離場：查無在場紀錄");
+  });
+
+  it("離場網路失敗：重送仍走離場，不自動重送", async () => {
+    scan = () => { throw new TypeError("network"); };
+    setup();
+    await select("1");
+    switchToExit();
+    await waitFor(() => expect(screen.getByRole("button", { name: "離場" })).toBeTruthy());
+    submit();
+    expect((await screen.findByTestId("scan-result-deny")).textContent).toContain("連線失敗，尚未確認是否已完成");
+    scan = () => exitOk();
+    fireEvent.click(screen.getByRole("button", { name: "重送" }));
+    expect((await screen.findByTestId("scan-result-allow")).textContent).toContain("離場完成");
+    expect(api.POST).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(api.POST).mock.calls[1][0]).toBe("/api/v1/venues/{venue_id}/exit-scan");
+  });
+});

@@ -521,3 +521,18 @@
 - source_spec: `spec-5-6-在場人數上限-r4-r14.md`
   summary: 拒絕入場的播報句式與 EXPERIENCE.md 第 319 行範例不完全一致：實際為「無法入場：人數已滿（目前 60／60）。請會員稍候，…」，範例為「拒絕入場：人數已滿，目前 60／60。請會員稍候，…」。
   evidence: `EntryPage.tsx` 的 `submit` 以「無法入場：」為所有拒絕的播報前綴（5.5 起）；標點差異來自 `denyCopy` 把人數放在括號內。留待櫃台工作台整合時一併處理。
+
+## Deferred from: Story 5.7 刷卡離場 (2026-11-15)
+
+- source_spec: `spec-5-7-刷卡離場.md`
+  summary: 離場沒有並行測試（同會員並行刷卡離場、離場加扣與入場扣次互鎖、與 5.8 閉館 job 的 entry → member_ticket 鎖順序）；拿掉 `FOR UPDATE` 時現有測試仍全過。
+  evidence: 依指示並行測試留給 Story 5.11；鎖順序為 member → 入場紀錄 → member_ticket，不鎖 venue。
+- source_spec: `spec-5-7-刷卡離場.md`
+  summary: 5.8 閉館 job 請重用 `service.settle_exit(uow, entry, exit_at)`（已處理 `exit_at` 取 `max(exit_at, entry_at)`、加扣與差額），job 本身要先以 `FOR UPDATE SKIP LOCKED` 鎖 entry 再呼叫。
+  evidence: `settle_exit` 第一參數為 `uow`，不開交易、不 commit。
+- source_spec: `spec-5-7-刷卡離場.md`
+  summary: 離場對已退費（`refunded`）的票仍照常加扣次數（Epic 6 退費若允許在場中退費，需決定離場是否略過加扣）；差額也不另產生紀錄，只在回應回報。
+  evidence: `settle_exit` 只讀 `kind`／`remaining_uses`，不看 `status`。
+- source_spec: `spec-5-7-刷卡離場.md`
+  summary: 本張前端沒有瀏覽器手動確認（離場模式 Tabs 在 1280px／390px 的版面、方向鍵切換、切換後焦點回輸入欄、掃描槍 Enter 送出）；只有 jsdom 元件測試。「還差 N 小時」以綠色成功面板呈現（EXPERIENCE 列為「非錯誤，面板提示」）。
+  evidence: 同 Story 5.5、5.6 的手動確認條目。
