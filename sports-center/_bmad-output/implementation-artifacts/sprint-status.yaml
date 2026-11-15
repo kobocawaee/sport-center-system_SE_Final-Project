@@ -86,7 +86,7 @@ development_status:
   5-4-櫃台售票: done
   5-5-刷卡入場-票券驗證與扣次: done
   5-6-在場人數上限-r4-r14: done
-  5-7-刷卡離場: backlog
+  5-7-刷卡離場: review
   5-8-閉館自動離場: backlog
   5-9-即時在場人數查詢: backlog
   5-10-查詢會員票券與入場紀錄: backlog

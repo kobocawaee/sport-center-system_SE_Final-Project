@@ -10,5 +10,6 @@ register_errors(
         "NO_VALID_TICKET": ErrorSpec(422, "會員沒有可用的票券"),
         "TICKET_EXPIRED": ErrorSpec(422, "會員的票券已過期"),
         "TICKET_EXHAUSTED": ErrorSpec(422, "會員的票券次數已用完"),
+        "NO_ENTRY_RECORD": ErrorSpec(404, "查無在場紀錄"),
     }
 )

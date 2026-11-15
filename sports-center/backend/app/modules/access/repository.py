@@ -131,3 +131,40 @@ def insert_entry(session: Session, *, member_id: int, member_ticket_id: int, ven
         ),
         {"m": member_id, "t": member_ticket_id, "v": venue_id, "at": entry_at},
     ).scalar_one_or_none()
+
+
+# ---- 刷卡離場（Story 5.7） ----
+
+
+def lock_open_entry(session: Session, member_id: int, venue_id: int) -> dict | None:
+    """鎖該會員在該場地未離場的入場紀錄（partial unique 保證至多一筆）；無則回 None。"""
+    row = session.execute(
+        text(
+            "SELECT id, member_ticket_id, entry_at FROM entry "
+            "WHERE member_id = :m AND venue_id = :v AND exit_at IS NULL FOR UPDATE"
+        ),
+        {"m": member_id, "v": venue_id},
+    ).mappings().first()
+    return dict(row) if row else None
+
+
+def lock_ticket(session: Session, ticket_id: int) -> dict:
+    """鎖入場時使用的那張票（離場加扣只動這張，不重選票）。"""
+    return dict(
+        session.execute(
+            text("SELECT id, kind, remaining_uses, end_date FROM member_ticket WHERE id = :id FOR UPDATE"),
+            {"id": ticket_id},
+        ).mappings().one()
+    )
+
+
+def deduct_uses(session: Session, ticket_id: int, n: int) -> int:
+    """扣 n 次並回傳剩餘次數（呼叫端已鎖列並保證 0 ≤ n ≤ 剩餘；CHECK ≥ 0 為最後防線）。"""
+    return session.execute(
+        text("UPDATE member_ticket SET remaining_uses = remaining_uses - :n WHERE id = :id RETURNING remaining_uses"),
+        {"n": n, "id": ticket_id},
+    ).scalar_one()
+
+
+def close_entry(session: Session, entry_id: int, exit_at: datetime) -> None:
+    session.execute(text("UPDATE entry SET exit_at = :at WHERE id = :id"), {"at": exit_at, "id": entry_id})

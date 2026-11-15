@@ -128,3 +128,20 @@ class EntryScanOut(BaseModel):
     occupancy: int  # 入場後的在場人數
     capacity: int
     ticket: EntryTicketOut
+
+
+class ExitScanOut(BaseModel):
+    entry_id: int
+    member_no: str
+    member_name: str
+    venue_id: int
+    venue_name: str
+    entry_at: TaipeiDatetime
+    exit_at: TaipeiDatetime
+    stay_minutes: int  # 停留分鐘數（≥0）
+    billable_hours: int  # 計費時數（≥1）
+    deducted: int  # 本次離場加扣的次數
+    shortfall_hours: int  # 次數不足時還差幾小時（0 表示無差額；月票恆為 0）
+    occupancy: int  # 離場後的在場人數
+    capacity: int
+    ticket: EntryTicketOut

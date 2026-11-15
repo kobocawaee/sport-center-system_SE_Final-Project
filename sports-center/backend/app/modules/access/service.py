@@ -1,6 +1,7 @@
 """票種維護的入口 Service（Story 5.1）。"""
 from sqlalchemy import Engine
 
+from app.domain.entry_hours import billable_hours, stay_minutes
 from app.domain.entry_rules import check_opening, pick_ticket, rejection_for
 from app.modules.access import repository as repo
 from app.modules.access.payable import CounterTarget, MemberTicketSource
@@ -149,4 +150,59 @@ def entry_scan(engine: Engine, clock: Clock, member_no: str, venue_id: int) -> d
             "occupancy": occupancy(uow, venue["id"]),  # 入場後的人數（已含本筆）
             "capacity": venue["capacity"],
             "ticket": {"id": ticket["id"], "kind": ticket["kind"], "remaining_uses": remaining, "end_date": ticket["end_date"]},
+        }
+
+
+# ---- 刷卡離場（Story 5.7）：路由已檢查 entry_scan ----
+
+
+def settle_exit(uow: UnitOfWork, entry: dict, exit_at):
+    """填入離場時間並依時數加扣次數（呼叫端已鎖該筆 entry；本函式再鎖票）。5.8 閉館 job 重用。
+    `exit_at` 早於入場時（開發時鐘倒退）取入場時間，滿足 `ck_entry_exit_after_entry`、計 1 小時。
+    月票不扣；其餘加扣 `min(時數 − 1, 剩餘)`，不足扣到 0，差額回報；不退次數。"""
+    exit_at = max(exit_at, entry["entry_at"])
+    hours = billable_hours(entry["entry_at"], exit_at)
+    ticket = repo.lock_ticket(uow.session, entry["member_ticket_id"])
+    extra = hours - 1
+    deducted = 0
+    remaining = ticket["remaining_uses"]
+    if ticket["kind"] != "monthly" and extra > 0:
+        deducted = min(extra, remaining)
+        if deducted > 0:
+            remaining = repo.deduct_uses(uow.session, ticket["id"], deducted)
+    shortfall = 0 if ticket["kind"] == "monthly" else extra - deducted
+    repo.close_entry(uow.session, entry["id"], exit_at)
+    return {
+        "entry_at": entry["entry_at"],
+        "exit_at": exit_at,
+        "stay_minutes": stay_minutes(entry["entry_at"], exit_at),
+        "billable_hours": hours,
+        "deducted": deducted,
+        "shortfall_hours": shortfall,
+        "ticket": {"id": ticket["id"], "kind": ticket["kind"], "remaining_uses": remaining, "end_date": ticket["end_date"]},
+    }
+
+
+def exit_scan(engine: Engine, clock: Clock, member_no: str, venue_id: int) -> dict:
+    """鎖順序 member → 入場紀錄 → member_ticket；不鎖 venue、不檢查開放時間與場地狀態（閉館、維修中仍可離場）。"""
+    with open_uow(engine, clock) as uow:
+        member = _find_member(uow, member_no)
+        if not identity.lock_member(uow, member["id"]):
+            raise DomainError("NOT_FOUND")
+        venue = venues.get_venue(uow, venue_id)
+        if venue is None or venue["usage_mode"] != "entry":
+            raise DomainError("NOT_FOUND")
+        entry = repo.lock_open_entry(uow.session, member["id"], venue["id"])
+        if entry is None:
+            raise DomainError("NO_ENTRY_RECORD")
+        result = settle_exit(uow, entry, uow.now)
+        return {
+            "entry_id": entry["id"],
+            "member_no": member["member_no"],
+            "member_name": member["name"],
+            "venue_id": venue["id"],
+            "venue_name": venue["name"],
+            **result,
+            "occupancy": occupancy(uow, venue["id"]),  # 離場後的人數（已不含本筆）
+            "capacity": venue["capacity"],
         }

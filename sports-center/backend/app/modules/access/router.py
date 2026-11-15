@@ -7,6 +7,7 @@ from app.modules.access.schemas import (
     CounterSaleOut,
     CounterSaleRequest,
     EntryScanOut,
+    ExitScanOut,
     EntryScanRequest,
     TicketQuoteOut,
     TicketStatus,
@@ -158,3 +159,23 @@ def entry_scan(
 ):
     """刷卡入場：驗證會員、場地開放、不在場內，再選票扣次並建立入場紀錄；任何拒絕整筆回滾。"""
     return service.entry_scan(request.app.state.engine, request.app.state.clock, body.member_no, venue_id)
+
+
+@entry_router.post(
+    "/{venue_id}/exit-scan",
+    response_model=ExitScanOut,
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：無 entry_scan 權限（僅工作人員）"},
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：會員編號不存在，或場地不存在／非入場制／NO_ENTRY_RECORD：查無在場紀錄"},
+    },
+)
+def exit_scan(
+    venue_id: Annotated[int, Path(ge=1, le=2**63 - 1)],
+    body: EntryScanRequest,
+    request: Request,
+    _: Principal = Depends(require("entry_scan")),
+):
+    """刷卡離場：補登離場時間並依時數加扣次數（月票不扣；不足扣到 0 並回報還差幾小時；不退次數）。
+    不檢查開放時間與場地狀態。"""
+    return service.exit_scan(request.app.state.engine, request.app.state.clock, body.member_no, venue_id)
