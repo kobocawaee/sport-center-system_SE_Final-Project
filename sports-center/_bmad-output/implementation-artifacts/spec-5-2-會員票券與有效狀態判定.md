@@ -72,8 +72,8 @@ context:
 ## Implementation Notes
 
 - 直接實作（未派子代理）。新增 `0014_member_ticket.py`、`app/domain/ticket_status.py`、`tests/unit/test_ticket_status.py`、`tests/integration/test_member_ticket.py`，追加 deferred-work。
-- 測試先抓到 CHECK 漏洞：計次卡／單次票的 `remaining_uses` 為 NULL 時 BETWEEN 回 NULL 而放行，已補 `IS NOT NULL` 並加兩列測試；`sports_test` 需降版再升版才吃到修正的 migration。
-- 驗證：`pytest -q` 1090 通過、6 略過。
+- 測試先抓到 CHECK 漏洞：計次卡／單次票的 `remaining_uses` 為 NULL 時 BETWEEN 回 NULL 而放行，已補 `remaining_uses IS NOT NULL` 並加兩列測試；code review 再發現 `total_uses` 為 NULL 同樣被放行，已補 `total_uses IS NOT NULL` 並加兩列測試（見 Review Findings）。`sports_dev`、`sports_test` 需降版再升版才吃到修正的 migration。
+- 驗證：build 時 `pytest -q` 1090 通過；code review 修正後 1096 通過、6 略過。
 
 ## Spec Change Log
 
@@ -96,6 +96,27 @@ context:
 | 13 | 「驗證」無輸出證據、migration 已套用後被修改（Blind） | false | 已實際跑 pytest 1090 通過；0014 在未合併的分支上修改，無人依賴舊版。 |
 | 14 | 無 `Literal` 型別、`Mapping` 缺鍵拋 KeyError（Blind） | low／reject | 專案純函式慣例為簡單型別（`reservation_rules.py`）；缺鍵屬程式錯誤應大聲失敗。 |
 | 15 | CHECK 測試不指名約束（Verification Gap 備註） | low／reject | 審查者標明非缺口；資料正確性不受影響。 |
+
+### Review Findings
+
+- [x] [Review][Patch] 缺測試：UTC 2026-12-04T16:30 經 `taipei_date` 換算為台北 12-05，到期日 12-04 的票應判為 `expired`（epics 5.2 AC）；需把 `taipei_date` 接到 `effective_status`，最好同時接到 `member_ticket_effective` [backend/tests/unit/test_ticket_status.py、backend/tests/integration/test_member_ticket.py]
+- [x] [Review][Patch] `ck_member_ticket_uses` 對 `total_uses IS NULL` 放行：計次卡（`total_uses=NULL, remaining_uses=3`）與單次票（`total_uses=NULL, remaining_uses=1`）的 `total_uses >= 1`／`= 1` 與 `BETWEEN 0 AND total_uses` 皆回 NULL，整條 CHECK 為 NULL 而通過，違反 I/O 矩陣「計次卡缺次數 → 資料庫拒絕」。在兩個分支補 `total_uses IS NOT NULL`，並在 `test_資料庫擋下違規票券` 補 `dict(total_uses=None, remaining_uses=3)` 與 `dict(kind="single", total_uses=None, remaining_uses=1)` [backend/migrations/versions/0014_member_ticket.py:59-65、backend/tests/integration/test_member_ticket.py:69-85]
+
+#### Rejected
+
+- Edge「NULL／datetime 型別的 `on_date`」「`today` 早於 `start_date`」、Blind 同類：與 Triage Log #5、#9 相同，已決定不處理。
+- Edge「`created_at` 無 server_default」、Blind 同類：時間只經 `Clock.now()`（AGENTS.md），加 `now()` 預設反而繞過 Clock；5.3／5.4 本來就要傳入。
+- Edge「缺 refunded＋過期＋剩 0 的比對列」：`dict(status="refunded", remaining_uses=0)` 在 today=12-05 時已涵蓋。
+- Acceptance／Blind「SQL 函式沒有逐列期望值」：Python 側由單元測試釘住，SQL 與 Python 在涵蓋四種狀態的資料上逐列相等，等於間接釘住；兩邊同向漂移會被單元測試抓到。
+- Acceptance「spec `done` 與 sprint-status `review` 不一致」、Blind 同類：Triage Log #4，步驟 6 才同步。
+- Blind「SQL view 改函式未升級到 sprint-change-proposal」：已由使用者列為同意事項。
+- Blind「kind／venue_id 無資料庫層關聯」：已知，留給 5.3、5.4。
+- Blind「single 缺測試列」：`single` 剩 0／剩 1 與 CHECK 正反例已有；月票只帶一邊次數會讓 CHECK 三個分支皆為 false 而被擋，不是漏洞。
+- Blind「型別／`Mapping` 來源／常數與字串字面值」：Triage Log #14。
+- Blind「測試 helper 脆弱、跨檔 import」：Triage Log #8、#10。
+- Blind「缺 `ticket_type_id`／`venue_id` 索引」：Triage Log #12。
+- Blind「`RETURNS TABLE` 欄位型別寫死」：Triage Log #9。
+- Acceptance 其餘三項低風險備註：審查者自標無實際缺口。
 
 ## Design Notes
 

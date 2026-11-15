@@ -1,11 +1,12 @@
 """Story 5.2：member_ticket 約束、有效狀態（SQL 函式與 Python 逐列一致）、票種異動不影響已售出票券。"""
-from datetime import date
+from datetime import date, datetime, timezone
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.domain.ticket_status import effective_status
+from app.platform.clock import taipei_date
 from tests.integration.test_ticket_types import URL, client, env, make  # noqa: F401  (env 為 fixture)
 
 pytestmark = pytest.mark.integration
@@ -66,6 +67,18 @@ def test_SQL函式與Python有效狀態逐列一致(env):
     assert seen == {"active", "expired", "exhausted", "refunded"}
 
 
+def test_台北日期換算後SQL函式與Python皆判為已過期(env):
+    app, engine, ids = env
+    tt = make(client(app, "ops_manager"), ids)
+    with engine.begin() as c:
+        insert_ticket(c, ids, member_id=member_id(engine), ticket_type_id=tt["id"], end_date=date(2026, 12, 4))
+    # UTC 2026-12-04 16:30 = 台北 2026-12-05 00:30
+    today = taipei_date(datetime(2026, 12, 4, 16, 30, tzinfo=timezone.utc))
+    with engine.connect() as c:
+        row = c.execute(text("SELECT * FROM member_ticket_effective(:d)"), {"d": today}).mappings().one()
+    assert row["effective_status"] == "expired" == effective_status(row, today)
+
+
 @pytest.mark.parametrize(
     "over",
     [
@@ -74,6 +87,8 @@ def test_SQL函式與Python有效狀態逐列一致(env):
         dict(total_uses=None, remaining_uses=None),  # 計次卡缺次數
         dict(total_uses=10, remaining_uses=None),  # 計次卡缺剩餘次數
         dict(kind="single", total_uses=1, remaining_uses=None),
+        dict(total_uses=None, remaining_uses=3),  # 計次卡缺總次數（NULL 不可讓 CHECK 放行）
+        dict(kind="single", total_uses=None, remaining_uses=1),  # 單次票缺總次數
         dict(total_uses=0, remaining_uses=0),  # 計次卡總次數為 0
         dict(kind="single", total_uses=1, remaining_uses=2),
         dict(kind="monthly"),  # 月票帶次數

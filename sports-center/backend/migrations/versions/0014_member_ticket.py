@@ -58,8 +58,9 @@ def upgrade() -> None:
         # 次數依類型：月票皆 NULL；單次票 1 次；計次卡 ≥1 次，剩餘不得超過總次數
         sa.CheckConstraint(
             "(kind = 'monthly' AND total_uses IS NULL AND remaining_uses IS NULL) "
-            "OR (kind = 'single' AND total_uses = 1 AND remaining_uses IS NOT NULL AND remaining_uses BETWEEN 0 AND 1) "
-            "OR (kind = 'punch_card' AND total_uses >= 1 AND remaining_uses IS NOT NULL "
+            "OR (kind = 'single' AND total_uses IS NOT NULL AND total_uses = 1 "
+            "AND remaining_uses IS NOT NULL AND remaining_uses BETWEEN 0 AND 1) "
+            "OR (kind = 'punch_card' AND total_uses IS NOT NULL AND total_uses >= 1 AND remaining_uses IS NOT NULL "
             "AND remaining_uses BETWEEN 0 AND total_uses)",
             name="ck_member_ticket_uses",
         ),
