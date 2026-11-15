@@ -11,6 +11,7 @@ export const ROUTE_PERMISSION = {
   "/s/members": "maintain_member",
   "/s/checkin": "venue_checkin",
   "/s/tickets": "sell_ticket",
+  "/s/entry": "entry_scan",
   "/s/payments": "view_all_payments",
   "/s/category-review": "review_category",
   "/s/venues": "manage_venue",

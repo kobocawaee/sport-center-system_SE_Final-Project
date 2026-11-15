@@ -649,6 +649,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/venues/{venue_id}/entry-scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Entry Scan
+         * @description 刷卡入場：驗證會員、場地開放、不在場內，再選票扣次並建立入場紀錄；任何拒絕整筆回滾。
+         */
+        post: operations["entry_scan_api_v1_venues__venue_id__entry_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/scheduler/tick": {
         parameters: {
             query?: never;
@@ -853,6 +873,44 @@ export interface components {
             member_no: string;
             /** Ticket Type Id */
             ticket_type_id: number;
+        };
+        /** EntryScanOut */
+        EntryScanOut: {
+            /** Entry Id */
+            entry_id: number;
+            /** Member No */
+            member_no: string;
+            /** Member Name */
+            member_name: string;
+            /** Venue Id */
+            venue_id: number;
+            /** Venue Name */
+            venue_name: string;
+            /** Entry At */
+            entry_at: string;
+            ticket: components["schemas"]["EntryTicketOut"];
+        };
+        /** EntryScanRequest */
+        EntryScanRequest: {
+            /** Member No */
+            member_no: string;
+        };
+        /** EntryTicketOut */
+        EntryTicketOut: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "single" | "punch_card" | "monthly";
+            /** Remaining Uses */
+            remaining_uses: number | null;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
         };
         /** ErrorBody */
         ErrorBody: {
@@ -3788,6 +3846,77 @@ export interface operations {
                 };
             };
             /** @description TICKET_TYPE_UNAVAILABLE：票種已下架 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    entry_scan_api_v1_venues__venue_id__entry_scan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryScanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryScanOut"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 entry_scan 權限（僅工作人員） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：會員編號不存在，或場地不存在／非入場制 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ALREADY_INSIDE：會員已在場內 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VENUE_CLOSED（details：reason、open_time、close_time）／NO_VALID_TICKET／TICKET_EXPIRED／TICKET_EXHAUSTED */
             422: {
                 headers: {
                     [name: string]: unknown;

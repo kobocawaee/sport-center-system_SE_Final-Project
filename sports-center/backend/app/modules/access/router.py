@@ -6,6 +6,8 @@ from app.modules.access import service
 from app.modules.access.schemas import (
     CounterSaleOut,
     CounterSaleRequest,
+    EntryScanOut,
+    EntryScanRequest,
     TicketQuoteOut,
     TicketStatus,
     TicketTypeCreate,
@@ -19,6 +21,7 @@ from app.platform.permissions import allows, require
 
 router = APIRouter(prefix="/ticket-types", tags=["ticket-types"])
 counter_router = APIRouter(prefix="/counter/tickets", tags=["counter"])
+entry_router = APIRouter(prefix="/venues", tags=["entry"])
 
 _AUTH = {
     401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
@@ -130,3 +133,28 @@ def sell_ticket(
     return service.sell_counter_ticket(
         request.app.state.engine, request.app.state.clock, staff, body.member_no, body.ticket_type_id, key
     )
+
+
+@entry_router.post(
+    "/{venue_id}/entry-scan",
+    status_code=201,
+    response_model=EntryScanOut,
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：無 entry_scan 權限（僅工作人員）"},
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：會員編號不存在，或場地不存在／非入場制"},
+        409: {"model": ErrorResponse, "description": "ALREADY_INSIDE：會員已在場內"},
+        422: {
+            "model": ErrorResponse,
+            "description": "VENUE_CLOSED（details：reason、open_time、close_time）／NO_VALID_TICKET／TICKET_EXPIRED／TICKET_EXHAUSTED",
+        },
+    },
+)
+def entry_scan(
+    venue_id: Annotated[int, Path(ge=1, le=2**63 - 1)],
+    body: EntryScanRequest,
+    request: Request,
+    _: Principal = Depends(require("entry_scan")),
+):
+    """刷卡入場：驗證會員、場地開放、不在場內，再選票扣次並建立入場紀錄；任何拒絕整筆回滾。"""
+    return service.entry_scan(request.app.state.engine, request.app.state.clock, body.member_no, venue_id)

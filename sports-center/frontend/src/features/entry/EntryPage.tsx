@@ -1,0 +1,250 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ApiError, messageForError, suggestionForError } from "../../shared/errors";
+import { useAuth } from "../auth/AuthProvider";
+import { entryScan, listEntryVenues, type EntryScan, type EntryVenue } from "./entryApi";
+import { loadServiceVenue, saveServiceVenue } from "./serviceVenue";
+
+const NETWORK_FAILED = "連線失敗，尚未確認是否已完成";
+const NETWORK_SUGGESTION = "請先查看最近結果，確認後再重送，避免重複扣次。";
+const MEMBER_NO = /^M[0-9]{6}$/;
+const RECENT_MAX = 5;
+const KIND_LABEL: Record<EntryScan["ticket"]["kind"], string> = { single: "單次票", punch_card: "計次卡", monthly: "月票" };
+
+type Panel = {
+  tone: "allow" | "deny";
+  title: string;
+  detail?: string;
+  suggestion?: string | null;
+  link?: { to: string; label: string }; // NO_VALID_TICKET：連到售票頁並預填會員編號
+  retry?: () => void; // 網路失敗才有；不自動重送
+};
+type Recent = { id: number; tone: "allow" | "deny"; text: string };
+
+/** 入場情境的文案：`VENUE_CLOSED`、`NOT_FOUND` 與預約情境不同，在此自行處理，不改預約用的既有文案。 */
+function denyCopy(err: ApiError, memberNo: string): Pick<Panel, "title" | "suggestion" | "link"> {
+  if (err.code === "NOT_FOUND") {
+    return { title: "查無可用的會員", suggestion: "請確認會員編號是否正確，或請會員出示 QR code。" };
+  }
+  if (err.code === "VENUE_CLOSED") {
+    const { reason, open_time: o, close_time: c } = err.details;
+    if (reason === "outside_hours") {
+      const hours = typeof o === "string" && typeof c === "string" ? `（開放 ${o}–${c}）` : "";
+      return {
+        title: `目前不在開放時間內${hours}`,
+        suggestion: typeof o === "string" && typeof c === "string" ? `本場地開放時間為 ${o}–${c}。` : null,
+      };
+    }
+    if (reason === "maintenance") return { title: "此場地維修中，暫停開放", suggestion: null };
+    if (reason === "disabled") return { title: "此場地已停用", suggestion: null };
+    return { title: "此場地目前無法入場", suggestion: null };
+  }
+  const base = { title: messageForError(err), suggestion: suggestionForError(err.code, err.details) };
+  if (err.code === "NO_VALID_TICKET") {
+    return { ...base, link: { to: `/s/tickets?member_no=${encodeURIComponent(memberNo)}`, label: "前往櫃台售票" } };
+  }
+  return base;
+}
+
+/** 工作人員刷卡入場頁 `/s/entry`（EXPERIENCE.md 櫃台工作台「入場」模式的最小版本；整合進工作台留待後續）。 */
+export default function EntryPage() {
+  const { logout } = useAuth();
+  const [venues, setVenues] = useState<EntryVenue[] | null>(null);
+  const [venuesFailed, setVenuesFailed] = useState(false);
+  const [venueId, setVenueId] = useState<number | null>(null);
+  const [memberNo, setMemberNo] = useState("");
+  const [inputError, setInputError] = useState<string | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [recent, setRecent] = useState<Recent[]>([]);
+  const [liveStatus, setLiveStatus] = useState("");
+  const [liveAlert, setLiveAlert] = useState("");
+  const [busy, setBusy] = useState(false);
+  const h1Ref = useRef<HTMLHeadingElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const nextId = useRef(0);
+  // `logout` 每次 render 都是新函式（AuthProvider），不能放進 effect 依賴，否則場地清單會重複載入
+  const logoutRef = useRef(logout);
+  logoutRef.current = logout;
+
+  useEffect(() => {
+    document.title = "刷卡入場｜運動中心";
+    h1Ref.current?.focus();
+    let alive = true;
+    listEntryVenues()
+      .then((list) => {
+        if (!alive) return;
+        setVenues(list);
+        const saved = loadServiceVenue();
+        setVenueId(saved !== null && list.some((v) => v.id === saved) ? saved : null); // 已不在清單的記憶視為未選
+      })
+      .catch((err) => {
+        if (!alive) return;
+        if (err instanceof ApiError && err.code === "UNAUTHENTICATED") void logoutRef.current().catch(() => undefined);
+        setVenuesFailed(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (venueId !== null) inputRef.current?.focus();
+  }, [venueId]);
+
+  /** 單一面板：每次提交先清空面板與兩個 live 容器，再整句寫入其一 */
+  function clearResult() {
+    setPanel(null);
+    setLiveStatus("");
+    setLiveAlert("");
+  }
+
+  function show(next: Panel, sentence: string, listText: string) {
+    setPanel(next);
+    if (next.tone === "allow") setLiveStatus(sentence);
+    else setLiveAlert(sentence);
+    setRecent((r) => [{ id: nextId.current++, tone: next.tone, text: listText }, ...r].slice(0, RECENT_MAX));
+  }
+
+  function chooseVenue(value: string) {
+    const id = value ? Number(value) : null;
+    setVenueId(id);
+    saveServiceVenue(id);
+    clearResult();
+  }
+
+  async function submit(vid: number, no: string) {
+    clearResult();
+    setBusy(true);
+    try {
+      const r = await entryScan(vid, no);
+      const t = r.ticket;
+      const left = t.kind === "monthly" ? "不限" : `${t.remaining_uses} 次`;
+      const detail = `${r.member_name}（${r.member_no}）${r.venue_name}`;
+      const ticket = `${KIND_LABEL[t.kind]}｜剩餘次數 ${left}｜到期日 ${t.end_date}`;
+      show({ tone: "allow", title: "允許入場", detail, suggestion: ticket }, `允許入場：${detail}。${ticket}`, `${detail}：允許入場`);
+      setMemberNo("");
+    } catch (err) {
+      if (!(err instanceof ApiError)) {
+        // fetch 失敗、逾時等：結果未知（可能已扣次），保留輸入並提供手動重送
+        show(
+          { tone: "deny", title: NETWORK_FAILED, suggestion: NETWORK_SUGGESTION, retry: () => void submit(vid, no) },
+          `${NETWORK_FAILED}。${NETWORK_SUGGESTION}`,
+          `${no}：${NETWORK_FAILED}`,
+        );
+      } else {
+        if (err.code === "UNAUTHENTICATED") void logout().catch(() => undefined);
+        const copy = denyCopy(err, no);
+        show(
+          { tone: "deny", ...copy },
+          `無法入場：${copy.title}。${copy.suggestion ?? ""}`,
+          `${no}：${copy.title}`,
+        );
+      }
+    } finally {
+      setBusy(false);
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (venueId === null) return;
+    const no = memberNo.trim().toUpperCase();
+    if (!MEMBER_NO.test(no)) {
+      setInputError("會員編號格式為 M 加 6 位數字");
+      inputRef.current?.focus();
+      return;
+    }
+    setInputError(null);
+    void submit(venueId, no);
+  }
+
+  const noVenues = venues !== null && venues.length === 0;
+
+  return (
+    <div>
+      <h1 ref={h1Ref} tabIndex={-1} className="m-0 mb-4 text-xl font-bold outline-none">刷卡入場</h1>
+
+      <div className="mb-4 grid gap-1">
+        <Label htmlFor="entry-venue">目前服務場地</Label>
+        <select
+          id="entry-venue"
+          className="h-9 w-72 max-w-full rounded-md border bg-background px-2"
+          value={venueId ?? ""}
+          disabled={venues === null || noVenues}
+          onChange={(e) => chooseVenue(e.target.value)}
+        >
+          <option value="">請選擇場地</option>
+          {(venues ?? []).map((v) => (
+            <option key={v.id} value={v.id}>{v.name}</option>
+          ))}
+        </select>
+        {venuesFailed && <p role="alert" className="m-0 font-bold text-destructive">無法載入場地清單，請重新整理頁面。</p>}
+        {noVenues && <p className="m-0 text-muted-foreground">目前沒有開放的入場制場地。</p>}
+      </div>
+
+      <form role="search" aria-label="刷卡入場" onSubmit={onSubmit} noValidate className="mb-4 flex flex-wrap items-start gap-3">
+        <div className="grid gap-1">
+          <Label htmlFor="entry-member-no">會員編號</Label>
+          <Input
+            id="entry-member-no"
+            ref={inputRef}
+            value={memberNo}
+            autoComplete="off"
+            className="w-72 max-w-full"
+            disabled={venueId === null}
+            onChange={(e) => setMemberNo(e.target.value)}
+            aria-invalid={inputError ? "true" : undefined}
+            aria-describedby={inputError ? "entry-no-error" : "entry-no-help"}
+          />
+          {inputError ? (
+            <p id="entry-no-error" className="m-0 font-bold text-destructive">{inputError}</p>
+          ) : (
+            <p id="entry-no-help" className="m-0 text-[13px] text-muted-foreground">
+              {venueId === null ? "請先選擇服務場地" : "輸入或掃描會員 QR code（內容即會員編號），按 Enter 送出"}
+            </p>
+          )}
+        </div>
+        <Button type="submit" className="mt-[22px]" disabled={busy || venueId === null}>{busy ? "處理中…" : "入場"}</Button>
+      </form>
+
+      {/* 兩個常駐、空的 live 容器（視覺隱藏）；面板本身不設 role */}
+      <div role="status" className="sr-only">{liveStatus}</div>
+      <div role="alert" className="sr-only">{liveAlert}</div>
+
+      {panel && (
+        <div
+          data-testid={panel.tone === "allow" ? "scan-result-allow" : "scan-result-deny"}
+          className={`mb-4 rounded-lg p-4 text-white ${panel.tone === "allow" ? "bg-success" : "bg-destructive"}`}
+        >
+          <p className="m-0 text-2xl font-bold">{panel.title}</p>
+          {panel.detail && <p className="m-0 mt-1">{panel.detail}</p>}
+          {panel.suggestion && <p className="m-0 mt-1">{panel.suggestion}</p>}
+          {panel.link && (
+            <p className="m-0 mt-1">
+              <Link to={panel.link.to} className="font-bold text-white underline">{panel.link.label}</Link>
+            </p>
+          )}
+          {panel.retry && (
+            <Button type="button" variant="outline" className="mt-3 text-foreground" onClick={panel.retry} disabled={busy}>重送</Button>
+          )}
+        </div>
+      )}
+
+      {recent.length > 0 && (
+        <section aria-labelledby="entry-recent">
+          <h2 id="entry-recent" className="m-0 mb-2 text-base font-bold">最近結果</h2>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            {recent.map((r) => (
+              <li key={r.id} className={r.tone === "allow" ? "text-success" : "text-destructive"}>{r.text}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

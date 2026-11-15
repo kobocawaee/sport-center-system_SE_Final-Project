@@ -52,6 +52,10 @@ export const ERROR_MESSAGES: Record<string, string> = {
   CHECKIN_WINDOW_CLOSED: "不在可點交時間內",
   RESERVATION_NOT_CONFIRMED: "這筆預約不是「已確認」狀態，無法點交",
   TICKET_VENUE_NOT_ENTRY: "票種只能適用於入場制場地",
+  ALREADY_INSIDE: "會員已在場內",
+  NO_VALID_TICKET: "會員沒有可用的票券",
+  TICKET_EXPIRED: "會員的票券已過期",
+  TICKET_EXHAUSTED: "會員的票券次數已用完",
   TICKET_TYPE_UNAVAILABLE: "此票券已下架，無法購買",
   IDEMPOTENCY_KEY_REQUIRED: "付款請求不完整，請重新整理頁面後再試",
   IDEMPOTENCY_KEY_REUSED: "付款請求已變更，請重新整理頁面後再試",
@@ -134,6 +138,10 @@ export const ERROR_SUGGESTIONS: Record<string, string> = {
   PAYMENT_DEADLINE_PASSED: "請重新預約。",
   RESERVATION_NOT_PAYABLE: "請重新預約。",
   TICKET_TYPE_UNAVAILABLE: "請回到票券商店，改選其他票券。",
+  ALREADY_INSIDE: "若會員是忘了刷卡離場，請先切到「離場」補刷，再重新入場。",
+  NO_VALID_TICKET: "請引導會員購票（到「櫃台售票」）。",
+  TICKET_EXPIRED: "請引導會員購買新的票券。",
+  TICKET_EXHAUSTED: "請引導會員購買新的票券。",
   NO_CHECKIN_CANDIDATE: "請確認會員編號；僅「已確認」且為今天的預約可點交。",
 };
 

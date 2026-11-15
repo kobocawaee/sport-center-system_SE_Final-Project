@@ -71,3 +71,56 @@ def insert_member_ticket(
             "end_date": end_date, "amount_payable": amount_payable, "created_at": created_at,
         },
     ).scalar_one()
+
+
+# ---- 刷卡入場（Story 5.5） ----
+
+
+def has_open_entry(session: Session, member_id: int, venue_id: int) -> bool:
+    return session.execute(
+        text("SELECT 1 FROM entry WHERE member_id = :m AND venue_id = :v AND exit_at IS NULL"),
+        {"m": member_id, "v": venue_id},
+    ).first() is not None
+
+
+def lock_member_tickets(session: Session, member_id: int, venue_id: int) -> None:
+    """鎖該會員在該場地的非退費票（id 升冪，固定順序避免死結）。鎖完要另開一個 statement 才讀有效狀態，
+    讓 READ COMMITTED 下讀到的是鎖之後的值。"""
+    session.execute(
+        text("SELECT id FROM member_ticket WHERE member_id = :m AND venue_id = :v AND status <> 'refunded' ORDER BY id FOR UPDATE"),
+        {"m": member_id, "v": venue_id},
+    ).all()
+
+
+def list_effective_tickets(session: Session, member_id: int, venue_id: int, today: date) -> list[dict]:
+    """沿用 `member_ticket_effective(today)`（Story 5.2），不另寫過期／用完條件；不 JOIN ticket_type。
+    `last_entry_at` 供「最近失效」判斷。已退費的票不列（視同不存在）。"""
+    rows = session.execute(
+        text(
+            "SELECT e.id, e.kind, e.remaining_uses, e.end_date, e.created_at, e.effective_status, "
+            "(SELECT MAX(n.entry_at) FROM entry n WHERE n.member_ticket_id = e.id) AS last_entry_at "
+            "FROM member_ticket_effective(:today) e "
+            "WHERE e.member_id = :m AND e.venue_id = :v AND e.effective_status <> 'refunded' ORDER BY e.id"
+        ),
+        {"today": today, "m": member_id, "v": venue_id},
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def deduct_use(session: Session, ticket_id: int) -> int:
+    """扣 1 次並回傳剩餘次數（CHECK ≥ 0 為最後防線；呼叫端已鎖列並確認為有效票）。"""
+    return session.execute(
+        text("UPDATE member_ticket SET remaining_uses = remaining_uses - 1 WHERE id = :id AND remaining_uses > 0 RETURNING remaining_uses"),
+        {"id": ticket_id},
+    ).scalar_one()
+
+
+def insert_entry(session: Session, *, member_id: int, member_ticket_id: int, venue_id: int, entry_at: datetime) -> int | None:
+    """建立入場紀錄；同會員同場地已有未離場紀錄（partial unique）則回 None。"""
+    return session.execute(
+        text(
+            "INSERT INTO entry (member_id, member_ticket_id, venue_id, entry_at) "
+            "VALUES (:m, :t, :v, :at) ON CONFLICT (member_id, venue_id) WHERE exit_at IS NULL DO NOTHING RETURNING id"
+        ),
+        {"m": member_id, "t": member_ticket_id, "v": venue_id, "at": entry_at},
+    ).scalar_one_or_none()

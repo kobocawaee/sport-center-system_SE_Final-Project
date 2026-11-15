@@ -11,7 +11,7 @@ const navLink =
   "hover:bg-sidebar-active hover:text-sidebar-active-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring";
 
 /**
- * 員工殼（EXPERIENCE.md）：左側欄＋頂部細列。只放已存在的功能：會員查詢（maintain_member）、場地點交（venue_checkin）、櫃台售票（sell_ticket）、付款查詢（view_all_payments）、場地維護（manage_venue）、價格設定（manage_price）、員工帳號（manage_staff）、改密碼、登出；
+ * 員工殼（EXPERIENCE.md）：左側欄＋頂部細列。只放已存在的功能：會員查詢（maintain_member）、場地點交（venue_checkin）、刷卡入場（entry_scan）、櫃台售票（sell_ticket）、付款查詢（view_all_payments）、場地維護（manage_venue）、價格設定（manage_price）、員工帳號（manage_staff）、改密碼、登出；
  * 尚未建立的頁面不放連結。員工頁路由前綴一律 `/s/`。
  */
 export function StaffShell({ children }: { children: ReactNode }) {
@@ -68,6 +68,13 @@ export function StaffShell({ children }: { children: ReactNode }) {
               <li>
                 <NavLink to="/s/checkin" className={({ isActive }) => cn(navLink, isActive && "bg-sidebar-active font-bold text-sidebar-active-foreground underline")}>
                   場地點交
+                </NavLink>
+              </li>
+            </Can>
+            <Can permission="entry_scan">
+              <li>
+                <NavLink to="/s/entry" className={({ isActive }) => cn(navLink, isActive && "bg-sidebar-active font-bold text-sidebar-active-foreground underline")}>
+                  刷卡入場
                 </NavLink>
               </li>
             </Can>

@@ -1,4 +1,5 @@
 """票種的請求／回應型別（Story 5.1）。自訂訊息不含使用者輸入值。"""
+from datetime import date
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
@@ -102,3 +103,26 @@ class CounterSaleOut(BaseModel):
     member_name: str
     item_name: str
     amount: int
+
+
+class EntryScanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    member_no: Annotated[str, BeforeValidator(_strip), Field(min_length=1, max_length=64)]
+
+
+class EntryTicketOut(BaseModel):
+    id: int
+    kind: TicketKind
+    remaining_uses: int | None  # 月票為 NULL（不限）
+    end_date: date
+
+
+class EntryScanOut(BaseModel):
+    entry_id: int
+    member_no: str
+    member_name: str
+    venue_id: int
+    venue_name: str
+    entry_at: TaipeiDatetime
+    ticket: EntryTicketOut
