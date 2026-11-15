@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 
 from app.health import router as health_router
 from app.modules.access import errors as _access_errors  # noqa: F401  匯入即註冊錯誤碼
+from app.modules.access.payable import MemberTicketSource
 from app.modules.access.router import router as access_router
 from app.modules.booking import errors as _booking_errors  # noqa: F401  匯入即註冊錯誤碼
 from app.modules.booking.jobs import COMPLETE_JOB, EXPIRE_JOB
@@ -57,6 +58,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_notifier(NotificationService())
     # 付款來源（Story 4.7）：建立 app 時若尚無註冊就掛上；測試可先放 FakeSource
     register_source_if_absent("reservation", ReservationSource())
+    register_source_if_absent("member_ticket", MemberTicketSource())
     # 排程 job（Story 4.8）：以真實實作取代空殼，重複建立 app 無副作用
     scheduler_registry.replace(EXPIRE_JOB)
     scheduler_registry.replace(COMPLETE_JOB)

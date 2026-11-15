@@ -52,6 +52,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   CHECKIN_WINDOW_CLOSED: "不在可點交時間內",
   RESERVATION_NOT_CONFIRMED: "這筆預約不是「已確認」狀態，無法點交",
   TICKET_VENUE_NOT_ENTRY: "票種只能適用於入場制場地",
+  TICKET_TYPE_UNAVAILABLE: "此票券已下架，無法購買",
   IDEMPOTENCY_KEY_REQUIRED: "付款請求不完整，請重新整理頁面後再試",
   IDEMPOTENCY_KEY_REUSED: "付款請求已變更，請重新整理頁面後再試",
   HTTP_ERROR: "請求無法處理，請稍後再試",
@@ -132,6 +133,7 @@ export const ERROR_SUGGESTIONS: Record<string, string> = {
   DAILY_CAP_EXCEEDED: "請減少選取的時段，或改選其他使用日。",
   PAYMENT_DEADLINE_PASSED: "請重新預約。",
   RESERVATION_NOT_PAYABLE: "請重新預約。",
+  TICKET_TYPE_UNAVAILABLE: "請回到票券商店，改選其他票券。",
   NO_CHECKIN_CANDIDATE: "請確認會員編號；僅「已確認」且為今天的預約可點交。",
 };
 
