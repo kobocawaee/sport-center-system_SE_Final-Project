@@ -444,3 +444,29 @@
 - source_spec: `spec-5-2-會員票券與有效狀態判定.md`
   summary: `member_ticket.kind`／`venue_id` 與 `ticket_type_id` 之間沒有資料庫層關聯，資料庫不會擋下與票種不一致的票券。
   evidence: Edge Case Hunter 提出；未驗證嚴重度 low～medium。目前唯一寫入路徑是 5.3／5.4，須在同一個 uow 內從鎖住的 `ticket_type` 列複製 `kind`、`venue_id`，並補測。
+
+## Deferred from: Story 5.3 線上購買會員票券 (2026-11-15)
+
+- source_spec: `spec-5-3-線上購買會員票券.md`
+  summary: Story 5.10 建立票券分頁後，把購票的 `return_to`（`features/tickets/TicketShopPage.tsx` 的 `TICKET_RETURN_TO`，現為 `/m/records?tab=payments`）改指票券分頁；同時把 `recordTabs.ts` 的付款成功導向依來源類型分流。
+  evidence: epics 5.3 寫付款後回「查詢會員票券與入場紀錄」頁，但該頁屬 5.10；本張依指示先導回付款紀錄。
+- source_spec: `spec-5-3-線上購買會員票券.md`
+  summary: 文件 B UC-19 第 6 步要求購買成功後顯示會員票券內容（啟用日、到期日、剩餘次數）；目前導回付款紀錄只看得到金額，由 5.10 把 `return_to` 改為票券分頁時一併滿足。
+  evidence: 本張付款成功卡（`PaymentPage.tsx`，3.2 的檔案）只顯示項目名稱與金額，票券本身的欄位要到 5.10 的票券分頁才看得到。
+- source_spec: `spec-5-3-線上購買會員票券.md`
+  summary: `MemberTicketSource.prepare` 遇員工付款（`payer.kind != "member"`）一律拋 `FORBIDDEN`；Story 5.4 櫃台售票須擴充：`target` 需同時帶會員與票種（或另設入口），`prepare` 的 `member_id` 不能再取 `payer.id`，且 `POST /counter/tickets` 路由要自行掛 `sell_ticket`。
+  evidence: `access/payable.py`；3.1 已記錄 `pay` 內的員工檢查只是備援。
+- source_spec: `spec-5-3-線上購買會員票券.md`
+  summary: 「已付款來源再 `prepare` 拋 `ALREADY_PAID`」不適用票券：`target` 是票種而非票券，付款前沒有來源列，重複購買只靠 Idempotency-Key；同 key 重送時 `_replay` 會重呼 `prepare`，若票種之後被下架，回放的 `item_name` 為空字串（金額仍取自帳本）。另外 `ALREADY_PAID` 的建議行「請到『我的紀錄』查看狀態」對票券較少見。
+  evidence: `payments/service.py` 的 `_replay`；`test_member_ticket_purchase.py` 的冪等測試。
+- source_spec: `spec-5-3-線上購買會員票券.md`
+  summary: 票券商店每個票種多一次 `GET /payments/preview` 取折後價（N 次請求）；票種很多時可改為單一端點回傳全部折後價。
+  evidence: 本張決定不新增端點，避免第二份金額計算；示範資料只有 3 種票種。
+- source_spec: `spec-5-3-線上購買會員票券.md`
+  summary: `category_discount` 在測試中不會被清表（`KEEP_TABLES`），測試若插入折扣列必須自行刪除，否則會污染其他測試（本張測試曾因此失敗一次）。
+  evidence: `tests/conftest.py` 的 `KEEP_TABLES`；`test_member_ticket_purchase.py::test_購買後改價與改折扣_票券金額不變`。
+
+## Deferred from: code review of spec-5-3-線上購買會員票券 (2026-11-15)
+
+- 付款成功後票種被下架，同 key 重送的回放沒有測試：行為在 3.2 的 `_replay`（下架時項目名稱為空、金額取帳本），規格已記為已知；補測試放 `test_member_ticket_purchase.py`。
+- 票種所屬場地被停用或不再是入場型，票種仍上架時仍可購買（medium，未驗證）：需先確認停用場地時是否連動下架票種；若不連動，購買端要加場地狀態檢查。

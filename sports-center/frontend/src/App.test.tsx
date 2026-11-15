@@ -63,7 +63,7 @@ describe("會員殼（走真實路由）", () => {
     const account = await screen.findByText("劉阿杰（M000388）");
     const nav = screen.getByRole("navigation", { name: "主選單" });
     const hrefs = Array.from(nav.querySelectorAll("a")).map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(["/m/venues", "/m/records", "/m/notifications", "/m/profile"]);
+    expect(hrefs).toEqual(["/m/venues", "/m/tickets", "/m/records", "/m/notifications", "/m/profile"]);
     openMenu(account.closest("button")!);
     expect(await screen.findByRole("menuitem", { name: "登出" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "個人頁" })).toBeTruthy();
@@ -87,7 +87,7 @@ describe("會員殼（走真實路由）", () => {
     expect(await screen.findByRole("link", { name: "登入" })).toBeTruthy();
   });
 
-  it("會員手機底部分頁：QR 連到個人頁；「更多」含通知、個人頁、改密碼、登出，登出呼叫登出 API", async () => {
+  it("會員手機底部分頁：QR 連到個人頁；「更多」含購買票券、通知、個人頁、改密碼、登出，登出呼叫登出 API", async () => {
     mockApi(member);
     vi.mocked(api.POST).mockResolvedValue(res(204) as never);
     renderAt("/");
@@ -97,7 +97,7 @@ describe("會員殼（走真實路由）", () => {
     expect(within(mobile).getByRole("link", { name: "預約" }).getAttribute("href")).toBe("/m/venues");
     const more = within(mobile).getByRole("button", { name: "更多" });
     openMenu(more);
-    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["通知", "個人頁", "改密碼", "登出"]);
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["購買票券", "通知", "個人頁", "改密碼", "登出"]);
     fireEvent.click(screen.getByRole("menuitem", { name: "通知" }));
     await waitFor(() => expect(screen.getByTestId("pathname").textContent).toBe("/m/notifications"));
     openMenu(more);
@@ -385,6 +385,23 @@ describe("付款紀錄路由（走真實路由）", () => {
     mockApi({ ...member, permissions: ["edit_profile", "reserve"] });
     renderAt("/m/venues");
     expect(await screen.findByRole("heading", { name: "預約場地", level: 1 })).toBeTruthy();
+  });
+
+  it("/m/tickets：無 buy_ticket 者看到無權限頁，訪客導向登入，具權限的會員看到購買票券頁", async () => {
+    for (const other of [staff, member]) {
+      mockApi(other);
+      renderAt("/m/tickets");
+      expect((await screen.findByRole("alert")).textContent).toContain("沒有權限");
+      expect(screen.queryByRole("heading", { name: "購買票券", level: 1 })).toBeNull();
+      cleanup();
+    }
+    mockApi(null);
+    renderAt("/m/tickets");
+    expect(await screen.findByRole("heading", { name: "登入" })).toBeTruthy();
+    cleanup();
+    mockApi({ ...member, permissions: ["edit_profile", "buy_ticket"] });
+    renderAt("/m/tickets");
+    expect(await screen.findByRole("heading", { name: "購買票券", level: 1 })).toBeTruthy();
   });
 
   it("/m/records：會員看到我的紀錄與「付款紀錄」分頁，訪客導向登入", async () => {

@@ -19,14 +19,16 @@ import { useMemberTheme } from "./useMemberTheme";
  * - 桌面（≥640px）：頂部導覽列 `DESKTOP_LINKS`；
  * - 手機（<640px）：底部分頁（首頁／預約／QR／我的紀錄／更多）與「更多」清單 `MORE_LINKS`，QR 維持置中；
  * 項目順序依 EXPERIENCE.md「版面框架」：首頁｜預約場地｜課程｜購買票券｜我的紀錄｜通知｜QR｜帳號。
- * 目前只放已存在的頁面入口（預約場地、我的紀錄、通知、QR）；手機底部分頁為 5 欄：首頁尚無頁面而留空（無文字、不可點，不佔 a11y 樹），QR 仍在正中央。通知入口為純文字，不含未讀徽章。
+ * 目前只放已存在的頁面入口（預約場地、購買票券、我的紀錄、通知、QR）；手機底部分頁為 5 欄：首頁尚無頁面而留空（無文字、不可點，不佔 a11y 樹），QR 仍在正中央。通知入口為純文字，不含未讀徽章。
  */
 const DESKTOP_LINKS = [
   { to: "/m/venues", label: "預約場地" },
+  { to: "/m/tickets", label: "購買票券" },
   { to: "/m/records", label: "我的紀錄" },
   { to: "/m/notifications", label: "通知" },
 ] as const;
 const MORE_LINKS = [
+  { to: "/m/tickets", label: "購買票券" },
   { to: "/m/notifications", label: "通知" },
   { to: "/m/profile", label: "個人頁" },
   { to: "/change-password", label: "改密碼" },
