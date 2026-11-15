@@ -128,36 +128,36 @@ export function StaffShell({ children }: { children: ReactNode }) {
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border bg-white px-4 py-1 md:px-6">
-          {/* 在場人數（與會員殼同一個響應式元件）：≥640px 並列前 2 個＋「+N」，<640px 只有按鈕開 Sheet */}
+          {/* 在場人數（與會員殼同一個響應式元件）：≥1024px 並列前 2 個＋「+N」，<1024px 只有按鈕開 Sheet */}
           <OccupancyChip />
           <div className="ml-auto flex items-center gap-3">
-          <span>{roleLabel(me?.role)}</span>
-          <div ref={menuRef} className="relative">
-            <Button variant="outline" size="sm" aria-expanded={menuOpen} aria-controls="account-menu" onClick={() => setMenuOpen((o) => !o)}>
-              帳號
-            </Button>
-            {menuOpen && (
-              <ul
-                id="account-menu"
-                className="absolute right-0 z-40 mt-1 flex w-36 list-none flex-col gap-1 rounded-md border border-border bg-white p-1 shadow-md"
-              >
-                <li>
-                  <NavLink to="/change-password" onClick={() => setMenuOpen(false)} className="flex min-h-9 items-center rounded-md px-3 text-foreground no-underline hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
-                    改密碼
-                  </NavLink>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    className="flex min-h-9 w-full cursor-pointer items-center rounded-md border-0 bg-transparent px-3 text-left text-sm text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-                    onClick={() => void logout()}
-                  >
-                    登出
-                  </button>
-                </li>
-              </ul>
-            )}
-          </div>
+            <span>{roleLabel(me?.role)}</span>
+            <div ref={menuRef} className="relative">
+              <Button variant="outline" size="sm" aria-expanded={menuOpen} aria-controls="account-menu" onClick={() => setMenuOpen((o) => !o)}>
+                帳號
+              </Button>
+              {menuOpen && (
+                <ul
+                  id="account-menu"
+                  className="absolute right-0 z-40 mt-1 flex w-36 list-none flex-col gap-1 rounded-md border border-border bg-white p-1 shadow-md"
+                >
+                  <li>
+                    <NavLink to="/change-password" onClick={() => setMenuOpen(false)} className="flex min-h-9 items-center rounded-md px-3 text-foreground no-underline hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+                      改密碼
+                    </NavLink>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      className="flex min-h-9 w-full cursor-pointer items-center rounded-md border-0 bg-transparent px-3 text-left text-sm text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={() => void logout()}
+                    >
+                      登出
+                    </button>
+                  </li>
+                </ul>
+              )}
+            </div>
           </div>
         </header>
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1280px] flex-1 p-4 outline-none md:p-6">

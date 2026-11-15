@@ -99,7 +99,13 @@ context:
 |------|------|------------|
 | 首次載入即失敗時，手機 Sheet 顯示「目前沒有開放的入場制場地」 | medium → patch | 無資料且 `isError` 時為誤導訊息；改為只在非錯誤時顯示，補元件測試 |
 | 手機 Sheet 沒有可見的關閉鈕（只能 Esc／點遮罩） | low → patch | 加 `SheetClose`「關閉」鈕，補測試 |
-| 會員殼桌面 640～900px 頁首可能偏擠 | maybe-false → defer | 未做瀏覽器確認，已記入 deferred-work.md |
+| 會員殼桌面 640～900px 頁首可能偏擠 | maybe-false → defer；其後使用者實測確認擠壞 → 已處理 | 見下方 Review Findings 第 1 條與「版面斷點」 |
+
+## 版面斷點（Review 後修正）
+
+- 會員殼與 `OccupancyChip` 的桌面／手機切換統一為 **`lg`（1024px）**：≥1024px 為頂部導覽列＋並列前 2 個場地的 chip；<1024px 為底部分頁＋頁首「在場人數」按鈕開 Sheet。員工殼的 chip 同一元件，同樣以 1024px 切換。
+- 理由（使用者實測）：頁首排成一行所需寬度，沒有 chip 約 746px（5.9 之前 640～746px 就已擠）；並列 2 個場地約 980px；只改成按鈕也約 860px。只有 `lg` 能一次解決。桌面導覽加 `whitespace-nowrap`。
+- 元件測試只能驗證 class（`lg:flex`／`lg:hidden`、不含 `sm:`），jsdom 無法評估實際寬度。
 
 ## Design Notes
 
@@ -114,3 +120,22 @@ context:
 
 **Manual checks (if no CLI):**
 - `APP_ENV=demo ENABLE_DEV_TOOLS=true docker compose up`：在 1280px 與 390px 看頁首元件、Popover／Sheet；入場後 5 秒內數字更新；時鐘快轉 22:00 並觸發 tick 後歸零。
+
+### Review Findings
+
+程式碼審查（2026-11-15，範圍 daa0653..HEAD；Blind Hunter、Edge Case Hunter、Verification Gap、Acceptance Auditor）。
+
+- [x] [Review][Patch] 會員殼桌面頁首在 640～1000px 擠壞（使用者實測：900px「預約場地」「0／40」拆兩行；700px 場地名逐字直排、「購買票券」被切）— `OccupancyChip.tsx` 在 `sm` 就並列兩個場地數字，`MemberShell.tsx` 導覽連結無 `whitespace-nowrap`；已處理：斷點改為 lg（1024px），<1024px 用底部分頁＋「在場人數」按鈕＋Sheet（與手機相同，不用 Popover），導覽加 `whitespace-nowrap`，補測試，deferred-work 該條改已處理 [frontend/src/features/member/MemberShell.tsx:93-124]
+- [x] [Review][Patch] 會員殼的 chip／polite 狀態區與首頁區塊掛載沒有任何測試；刪掉 `<OccupancyChip/>`、`<OccupancyStatusRegion/>` 或 `<OccupancySection/>` 測試仍全過 [frontend/src/features/occupancy/Occupancy.test.tsx]
+- [x] [Review][Patch] polite 狀態區在「更新失敗→恢復→再失敗」時第二次不播報：恢復時不清訊息，第二次寫入相同字串，DOM 不變 [frontend/src/features/occupancy/OccupancyStatusRegion.tsx:27-29]
+- [x] [Review][Patch] 員工殼頁首新包的 `<div className="ml-auto …">` 內容未重新縮排 [frontend/src/features/staff/StaffShell.tsx:133-161]
+
+### Rejected
+
+- low：`App.test.tsx` 未更動但 Task 勾「補 mock」— 未列路徑回 404，`retry:false` 且測試全過，只是 Task 敘述不實，不影響行為。
+- low：預約制排除案例測試名稱說過頭 — 篩選有間接測試，只差命名。
+- low：公開端點逐場地查詢（N+1）、無限流／快取 — 場地數少，spec 明訂現算不快取，修正會加複雜度。
+- low：capacity=0 顯示已滿、載入中回傳 null 造成版面位移、桌面首輪失敗只顯示「更新失敗」、首輪失敗也播報、新開放且已滿的場地播報已滿 — 日常不易遇到，修正需加守衛。
+- low：手機 Sheet 開著時轉橫放大到 ≥640px 仍留著；Popover 開著時縮窄至 <640px 殘留 — 可關閉、罕見。
+- low：手動 `aria-expanded` 與 Radix 重複、測試檔跨模組借用 helper、`parseApiError` 未防 undefined — 目前無實際錯誤輸出。
+- false：spec frontmatter `done` 與 sprint-status `review` 不一致 — 本流程 build 完成即標 done，review 結束才改 sprint 狀態，非缺陷。

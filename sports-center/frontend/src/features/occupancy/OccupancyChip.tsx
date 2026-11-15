@@ -12,8 +12,8 @@ const SHOWN = 2; // 桌面頁首並列的場地數
 
 /**
  * 頁首在場人數（`occupancy-chip`，會員殼與員工殼共用；EXPERIENCE.md 第 75、305 行）。
- * ≥640px：並列前 2 個場地，超過 2 個加「+N」開非模態 Popover 列全部；
- * <640px：只放「在場人數」按鈕（不顯示數字），開 modal Sheet 列全部。
+ * ≥1024px（lg）：並列前 2 個場地，超過 2 個加「+N」開非模態 Popover 列全部；
+ * <1024px：只放「在場人數」按鈕（不顯示數字），開 modal Sheet 列全部。
  * 輪詢失敗保留最後值並標示「更新失敗」。本元件不設 live region，播報見 OccupancyStatusRegion。
  */
 export function OccupancyChip({ className }: { className?: string }) {
@@ -26,8 +26,8 @@ export function OccupancyChip({ className }: { className?: string }) {
   if (!data && !isError) return null; // 首次載入中
   return (
     <div className={cn("flex min-w-0 items-center gap-3", className)} data-testid="occupancy-chip">
-      {/* 桌面（≥640px） */}
-      <div className="hidden items-center gap-4 sm:flex">
+      {/* 桌面（≥1024px，lg） */}
+      <div className="hidden items-center gap-4 lg:flex" data-testid="occupancy-desktop">
         {items.slice(0, SHOWN).map((v) => (
           <span key={v.venue_id} className="flex items-baseline gap-1.5 text-sm">
             <span>{v.name}</span>
@@ -53,8 +53,8 @@ export function OccupancyChip({ className }: { className?: string }) {
         {items.length === 0 && !isError && <span className="text-sm text-ink-muted">{EMPTY}</span>}
       </div>
 
-      {/* 手機（<640px）：只有按鈕，不顯示數字 */}
-      <div className="sm:hidden">
+      {/* 手機與平板（<1024px）：只有按鈕，不顯示數字 */}
+      <div className="lg:hidden" data-testid="occupancy-compact">
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetTrigger
             aria-expanded={sheetOpen}
@@ -79,7 +79,7 @@ export function OccupancyChip({ className }: { className?: string }) {
       </div>
 
       {isError && (
-        <span className="hidden sm:inline">
+        <span className="hidden lg:inline">
           <UpdateFailed />
         </span>
       )}

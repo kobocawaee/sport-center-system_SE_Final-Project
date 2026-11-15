@@ -135,6 +135,15 @@ describe("在場人數元件", () => {
     expect(screen.queryByText("更新失敗")).toBeNull();
   });
 
+  it("桌面並列與手機按鈕以 lg（1024px）切換，不用 sm", async () => {
+    vi.mocked(api.GET).mockResolvedValue(ok([GYM, POOL, YOGA]) as never);
+    renderWith(<OccupancyChip />);
+    await tick(0);
+    expect(screen.getByTestId("occupancy-desktop").className).toMatch(/\bhidden\b.*\blg:flex\b/);
+    expect(screen.getByTestId("occupancy-compact").className).toContain("lg:hidden");
+    expect(screen.getByTestId("occupancy-chip").innerHTML).not.toMatch(/\bsm:/);
+  });
+
   it("chip 與彈出清單都不設 live region", async () => {
     vi.mocked(api.GET).mockResolvedValue(ok([GYM, POOL, YOGA]) as never);
     const { container } = renderWith(<OccupancyChip />);
@@ -165,6 +174,20 @@ describe("polite 狀態區", () => {
     await tick(5000);
     expect(region().textContent).toBe("健身房已解除已滿");
 
+    vi.mocked(api.GET).mockResolvedValue(fail() as never);
+    await tick(5000);
+    expect(region().textContent).toBe("在場人數更新失敗");
+  });
+
+  it("失敗→恢復→再失敗：第二次失敗仍會重新播報（恢復時先清空）", async () => {
+    vi.mocked(api.GET).mockResolvedValueOnce(ok([GYM]) as never).mockResolvedValueOnce(fail() as never);
+    renderWith(<OccupancyStatusRegion />);
+    await tick(0);
+    await tick(5000);
+    expect(region().textContent).toBe("在場人數更新失敗");
+    vi.mocked(api.GET).mockResolvedValue(ok([GYM]) as never);
+    await tick(5000);
+    expect(region().textContent).toBe(""); // 恢復後清空，下次失敗才是內容改變
     vi.mocked(api.GET).mockResolvedValue(fail() as never);
     await tick(5000);
     expect(region().textContent).toBe("在場人數更新失敗");

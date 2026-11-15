@@ -25,6 +25,8 @@ export function OccupancyStatusRegion() {
       prevFull.current = full;
     }
     if (isError && !prevFailed.current) parts.push("在場人數更新失敗");
+    // 恢復成功時清空，下一次失敗才會是「內容改變」而被朗讀（相同字串不會重新播報）
+    if (!isError && prevFailed.current && parts.length === 0) setMessage("");
     prevFailed.current = isError;
     if (parts.length) setMessage(parts.join("；"));
   }, [data, isError, dataUpdatedAt]);
