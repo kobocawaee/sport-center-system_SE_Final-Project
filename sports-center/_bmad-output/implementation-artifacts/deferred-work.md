@@ -429,3 +429,18 @@
 - source_spec: `spec-5-1-票種維護.md`
   summary: 缺少並行與資料庫層測試：兩個同時 `PATCH`（`kind→monthly` 與 `uses→5`）的 `FOR UPDATE` 行為，以及直接對 `ticket_type` INSERT 違規值（單次票帶 uses、計次卡無 uses、price=0）應被 CHECK 擋下。
   evidence: `tests/concurrency` 沒有票種測試；目前 PATCH 測試皆循序；拿掉 `for_update=True` 或 `ck_ticket_type_uses` 時所有測試仍通過。可比照 `tests/concurrency/test_price_rule_race.py` 補；Story 5.11 可一併處理。未驗證，成立的話為 medium。
+
+## Deferred from: Story 5.2 會員票券與有效狀態判定 (2026-11-15)
+
+- source_spec: `spec-5-2-會員票券與有效狀態判定.md`
+  summary: 「票券仍可入場」的斷言留給 Story 5.5；5.5 選票須讀票券自己的 `venue_id`／`kind`，不要回頭 JOIN `ticket_type`。
+  evidence: 5.2 已驗證票種改價、次數、天數並下架後，票券的總次數、剩餘次數、到期日、實付金額、場地與類型不變；入場流程尚未存在，無法驗證「照樣能入場」。
+- source_spec: `spec-5-2-會員票券與有效狀態判定.md`
+  summary: 單次票票券的 `total_uses=1`、購買時 `remaining_uses=1`（票種表單次票 `uses` 為 NULL）；只有月票的次數為 NULL。5.3、5.4 建票時須照此寫入，否則被 `ck_member_ticket_uses` 擋下。
+  evidence: epics 5.5 規定單次票扣 1 次，需要次數欄；CHECK 依 kind 檢查次數。
+- source_spec: `spec-5-2-會員票券與有效狀態判定.md`
+  summary: `member_ticket_effective(on_date)` 為 SQL 函式而非 view（PostgreSQL view 不能帶參數）；過期且剩 0 次判為 `expired`。5.5（選票與「最近失效」判斷）、5.10、Epic 6 沿用，不要另寫條件。
+  evidence: epics 5.2 原文為「view」；`app/domain/ticket_status.py` 與 migration 0014 以測試逐列比對。
+- source_spec: `spec-5-2-會員票券與有效狀態判定.md`
+  summary: `member_ticket.kind`／`venue_id` 與 `ticket_type_id` 之間沒有資料庫層關聯，資料庫不會擋下與票種不一致的票券。
+  evidence: Edge Case Hunter 提出；未驗證嚴重度 low～medium。目前唯一寫入路徑是 5.3／5.4，須在同一個 uow 內從鎖住的 `ticket_type` 列複製 `kind`、`venue_id`，並補測。
