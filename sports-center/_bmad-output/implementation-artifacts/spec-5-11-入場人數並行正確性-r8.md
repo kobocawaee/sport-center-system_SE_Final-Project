@@ -2,7 +2,7 @@
 title: 'Story 5.11 入場人數並行正確性（R8）'
 type: 'chore'
 created: '2026-11-16'
-status: 'in-review'
+status: 'done'
 baseline_commit: 'b23f8600885a62f1b6b4ffe4746ebfbac39dcd07'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -66,3 +66,20 @@ context:
 **Commands:**
 - `docker compose exec api pytest tests/concurrency/test_entry_race.py -q` -- 全過
 - `docker compose exec api pytest -q` -- 全過（確認 api 非 demo 模式）
+
+### Review Findings
+
+- [x] [Review][Decision] 情境 7（離場 vs 再入場）與情境 8（手動離場 vs 閉館 job）沒有斷言兩條路徑都發生 — 已由人補做變異驗證，結論：維持現狀、不改測試。(1) 拿掉 exit_scan 的 lock_member 與 lock_open_entry 的 FOR UPDATE（兩道都拿掉；只拿一道仍會被另一道序列化）：情境 6「同會員 100 次同時離場」有 43 次成功，測試失敗；情境 7 仍通過，離場鎖由情境 6 守住。(2) 把閉館 job 的鎖順序反轉為 entry → member：情境 8 連跑 3 次皆死結（failed=1），測試失敗。(3) 兩次都已還原，test_entry_race.py 仍 9 passed。deferred-work 的 5.7、5.8 條目維持「已處理」。
+- [x] [Review][Patch] 情境 4 兩場地請求改為交錯排列，並補泳池票的剩餘次數斷言（Semaphore 不動）[test_entry_race.py 情境 4]
+- [x] [Review][Patch] 容量 60／40 改用 `CAPACITY` 常數；deferred-work.md 5.5 條目的情境編號寫法已修正 [test_entry_race.py；deferred-work.md:505]
+
+#### Rejected
+
+- 沒有變異驗證紀錄（Blind、Verification Gap）：使用者已另行完成並列為已知事項。
+- `record()` 寫死成功／失敗數：寫入前已有等號斷言，兩者必然相同，無實害。
+- `blast` 內 `res.json()` 遇非 JSON 5xx 會丟 JSONDecodeError：測試仍會失敗，只是訊息較差；TestClient 預設也會重拋伺服器例外。
+- 100 個請求不設閘門、連線池餘裕為零：docstring 界定每請求最多 2 條連線且剛好用滿，三次連跑與完整 pytest 皆過，沒有看到失敗情境。
+- 情境 3 的 `occupancy <= 60` 近乎恆真：結尾另有實查在場人數，兩者互補。
+- 缺少月票者、不同入場時長、閉館時刻以外的 job 競爭、同鍵不同內容：超出 spec 的 AC 範圍。
+- 5.4 缺 deferred 標記（Edge Case）：5.4 本無並行缺口條目，Acceptance Auditor 已核對。
+- 情境 8 的 exit_at 恆為 22:00、5.1 票種並行、spec 的 `in-review` 狀態與 sprint-status：使用者已知或屬流程。

@@ -90,7 +90,7 @@ development_status:
   5-8-閉館自動離場: done
   5-9-即時在場人數查詢: done
   5-10-查詢會員票券與入場紀錄: done
-  5-11-入場人數並行正確性-r8: review
+  5-11-入場人數並行正確性-r8: done
   epic-5-retrospective: optional
 
   epic-6: backlog

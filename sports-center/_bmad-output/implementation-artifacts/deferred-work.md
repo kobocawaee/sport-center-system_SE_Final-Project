@@ -502,7 +502,7 @@
   summary: 服務場地下拉只列開放中的入場制場地（`GET /venues` 對非 manage_venue 只回開放中），所以 `VENUE_CLOSED` 的 `maintenance`／`disabled` 在畫面上不會出現，只有 API 層可達；場地改為維修後，若頁面仍開著舊選項才會看到。
   evidence: `venues/router.py` `list_venues`；入場頁文案已備妥三種 reason。
 - source_spec: `spec-5-5-刷卡入場-票券驗證與扣次.md`
-  summary: 「最近失效」的失效時刻以最後一次入場時間計（不看 `exit_at`）；5.7 離場加扣把次數歸零時，若需以離場時間為準，改 `repository.list_effective_tickets` 的 `last_entry_at` 子查詢與 `entry_rules.invalid_since`。另無並行測試（同會員並行刷卡、扣次與 5.7 加扣互鎖）——【該並行測試部分已處理：Story 5.11 情境2、5.7 離場與再入場】。
+  summary: 「最近失效」的失效時刻以最後一次入場時間計（不看 `exit_at`）；5.7 離場加扣把次數歸零時，若需以離場時間為準，改 `repository.list_effective_tickets` 的 `last_entry_at` 子查詢與 `entry_rules.invalid_since`。另無並行測試（同會員並行刷卡、扣次與 5.7 加扣互鎖）——【該並行測試部分已處理：Story 5.11 test_entry_race.py「同會員 100 次同時入場」與「離場加扣與再入場同時」兩個測試】。
   evidence: Design Notes 已列取捨；`entry_scan` 以會員列鎖序列化同會員，並以 partial unique 為最後防線。
 - source_spec: `spec-5-5-刷卡入場-票券驗證與扣次.md`
   summary: 本張前端只有 jsdom 元件測試，沒有瀏覽器手動確認（入場頁在 1280px 與 390px 的版面、掃描槍 Enter 送出、焦點回到輸入欄）。

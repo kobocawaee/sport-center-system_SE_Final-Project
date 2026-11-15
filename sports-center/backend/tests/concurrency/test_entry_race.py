@@ -218,10 +218,10 @@ def tally(results) -> Counter:
     return Counter((s, c) for s, c, _ in results)
 
 
-def remaining_counter(w: World) -> Counter:
+def remaining_counter(w: World, venue: str = GYM) -> Counter:
     with w.engine.connect() as c:
         return Counter(r[0] for r in c.execute(text(
-            "SELECT remaining_uses FROM member_ticket WHERE kind='punch_card' AND venue_id=:v"), {"v": w.venue[GYM]}))
+            "SELECT remaining_uses FROM member_ticket WHERE kind='punch_card' AND venue_id=:v"), {"v": w.venue[venue]}))
 
 
 # ---- AC1：容量只差 1 人，100 人同時刷卡 ----
@@ -233,7 +233,7 @@ def race_last_seat(w: World, clients) -> tuple[Counter, float]:
     no_5xx(results)
     cnt = tally(results)
     assert cnt == {(201, None): 1, (409, "VENUE_FULL"): N - 1}, cnt
-    assert w.occupancy(GYM) == 60  # 絕不超過容量
+    assert w.occupancy(GYM) == CAPACITY[GYM]  # 絕不超過容量
     # 成功者剩 4 次、失敗者的卡仍為 5（失敗者不扣次）
     assert remaining_counter(w) == Counter({4: 1, 5: N - 1}), remaining_counter(w)
     return cnt, secs
@@ -294,8 +294,8 @@ def test_容量60在場59_50人入場加1人離場_任何時刻不超額(world, 
         assert all(s == 201 or (s, c) == (409, "VENUE_FULL") for s, c, _ in entries), tally(entries)
         # 「任何時刻 ≤ 容量」的驗證方式：入場人數是在鎖住 venue 列的交易內、插入後現算，
         # 每個 201 回應的 occupancy 就是該時刻的在場人數，故逐一斷言 ≤ 容量；結束後再查一次實際在場人數。
-        assert all(d["occupancy"] <= 60 for d in won), [d["occupancy"] for d in won]
-        assert world.occupancy(GYM) == 59 - 1 + len(won) <= 60
+        assert all(d["occupancy"] <= CAPACITY[GYM] for d in won), [d["occupancy"] for d in won]
+        assert world.occupancy(GYM) == CAPACITY[GYM] - 1 - 1 + len(won) <= CAPACITY[GYM]
         ok_total += len(won) + 1
         fail_total += 50 - len(won)
         world.reset_round()
@@ -310,13 +310,18 @@ def test_健身房與泳池各差1人_各100人同時搶_各恰1人成功(world,
     world.make_fillers(GYM, 59)
     world.make_fillers(POOL, 39)
     clients = world.login_staff(2 * N)
-    jobs = [entry_job(clients[i], world.venue[GYM], m["no"]) for i, m in enumerate(world.racers)]
-    jobs += [entry_job(clients[N + i], world.venue[POOL], m["no"]) for i, m in enumerate(world.racers)]
+    # 兩場地的請求交錯排列：Semaphore 放行時兩個場地同時在途，才驗得出彼此不阻塞
+    jobs = []
+    for i, m in enumerate(world.racers):
+        jobs.append(entry_job(clients[i], world.venue[GYM], m["no"]))
+        jobs.append(entry_job(clients[N + i], world.venue[POOL], m["no"]))
     results, secs = blast(jobs, max_inflight=100)
     no_5xx(results)
-    for part in (results[:N], results[N:]):
+    for part in (results[0::2], results[1::2]):  # 偶數位為健身房、奇數位為泳池
         assert tally(part) == {(201, None): 1, (409, "VENUE_FULL"): N - 1}, tally(part)
-    assert (world.occupancy(GYM), world.occupancy(POOL)) == (60, 40)
+    assert (world.occupancy(GYM), world.occupancy(POOL)) == (CAPACITY[GYM], CAPACITY[POOL])
+    for venue in (GYM, POOL):  # 成功者剩 4 次、失敗者不扣次
+        assert remaining_counter(world, venue) == Counter({4: 1, 5: N - 1}), (venue, remaining_counter(world, venue))
     record(request, "情境4 兩場地各100人搶", 2, 2 * (N - 1), secs)
 
 
