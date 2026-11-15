@@ -6,8 +6,8 @@ import { Card } from "@/components/ui/card";
 import { ApiError, messageForError } from "../../shared/errors";
 import { SHOP_TICKETS_KEY, fetchShopPrice, listActiveTicketTypes, shopPriceKey, type TicketTypeOut } from "./ticketShopApi";
 
-/** 付款後先回付款紀錄；5.10 建立票券分頁後改指票券分頁（見 deferred-work）。 */
-export const TICKET_RETURN_TO = "/m/records?tab=payments";
+/** 付款後回「我的紀錄」的票券與入場分頁，立即看到啟用日、到期日與剩餘次數（UC-19 第 6 步，Story 5.10）。 */
+export const TICKET_RETURN_TO = "/m/records?tab=tickets";
 
 const KIND_LABEL: Record<TicketTypeOut["kind"], string> = { single: "單次票", punch_card: "計次卡", monthly: "月票" };
 const money = (n: number) => `NT$ ${n.toLocaleString("zh-TW")}`;

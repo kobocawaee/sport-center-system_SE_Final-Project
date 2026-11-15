@@ -54,7 +54,7 @@ describe("TicketShopPage", () => {
     setup();
     const href = (await screen.findByRole("link", { name: "購買 票種7" })).getAttribute("href");
     expect(href).toBe(`/pay?source_type=member_ticket&target=7&return_to=${encodeURIComponent(TICKET_RETURN_TO)}`);
-    expect(TICKET_RETURN_TO).toBe("/m/records?tab=payments");
+    expect(TICKET_RETURN_TO).toBe("/m/records?tab=tickets");
   });
 
   it("單一票種取價失敗：該列顯示錯誤，其他列照常", async () => {

@@ -134,6 +134,9 @@ EXPECTED_ROLES: dict[str, frozenset[str]] = {
     "POST /api/v1/counter/tickets": frozenset({"front_desk"}),
     "POST /api/v1/venues/{venue_id}/entry-scan": frozenset({"front_desk"}),  # Story 5.5：刷卡入場（entry_scan）
     "POST /api/v1/venues/{venue_id}/exit-scan": frozenset({"front_desk"}),  # Story 5.7：刷卡離場（entry_scan）
+    "GET /api/v1/member-tickets/me": frozenset({"member"}),  # Story 5.10：本人票券（buy_ticket）
+    "GET /api/v1/entries/me": frozenset({"member"}),  # Story 5.10：本人入場紀錄（buy_ticket）
+    "GET /api/v1/counter/members/{member_no}/tickets": frozenset({"front_desk"}),  # Story 5.10：卡片有效票券（maintain_member）
 }
 
 # 只在 dev tools 啟用時存在的路由（例外）：新增 /api/dev/* 路由須同步更新此集合

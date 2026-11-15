@@ -710,6 +710,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/member-tickets/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Tickets
+         * @description 本人的全部票券。狀態於讀取時依台北今日判定；有效者在前（到期日由近到遠），其餘在後（到期日由新到舊）。
+         */
+        get: operations["list_my_tickets_api_v1_member_tickets_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/entries/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Entries
+         * @description 本人最近的入場紀錄（入場時間遞減），預設 10 筆。
+         */
+        get: operations["list_my_entries_api_v1_entries_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/counter/members/{member_no}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Member Active Tickets
+         * @description 會員查詢卡片用：只回該會員狀態為有效的票券（Story 5.10；Epic 6.3 代辦退費沿用）。
+         */
+        get: operations["list_member_active_tickets_api_v1_counter_members__member_no__tickets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/scheduler/tick": {
         parameters: {
             query?: never;
@@ -1148,6 +1208,44 @@ export interface components {
             phone?: string | null;
         };
         /**
+         * MemberTicketOut
+         * @description 會員票券（Story 5.10）。`effective_status` 於讀取時由 `member_ticket_effective(今天)` 判定，前端不推算。
+         */
+        MemberTicketOut: {
+            /** Id */
+            id: number;
+            /** Ticket Name */
+            ticket_name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "single" | "punch_card" | "monthly";
+            /** Venue Id */
+            venue_id: number;
+            /** Venue Name */
+            venue_name: string;
+            /** Total Uses */
+            total_uses: number | null;
+            /** Remaining Uses */
+            remaining_uses: number | null;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Effective Status
+             * @enum {string}
+             */
+            effective_status: "active" | "expired" | "exhausted" | "refunded";
+        };
+        /**
          * MemberUpdate
          * @description 會員自行修改：只有電話與 Email。`name`／`birth_date`／`birthday` 由下方 before 驗證器以 422 `FIELD_NOT_EDITABLE` 擋下，
          *     其他未知欄位忽略（pydantic 預設）。
@@ -1157,6 +1255,19 @@ export interface components {
             phone?: string | null;
             /** Email */
             email?: string | null;
+        };
+        /** MyEntryOut */
+        MyEntryOut: {
+            /** Id */
+            id: number;
+            /** Venue Id */
+            venue_id: number;
+            /** Venue Name */
+            venue_name: string;
+            /** Entry At */
+            entry_at: string;
+            /** Exit At */
+            exit_at: string | null;
         };
         /** MyReservationOut */
         MyReservationOut: {
@@ -4088,6 +4199,151 @@ export interface operations {
                 };
             };
             /** @description NOT_FOUND：會員編號不存在，或場地不存在／非入場制／NO_ENTRY_RECORD：查無在場紀錄 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_my_tickets_api_v1_member_tickets_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberTicketOut"][];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：非會員 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_my_entries_api_v1_entries_me_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyEntryOut"][];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：非會員 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_member_active_tickets_api_v1_counter_members__member_no__tickets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_no: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberTicketOut"][];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 maintain_member 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：會員編號不存在 */
             404: {
                 headers: {
                     [name: string]: unknown;

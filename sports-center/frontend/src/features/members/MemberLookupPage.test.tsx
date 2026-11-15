@@ -19,12 +19,17 @@ const res = (status: number, data?: unknown, error?: unknown) => ({ data, error,
 const fail = (status: number, code: string, details = {}) => res(status, undefined, { error: { code, message: "x", details } });
 
 let searchResponse: (q: string) => unknown = () => res(200, [wang]);
+let ticketsResponse: () => unknown = () => res(200, []);
 const searchCalls = () => vi.mocked(api.GET).mock.calls.filter((c) => c[0] === "/api/v1/members").map((c) => (c[1] as { params: { query: { q: string } } }).params.query.q);
 
 function setup(me: Me = frontDesk) {
   searchResponse = () => res(200, [wang]);
-  vi.mocked(api.GET).mockImplementation((async (path: string, opts?: { params: { query: { q: string } } }) =>
-    path === "/api/v1/auth/me" ? res(200, me) : searchResponse(opts!.params.query.q)) as never);
+  ticketsResponse = () => res(200, []);
+  vi.mocked(api.GET).mockImplementation((async (path: string, opts?: { params: { query: { q: string } } }) => {
+    if (path === "/api/v1/auth/me") return res(200, me);
+    if (path === "/api/v1/counter/members/{member_no}/tickets") return ticketsResponse();
+    return searchResponse(opts!.params.query.q);
+  }) as never);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
@@ -81,6 +86,38 @@ describe("MemberLookupPage：查詢與卡片", () => {
     for (const text of ["M000001", "1990/05/01", "0912345678", "a@x.com", "一般"]) expect(within(card).getAllByText(text).length).toBeGreaterThan(0);
     // 本張只有編輯與重設密碼，沒有售票、代辦退費、違規撤銷、代取消預約
     expect(within(card).getAllByRole("button").map((b) => b.textContent)).toEqual(["編輯", "重設密碼"]);
+  });
+
+  it("卡片「有效票券」區塊：每張一列（票種、剩餘次數、到期日、有效徽章），月票剩餘次數為「不限」", async () => {
+    setup();
+    ticketsResponse = () =>
+      res(200, [
+        { id: 1, ticket_name: "10 次計次卡", kind: "punch_card", venue_id: 1, venue_name: "健身房", total_uses: 10, remaining_uses: 5, start_date: "2026-10-20", end_date: "2027-01-17", effective_status: "active" },
+        { id: 2, ticket_name: "30 天月票", kind: "monthly", venue_id: 1, venue_name: "健身房", total_uses: null, remaining_uses: null, start_date: "2026-11-01", end_date: "2026-11-30", effective_status: "active" },
+      ]);
+    await lookup("M000001");
+    const card = await screen.findByRole("region", { name: "王小明" });
+    expect(within(card).getByRole("heading", { name: "有效票券", level: 4 })).toBeTruthy();
+    const rows = await within(card).findAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      "10 次計次卡剩餘次數 5 次到期日 2027/01/17有效",
+      "30 天月票剩餘次數 不限到期日 2026/11/30有效",
+    ]);
+    const call = vi.mocked(api.GET).mock.calls.find((c) => c[0] === "/api/v1/counter/members/{member_no}/tickets") as unknown as [string, { params: { path: { member_no: string } } }];
+    expect(call[1].params.path.member_no).toBe("M000001");
+  });
+
+  it("卡片無有效票券：顯示「沒有有效票券」；查詢失敗顯示錯誤但不影響基本資料", async () => {
+    setup();
+    await lookup("M000001");
+    expect(await screen.findByText("沒有有效票券")).toBeTruthy();
+    cleanup();
+    setup();
+    ticketsResponse = () => fail(500, "INTERNAL_ERROR");
+    await lookup("M000001");
+    const card = await screen.findByRole("region", { name: "王小明" });
+    expect(await within(card).findByRole("alert")).toBeTruthy();
+    expect(within(card).getAllByText("M000001").length).toBeGreaterThan(0);
   });
 
   it("空白查詢不送出並就地提示", async () => {
