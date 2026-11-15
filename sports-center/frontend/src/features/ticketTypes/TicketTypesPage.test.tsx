@@ -61,6 +61,16 @@ describe("TicketTypesPage", () => {
     expect(document.title).toBe("票種設定｜運動中心");
   });
 
+  it("場地下拉只向後端要入場制場地（帶 usage_mode=entry）", async () => {
+    setup();
+    await screen.findByRole("table", { name: "票種列表" });
+    await waitFor(() =>
+      expect(vi.mocked(api.GET).mock.calls.find((c) => c[0] === "/api/v1/venues")?.[1]).toEqual({
+        params: { query: { usage_mode: "entry" } },
+      }),
+    );
+  });
+
   it("空清單顯示「尚無資料」與「新增」", async () => {
     setup([]);
     expect((await screen.findByText(/尚無資料/)).textContent).toContain("新增");

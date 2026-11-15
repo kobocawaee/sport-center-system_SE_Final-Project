@@ -124,3 +124,27 @@ PATCH 合併驗證放在 Service（schema 只檢查單欄位）：`kind` 改為�
 | 17 | `err.details` 可能 undefined（Edge） | false | `parseApiError` 一律以 `?? {}` 給預設值（`errors.ts:72`、建構式預設）。 |
 | 18 | 已被他人下架時仍顯示「已下架」（Edge） | low／reject | PATCH 冪等，結果仍正確。 |
 | 19 | 編輯改類型時送 `uses:null` 與 AC 字面不同（Edge） | false | 規格 Design Notes 明定編輯時送 `uses: null`。 |
+
+### Review Findings
+
+第二輪審查（commit range `48980bf..HEAD`，Blind Hunter／Edge Case Hunter／Verification Gap／Acceptance Auditor；結果：0 decision 待決、1 patch 已修、1 decision 已裁決、其餘拒絕或不成立）。
+
+- [x] [Review][Patch] 場地下拉只列入場制的過濾沒有測試守住 [frontend/src/features/ticketTypes/TicketTypesPage.test.tsx] — 已修：新增測試斷言 `GET /api/v1/venues` 帶 `usage_mode=entry`；人工拿掉參數時新測試失敗、還原後全綠；`npm test` 37 檔 347 測試通過。
+- [x] [Review][Decision] `sprint-status.yaml` 的 `epic-4` 改為 `done`（Blind、Acceptance） — 裁決：保留。依交接說明第五節的整理，為人有意修改。
+
+#### Rejected
+
+| # | 發現（來源） | 裁決 | 理由 |
+|---|---|---|---|
+| R1 | 重複 `?status=` 使授權與過濾取值不一致（Blind、Edge） | false | Starlette `query_params.get` 與 FastAPI 純量參數綁定皆取同一值（最後一個），兩者一致。 |
+| R2 | `epic-5-context.md` 成為第二份規格來源（Blind） | false | 該檔不在本次 diff 的 32 個變更檔內。 |
+| R3 | 前端 `inRange` 對 `"10 "`、`"007"` 的處理（Blind、Edge） | false | `Number()` 本身會 trim，結果正確，無實際壞結果。 |
+| R4 | 編輯時下拉補回已不在入場清單的原場地（Acceptance） | low／reject | 有意設計，避免下拉空白；與 deferred-work 場地改模式項目同源。 |
+| R5 | 建立／修改與場地改模式之間的並行競態（Edge） | low／reject | 窄窗口；修法需鎖場地列，複雜度大於效益。 |
+| R6 | create 與 PATCH 的錯誤優先順序不同（Blind） | low／reject | 兩者皆回有效錯誤，僅同時違規時回哪一個不同。 |
+| R7 | 場地清單載入中時表單無提示（Edge） | low／reject | 載入失敗已有錯誤列（#6）；載入中僅短暫。 |
+| R8 | 下架後焦點回 h1、載入失敗無重試鈕、列表無建立日期（Blind） | low／reject | 純 UX 細節，規格未要求。 |
+| R9 | 列表無分頁（Blind） | low／reject | 票種數量少；示範資料。 |
+| R10 | 其餘與 Triage Log #1、#2、#4、#8、#11、#12、#15、#16 重複者（Blind、Edge、Gap） | — | 已有裁決，不重複列。 |
+| R11 | spec `status: done` 與 sprint-status `review` 不一致（Blind、Edge、Acceptance） | — | 本輪結束後兩處皆為 `done`，不一致消除。 |
+| R12 | Implementation Notes 無驗證執行紀錄（Blind） | — | 人已另行重跑 alembic 0013、pytest、npm test、tsc 皆通過，不補。 |
