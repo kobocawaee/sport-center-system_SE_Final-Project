@@ -503,3 +503,21 @@
 - source_spec: `spec-5-5-刷卡入場-票券驗證與扣次.md`
   summary: 本張前端只有 jsdom 元件測試，沒有瀏覽器手動確認（入場頁在 1280px 與 390px 的版面、掃描槍 Enter 送出、焦點回到輸入欄）。
   evidence: 同 5.4 的紀錄。
+
+## Deferred from: Story 5.6 在場人數上限 (2026-11-15)
+
+- source_spec: `spec-5-6-在場人數上限-r4-r14.md`
+  summary: 容量檢查只有循序測試，沒有並行測試（容量只差 1 人時同時刷卡不超額、`entry_scan` 取 `venue` 列鎖後才算人數）；拿掉 `for_update=True` 時現有測試仍全過。
+  evidence: 依指示並行測試留給 Story 5.11；循序測試無法偵測鎖被拿掉。可比照 `tests/concurrency/test_reservation_race.py`。
+- source_spec: `spec-5-6-在場人數上限-r4-r14.md`
+  summary: `EntryScanOut` 追加 `occupancy`（入場後人數）與 `capacity` 兩欄；5.5 的 spec 原寫「不回在場人數」，此為 5.6 的預定變更。5.9 的公開在場人數端點是另一支，不共用此回應。
+  evidence: 結果面板「目前 N／M」需要入場後人數；在鎖住 venue 列的交易內、插入 entry 之後現算，與容量判斷同一份資料。
+- source_spec: `spec-5-6-在場人數上限-r4-r14.md`
+  summary: 沒有瀏覽器手動確認：入場成功面板「目前 N／M」與 `VENUE_FULL` 紅色面板在 1280px、390px 的版面，只有 jsdom 元件測試；也沒有 59 人 seed（Epic 10），手動展示滿場要自行建資料。
+  evidence: 同 Story 5.5 的手動確認條目。
+
+## Deferred from: code review of spec-5-6-在場人數上限-r4-r14.md (2026-11-15)
+
+- source_spec: `spec-5-6-在場人數上限-r4-r14.md`
+  summary: 拒絕入場的播報句式與 EXPERIENCE.md 第 319 行範例不完全一致：實際為「無法入場：人數已滿（目前 60／60）。請會員稍候，…」，範例為「拒絕入場：人數已滿，目前 60／60。請會員稍候，…」。
+  evidence: `EntryPage.tsx` 的 `submit` 以「無法入場：」為所有拒絕的播報前綴（5.5 起）；標點差異來自 `denyCopy` 把人數放在括號內。留待櫃台工作台整合時一併處理。

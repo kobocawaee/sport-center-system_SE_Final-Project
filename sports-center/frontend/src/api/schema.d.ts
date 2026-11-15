@@ -888,6 +888,10 @@ export interface components {
             venue_name: string;
             /** Entry At */
             entry_at: string;
+            /** Occupancy */
+            occupancy: number;
+            /** Capacity */
+            capacity: number;
             ticket: components["schemas"]["EntryTicketOut"];
         };
         /** EntryScanRequest */
@@ -3907,7 +3911,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description ALREADY_INSIDE：會員已在場內 */
+            /** @description ALREADY_INSIDE：會員已在場內／VENUE_FULL：在場人數已達容量（details：current、capacity） */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -19,6 +19,7 @@ type Panel = {
   title: string;
   detail?: string;
   suggestion?: string | null;
+  occupancy?: string; // 入場成功：「目前 N／M」（入場後的人數）
   link?: { to: string; label: string }; // NO_VALID_TICKET：連到售票頁並預填會員編號
   retry?: () => void; // 網路失敗才有；不自動重送
 };
@@ -41,6 +42,11 @@ function denyCopy(err: ApiError, memberNo: string): Pick<Panel, "title" | "sugge
     if (reason === "maintenance") return { title: "此場地維修中，暫停開放", suggestion: null };
     if (reason === "disabled") return { title: "此場地已停用", suggestion: null };
     return { title: "此場地目前無法入場", suggestion: null };
+  }
+  if (err.code === "VENUE_FULL") {
+    const { current, capacity } = err.details;
+    const count = typeof current === "number" && typeof capacity === "number" ? `（目前 ${current}／${capacity}）` : "";
+    return { title: `${messageForError(err)}${count}`, suggestion: suggestionForError(err.code, err.details) };
   }
   const base = { title: messageForError(err), suggestion: suggestionForError(err.code, err.details) };
   if (err.code === "NO_VALID_TICKET") {
@@ -123,8 +129,9 @@ export default function EntryPage() {
       const t = r.ticket;
       const left = t.kind === "monthly" ? "不限" : `${t.remaining_uses} 次`;
       const detail = `${r.member_name}（${r.member_no}）${r.venue_name}`;
+      const now = `目前 ${r.occupancy}／${r.capacity}`;
       const ticket = `${KIND_LABEL[t.kind]}｜剩餘次數 ${left}｜到期日 ${t.end_date}`;
-      show({ tone: "allow", title: "允許入場", detail, suggestion: ticket }, `允許入場：${detail}。${ticket}`, `${detail}：允許入場`);
+      show({ tone: "allow", title: "允許入場", detail, suggestion: ticket, occupancy: now }, `允許入場：${detail}。${ticket}。${now}`, `${detail}：允許入場`);
       setMemberNo("");
     } catch (err) {
       if (!(err instanceof ApiError)) {
@@ -224,6 +231,7 @@ export default function EntryPage() {
           <p className="m-0 text-2xl font-bold">{panel.title}</p>
           {panel.detail && <p className="m-0 mt-1">{panel.detail}</p>}
           {panel.suggestion && <p className="m-0 mt-1">{panel.suggestion}</p>}
+          {panel.occupancy && <p className="m-0 mt-1 text-lg font-bold">{panel.occupancy}</p>}
           {panel.link && (
             <p className="m-0 mt-1">
               <Link to={panel.link.to} className="font-bold text-white underline">{panel.link.label}</Link>

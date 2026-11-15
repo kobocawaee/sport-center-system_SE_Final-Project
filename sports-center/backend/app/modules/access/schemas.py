@@ -125,4 +125,6 @@ class EntryScanOut(BaseModel):
     venue_id: int
     venue_name: str
     entry_at: TaipeiDatetime
+    occupancy: int  # 入場後的在場人數
+    capacity: int
     ticket: EntryTicketOut
