@@ -141,3 +141,28 @@ def _seed_demo_price_rules(uow: UnitOfWork) -> None:
                 ),
                 {"n": name, "t": time_type, "p": price, "now": uow.now},
             )
+
+
+# 示範票種（Story 5.1）：epics 指定單次票、10 次計次卡、30 天月票三種
+DEMO_TICKET_TYPES = [
+    # (name, venue_name, kind, uses, valid_days, price)
+    ("健身房單次票", "健身房", "single", None, 1, 150),
+    ("健身房10次卡", "健身房", "punch_card", 10, 90, 1000),
+    ("泳池月票", "泳池", "monthly", None, 30, 1500),
+]
+
+
+@register_seed("demo-ticket-types")
+def _seed_demo_ticket_types(uow: UnitOfWork) -> None:
+    """示範票種：以名稱判斷是否已存在（冪等），不覆蓋營運主管改過的資料。須在 demo-venues 之後。"""
+    s = uow.session
+    for name, venue_name, kind, uses, valid_days, price in DEMO_TICKET_TYPES:
+        if s.execute(text("SELECT 1 FROM ticket_type WHERE name = :n"), {"n": name}).first():
+            continue
+        s.execute(
+            text(
+                "INSERT INTO ticket_type (name, venue_id, kind, uses, valid_days, price, status, created_at) "
+                "SELECT :n, id, :k, :u, :d, :p, 'active', :now FROM venue WHERE name = :v ORDER BY id LIMIT 1"
+            ),
+            {"n": name, "v": venue_name, "k": kind, "u": uses, "d": valid_days, "p": price, "now": uow.now},
+        )

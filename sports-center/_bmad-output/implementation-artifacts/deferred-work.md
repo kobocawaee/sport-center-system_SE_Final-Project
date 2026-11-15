@@ -416,3 +416,16 @@
 ## Deferred from: code review of spec-4-10-查詢場地預約紀錄 (2026-11-14)
 
 - `GET /reservations/me` 沒有分頁或筆數上限（`booking/repository.py` `list_member_reservations`）；首頁待繳費區與分頁共用同一查詢且每次進頁都重新載入，長期會員會下載全部預約。epics 4.10 規定回純陣列、不新增欄位，故本 Story 不處理；資料量大時再加分頁或首頁專用查詢。
+
+## Deferred from: Story 5.1 票種維護 (2026-11-15)
+
+- 「已售出的會員票券不受票種改價／下架影響」的資料列斷言留給 Story 5.2：`member_ticket` 尚未建立，5.1 無法驗證。`ticket_type` 不存任何會被票券引用的派生值，5.2 建票時須複製 `uses`／`valid_days`／`price`（以及適用場地），並補測「票種改價、下架後，已售出票券的次數、到期日、實付金額不變，且仍可入場」。
+
+## Deferred from: code review of spec-5-1-票種維護 (2026-11-15)
+
+- source_spec: `spec-5-1-票種維護.md`
+  summary: 場地的 `usage_mode` 可被 `PATCH /venues` 改成非入場制，但既有票種仍掛在該場地，也仍可被重新上架（`PATCH /ticket-types` 只改 `status` 時不檢查場地）。
+  evidence: `venues/schemas.py` 的 `VenueUpdate.usage_mode` 可改；`access/service.py` 只在帶 `venue_id` 時 `_check_venue`。未驗證嚴重度 medium；須與場地維護（Story 4.1／6.4）一併決定「場地改模式時如何處理既有票種」。
+- source_spec: `spec-5-1-票種維護.md`
+  summary: 缺少並行與資料庫層測試：兩個同時 `PATCH`（`kind→monthly` 與 `uses→5`）的 `FOR UPDATE` 行為，以及直接對 `ticket_type` INSERT 違規值（單次票帶 uses、計次卡無 uses、price=0）應被 CHECK 擋下。
+  evidence: `tests/concurrency` 沒有票種測試；目前 PATCH 測試皆循序；拿掉 `for_update=True` 或 `ck_ticket_type_uses` 時所有測試仍通過。可比照 `tests/concurrency/test_price_rule_race.py` 補；Story 5.11 可一併處理。未驗證，成立的話為 medium。

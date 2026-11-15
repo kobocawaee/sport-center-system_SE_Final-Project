@@ -42,6 +42,7 @@ const STAFF_NAV: [path: keyof typeof ROUTE_PERMISSION, label: string][] = [
   ["/s/payments", "付款查詢"],
   ["/s/venues", "場地維護"],
   ["/s/pricing", "價格設定"],
+  ["/s/ticket-types", "票種設定"],
   ["/s/staff", "員工帳號"],
 ];
 
@@ -97,7 +98,7 @@ describe("員工側欄：只顯示該角色 permissions 內的項目", () => {
     expect(shown).toEqual({
       front_desk: ["會員查詢", "身分別審核", "場地點交", "付款查詢"],
       coach: [],
-      ops_manager: ["付款查詢", "價格設定"],
+      ops_manager: ["付款查詢", "價格設定", "票種設定"],
       sys_admin: ["場地維護", "員工帳號"],
     });
   });

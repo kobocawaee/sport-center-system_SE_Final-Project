@@ -565,6 +565,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ticket-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Ticket Types
+         * @description `status=active`：已登入者可用，只回上架票種。不帶 status 回全部、`status=inactive` 回下架，僅營運主管。
+         */
+        get: operations["list_ticket_types_api_v1_ticket_types_get"];
+        put?: never;
+        /**
+         * Create Ticket Type
+         * @description 新增票種（上架狀態）。
+         */
+        post: operations["create_ticket_type_api_v1_ticket_types_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ticket-types/{ticket_type_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Ticket Type
+         * @description 修改欄位或上下架（`status`）。不刪除票種。
+         */
+        patch: operations["update_ticket_type_api_v1_ticket_types__ticket_type_id__patch"];
+        trace?: never;
+    };
     "/api/dev/scheduler/tick": {
         parameters: {
             query?: never;
@@ -1278,6 +1322,73 @@ export interface components {
             skipped: boolean;
             /** Jobs */
             jobs: components["schemas"]["JobResultOut"][];
+        };
+        /** TicketTypeCreate */
+        TicketTypeCreate: {
+            /** Name */
+            name: string;
+            /** Venue Id */
+            venue_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "single" | "punch_card" | "monthly";
+            /** Uses */
+            uses?: number | null;
+            /** Valid Days */
+            valid_days: number;
+            /** Price */
+            price: number;
+        };
+        /** TicketTypeOut */
+        TicketTypeOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Venue Id */
+            venue_id: number;
+            /** Venue Name */
+            venue_name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "single" | "punch_card" | "monthly";
+            /** Uses */
+            uses: number | null;
+            /** Valid Days */
+            valid_days: number;
+            /** Price */
+            price: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "inactive";
+            /** Created At */
+            created_at: string;
+        };
+        /**
+         * TicketTypeUpdate
+         * @description 至少一欄；`uses` 允許 null（改為非計次卡時清除），其餘欄位不可為 null。
+         */
+        TicketTypeUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Venue Id */
+            venue_id?: number | null;
+            /** Kind */
+            kind?: ("single" | "punch_card" | "monthly") | null;
+            /** Uses */
+            uses?: number | null;
+            /** Valid Days */
+            valid_days?: number | null;
+            /** Price */
+            price?: number | null;
+            /** Status */
+            status?: ("active" | "inactive") | null;
         };
         /** VenueCreate */
         VenueCreate: {
@@ -3268,6 +3379,186 @@ export interface operations {
                 };
             };
             /** @description RESERVATION_NOT_CONFIRMED（details.reservation_status）／CHECKIN_WINDOW_CLOSED（details.window_start、window_end、reason） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_ticket_types_api_v1_ticket_types_get: {
+        parameters: {
+            query?: {
+                status?: ("active" | "inactive") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketTypeOut"][];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：非 manage_ticket_type 者未帶 status=active */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_ticket_type_api_v1_ticket_types_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketTypeCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketTypeOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：欄位缺漏、格式不正確或場地不存在 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_ticket_type 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TICKET_VENUE_NOT_ENTRY：場地不是入場制 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_ticket_type_api_v1_ticket_types__ticket_type_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_type_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketTypeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketTypeOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：欄位格式不正確、次數與類型不符或場地不存在 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_ticket_type 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：票種不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TICKET_VENUE_NOT_ENTRY：場地不是入場制 */
             422: {
                 headers: {
                     [name: string]: unknown;

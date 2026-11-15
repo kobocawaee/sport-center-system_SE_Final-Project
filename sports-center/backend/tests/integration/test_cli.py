@@ -145,6 +145,21 @@ def test_seed_demo_示範場地涵蓋三種使用方式且冪等(clean_engine, t
     assert modes == {"reservation", "entry", "course"} and statuses == {"open"}
 
 
+def test_seed_demo_示範票種三筆且冪等_改過的價格不被覆蓋(clean_engine, test_database_url):
+    s = _settings(test_database_url)
+    assert main(["seed-demo"], s) == 0
+    with clean_engine.begin() as c:
+        c.execute(text("UPDATE ticket_type SET price = 1234 WHERE name = '泳池月票'"))
+    assert main(["seed-demo"], s) == 0
+    assert _count(clean_engine, "ticket_type") == 3
+    with clean_engine.connect() as c:
+        rows = {r[0]: r[1:] for r in c.execute(text(
+            "SELECT t.name, v.name, t.kind, t.uses, t.valid_days, t.price FROM ticket_type t JOIN venue v ON v.id = t.venue_id"))}
+    assert rows["健身房單次票"] == ("健身房", "single", None, 1, 150)
+    assert rows["健身房10次卡"] == ("健身房", "punch_card", 10, 90, 1000)
+    assert rows["泳池月票"] == ("泳池", "monthly", None, 30, 1234)
+
+
 def test_seed_demo_價格規則涵蓋預約制場地且冪等(clean_engine, test_database_url):
     s = _settings(test_database_url)
     assert main(["seed-demo"], s) == 0
