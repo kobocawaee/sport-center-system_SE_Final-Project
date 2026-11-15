@@ -52,6 +52,19 @@ def test_次數不足_扣到0_回報還差小時(env):
     assert remaining(engine) == [0]
 
 
+def test_離場加扣用入場時的那張票_不重選(env):
+    app, engine, ids, no, fd = base(env)
+    give(engine, ids, remaining=6)  # 較早建立，入場時選用這張
+    give(engine, ids, remaining=9)  # 另一張同場地的票，離場不得被動到
+    assert scan(fd, ids["健身房"], no).status_code == 201
+    assert remaining(engine) == [5, 9]
+    fd = jump(app, NOW + timedelta(minutes=150))
+    res = xscan(fd, ids["健身房"], no)
+    assert res.status_code == 200, res.text
+    assert (res.json()["deducted"], res.json()["ticket"]["remaining_uses"]) == (2, 3)
+    assert remaining(engine) == [3, 9]
+
+
 def test_單次票_入場後已0_回報還差小時(env):
     res, engine = enter_then_exit_at(env, 150, kind="single", remaining_uses=1)
     j = res.json()

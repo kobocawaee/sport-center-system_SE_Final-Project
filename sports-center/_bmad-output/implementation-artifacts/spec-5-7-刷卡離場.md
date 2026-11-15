@@ -2,7 +2,7 @@
 title: 'Story 5.7 刷卡離場'
 type: 'feature'
 created: '2026-11-15'
-status: 'in-review'
+status: 'done'
 baseline_commit: 'c45f4fcf63e6eb3f7369af401a51e006ff05b64a'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -75,6 +75,26 @@ context:
 - Given 會員有未離場入場紀錄，when 工作人員刷卡離場，then `exit_at`＝NOW、在場人數減 1、依時數加扣次數，畫面綠色「離場完成」與「目前 N／M」。
 - Given 離場拒絕或拋錯，when 檢查資料庫，then `exit_at` 不變、無扣次。
 - Given `shortfall_hours` > 0，when 查看面板，then 標題「離場完成，還差 N 小時」且連到售票頁並預填會員編號。
+
+### Review Findings
+
+（code review 2026-11-15，範圍 c45f4fc..HEAD；四層審查，共 33 項原始發現，歸併後 1 項 patch）
+
+- [x] [Review][Patch] 缺「離場加扣只動入場時那張票」的測試：所有離場測試每位會員只給一張票，把 `lock_ticket(entry["member_ticket_id"])` 改成重選票也全過 [backend/tests/integration/test_exit_scan.py]。建議新增測試：同會員同場地兩張票，用 A 入場、停留超過 1 小時後離場，斷言 A 的 `remaining_uses` 減少、B 不變。
+
+**Rejected**
+- 非月票 `remaining_uses` 為 NULL 導致 `min()` TypeError：false，`ck_member_ticket_uses`（0014 migration）限制只有月票可為 NULL。
+- `lock_ticket` 的 `.one()` 在票不存在時 500：false，入場紀錄的 `member_ticket_id` 由外鍵保證存在，無可達路徑。
+- 票過期／已退費仍加扣：已退費已在 deferred-work；過期是入場時已驗證過的票，規格要求不重選票，屬 low，不改。
+- 切換分頁遺失會員編號：false，`memberNo` 在父元件 state，切換不清空。
+- `denyCopy` 離場沿用入場文案：false，離場只會出現 `NOT_FOUND`／`NO_ENTRY_RECORD`／通用錯誤，文案皆適用。
+- `get_venue` 是否回傳維修中場地：false，「閉館與維修中仍可離場」測試已通過。
+- naive／aware datetime 比較：false，`Clock.now()` 與 `entry_at` 皆為 aware，且無不安全呼叫者。
+- `NO_ENTRY_RECORD` 建議行提到「閉館時系統已自動離場」但 5.8 未實作：規格逐字指定該文案，修正等於改規格；5.8 一併落地。
+- 切回入場後送出的測試、方向鍵測試、stay_minutes=60 邊界測試、punch_card 剩 0 測試、NOT_FOUND 無寫入斷言、無權角色矩陣：low，現行行為已由實測或 permission matrix 覆蓋，補測試成本大於收益。
+- 分頁於送出中切換、掃描槍重複 Enter、離場網路失敗後重送得 `NO_ENTRY_RECORD`：low，送出鍵 disabled 擋住隱式送出，且與 5.5 入場路徑同一模式。
+- `close_entry` 缺 `exit_at IS NULL` 守衛、`settle_exit` 呼叫者契約：5.8 才有第二個呼叫者，deferred-work 已註明須先鎖 entry。
+- OpenAPI 404 描述合併成一串、import 排序、Implementation Notes 測試數差 1、Triage Log 流程用語：cosmetic。
 
 ## Implementation Notes
 
