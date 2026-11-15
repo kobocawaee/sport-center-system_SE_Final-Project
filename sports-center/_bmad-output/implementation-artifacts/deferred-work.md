@@ -536,3 +536,15 @@
 - source_spec: `spec-5-7-刷卡離場.md`
   summary: 本張前端沒有瀏覽器手動確認（離場模式 Tabs 在 1280px／390px 的版面、方向鍵切換、切換後焦點回輸入欄、掃描槍 Enter 送出）；只有 jsdom 元件測試。「還差 N 小時」以綠色成功面板呈現（EXPERIENCE 列為「非錯誤，面板提示」）。
   evidence: 同 Story 5.5、5.6 的手動確認條目。
+
+## Deferred from: Story 5.8 閉館自動離場 (2026-11-15)
+
+- source_spec: `spec-5-8-閉館自動離場.md`
+  summary: 「手動離場與閉館 job 同時處理同一會員」的並行測試（鎖順序 member → entry → member_ticket 防死結）尚未寫；現有並發測試只涵蓋兩條連線同時跑 job 的 `handle`。拿掉 job 的 `lock_member` 先於 entry 的順序時，現有測試仍可能全過。
+  evidence: 依指示此項留給 Story 5.11；job 的「同一筆只處理一次、只扣一次」並發測試已在 `tests/concurrency/test_auto_exit_race.py`。
+- source_spec: `spec-5-8-閉館自動離場.md`
+  summary: 本張沒有瀏覽器手動確認「開發時鐘快轉到 22:00 → 觸發 tick → 在場人數歸零」；只以 `run_due_jobs` 的整合測試驗證。頁首即時人數（5.9）完成後才看得到數字。
+  evidence: 本張無前端，展示以開發時鐘面板的「觸發 tick」為準。
+- source_spec: `spec-5-8-閉館自動離場.md`
+  summary: 閉館時間以 job 執行當下 venue 的 `close_time` 計算；若營運主管事後改了閉館時間，已入場但尚未被補登的紀錄會依新時間判斷（可能提前或延後補登）。
+  evidence: 依指示「以 job 執行時 venue 的 close_time 計算」；不另存入場當下的閉館時間。

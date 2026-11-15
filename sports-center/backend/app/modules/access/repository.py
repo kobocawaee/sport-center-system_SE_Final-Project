@@ -168,3 +168,41 @@ def deduct_uses(session: Session, ticket_id: int, n: int) -> int:
 
 def close_entry(session: Session, entry_id: int, exit_at: datetime) -> None:
     session.execute(text("UPDATE entry SET exit_at = :at WHERE id = :id"), {"at": exit_at, "id": entry_id})
+
+
+# ---- 閉館自動離場（Story 5.8） ----
+
+
+def list_due_open_entry_ids(session: Session, now: datetime) -> list[int]:
+    """未離場且「入場日（台北）的閉館時間 ≤ now」的 entry id（不鎖，只是預篩；真正判斷在 job 的 handle 鎖內重算）。"""
+    rows = session.execute(
+        text(
+            "SELECT e.id FROM entry e JOIN venue v ON v.id = e.venue_id "
+            "WHERE e.exit_at IS NULL "
+            "AND ((e.entry_at AT TIME ZONE 'Asia/Taipei')::date + v.close_time) AT TIME ZONE 'Asia/Taipei' <= :now "
+            "ORDER BY e.id"
+        ),
+        {"now": now},
+    ).all()
+    return [r[0] for r in rows]
+
+
+def peek_entry(session: Session, entry_id: int) -> dict | None:
+    """不加鎖讀 entry，只為取得 member_id／venue_id 以便依固定順序上鎖。"""
+    row = session.execute(
+        text("SELECT id, member_id, venue_id, member_ticket_id, entry_at, exit_at FROM entry WHERE id = :id"),
+        {"id": entry_id},
+    ).mappings().first()
+    return dict(row) if row else None
+
+
+def lock_open_entry_by_id(session: Session, entry_id: int) -> dict | None:
+    """鎖該筆未離場的 entry（SKIP LOCKED：被別人鎖住就略過）；已離場或被鎖回 None（鎖內重查 exit_at IS NULL）。"""
+    row = session.execute(
+        text(
+            "SELECT id, member_ticket_id, entry_at FROM entry "
+            "WHERE id = :id AND exit_at IS NULL FOR UPDATE SKIP LOCKED"
+        ),
+        {"id": entry_id},
+    ).mappings().first()
+    return dict(row) if row else None
