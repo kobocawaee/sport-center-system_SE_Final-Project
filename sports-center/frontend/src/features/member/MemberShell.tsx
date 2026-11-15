@@ -11,13 +11,15 @@ import {
 import { cn } from "@/lib/utils";
 import { useAuth } from "../auth/AuthProvider";
 import { useMemberMe } from "../identity/useMemberMe";
+import { OccupancyChip } from "../occupancy/OccupancyChip";
+import { OccupancyStatusRegion } from "../occupancy/OccupancyStatusRegion";
 import { useMemberTheme } from "./useMemberTheme";
 
 /**
  * 【新增會員頁面時，須把入口加進會員殼】
  * 後續 Epic 新增會員頁面（首頁、預約場地、課程、購買票券、我的紀錄…）時，必須同步更新本檔：
- * - 桌面（≥640px）：頂部導覽列 `DESKTOP_LINKS`；
- * - 手機（<640px）：底部分頁（首頁／預約／QR／我的紀錄／更多）與「更多」清單 `MORE_LINKS`，QR 維持置中；
+ * - 桌面（≥1024px，`lg`）：頂部導覽列 `DESKTOP_LINKS`；
+ * - 手機與平板（<1024px）：底部分頁（首頁／預約／QR／我的紀錄／更多）與「更多」清單 `MORE_LINKS`，QR 維持置中；
  * 項目順序依 EXPERIENCE.md「版面框架」：首頁｜預約場地｜課程｜購買票券｜我的紀錄｜通知｜QR｜帳號。
  * 目前只放已存在的頁面入口（預約場地、購買票券、我的紀錄、通知、QR）；手機底部分頁為 5 欄：首頁尚無頁面而留空（無文字、不可點，不佔 a11y 樹），QR 仍在正中央。通知入口為純文字，不含未讀徽章。
  */
@@ -86,11 +88,14 @@ export function MemberShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-background text-base leading-relaxed text-foreground">
       {skipLink}
+      <OccupancyStatusRegion />
       <header className="border-b border-border bg-white">
         <div className="mx-auto flex h-16 w-full max-w-content-member items-center gap-2 px-4 sm:px-6">
           <Logo />
-          {/* 桌面（≥640px）頂部導覽列：Logo｜通知｜QR｜帳號選單 */}
-          <nav aria-label="主選單" className="ml-auto hidden items-center gap-1 sm:flex">
+          {/* 在場人數：≥1024px 並列前 2 個場地＋「+N」，<1024px 只有「在場人數」按鈕 */}
+          <OccupancyChip className="ml-auto lg:ml-4" />
+          {/* 桌面（≥1024px）頂部導覽列：Logo｜通知｜QR｜帳號選單 */}
+          <nav aria-label="主選單" className="ml-auto hidden items-center gap-1 whitespace-nowrap lg:flex">
             {DESKTOP_LINKS.map((l) => (
               <NavLink key={l.to} to={l.to} className={desktopLink}>
                 {l.label}
@@ -120,12 +125,12 @@ export function MemberShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <Main className="pb-28 sm:pb-6">{children}</Main>
+      <Main className="pb-28 lg:pb-6">{children}</Main>
 
-      {/* 手機（<640px）底部分頁：（首頁、預約待建，左側兩欄留空）QR（置中凸顯）、我的紀錄、更多 */}
+      {/* 手機與平板（<1024px）底部分頁：（首頁、預約待建，左側兩欄留空）QR（置中凸顯）、我的紀錄、更多 */}
       <nav
         aria-label="手機主選單"
-        className="fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-5 items-center border-t border-border bg-white sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-5 items-center border-t border-border bg-white lg:hidden"
       >
         <span aria-hidden="true" />
         <NavLink

@@ -451,6 +451,55 @@ describe("首頁待繳費區的權限", () => {
   });
 });
 
+describe("即時在場人數的掛載（走真實路由）", () => {
+  const venues = [
+    { venue_id: 1, name: "健身房", current: 42, capacity: 60 },
+    { venue_id: 2, name: "泳池", current: 0, capacity: 40 },
+  ];
+  function mockWithOccupancy(me: Me | null) {
+    vi.mocked(api.GET).mockImplementation((async (path: string) => {
+      if (path === "/api/v1/auth/me") return me ? res(200, me) : res(401);
+      if (path === "/api/v1/members/me") return res(200, profile);
+      if (path === "/api/v1/venues/occupancy") return { data: venues, error: undefined, response: { ok: true, status: 200 } };
+      return res(404);
+    }) as never);
+  }
+
+  it("會員殼頁首有 chip 與唯一的 polite 狀態區，首頁另有在場人數區塊", async () => {
+    mockWithOccupancy(member);
+    renderAt("/");
+    await screen.findByText("劉阿杰（M000388）");
+    const chip = await screen.findByTestId("occupancy-chip");
+    expect(within(chip).getByText("42／60")).toBeTruthy();
+    // LocationProbe 的 <output> 也有 status 角色，所以只數 polite 區域
+    expect(document.querySelectorAll('[role="status"][aria-live="polite"]')).toHaveLength(1);
+    expect(screen.getByRole("heading", { name: "目前在場人數" })).toBeTruthy();
+  });
+
+  it("會員殼斷點為 lg（1024px）：桌面導覽與並列 chip 在 lg 以上，底部分頁與按鈕在 lg 以下，導覽文字不換行", async () => {
+    mockWithOccupancy(member);
+    renderAt("/");
+    await screen.findByText("劉阿杰（M000388）");
+    const nav = screen.getByRole("navigation", { name: "主選單" });
+    expect(nav.className).toContain("lg:flex");
+    expect(nav.className).toContain("whitespace-nowrap");
+    expect(nav.className).not.toMatch(/\b(sm|md):flex/);
+    expect(screen.getByRole("navigation", { name: "手機主選單" }).className).toContain("lg:hidden");
+    const chip = await screen.findByTestId("occupancy-chip");
+    expect(within(chip).getByTestId("occupancy-desktop").className).toContain("lg:flex");
+    expect(within(chip).getByTestId("occupancy-compact").className).toContain("lg:hidden");
+    expect(chip.parentElement?.innerHTML ?? "").not.toMatch(/\bsm:(flex|hidden|inline)\b/);
+  });
+
+  it("訪客首頁有在場人數區塊，頁首沒有 chip", async () => {
+    mockWithOccupancy(null);
+    renderAt("/");
+    expect(await screen.findByRole("heading", { name: "目前在場人數" })).toBeTruthy();
+    expect(await screen.findByText("42／60")).toBeTruthy();
+    expect(screen.queryByTestId("occupancy-chip")).toBeNull();
+  });
+});
+
 describe("非會員的帳號列", () => {
   it("訪客在首頁只有註冊與登入，且不呼叫 /members/me", async () => {
     mockApi(null);

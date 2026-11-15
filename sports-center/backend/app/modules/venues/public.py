@@ -12,3 +12,8 @@ def get_venue(uow: UnitOfWork, venue_id: int, *, for_update: bool = False) -> di
 def list_venue_ids_of_same_type(uow: UnitOfWork, venue_id: int) -> list[int]:
     """與該場地同類型（類型比對不分大小寫，不論場地狀態）的場地 id，含自己；供 R10 每日上限依類型合計。"""
     return repository.list_venue_ids_by_type_of(uow.session, venue_id)
+
+
+def list_open_entry_venues(uow: UnitOfWork) -> list[dict]:
+    """開放中的入場制場地，依 id 遞增；供公開的在場人數查詢（Story 5.9）。"""
+    return repository.list_venues(uow.session, include_inactive=False, usage_mode="entry", venue_type=None)
