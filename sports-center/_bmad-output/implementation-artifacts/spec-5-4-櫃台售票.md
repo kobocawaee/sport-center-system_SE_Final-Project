@@ -96,3 +96,26 @@ context:
 | 1 | `quote` 經 `prepare` 對會員與票種列 `FOR UPDATE`，唯讀報價會短暫阻擋同一會員／票種的並行付款 | low／reject | 交易極短；5.3 審查已決定 `prepare` 鎖列以保證讀價到建票金額一致。 |
 | 2 | 前端售票時若票種在報價後被刪除，後端 404 `NOT_FOUND` 會顯示「請先代為註冊」 | low／reject | 票種不可刪除（只能下架，下架回 422）；實際不可達。 |
 | 3 | 冪等鍵唯一性為（會員，key），不同員工撞同 key 視為重送 | low／defer | key 為 UUID；已記入 deferred-work。 |
+
+### Review Findings
+
+（2026-11-15，bmad-code-review，範圍 `73644b6..HEAD`；4 個審查者：Blind Hunter、Edge Case Hunter、Verification Gap、Acceptance Auditor）
+
+- [x] [Review][Patch] 查無會員的結果面板標題應為「查無可用的會員」，建議行為「請先代為註冊」並附代註冊連結（EXPERIENCE.md 第 214、467 行；目前大字是「請先代為註冊」）；更新 `CounterSalePage.test.tsx`「找不到會員」測試 [frontend/src/features/tickets/CounterSalePage.tsx:showError] — 人工瀏覽器實測發現
+- [x] [Review][Patch] 冪等鍵沒有綁（會員，票種）：網路失敗後重新「查詢」會清掉重送面板，再選同一票種會換新 key，若第一次其實已入帳會重複售票；`lookup` 也不重設 key，與規格「換會員／票種才換新 key」不完全一致。改為依（會員編號，票種）保存 key、成功後才換新，並補測試（失敗→重新查詢→選同票種，key 相同；成功後第二次售票 key 不同；換票種 key 不同）[frontend/src/features/tickets/CounterSalePage.tsx:keyRef、lookup、radio onChange] — 來源：blind-hunter+edge-case-hunter+acceptance-auditor+verification-gap，嚴重度 medium
+
+#### Rejected
+
+- 對停權／停用會員仍可售票（edge-case-hunter、blind-hunter）— false：`member` 沒有狀態欄位（identity 只有 category 等），不存在停權狀態可檢查；若要新增狀態屬後續需求。
+- quote 的 `member_no` 沒 strip（edge-case-hunter、blind-hunter）— false：`identity.find_member_by_no_or_qr` 內部已 `strip().upper()`，quote 與售票行為一致；測試只涵蓋售票屬 low。
+- 不同員工同 key 重放（edge-case-hunter、blind-hunter）— 已在 Review Triage Log #3 與 deferred-work 記錄，不重複。
+- quote 對會員／票種列 `FOR UPDATE`、N 個 quote 互相等鎖（edge-case-hunter、blind-hunter）— 已在 Triage Log #1（low）與使用者確認的已知事項；交易極短，不重複。
+- `pay_counter` 並發 `ALREADY_PAID` 重查分支沒有 concurrency 測試（verification-gap、blind-hunter）— 使用者已確認留給 Story 5.11。
+- 重送按鈕 closure 抓到舊會員／票種（edge-case-hunter）— false：`lookup`、`confirm` 都先 `clearResult()` 清掉面板，重送按鈕不會在舊狀態下存在；重送參數沿用同一 `f/o/key`，是刻意設計。
+- `lookup` 全失敗只顯示 `settled[0]` 的原因、部分失敗時非 ApiError 顯示「內部錯誤」（edge-case-hunter、blind-hunter、verification-gap）— low：會員不存在時每個 quote 都回同一個 404；混合失敗需要網路抖動加票種狀態同時異常，日常不會遇到，修正要加分支。
+- `_resolve` 的 `isinstance(target, int)` 會接受 bool（edge-case-hunter）— low：target 來自伺服器端建構，5.3 既有行為；日常不會遇到。
+- 售票頁單擊收款無二次確認、成功面板沒有票券效期／剩餘次數（blind-hunter）— 規格與 EXPERIENCE.md 已定為「確認收款」按鈕與現有成功面板內容，非本張缺陷。
+- `access` 直接匯入 `payments.service`、`MemberCategory` 可能與 identity 重複、`newKey()` 兩份（blind-hunter）— `newKey()` 已記在 deferred-work；`MemberCategory` 在 identity 內查無同名定義；跨模組匯入為規格明定的 `clean_idempotency_key` 共用函式。
+- 規格 Code Map 的 `shared/errors.ts`、`MemberLookupPage.tsx` 未改（acceptance-auditor）— 現有 `TICKET_TYPE_UNAVAILABLE`、`IDEMPOTENCY_KEY_*` 訊息已存在；按鈕實際加在 `MemberCard.tsx`，符合意圖。
+- 與 spec `status: done`、`sprint-status` 為 `review` 不一致、未做 1280／390px 手動確認、白字對比度、最近結果的隱私與焦點（blind-hunter、acceptance-auditor）— 前兩項已在實作筆記與 deferred-work 記錄；其餘屬推測、無具體可重現問題。
+- 權限矩陣只測 `front_desk`、401/403 測試用 `"amount" not in res.text`（blind-hunter）— low：規格要求的角色列都在矩陣內；加強斷言屬測試風格。

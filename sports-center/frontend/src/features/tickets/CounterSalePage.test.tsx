@@ -58,11 +58,13 @@ describe("CounterSalePage", () => {
     expect(screen.getByRole("button", { name: "確認收款 NT$ 500" })).toBeTruthy();
   });
 
-  it("找不到會員：顯示「請先代為註冊」並連到代註冊", async () => {
+  it("找不到會員：標題「查無可用的會員」、建議行「請先代為註冊」並連到代註冊", async () => {
     mockGet([type(1)], { 1: "NOT_FOUND" });
     setup();
     lookup("M999999");
-    expect(await screen.findByText("請先代為註冊")).toBeTruthy();
+    const panel = await screen.findByTestId("sale-result-deny");
+    expect(panel.querySelector("p")?.textContent).toBe("查無可用的會員");
+    expect(screen.getByText("請先代為註冊")).toBeTruthy();
     fireEvent.click(screen.getByRole("link", { name: "前往代註冊" }));
     expect(await screen.findByText("會員查詢頁")).toBeTruthy();
   });
@@ -105,6 +107,61 @@ describe("CounterSalePage", () => {
     const keys = vi.mocked(api.POST).mock.calls.map((c) => (c[1] as { params: { header: Record<string, string> } }).params.header["Idempotency-Key"]);
     expect(keys).toHaveLength(2);
     expect(keys[0]).toBe(keys[1]);
+  });
+
+  // ---- 冪等鍵：綁（會員，票種），成功後才換新 ----
+  const sold = (n = 500) => res(200, { payment_id: 9, member_no: "M000001", member_name: "王小明", item_name: "票種1", amount: n }) as never;
+  const postKeys = () =>
+    vi.mocked(api.POST).mock.calls.map((c) => (c[1] as { params: { header: Record<string, string> } }).params.header["Idempotency-Key"]);
+  const pick = async (name: RegExp, amount: number) => {
+    fireEvent.click(await screen.findByRole("radio", { name }));
+    fireEvent.click(screen.getByRole("button", { name: `確認收款 NT$ ${amount}` }));
+  };
+
+  it("網路失敗後重新查詢、再選同一票種：沿用同一個 key（第一次可能已入帳）", async () => {
+    mockGet([type(1)], { 1: 500 });
+    vi.mocked(api.POST).mockRejectedValueOnce(new TypeError("fetch failed")).mockResolvedValueOnce(sold());
+    setup();
+    lookup();
+    await pick(/票種1/, 500);
+    expect(await screen.findByText("連線失敗，尚未確認是否已完成")).toBeTruthy();
+    lookup();
+    await pick(/票種1/, 500);
+    expect(await screen.findByText("已收款 NT$ 500")).toBeTruthy();
+    const keys = postKeys();
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it("成功後再賣一張：換新的 key", async () => {
+    mockGet([type(1)], { 1: 500 });
+    vi.mocked(api.POST).mockResolvedValue(sold());
+    setup();
+    lookup();
+    await pick(/票種1/, 500);
+    expect(await screen.findByText("已收款 NT$ 500")).toBeTruthy();
+    lookup();
+    await pick(/票種1/, 500);
+    await waitFor(() => expect(vi.mocked(api.POST)).toHaveBeenCalledTimes(2));
+    const keys = postKeys();
+    expect(keys[0]).not.toBe(keys[1]);
+  });
+
+  it("換票種：換新的 key，換回原票種沿用原 key", async () => {
+    mockGet([type(1), type(2)], { 1: 500, 2: 500 });
+    vi.mocked(api.POST).mockRejectedValue(new TypeError("fetch failed"));
+    setup();
+    lookup();
+    await pick(/票種1/, 500);
+    await screen.findByText("連線失敗，尚未確認是否已完成");
+    await pick(/票種2/, 500);
+    await waitFor(() => expect(vi.mocked(api.POST)).toHaveBeenCalledTimes(2));
+    await screen.findByText("連線失敗，尚未確認是否已完成");
+    await pick(/票種1/, 500);
+    await waitFor(() => expect(vi.mocked(api.POST)).toHaveBeenCalledTimes(3));
+    const keys = postKeys();
+    expect(keys[0]).not.toBe(keys[1]);
+    expect(keys[2]).toBe(keys[0]);
   });
 
   it("下架票種（422）：顯示原因與建議，不清空", async () => {

@@ -43,7 +43,17 @@ export default function CounterSalePage() {
   const [liveAlert, setLiveAlert] = useState("");
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
-  const keyRef = useRef(newKey()); // 同一次銷售共用：連點、網路失敗後重送都帶同一個 key；選票種或成功後換新
+  // 冪等鍵依（會員編號，票種）保存：連點、網路失敗後重送（含重新查詢再選同票種）都帶同一個 key；該筆成功後才換新
+  const keysRef = useRef(new Map<string, string>());
+  function keyFor(memberNo: string, ticketTypeId: number): string {
+    const id = `${memberNo}:${ticketTypeId}`;
+    let key = keysRef.current.get(id);
+    if (!key) {
+      key = newKey();
+      keysRef.current.set(id, key);
+    }
+    return key;
+  }
   const h1Ref = useRef<HTMLHeadingElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
@@ -70,8 +80,9 @@ export default function CounterSalePage() {
     }
     if (apiErr.code === "UNAUTHENTICATED") void logout().catch(() => undefined);
     const notFound = apiErr.code === "NOT_FOUND";
-    const message = notFound ? "請先代為註冊" : messageForError(apiErr);
-    const suggestion = notFound ? null : suggestionForError(apiErr.code, apiErr.details);
+    // EXPERIENCE.md：查無會員的標題為「查無可用的會員」，售票情境的建議行為「請先代為註冊」並附連結
+    const message = notFound ? "查無可用的會員" : messageForError(apiErr);
+    const suggestion = notFound ? "請先代為註冊" : suggestionForError(apiErr.code, apiErr.details);
     show({ tone: "deny", title: message, suggestion, register: notFound }, `無法售票：${message}。${suggestion ?? ""}`, `${subject}：${message}`);
   }
 
@@ -155,7 +166,7 @@ export default function CounterSalePage() {
       setFound(null);
       setSelected(null);
       setMemberNo("");
-      keyRef.current = newKey();
+      keysRef.current.delete(`${f.memberNo}:${o.type.id}`);
     } catch (err) {
       showError(err, () => void confirm(f, o, key), subject);
     } finally {
@@ -229,7 +240,6 @@ export default function CounterSalePage() {
                   disabled={busy || !o.quote}
                   onChange={() => {
                     setSelected(o.type.id);
-                    keyRef.current = newKey();
                     clearResult();
                   }}
                 />
@@ -248,7 +258,7 @@ export default function CounterSalePage() {
               </label>
             ))}
           </fieldset>
-          <Button type="button" disabled={busy || !option?.quote} onClick={() => option && void confirm(found, option, keyRef.current)}>
+          <Button type="button" disabled={busy || !option?.quote} onClick={() => option && void confirm(found, option, keyFor(found.memberNo, option.type.id))}>
             {busy ? "處理中…" : option?.quote ? `確認收款 ${money(option.quote.amount)}` : "確認收款"}
           </Button>
         </section>
