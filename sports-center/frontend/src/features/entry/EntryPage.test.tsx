@@ -14,6 +14,7 @@ const fail = (status: number, code: string, details = {}) => res(status, undefin
 const venue = (id: number, name: string) => ({ id, name, venue_type: name, usage_mode: "entry", capacity: 60, open_time: "08:00", close_time: "22:00", status: "open" });
 const ok = (over: object = {}) => res(201, {
   entry_id: 1, member_no: "M000001", member_name: "王小明", venue_id: 1, venue_name: "健身房", entry_at: "2026-11-05T10:00:00+08:00",
+  occupancy: 42, capacity: 60,
   ticket: { id: 9, kind: "punch_card", remaining_uses: 2, end_date: "2026-12-01" }, ...over,
 });
 
@@ -115,6 +116,24 @@ describe("EntryPage", () => {
     expect(screen.getByTestId("scan-result-allow").textContent).toContain("計次卡｜剩餘次數 2 次｜到期日 2026-12-01");
     expect(vi.mocked(api.POST).mock.calls[0][1]).toMatchObject({ params: { path: { venue_id: 1 } }, body: { member_no: "M000001" } });
     expect(input().value).toBe("");
+  });
+
+  it("成功：結果面板顯示入場後的「目前 N／M」", async () => {
+    setup();
+    await select("1");
+    submit();
+    expect((await screen.findByTestId("scan-result-allow")).textContent).toContain("目前 42／60");
+  });
+
+  it("VENUE_FULL：紅色主文帶目前人數，建議行請會員稍候，且不顯示票券資訊", async () => {
+    scan = () => fail(409, "VENUE_FULL", { current: 60, capacity: 60 });
+    setup();
+    await select("1");
+    submit();
+    const panel = await screen.findByTestId("scan-result-deny");
+    expect(panel.textContent).toContain("人數已滿（目前 60／60）");
+    expect(panel.textContent).toContain("請會員稍候，有人離場後再刷卡入場。");
+    expect(screen.queryByTestId("scan-result-allow")).toBeNull();
   });
 
   it("月票的剩餘次數顯示「不限」", async () => {

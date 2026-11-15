@@ -83,6 +83,13 @@ def has_open_entry(session: Session, member_id: int, venue_id: int) -> bool:
     ).first() is not None
 
 
+def count_open_entries(session: Session, venue_id: int) -> int:
+    """場地目前在場人數＝未離場的 entry 筆數（AD-8：只由此計算，不存欄位、不快取）。"""
+    return session.execute(
+        text("SELECT COUNT(*) FROM entry WHERE venue_id = :v AND exit_at IS NULL"), {"v": venue_id}
+    ).scalar_one()
+
+
 def lock_member_tickets(session: Session, member_id: int, venue_id: int) -> None:
     """鎖該會員在該場地的非退費票（id 升冪，固定順序避免死結）。鎖完要另開一個 statement 才讀有效狀態，
     讓 READ COMMITTED 下讀到的是鎖之後的值。"""

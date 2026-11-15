@@ -143,7 +143,7 @@ def sell_ticket(
         401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
         403: {"model": ErrorResponse, "description": "FORBIDDEN：無 entry_scan 權限（僅工作人員）"},
         404: {"model": ErrorResponse, "description": "NOT_FOUND：會員編號不存在，或場地不存在／非入場制"},
-        409: {"model": ErrorResponse, "description": "ALREADY_INSIDE：會員已在場內"},
+        409: {"model": ErrorResponse, "description": "ALREADY_INSIDE：會員已在場內／VENUE_FULL：在場人數已達容量（details：current、capacity）"},
         422: {
             "model": ErrorResponse,
             "description": "VENUE_CLOSED（details：reason、open_time、close_time）／NO_VALID_TICKET／TICKET_EXPIRED／TICKET_EXHAUSTED",

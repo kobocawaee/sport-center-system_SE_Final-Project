@@ -97,9 +97,18 @@ def sell_counter_ticket(engine: Engine, clock: Clock, staff, member_no: str, tic
 # ---- 刷卡入場（Story 5.5）：路由已檢查 entry_scan ----
 
 
+def occupancy(uow: UnitOfWork, venue_id: int) -> int:
+    """場地目前在場人數（AD-8：未離場的 `entry` 筆數，每次現算，不存欄位、不快取）。
+    要得到不被並行改變的數字，呼叫端須已鎖 `venue` 列（入場時如此）。"""
+    return repo.count_open_entries(uow.session, venue_id)
+
+
 def _check_capacity(uow: UnitOfWork, venue: dict) -> None:
-    """容量檢查的預留位置（Story 5.6）。順序固定在「不在場內」之後、選票之前；
-    5.6 只需把取場地改成 `for_update=True` 並在此檢查人數，不改鎖順序。"""
+    """容量取自 `venue.capacity`（不寫死）；在場人數已達容量就拒絕。
+    順序固定在「不在場內」之後、選票之前；呼叫前已鎖 venue 列，故人數不會在檢查與寫入之間被並行改變。"""
+    current = occupancy(uow, venue["id"])
+    if current >= venue["capacity"]:
+        raise DomainError("VENUE_FULL", {"current": current, "capacity": venue["capacity"]})
 
 
 def entry_scan(engine: Engine, clock: Clock, member_no: str, venue_id: int) -> dict:
@@ -108,7 +117,7 @@ def entry_scan(engine: Engine, clock: Clock, member_no: str, venue_id: int) -> d
         member = _find_member(uow, member_no)
         if not identity.lock_member(uow, member["id"]):
             raise DomainError("NOT_FOUND")
-        venue = venues.get_venue(uow, venue_id)  # 5.6：改為 for_update=True
+        venue = venues.get_venue(uow, venue_id, for_update=True)  # 鎖 venue 列，讓同場地的入場排隊後再算人數
         if venue is None or venue["usage_mode"] != "entry":
             raise DomainError("NOT_FOUND")
         check_opening(venue["status"], uow.now, venue["open_time"], venue["close_time"])
@@ -137,5 +146,7 @@ def entry_scan(engine: Engine, clock: Clock, member_no: str, venue_id: int) -> d
             "venue_id": venue["id"],
             "venue_name": venue["name"],
             "entry_at": uow.now,
+            "occupancy": occupancy(uow, venue["id"]),  # 入場後的人數（已含本筆）
+            "capacity": venue["capacity"],
             "ticket": {"id": ticket["id"], "kind": ticket["kind"], "remaining_uses": remaining, "end_date": ticket["end_date"]},
         }
