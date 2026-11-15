@@ -470,3 +470,18 @@
 
 - 付款成功後票種被下架，同 key 重送的回放沒有測試：行為在 3.2 的 `_replay`（下架時項目名稱為空、金額取帳本），規格已記為已知；補測試放 `test_member_ticket_purchase.py`。
 - 票種所屬場地被停用或不再是入場型，票種仍上架時仍可購買（medium，未驗證）：需先確認停用場地時是否連動下架票種；若不連動，購買端要加場地狀態檢查。
+
+## Deferred from: Story 5.4 櫃台售票 (2026-11-15)
+
+- source_spec: `spec-5-4-櫃台售票.md`
+  summary: 櫃台售票頁查詢會員時，對每個上架票種各打一次 `GET /counter/tickets/quote`（N 次請求；會員姓名與身分別取自報價回應）；票種很多時可改為單一端點回傳全部票種的報價，上架票種為 0 時頁面看不到會員資料。
+  evidence: 決定 1 只開放單票種報價端點，避免第二份金額計算；示範資料只有 3 種票種。
+- source_spec: `spec-5-4-櫃台售票.md`
+  summary: 冪等鍵的唯一性是（被服務會員，key）：不同員工若碰巧用同一個 key 替同一會員售票會被視為重送；key 由前端 UUID 產生，實務上不會撞。`newKey()` 在 `counterSaleApi.ts` 與 `PaymentPage.tsx` 各有一份，之後可抽成共用。
+  evidence: `payments.find_by_key` 以 `(member_id, key)` 查；`pay_counter`。
+- source_spec: `spec-5-4-櫃台售票.md`
+  summary: 櫃台工作台（Epic 5 後續）建立後，售票頁 `/s/tickets` 要併入工作台「售票」模式，並重新決定工作人員落地頁；代註冊完成後不自動帶回售票模式（本張決定）。
+  evidence: 決定 2、3；epics 櫃台工作台 UX。
+- source_spec: `spec-5-4-櫃台售票.md`
+  summary: 本張前端沒有做瀏覽器手動確認（售票頁、會員卡片「售票」按鈕在 1280px 與 390px 的版面）；只有 jsdom 元件測試。員工殼的 `docs`／EXPERIENCE 若有側欄順序規定，需對照。
+  evidence: 同 Story 2.5、5.3 的手動確認條目。

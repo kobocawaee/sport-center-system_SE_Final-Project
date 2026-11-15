@@ -19,6 +19,21 @@ SOURCE_UNIQUE_INDEX = "uq_payment_source_payment"
 KEY_UNIQUE_INDEX = "uq_payment_member_key"
 CONFLICT_INDEXES = (SOURCE_UNIQUE_INDEX, KEY_UNIQUE_INDEX)
 METHODS = ("online_sim", "counter")
+KEY_MAX = 100
+
+
+def clean_idempotency_key(raw: str | None) -> str:
+    """Idempotency-Key 標頭驗證（線上付款與櫃台售票共用）。"""
+    if raw is None:
+        raise DomainError("IDEMPOTENCY_KEY_REQUIRED")
+    key = raw.strip()
+    if not key:
+        raise DomainError("VALIDATION_ERROR", {"fields": [{"field": "Idempotency-Key", "reason": "不可為空白"}]})
+    if len(key) > KEY_MAX:
+        raise DomainError(
+            "VALIDATION_ERROR", {"fields": [{"field": "Idempotency-Key", "reason": f"長度不可超過 {KEY_MAX} 字元"}]}
+        )
+    return key
 
 
 def pay(
@@ -135,6 +150,36 @@ def pay_online(
             raise
     # 並發同 key：對方已提交。回滾後以新 uow 重查，找到同 key 列就走回放／衝突判斷，否則維持 ALREADY_PAID
     replay = _find_replay(engine, clock, member, idempotency_key, source_type, target)
+    if replay:
+        return replay
+    raise DomainError("ALREADY_PAID")
+
+
+def _find_counter_replay(engine, clock, staff: Principal, member_id: int, key: str, source_type: str, target) -> PaymentResult | None:
+    with open_uow(engine, clock) as uow:
+        row = repository.find_by_key(uow.session, member_id, key)
+        return _replay(uow, staff, row, source_type, target) if row else None
+
+
+def pay_counter(
+    engine, clock, staff: Principal, source_type: str, target: Any, member_id: int, idempotency_key: str
+) -> PaymentResult:
+    """櫃台代付（Story 5.4）：呼叫端（路由）須已檢查 sell_ticket。冪等鍵以（被服務會員，key）為準，其餘同 pay_online。"""
+    replay = _find_counter_replay(engine, clock, staff, member_id, idempotency_key, source_type, target)
+    if replay:
+        return replay
+    try:
+        with open_uow(engine, clock) as uow:
+            prepared = get_source(source_type).prepare(uow, staff, target)
+            payment_id = pay(
+                uow, staff, source_type, target, "counter", idempotency_key,
+                request_hash=request_hash(source_type, target),
+            )
+            return PaymentResult("paid", payment_id, prepared.amount, prepared.item_name)
+    except DomainError as e:
+        if e.code != "ALREADY_PAID":
+            raise
+    replay = _find_counter_replay(engine, clock, staff, member_id, idempotency_key, source_type, target)
     if replay:
         return replay
     raise DomainError("ALREADY_PAID")

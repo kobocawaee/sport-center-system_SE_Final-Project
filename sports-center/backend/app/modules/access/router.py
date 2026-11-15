@@ -1,14 +1,24 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, Depends, Header, Path, Query, Request
 
 from app.modules.access import service
-from app.modules.access.schemas import TicketStatus, TicketTypeCreate, TicketTypeOut, TicketTypeUpdate
+from app.modules.access.schemas import (
+    CounterSaleOut,
+    CounterSaleRequest,
+    TicketQuoteOut,
+    TicketStatus,
+    TicketTypeCreate,
+    TicketTypeOut,
+    TicketTypeUpdate,
+)
+from app.modules.payments.service import clean_idempotency_key
 from app.platform.auth import Principal, require_principal
 from app.platform.errors import DomainError, ErrorResponse
 from app.platform.permissions import allows, require
 
 router = APIRouter(prefix="/ticket-types", tags=["ticket-types"])
+counter_router = APIRouter(prefix="/counter/tickets", tags=["counter"])
 
 _AUTH = {
     401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
@@ -75,3 +85,48 @@ def update_ticket_type(
 ):
     """修改欄位或上下架（`status`）。不刪除票種。"""
     return service.update_ticket_type(request.app.state.engine, request.app.state.clock, ticket_type_id, body)
+
+
+_COUNTER_ERRORS = {
+    401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+    403: {"model": ErrorResponse, "description": "FORBIDDEN：無 sell_ticket 權限（僅工作人員）"},
+    404: {"model": ErrorResponse, "description": "NOT_FOUND：會員編號或票種不存在（請先代為註冊）"},
+    422: {"model": ErrorResponse, "description": "TICKET_TYPE_UNAVAILABLE：票種已下架"},
+}
+
+
+@counter_router.get(
+    "/quote",
+    response_model=TicketQuoteOut,
+    responses={**_COUNTER_ERRORS, 400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：參數缺漏或格式不正確"}},
+)
+def quote_ticket(
+    request: Request,
+    member_no: Annotated[str, Query(min_length=1, max_length=64)],
+    ticket_type_id: Annotated[int, Query(ge=1, le=2**63 - 1)],
+    staff: Principal = Depends(require("sell_ticket")),
+):
+    """櫃台售票前的唯讀報價（會員姓名、身分別、折後金額）；金額與線上購買同一套計算。"""
+    return service.quote_counter_ticket(request.app.state.engine, request.app.state.clock, staff, member_no, ticket_type_id)
+
+
+@counter_router.post(
+    "",
+    response_model=CounterSaleOut,
+    responses={
+        **_COUNTER_ERRORS,
+        400: {"model": ErrorResponse, "description": "IDEMPOTENCY_KEY_REQUIRED／VALIDATION_ERROR"},
+        409: {"model": ErrorResponse, "description": "ALREADY_PAID／IDEMPOTENCY_KEY_REUSED"},
+    },
+)
+def sell_ticket(
+    body: CounterSaleRequest,
+    request: Request,
+    staff: Principal = Depends(require("sell_ticket")),
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+):
+    """櫃台售票並現場收款（method=counter，記錄經手員工）。同 Idempotency-Key 同內容回放同一筆。"""
+    key = clean_idempotency_key(idempotency_key)
+    return service.sell_counter_ticket(
+        request.app.state.engine, request.app.state.clock, staff, body.member_no, body.ticket_type_id, key
+    )

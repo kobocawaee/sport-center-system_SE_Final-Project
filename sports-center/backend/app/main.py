@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 from app.health import router as health_router
 from app.modules.access import errors as _access_errors  # noqa: F401  匯入即註冊錯誤碼
 from app.modules.access.payable import MemberTicketSource
+from app.modules.access.router import counter_router as counter_tickets_router
 from app.modules.access.router import router as access_router
 from app.modules.booking import errors as _booking_errors  # noqa: F401  匯入即註冊錯誤碼
 from app.modules.booking.jobs import COMPLETE_JOB, EXPIRE_JOB
@@ -104,6 +105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(venues_router, prefix="/api/v1")
     app.include_router(booking_router, prefix="/api/v1")
     app.include_router(access_router, prefix="/api/v1")
+    app.include_router(counter_tickets_router, prefix="/api/v1")
     # 三層機制之一：dev tools 未啟用時不註冊，請求得到 404
     if settings.dev_tools_enabled:
         app.include_router(dev_router)

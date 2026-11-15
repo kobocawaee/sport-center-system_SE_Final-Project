@@ -11,7 +11,6 @@ from app.platform.permissions import allows
 
 router = APIRouter(tags=["payments"])
 
-KEY_MAX = 100
 # 查詢日期的合理範圍；超出回 400（避免 date_to + 1 天溢位或超出資料庫時間範圍而回 500）
 DATE_MIN = date(2000, 1, 1)
 DATE_MAX = date(2100, 12, 31)
@@ -36,19 +35,6 @@ def require_payment_viewer(principal: Principal = Depends(require_principal)) ->
     if not (allows(principal, "view_all_payments") or allows(principal, "view_own_payments")):
         raise DomainError("FORBIDDEN")
     return principal
-
-
-def _clean_key(raw: str | None) -> str:
-    if raw is None:
-        raise DomainError("IDEMPOTENCY_KEY_REQUIRED")
-    key = raw.strip()
-    if not key:
-        raise DomainError("VALIDATION_ERROR", {"fields": [{"field": "Idempotency-Key", "reason": "不可為空白"}]})
-    if len(key) > KEY_MAX:
-        raise DomainError(
-            "VALIDATION_ERROR", {"fields": [{"field": "Idempotency-Key", "reason": f"長度不可超過 {KEY_MAX} 字元"}]}
-        )
-    return key
 
 
 @router.get(
@@ -95,7 +81,7 @@ def create_payment(
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ):
     """會員線上模擬付款。以 Idempotency-Key 冪等：同 key 同內容回同一筆，同 key 不同內容 409。"""
-    key = _clean_key(idempotency_key)
+    key = service.clean_idempotency_key(idempotency_key)
     return service.pay_online(
         request.app.state.engine, request.app.state.clock, member, body.source_type, body.target, body.outcome, key
     )
