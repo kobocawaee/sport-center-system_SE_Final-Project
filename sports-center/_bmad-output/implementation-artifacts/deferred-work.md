@@ -502,7 +502,7 @@
   summary: 服務場地下拉只列開放中的入場制場地（`GET /venues` 對非 manage_venue 只回開放中），所以 `VENUE_CLOSED` 的 `maintenance`／`disabled` 在畫面上不會出現，只有 API 層可達；場地改為維修後，若頁面仍開著舊選項才會看到。
   evidence: `venues/router.py` `list_venues`；入場頁文案已備妥三種 reason。
 - source_spec: `spec-5-5-刷卡入場-票券驗證與扣次.md`
-  summary: 「最近失效」的失效時刻以最後一次入場時間計（不看 `exit_at`）；5.7 離場加扣把次數歸零時，若需以離場時間為準，改 `repository.list_effective_tickets` 的 `last_entry_at` 子查詢與 `entry_rules.invalid_since`。另無並行測試（同會員並行刷卡、扣次與 5.7 加扣互鎖），留給 Story 5.11。
+  summary: 「最近失效」的失效時刻以最後一次入場時間計（不看 `exit_at`）；5.7 離場加扣把次數歸零時，若需以離場時間為準，改 `repository.list_effective_tickets` 的 `last_entry_at` 子查詢與 `entry_rules.invalid_since`。另無並行測試（同會員並行刷卡、扣次與 5.7 加扣互鎖）——【該並行測試部分已處理：Story 5.11 情境2、5.7 離場與再入場】。
   evidence: Design Notes 已列取捨；`entry_scan` 以會員列鎖序列化同會員，並以 partial unique 為最後防線。
 - source_spec: `spec-5-5-刷卡入場-票券驗證與扣次.md`
   summary: 本張前端只有 jsdom 元件測試，沒有瀏覽器手動確認（入場頁在 1280px 與 390px 的版面、掃描槍 Enter 送出、焦點回到輸入欄）。
@@ -511,7 +511,7 @@
 ## Deferred from: Story 5.6 在場人數上限 (2026-11-15)
 
 - source_spec: `spec-5-6-在場人數上限-r4-r14.md`
-  summary: 容量檢查只有循序測試，沒有並行測試（容量只差 1 人時同時刷卡不超額、`entry_scan` 取 `venue` 列鎖後才算人數）；拿掉 `for_update=True` 時現有測試仍全過。
+  summary: 【已處理：Story 5.11 test_entry_race.py 情境1／4】容量檢查只有循序測試，沒有並行測試（容量只差 1 人時同時刷卡不超額、`entry_scan` 取 `venue` 列鎖後才算人數）；拿掉 `for_update=True` 時現有測試仍全過。
   evidence: 依指示並行測試留給 Story 5.11；循序測試無法偵測鎖被拿掉。可比照 `tests/concurrency/test_reservation_race.py`。
 - source_spec: `spec-5-6-在場人數上限-r4-r14.md`
   summary: `EntryScanOut` 追加 `occupancy`（入場後人數）與 `capacity` 兩欄；5.5 的 spec 原寫「不回在場人數」，此為 5.6 的預定變更。5.9 的公開在場人數端點是另一支，不共用此回應。
@@ -529,7 +529,7 @@
 ## Deferred from: Story 5.7 刷卡離場 (2026-11-15)
 
 - source_spec: `spec-5-7-刷卡離場.md`
-  summary: 離場沒有並行測試（同會員並行刷卡離場、離場加扣與入場扣次互鎖、與 5.8 閉館 job 的 entry → member_ticket 鎖順序）；拿掉 `FOR UPDATE` 時現有測試仍全過。
+  summary: 【已處理：Story 5.11 test_entry_race.py 5.7 兩情境】離場沒有並行測試（同會員並行刷卡離場、離場加扣與入場扣次互鎖、與 5.8 閉館 job 的 entry → member_ticket 鎖順序）；拿掉 `FOR UPDATE` 時現有測試仍全過。
   evidence: 依指示並行測試留給 Story 5.11；鎖順序為 member → 入場紀錄 → member_ticket，不鎖 venue。
 - source_spec: `spec-5-7-刷卡離場.md`
   summary: 5.8 閉館 job 請重用 `service.settle_exit(uow, entry, exit_at)`（已處理 `exit_at` 取 `max(exit_at, entry_at)`、加扣與差額），job 本身要先以 `FOR UPDATE SKIP LOCKED` 鎖 entry 再呼叫。
@@ -544,7 +544,7 @@
 ## Deferred from: Story 5.8 閉館自動離場 (2026-11-15)
 
 - source_spec: `spec-5-8-閉館自動離場.md`
-  summary: 「手動離場與閉館 job 同時處理同一會員」的並行測試（鎖順序 member → entry → member_ticket 防死結）尚未寫；現有並發測試只涵蓋兩條連線同時跑 job 的 `handle`。拿掉 job 的 `lock_member` 先於 entry 的順序時，現有測試仍可能全過。
+  summary: 【已處理：Story 5.11 test_entry_race.py 5.8 情境】「手動離場與閉館 job 同時處理同一會員」的並行測試（鎖順序 member → entry → member_ticket 防死結）尚未寫；現有並發測試只涵蓋兩條連線同時跑 job 的 `handle`。拿掉 job 的 `lock_member` 先於 entry 的順序時，現有測試仍可能全過。
   evidence: 依指示此項留給 Story 5.11；job 的「同一筆只處理一次、只扣一次」並發測試已在 `tests/concurrency/test_auto_exit_race.py`。
 - source_spec: `spec-5-8-閉館自動離場.md`
   summary: 本張沒有瀏覽器手動確認「開發時鐘快轉到 22:00 → 觸發 tick → 在場人數歸零」；只以 `run_due_jobs` 的整合測試驗證。頁首即時人數（5.9）完成後才看得到數字。
