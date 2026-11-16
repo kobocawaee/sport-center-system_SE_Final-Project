@@ -3,7 +3,7 @@ title: '7-1 未到場判定與記點'
 type: 'feature'
 created: '2026-11-16'
 baseline_commit: 'd111bf31bf168c07110fd11e91c3a35309a6b4a0'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -118,3 +118,24 @@ context:
 - `docker compose exec api alembic upgrade head` 後 `alembic current` -- expected: `0016 (head)`
 - `docker compose exec api pytest -q` -- expected: 全部通過（回報通過／失敗數）
 - 變異驗證各情境 -- expected: 拿掉保護後對應測試失敗，還原後通過
+
+### Review Findings
+
+（code review，2026-11-16；基準 d111bf3；四層審查：Blind Hunter、Edge Case Hunter、Verification Gap、Acceptance Auditor）
+
+- [x] [Review][Decision] 櫃台代訂的預約是否計入未到場 — 決定：不處理、不補測試。系統沒有櫃台代訂預約的功能（spec-4-4 第 23 行：員工不能代預約，員工呼叫預約端點一律 403，為最終行為），所有預約都是會員自己訂的，此情況不會發生。
+- [x] [Review][Patch] 並行測試無法偵測鎖被拿掉：`mark_no_show`／`mark_in_use` 皆為條件式 UPDATE，結果不變式與鎖無關。補「占住 member／venue／reservation 列」的確定性測試（背景執行緒＋逾時，try/finally rollback）；(b) 改為順序確定、去掉隨機延遲 [backend/tests/concurrency/test_no_show_race.py]
+- [x] [Review][Patch] `total_points` 只驗第 1 點：補第 2 點與「撤銷後不計」的累計測試 [backend/tests/integration/test_no_show.py]
+- [x] [Review][Patch] `ck_violation_revoke_consistent` 兩個方向只測部分欄位，且 `insert_violation` 重新拋出其他 IntegrityError 的分支沒有測試 [backend/tests/integration/test_migrations.py、test_no_show.py]
+- [x] [Review][Patch] deferred-work.md 第 412 行（R16）更新為 7.1 已補資料庫斷言；第 241 行（通知對象會員不存在）補註 [_bmad-output/implementation-artifacts/deferred-work.md]
+- [x] [Review][Defer] suspension 無「同會員停權期間不重疊」約束、`created_at` 無預設值 — deferred：屬 Story 7.2 設計，已寫入 deferred-work.md
+
+**Rejected：**
+- Registry 測試依賴執行順序（false）：`main.py:130` 有 `app = create_app()`，匯入即註冊；兩個測試單獨執行皆通過。
+- venue 為 None 靜默返回、`lock_member` 回傳值被忽略（false）：`reservation.member_id`／`venue_id` 皆有外鍵（0012），不可達。
+- `record_violation` 拋 `ValueError` 而非 `DomainError`（low）：內部不變式防呆、訊息不含使用者輸入；改法需新增錯誤碼，與「不新增錯誤碼」衝突，成本高於收益。
+- `list_confirmed_started` 無 LIMIT（low）：與既有 `find_due` 相同，deferred-work 已有同類條目。
+- `record_violation` 回 None 時預約已翻成 `no_show` 無訊號：屬已同意的行為。
+- 孤兒帳斷言被放寬（false）：該查詢從 payment 出發 LEFT JOIN，「no_show 沒帳」本就不是它檢查的範圍，放寬未蓋住新問題。
+- 停權／停用會員仍被記點：Story 7.2 範圍，已同意。
+- `test_AC1` 用裸 UPDATE 還原、已付款後取消測試無 payment 列、索引形狀與 spec 略有出入（超集）、`violation` 無 points 欄位（D2 定每筆 1 點）、變異驗證結果不在 diff 內、既有測試被改動（已同意）、`create_app` 重複呼叫無專門測試：皆為 low，不值得改。

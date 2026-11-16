@@ -221,3 +221,37 @@ def test_job已註冊於registry():
     from app.platform.scheduler import registry
 
     assert [j.name for j in registry.jobs()].count("mark_no_show") == 1
+
+
+def test_累計點數_第二點與撤銷後不計(env):
+    """`total_points` 為該會員未撤銷筆數（含本次）：第 2 點顯示 2；撤銷一筆後再記，是 2 而不是 3。"""
+    app, engine = env
+    register_notifier(NotificationService())
+    m = mid(engine, "m@x.com")
+
+    def record(sid):
+        session, uow = _uow(engine, at(DAY, 20))
+        with session.begin():
+            assert compliance.record_violation(uow, m, "reservation", sid, "no_show", at(DAY, 20), "羽球場A", at(DAY, 19)) is not None
+
+    record(1)
+    record(2)
+    assert "累計 2 點" in notes(engine)[-1]["content"]
+    with engine.begin() as c:
+        sid = c.execute(text("SELECT id FROM staff LIMIT 1")).scalar_one()
+        c.execute(text("UPDATE violation SET revoked=true, revoke_reason='申訴成立', revoked_by=:s, revoked_at=now() WHERE source_id=1"), {"s": sid})
+    record(3)
+    assert "累計 2 點" in notes(engine)[-1]["content"]  # 已撤銷的不計
+
+
+def test_違規插入遇到非重複的完整性錯誤_重新拋出而不是吞掉(env):
+    """savepoint 只攔 `uq_violation_source_active`；不存在的會員（外鍵）必須拋 IntegrityError。"""
+    from sqlalchemy.exc import IntegrityError
+
+    app, engine = env
+    register_notifier(NotificationService())
+    session, uow = _uow(engine, at(DAY, 20))
+    with pytest.raises(IntegrityError):
+        with session.begin():
+            compliance.record_violation(uow, 999999, "reservation", 1, "no_show", at(DAY, 20), "羽球場A", at(DAY, 19))
+    assert violations(engine) == []

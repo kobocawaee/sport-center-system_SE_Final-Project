@@ -62,6 +62,16 @@ def test_0016_violation_suspension_約束(migrated_engine):
             ins(sid=2, why="x")
         with pytest.raises(IntegrityError):  # 已撤銷卻缺欄位
             ins(sid=3, revoked=True)
+        with pytest.raises(IntegrityError):  # 未撤銷卻有 revoked_by
+            ins(sid=5, by=s)
+        with pytest.raises(IntegrityError):  # 未撤銷卻有 revoked_at
+            ins(sid=6, at_now=True)
+        with pytest.raises(IntegrityError):  # 已撤銷但缺 revoke_reason
+            ins(sid=7, revoked=True, by=s, at_now=True)
+        with pytest.raises(IntegrityError):  # 已撤銷但缺 revoked_by
+            ins(sid=8, revoked=True, why="x", at_now=True)
+        with pytest.raises(IntegrityError):  # 已撤銷但缺 revoked_at
+            ins(sid=10, revoked=True, why="x", by=s)
         with pytest.raises(IntegrityError):  # revoked_by 須為存在的 staff
             ins(sid=4, revoked=True, why="x", by=999999, at_now=True)
         with migrated_engine.begin() as c:  # 撤銷三欄皆有值才可
