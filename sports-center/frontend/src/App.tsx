@@ -17,6 +17,7 @@ import MemberLookupPage from "./features/members/MemberLookupPage";
 import NotificationsPage from "./features/notifications/NotificationsPage";
 import PaymentPage from "./features/payments/PaymentPage";
 import StaffPaymentsPage from "./features/payments/StaffPaymentsPage";
+import StaffViolationsPage from "./features/violations/StaffViolationsPage";
 import VenueBookingPage from "./features/booking/VenueBookingPage";
 import PendingPaymentPanel from "./features/booking/PendingPaymentPanel";
 import { can } from "./features/auth/permissions";
@@ -145,6 +146,14 @@ export default function App() {
           element={
             <RequireAuth permission={ROUTE_PERMISSION["/s/payments"]}>
               <StaffPaymentsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/violations"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/violations"]}>
+              <StaffViolationsPage />
             </RequireAuth>
           }
         />

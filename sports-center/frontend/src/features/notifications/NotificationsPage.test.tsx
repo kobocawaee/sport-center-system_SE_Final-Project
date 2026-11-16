@@ -57,11 +57,14 @@ describe("NotificationsPage", () => {
     expect(screen.queryByText(/未讀/)).toBeNull();
   });
 
-  it("目標頁尚未建立：所有通知（含已登錄事件、未知事件）都是純文字、沒有連結", async () => {
+  it("違規分頁已建立：violation_recorded 可點擊並前往 /m/records?tab=violations；目標頁尚未建立的事件與未知事件仍是純文字", async () => {
     mockGet(member, res(200, items));
     setup();
     await screen.findByText(items[0].content);
-    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    const links = screen.queryAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0].textContent).toContain(items[1].content);
+    expect(links[0].getAttribute("href")).toBe("/m/records?tab=violations");
   });
 
   it("空清單顯示提示文字", async () => {
@@ -113,23 +116,24 @@ describe("notificationLink（事件 → 對應頁面）", () => {
       waitlist_cancelled: "/m/records/enrollments",
       session_cancelled: "/m/records/enrollments",
       reservation_venue_closed: "/m/records?tab=reservations",
-      violation_recorded: "/m/records/violations",
-      suspension_started: "/m/records/violations",
+      violation_recorded: "/m/records?tab=violations",
+      suspension_started: "/m/records?tab=violations",
     });
   });
 
-  it("目前只有場地預約分頁已建立 → 只有 reservation_venue_closed 可點擊，其餘回 null", () => {
-    expect([...AVAILABLE_TARGETS]).toEqual(["/m/records?tab=reservations"]);
+  it("場地預約與違規分頁已建立 → reservation_venue_closed、violation_recorded、suspension_started 可點擊，其餘回 null", () => {
+    expect([...AVAILABLE_TARGETS]).toEqual(["/m/records?tab=reservations", "/m/records?tab=violations"]);
+    const clickable = new Set(["reservation_venue_closed", "violation_recorded", "suspension_started"]);
     for (const t of Object.keys(NOTIFICATION_TARGETS)) {
-      expect(notificationLink(t)).toBe(t === "reservation_venue_closed" ? "/m/records?tab=reservations" : null);
+      expect(notificationLink(t)).toBe(clickable.has(t) ? NOTIFICATION_TARGETS[t] : null);
     }
   });
 
   it("目標頁建立後（加入 available）對應事件變為可點擊；未知事件與原型鍵仍為 null", () => {
-    const available = new Set(["/m/records/violations"]);
-    expect(notificationLink("violation_recorded", available)).toBe("/m/records/violations");
-    expect(notificationLink("suspension_started", available)).toBe("/m/records/violations");
-    expect(notificationLink("waitlist_promoted", available)).toBeNull();
+    const available = new Set(["/m/records/enrollments"]);
+    expect(notificationLink("waitlist_promoted", available)).toBe("/m/records/enrollments");
+    expect(notificationLink("session_cancelled", available)).toBe("/m/records/enrollments");
+    expect(notificationLink("violation_recorded", available)).toBeNull();
     expect(notificationLink("unknown", available)).toBeNull();
     expect(notificationLink("toString", available)).toBeNull();
     expect(notificationLink("__proto__", available)).toBeNull();

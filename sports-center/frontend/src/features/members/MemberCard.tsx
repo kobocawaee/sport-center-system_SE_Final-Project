@@ -14,7 +14,7 @@ const dateText = (iso: string) => iso.replaceAll("-", "/");
 
 /**
  * 會員查詢結果卡片（`member-lookup-card`）：標題 `h3`（tabindex=-1，操作後的焦點落點）、身分別徽章、「基本資料」。
- * 「編輯」「重設密碼」（`maintain_member`）、「售票」（`sell_ticket`，連到 `/s/tickets` 並預填會員編號）、「代取消預約」展開鈕與預約清單（`cancel_reservation_for_member`，Story 6.2）；代辦退費、違規撤銷由後續 Story 在此加入。
+ * 「編輯」「重設密碼」（`maintain_member`）、「售票」（`sell_ticket`，連到 `/s/tickets` 並預填會員編號）、「代取消預約」展開鈕與預約清單（`cancel_reservation_for_member`，Story 6.2）；「違規撤銷」連結（`revoke_violation`，Story 7.3，連到 `/s/violations` 並帶入會員編號）。
  */
 const MemberCard = forwardRef<HTMLHeadingElement, Props>(function MemberCard({ member, onEdit, onReset }, titleRef) {
   const { me } = useAuth();
@@ -38,6 +38,11 @@ const MemberCard = forwardRef<HTMLHeadingElement, Props>(function MemberCard({ m
           {can(me, "sell_ticket") && (
             <Button asChild variant="outline" size="sm">
               <Link to={`/s/tickets?member_no=${encodeURIComponent(member.member_no)}`} aria-label={`售票：${member.name}`}>售票</Link>
+            </Button>
+          )}
+          {can(me, "revoke_violation") && (
+            <Button asChild variant="outline" size="sm">
+              <Link to={`/s/violations?member_no=${encodeURIComponent(member.member_no)}`} aria-label={`違規撤銷：${member.name}`}>違規撤銷</Link>
             </Button>
           )}
         </div>

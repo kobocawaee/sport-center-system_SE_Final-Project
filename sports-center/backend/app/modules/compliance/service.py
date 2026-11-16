@@ -4,8 +4,10 @@ from datetime import date, datetime, timedelta
 from app.modules.compliance import repository as repo
 from app.modules.identity import public as identity
 from app.platform.clock import taipei_date
+from app.platform.auth import Principal
 from app.platform.errors import DomainError
-from app.platform.uow import UnitOfWork
+from app.platform.permissions import allows
+from app.platform.uow import UnitOfWork, open_uow
 
 _SOURCE_TYPES = ("reservation", "enrollment")
 _REASONS = ("no_show", "absent")
@@ -28,7 +30,7 @@ def assert_not_suspended(uow: UnitOfWork, member_id: int, today: date) -> None:
         raise DomainError("SUSPENDED", {"end_date": s["end_date"].isoformat()})
 
 
-def _evaluate_suspension(uow: UnitOfWork, member_id: int) -> None:
+def _evaluate_suspension(uow: UnitOfWork, member_id: int, trigger_violation_id: int) -> None:
     """點數達門檻且目前不在停權中，才建立停權並通知。呼叫端須已在會員鎖內（見 `record_violation`）。"""
     today = taipei_date(uow.now)
     if active_suspension(uow, member_id, today) is not None:
@@ -36,7 +38,7 @@ def _evaluate_suspension(uow: UnitOfWork, member_id: int) -> None:
     if points(uow, member_id) < int(uow.rules.get("suspension_threshold")):
         return
     end_date = today + timedelta(days=int(uow.rules.get("suspension_days")) - 1)  # 結束日含當天
-    repo.insert_suspension(uow.session, member_id, today, end_date, uow.now)
+    repo.insert_suspension(uow.session, member_id, today, end_date, uow.now, trigger_violation_id)
     uow.notifier.notify(uow, member_id, "suspension_started", {"end_date": end_date})
 
 
@@ -55,8 +57,8 @@ def record_violation(
     同來源已有未撤銷違規時被 partial unique 擋下：回 None，不重複記點、不通知。
     `source_name`、`occurred_at` 由呼叫端傳入（compliance 不能引用 booking，查不到場地名稱與預約時間）。
     呼叫端須已鎖住會員列；通知失敗會向上拋，由呼叫端的交易整筆回滾。
-    `now` 必須等於 `uow.now`：違規 created_at 用 `now`、停權 created_at 用 `uow.now`，
-    點數歸零靠「違規 created_at 大於停權 created_at」，兩者不同會靜默算錯點數，故不同就拋 ValueError。"""
+    `now` 必須等於 `uow.now`：違規 created_at 與停權的 created_at、日期同一時間點；不同就拋 ValueError。
+    點數與停權觸發集合以違規 id 判斷（Story 7.3），停權寫入本次違規 id（trigger_violation_id）。"""
     if now != uow.now:
         raise ValueError("違規時間必須與交易時間相同，點數歸零依賴兩者一致")
     if source_type not in _SOURCE_TYPES or reason not in _REASONS:
@@ -72,5 +74,81 @@ def record_violation(
         "total_points": points(uow, member_id),
     }
     uow.notifier.notify(uow, member_id, "violation_recorded", payload)
-    _evaluate_suspension(uow, member_id)
+    _evaluate_suspension(uow, member_id, vid)
     return vid
+
+
+def _revoke(uow: UnitOfWork, violation_id: int, staff_id: int, reason: str) -> dict:
+    """撤銷一筆違規；被撤銷者若在「最近一次未取消且仍在期內的停權」的觸發集合內，一併取消該停權。
+
+    鎖順序 member → violation → suspension（與記點一致）。觸發集合＝id ≤ 該停權 trigger_violation_id 且
+    id > 上一次未取消停權的 trigger_violation_id。撤銷後不自動重新停權，下一次記點才判斷。
+    已期滿的停權不動（取消會讓其餘違規重新計入點數，下一筆違規就立刻二次停權）。"""
+    peek = repo.get_violation(uow.session, violation_id)  # 不加鎖，只為取 member_id 以便先鎖會員
+    if peek is None:
+        raise DomainError("NOT_FOUND")
+    identity.lock_member(uow, peek["member_id"])
+    v = repo.get_violation(uow.session, violation_id, for_update=True)
+    if v["revoked"]:
+        raise DomainError("ALREADY_REVOKED")
+    repo.mark_revoked(uow.session, violation_id, staff_id, reason, uow.now)
+    s = repo.lock_latest_suspension(uow.session, v["member_id"])
+    if s is not None and s["start_date"] <= taipei_date(uow.now) <= s["end_date"]:
+        if s["previous_trigger_id"] < violation_id <= s["trigger_violation_id"]:
+            repo.cancel_suspension(uow.session, s["id"])
+    return v
+
+
+def revoke_by_source(
+    uow: UnitOfWork, source_type: str, source_id: int, actor: int, reason: str
+) -> int | None:
+    """依來源撤銷未撤銷的違規（Story 8.8 教練點名更正用；不檢查 `revoke_violation`，`actor` 為員工 id）。
+
+    找不到未撤銷的同來源違規時不報錯，回 None、不變更任何資料；成功回違規 id。撤銷邏輯與端點共用 `_revoke`。"""
+    reason = reason.strip()
+    if not reason:
+        raise DomainError("REASON_REQUIRED")
+    v = repo.find_unrevoked_by_source(uow.session, source_type, source_id)
+    if v is None:
+        return None
+    try:
+        _revoke(uow, v["id"], actor, reason)
+    except DomainError as exc:
+        if exc.code == "ALREADY_REVOKED":  # 並行下被別人先撤銷
+            return None
+        raise
+    return v["id"]
+
+
+def revoke_violation(engine, clock, principal: Principal, violation_id: int, reason: str) -> dict:
+    """員工撤銷（入口 Service）。權限由路由 `require("revoke_violation")` 擋；`reason` 空白 → 422。"""
+    reason = reason.strip()
+    if not reason:
+        raise DomainError("REASON_REQUIRED")
+    with open_uow(engine, clock) as uow:
+        _revoke(uow, violation_id, principal.id, reason)
+        return repo.get_violation_view(uow.session, violation_id)
+
+
+def list_violations(engine, clock, principal: Principal, member: str | None) -> dict:
+    """違規查詢。會員只看本人（帶他人編號 403）；具 revoke_violation 的員工依 member 查（缺 400、查無 404）；其他 403。"""
+    see_all = allows(principal, "revoke_violation")
+    if not see_all and principal.kind != "member":
+        raise DomainError("FORBIDDEN")
+    with open_uow(engine, clock) as uow:
+        if see_all:
+            if member is None:
+                raise DomainError("VALIDATION_ERROR", {"fields": [{"field": "member", "reason": "必填"}]})
+            m = identity.find_member_by_no_or_qr(uow, member)
+            if m is None:
+                raise DomainError("NOT_FOUND")
+            member_id = m["id"]
+        else:
+            member_id = principal.id
+            if member is not None and member != identity.list_member_briefs(uow, [member_id]).get(member_id, {}).get("member_no"):
+                raise DomainError("FORBIDDEN")
+        items = repo.list_violations(uow.session, member_id)
+    if not see_all:
+        for i in items:
+            i["revoked_by_name"] = None
+    return {"items": items}

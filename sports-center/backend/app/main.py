@@ -21,6 +21,7 @@ from app.modules.booking.payable import ReservationSource
 from app.modules.booking.router import counter_reservations_router
 from app.modules.booking.router import router as booking_router
 from app.modules.compliance import errors as _compliance_errors  # noqa: F401  匯入即註冊錯誤碼
+from app.modules.compliance.router import router as compliance_router
 from app.modules.identity import errors as _identity_errors  # noqa: F401  匯入即註冊錯誤碼
 from app.modules.identity.notification_service import NotificationService
 from app.modules.identity.router import router as identity_router
@@ -115,6 +116,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(payments_router, prefix="/api/v1")
     app.include_router(venues_router, prefix="/api/v1")
     app.include_router(booking_router, prefix="/api/v1")
+    app.include_router(compliance_router, prefix="/api/v1")
     app.include_router(access_router, prefix="/api/v1")
     app.include_router(counter_tickets_router, prefix="/api/v1")
     app.include_router(entry_scan_router, prefix="/api/v1")

@@ -88,7 +88,7 @@ def test_D1_觸發停權的那一筆不算在停權後的點數裡(env):
     app, engine = env
     m = mid(engine, "m@x.com")
     suspend(engine, m)
-    assert pts(engine, m, minutes(2)) == 0  # 觸發的違規 created_at 與停權相同，不計入
+    assert pts(engine, m, minutes(2)) == 0  # 觸發的違規 id 等於 trigger_violation_id，不計入
     rec(engine, m, 200, minutes(3))
     assert pts(engine, m, minutes(3)) == 1
     rec(engine, m, 201, minutes(4))
