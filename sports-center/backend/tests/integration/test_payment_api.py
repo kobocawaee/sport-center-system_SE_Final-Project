@@ -35,6 +35,9 @@ class FakeSource:
     def refund_preview(self, uow, payer, source_id):
         raise NotImplementedError("測試用來源不試算退款")
 
+    def request_refund(self, uow, payer, source_id):
+        raise NotImplementedError("測試用來源不申請退費")
+
 
 class Env:
     def __init__(self, a, b, src, engine):

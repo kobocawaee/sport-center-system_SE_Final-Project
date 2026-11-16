@@ -1,6 +1,7 @@
 """PayableSource 協定與 registry：付款來源（場地預約、會員票券、課程報名）各自實作並註冊。"""
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, Protocol
 
 from app.platform.errors import DomainError
@@ -25,6 +26,18 @@ class RefundPreview:
     refundable_amount: int
     basis: str
     refund_deadline: datetime | None
+    # 計次卡的計算方式（Story 6.3）；預約與單次票、月票為 None
+    remaining_uses: int | None = None
+    total_uses: int | None = None
+    fee_rate: Decimal | None = None
+
+
+@dataclass(frozen=True)
+class RefundResult:
+    """退費結果（Story 6.3）。金額為 0 時不寫退款列，`refund_id` 為 None。"""
+
+    refund_id: int | None
+    refund_amount: int
 
 
 class PayableSource(Protocol):
@@ -45,6 +58,11 @@ class PayableSource(Protocol):
         ...
 
     def apply_refunded(self, uow, source_id: int, amount: int) -> None: ...
+
+    def request_refund(self, uow, payer, source_id: int) -> RefundResult:
+        """使用者申請退費（Story 6.3）：本人檢查（會員非本人拋 `NOT_FOUND`，先於任何資格判斷）→ 鎖來源 → 判斷資格 → 算金額 → 退款。
+        不開交易、不 commit；呼叫 `refund` 前不得持有 member 以外的鎖。目前只有會員票券實作；預約退款走取消預約。"""
+        ...
 
     def refund_preview(self, uow, payer, source_id: int) -> RefundPreview:
         """唯讀試算可退金額（Story 6.2）：不寫入任何資料、不鎖列；來源不存在拋 `NOT_FOUND`。

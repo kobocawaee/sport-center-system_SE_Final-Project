@@ -75,6 +75,27 @@ def insert_member_ticket(
 
 # ---- 查詢會員票券與入場紀錄（Story 5.10） ----
 
+# 退費判斷用的兩個旗標（Story 6.3）：在場中＝有該票未離場的入場紀錄；曾入場＝有任一該票的入場紀錄（含在場中）
+_ENTRY_FLAGS = (
+    "EXISTS (SELECT 1 FROM entry n WHERE n.member_ticket_id = e.id AND n.exit_at IS NULL) AS in_field, "
+    "EXISTS (SELECT 1 FROM entry n WHERE n.member_ticket_id = e.id) AS ever_entered"
+)
+
+
+def get_ticket_refund_state(session: Session, ticket_id: int, today: date) -> dict | None:
+    """單張票券的退費判斷資料：有效狀態沿用 `member_ticket_effective(today)`（不另寫條件）＋在場中／曾入場旗標。
+    要得到不被並行改變的值，呼叫端須先鎖 member 與該票（鎖完另開一個 statement 才讀，READ COMMITTED 才看得到鎖之後的值）。"""
+    row = session.execute(
+        text(
+            "SELECT e.id, e.member_id, e.kind, e.total_uses, e.remaining_uses, e.end_date, e.amount_payable, "
+            f"e.effective_status, t.name AS ticket_name, v.name AS venue_name, {_ENTRY_FLAGS} "
+            "FROM member_ticket_effective(:today) e "
+            "JOIN ticket_type t ON t.id = e.ticket_type_id JOIN venue v ON v.id = e.venue_id WHERE e.id = :id"
+        ),
+        {"today": today, "id": ticket_id},
+    ).mappings().first()
+    return dict(row) if row else None
+
 
 def list_member_tickets(session: Session, member_id: int, today: date, *, only_active: bool) -> list[dict]:
     """會員票券，狀態沿用 `member_ticket_effective(today)`（不另寫條件）。票種名稱只供顯示，不參與選票。
@@ -83,7 +104,8 @@ def list_member_tickets(session: Session, member_id: int, today: date, *, only_a
     rows = session.execute(
         text(
             "SELECT e.id, t.name AS ticket_name, e.kind, e.venue_id, v.name AS venue_name, e.total_uses, e.remaining_uses, "
-            "e.start_date, e.end_date, e.effective_status "
+            "e.start_date, e.end_date, e.effective_status, "
+            f"{_ENTRY_FLAGS} "
             "FROM member_ticket_effective(:today) e "
             "JOIN ticket_type t ON t.id = e.ticket_type_id JOIN venue v ON v.id = e.venue_id "
             f"WHERE e.member_id = :m{where} "

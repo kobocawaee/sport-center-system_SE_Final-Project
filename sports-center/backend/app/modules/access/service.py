@@ -2,6 +2,7 @@
 from sqlalchemy import Engine
 
 from app.domain.entry_hours import billable_hours, stay_minutes
+from app.domain.refund import is_refundable
 from app.domain.entry_rules import check_opening, pick_ticket, rejection_for
 from app.modules.access import repository as repo
 from app.modules.access.payable import CounterTarget, MemberTicketSource
@@ -220,10 +221,17 @@ def exit_scan(engine: Engine, clock: Clock, member_no: str, venue_id: int) -> di
 # ---- 查詢會員票券與入場紀錄（Story 5.10）----
 
 
+def _with_refundable(rows: list[dict]) -> list[dict]:
+    """每筆加 `refundable`（與退費、試算共用 `is_refundable`；旗標由 SQL 與有效狀態同一個查詢帶出）。"""
+    return [
+        {**r, "refundable": is_refundable(r["effective_status"], r["kind"], r["in_field"], r["ever_entered"])} for r in rows
+    ]
+
+
 def list_my_tickets(engine: Engine, clock: Clock, principal) -> list[dict]:
     """本人全部票券；狀態以台北今日在讀取時判定。路由已檢查 buy_ticket（僅會員）。"""
     with open_uow(engine, clock) as uow:
-        return repo.list_member_tickets(uow.session, principal.id, taipei_date(uow.now), only_active=False)
+        return _with_refundable(repo.list_member_tickets(uow.session, principal.id, taipei_date(uow.now), only_active=False))
 
 
 def list_my_entries(engine: Engine, clock: Clock, principal, limit: int) -> list[dict]:
@@ -235,4 +243,4 @@ def list_member_active_tickets(engine: Engine, clock: Clock, member_no: str) -> 
     """工作人員會員查詢卡片：該會員狀態為有效的票券。路由已檢查 maintain_member；會員不存在回 404。"""
     with open_uow(engine, clock) as uow:
         member = _find_member(uow, member_no)
-        return repo.list_member_tickets(uow.session, member["id"], taipei_date(uow.now), only_active=True)
+        return _with_refundable(repo.list_member_tickets(uow.session, member["id"], taipei_date(uow.now), only_active=True))

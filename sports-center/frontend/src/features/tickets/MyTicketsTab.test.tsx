@@ -12,7 +12,7 @@ vi.mock("../../api/client", () => ({ api: { GET: vi.fn(), POST: vi.fn() } }));
 const res = (status: number, data?: unknown, error?: unknown) => ({ data, error, response: { status } });
 const ticket = (id: number, over: object = {}) => ({
   id, ticket_name: "10 次計次卡", kind: "punch_card", venue_id: 1, venue_name: "健身房", total_uses: 10, remaining_uses: 7,
-  start_date: "2026-11-04", end_date: "2026-12-04", effective_status: "active", ...over,
+  start_date: "2026-11-04", end_date: "2026-12-04", effective_status: "active", refundable: true, ...over,
 });
 
 let tickets: unknown = res(200, []);
@@ -55,11 +55,10 @@ describe("MyTicketsTab（票券與入場）", () => {
     setup();
     const table = await screen.findByRole("table", { name: "票券列表" });
     expect(screen.getByRole("heading", { name: "票券", level: 2 })).toBeTruthy();
-    expect(Array.from(table.querySelectorAll("th")).map((th) => th.textContent)).toEqual(["票種", "剩餘次數", "啟用日", "到期日", "狀態"]);
+    expect(Array.from(table.querySelectorAll("th")).map((th) => th.textContent)).toEqual(["票種", "剩餘次數", "啟用日", "到期日", "狀態", "操作"]);
     const [a, b] = within(table).getAllByRole("row").slice(1).map((r) => Array.from(r.querySelectorAll("td")).map((td) => td.textContent));
-    expect(a).toEqual(["10 次計次卡", "7", "2026/11/04", "2026/12/04", "有效"]);
-    expect(b).toEqual(["30 天月票", "不限", "2026/11/04", "2026/12/20", "有效"]);
-    expect(screen.queryByRole("button", { name: /退費/ })).toBeNull(); // 退費屬 Epic 6
+    expect(a).toEqual(["10 次計次卡", "7", "2026/11/04", "2026/12/04", "有效", "申請退費"]);
+    expect(b).toEqual(["30 天月票", "不限", "2026/11/04", "2026/12/20", "有效", "申請退費"]);
   });
 
   it.each([

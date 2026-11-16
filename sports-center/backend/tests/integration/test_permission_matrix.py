@@ -107,6 +107,11 @@ SPLIT: dict[str, dict[str, int]] = {
         "guest": 401, "member": 404, "member_other": 404, "front_desk": 404,
         "coach": 403, "ops_manager": 403, "sys_admin": 403,
     },
+    "POST /api/v1/payments/refund": {  # Story 6.3：會員本人（request_refund）或櫃台代辦（refund_ticket_for_member）；
+        # dependency 先擋四鍵皆無者 403，其餘以不存在的票券呼叫得 404（他人的票券同為 404，逐案驗證見 test_ticket_refund.py）
+        "guest": 401, "member": 404, "member_other": 404, "front_desk": 404,
+        "coach": 403, "ops_manager": 403, "sys_admin": 403,
+    },
 }
 
 # 需權限鍵的路由 → 預期允許呼叫的角色（寫角色，不寫權限鍵）。
@@ -527,6 +532,8 @@ def test_依身分分流的端點_逐角色(env, key, role, status):
         kwargs = {"params": {"source_type": "enrollment", "target": 1}}
     elif key == "GET /api/v1/payments/refund-preview":
         kwargs = {"params": {"source_type": "reservation", "target": 999999999}}
+    elif key == "POST /api/v1/payments/refund":
+        kwargs = {"json": {"source_type": "member_ticket", "target": 999999999}}
     res = env.client(role).request(method, path, **kwargs)
     _assert_status(res, key, role, status, "（依身分分流）")
     if status in (401, 403):

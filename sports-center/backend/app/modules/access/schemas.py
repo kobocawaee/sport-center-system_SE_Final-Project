@@ -172,6 +172,7 @@ class MemberTicketOut(BaseModel):
     start_date: date
     end_date: date
     effective_status: EffectiveStatus
+    refundable: bool  # 後端判斷能不能退費（Story 6.3，與退費、試算同一個判斷）；前端只依它決定按鈕可否按
 
 
 class MyEntryOut(BaseModel):

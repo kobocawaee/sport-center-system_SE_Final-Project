@@ -62,7 +62,11 @@ const MemberCard = forwardRef<HTMLHeadingElement, Props>(function MemberCard({ m
           ))}
         </dl>
       </div>
-      <MemberTicketsSection memberNo={member.member_no} />
+      <MemberTicketsSection
+        memberNo={member.member_no}
+        canRefund={can(me, "refund_ticket_for_member")}
+        onDone={() => setTimeout(() => document.getElementById(titleId)?.focus(), 0)}
+      />
       {can(me, "cancel_reservation_for_member") && (
         <MemberReservationsSection
           memberNo={member.member_no}

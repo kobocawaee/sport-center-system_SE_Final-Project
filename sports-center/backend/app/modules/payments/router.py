@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, Query, Request
 
 from app.modules.payments import service
-from app.modules.payments.schemas import INT64_MAX, PaymentListOut, PaymentOut, PaymentPreviewOut, PaymentRequest, RefundPreviewOut, SourceType
+from app.modules.payments.schemas import INT64_MAX, PaymentListOut, PaymentOut, PaymentPreviewOut, PaymentRequest, RefundOut, RefundPreviewOut, RefundRequest, SourceType
 from app.platform.auth import Principal, require_principal
 from app.platform.errors import DomainError, ErrorResponse
 from app.platform.permissions import allows
@@ -100,10 +100,13 @@ def preview_payment(
     return PaymentPreviewOut(source_type=source_type, item_name=p.item_name, amount=p.amount)
 
 
-def require_refund_previewer(principal: Principal = Depends(require_principal)) -> Principal:
-    """退款試算的身分檢查：具 reserve 或 cancel_reservation_for_member 才放行，否則 403（先於參數驗證）。
-    Story 6.3 會再納入 request_refund／refund_ticket_for_member。只用既有權限鍵。"""
-    if not (allows(principal, "reserve") or allows(principal, "cancel_reservation_for_member")):
+# 試算與申請退費的入口只檢查「四個鍵至少有一把」，再由 Service 依 source_type 查對應的鍵（只用既有權限鍵）
+_REFUND_KEYS = ("reserve", "cancel_reservation_for_member", "request_refund", "refund_ticket_for_member")
+
+
+def require_refund_actor(principal: Principal = Depends(require_principal)) -> Principal:
+    """退款試算／申請退費的身分檢查：四個鍵都沒有 → 403（先於參數驗證，教練、營運主管、系統管理員在此被擋）。"""
+    if not any(allows(principal, k) for k in _REFUND_KEYS):
         raise DomainError("FORBIDDEN")
     return principal
 
@@ -112,21 +115,24 @@ def require_refund_previewer(principal: Principal = Depends(require_principal)) 
     "/payments/refund-preview",
     response_model=RefundPreviewOut,
     responses={
-        400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：source_type 目前只接受 reservation（member_ticket 於 Story 6.3 加入）"},
+        400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：source_type 只接受 reservation、member_ticket"},
         401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
-        403: {"model": ErrorResponse, "description": "FORBIDDEN：教練、營運主管、系統管理員"},
-        404: {"model": ErrorResponse, "description": "NOT_FOUND：預約不存在，或會員查詢他人的預約"},
-        422: {"model": ErrorResponse, "description": "RESERVATION_NOT_CANCELLABLE／CANCEL_AFTER_START：該預約已無法取消"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：無權限（教練、營運主管、系統管理員，或該來源類型對應的鍵皆無）"},
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：來源不存在，或會員查詢他人的來源"},
+        422: {
+            "model": ErrorResponse,
+            "description": "RESERVATION_NOT_CANCELLABLE／CANCEL_AFTER_START（預約）、TICKET_NOT_REFUNDABLE／TICKET_USED_NOT_REFUNDABLE（票券）：已無法取消或退費",
+        },
     },
 )
 def refund_preview(
     request: Request,
-    source_type: Literal["reservation"],
+    source_type: Literal["reservation", "member_ticket"],
     target: Annotated[int, Query(ge=1, le=INT64_MAX)],
-    principal: Principal = Depends(require_refund_previewer),
+    principal: Principal = Depends(require_refund_actor),
 ):
-    """取消預約前的退款試算：回可退金額與計算依據，不寫入任何資料、不需 Idempotency-Key。
-    會員只能試算本人的預約（他人 404）；具 cancel_reservation_for_member 的工作人員可試算任何人的。"""
+    """取消預約／票券退費前的退款試算：回可退金額與計算依據，不寫入任何資料、不需 Idempotency-Key。
+    會員只能試算本人的（他人 404）；預約用 reserve／cancel_reservation_for_member，票券用 request_refund／refund_ticket_for_member。"""
     p = service.refund_preview(request.app.state.engine, request.app.state.clock, principal, source_type, target)
     return RefundPreviewOut(
         source_type=source_type,
@@ -135,4 +141,25 @@ def refund_preview(
         refundable_amount=p.refundable_amount,
         basis=p.basis,
         refund_deadline=p.refund_deadline,
+        remaining_uses=p.remaining_uses,
+        total_uses=p.total_uses,
+        fee_rate=p.fee_rate,
     )
+
+
+@router.post(
+    "/payments/refund",
+    response_model=RefundOut,
+    responses={
+        400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：source_type 只接受 member_ticket（預約退款走取消預約）"},
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：無 request_refund／refund_ticket_for_member 權限"},
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：票券不存在，或會員退費他人的票券"},
+        422: {"model": ErrorResponse, "description": "TICKET_NOT_REFUNDABLE／TICKET_USED_NOT_REFUNDABLE：票券無法退費（含已退費的重複送出）"},
+    },
+)
+def request_refund(body: RefundRequest, request: Request, principal: Principal = Depends(require_refund_actor)):
+    """票券退費：會員本人（request_refund）或工作人員代辦（refund_ticket_for_member，退款列記 staff_id）。
+    不需 Idempotency-Key：先鎖票券，重複送出時票券已是 refunded，回 TICKET_NOT_REFUNDABLE。"""
+    r = service.request_refund(request.app.state.engine, request.app.state.clock, principal, body.source_type, body.target)
+    return RefundOut(source_type=body.source_type, target=body.target, refund_id=r.refund_id, refund_amount=r.refund_amount)
