@@ -303,8 +303,9 @@ def test_試算_已無法取消者拋取消的錯誤碼(env):
     assert code(preview(app, "a@x.com", started)) == "CANCEL_AFTER_START"
 
 
-@pytest.mark.parametrize("source_type", ["member_ticket", "enrollment", "bogus"])
-def test_試算_來源類型只接受reservation_其他400_無權者仍先403(env, source_type):
+# Story 6.3 起 refund-preview 也接受 member_ticket（見 test_ticket_refund.py），這裡只留仍不支援的類型
+@pytest.mark.parametrize("source_type", ["enrollment", "bogus"])
+def test_試算_來源類型只接受reservation與member_ticket_其他400_無權者仍先403(env, source_type):
     app, engine = env
     res = preview(app, "a@x.com", 1, source_type)
     assert res.status_code == 400 and code(res) == "VALIDATION_ERROR"

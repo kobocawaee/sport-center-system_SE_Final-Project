@@ -63,6 +63,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   TICKET_EXPIRED: "會員的票券已過期",
   TICKET_EXHAUSTED: "會員的票券次數已用完",
   TICKET_TYPE_UNAVAILABLE: "此票券已下架，無法購買",
+  TICKET_NOT_REFUNDABLE: "這張票券目前無法退費",
+  TICKET_USED_NOT_REFUNDABLE: "已使用的月票不可退費",
   IDEMPOTENCY_KEY_REQUIRED: "付款請求不完整，請重新整理頁面後再試",
   IDEMPOTENCY_KEY_REUSED: "付款請求已變更，請重新整理頁面後再試",
   HTTP_ERROR: "請求無法處理，請稍後再試",

@@ -142,7 +142,7 @@
 ## Story 2.5 實作（2026-11-13）
 
 - source_spec: `spec-2-5-工作人員代註冊與會員資料維護.md`
-  summary: 【Story 6.2「代取消預約」已處理（2026-11-16）；6.3「代辦退費」、7.3「違規撤銷」仍待做】**各 Story 實作時，在會員查詢卡片加入對應操作按鈕**：Story 5.4「售票」（`sell_ticket`）、Story 6.3「代辦退費」（`refund_ticket_for_member`，列在有效票券各列尾）、Story 7.3「違規撤銷」（`revoke_violation`）、Story 6.2「代取消預約」（`cancel_reservation_for_member`，展開鈕，需先建 `GET /counter/members/{member_no}/reservations`）；各按鈕只為有對應權限鍵者顯示。
+  summary: 【Story 6.2「代取消預約」已處理（2026-11-16）；Story 6.3「代辦退費」已處理（2026-11-16）；7.3「違規撤銷」仍待做】**各 Story 實作時，在會員查詢卡片加入對應操作按鈕**：Story 5.4「售票」（`sell_ticket`）、Story 6.3「代辦退費」（`refund_ticket_for_member`，列在有效票券各列尾）、Story 7.3「違規撤銷」（`revoke_violation`）、Story 6.2「代取消預約」（`cancel_reservation_for_member`，展開鈕，需先建 `GET /counter/members/{member_no}/reservations`）；各按鈕只為有對應權限鍵者顯示。
   evidence: 本張只做卡片（基本資料、身分別）與「編輯」「重設密碼」；EXPERIENCE.md「會員卡片」規定的四個操作與端點分屬 Epic 5、6、7，尚不存在。卡片元件在 `frontend/src/features/members/MemberCard.tsx`，按鈕區已預留，加入時用 `can(me, <權限鍵>)` 判斷；同頁多顆同名按鈕須有可區分的 `aria-label`。
 - source_spec: `spec-2-5-工作人員代註冊與會員資料維護.md`
   summary: 【有效票券已處理（Story 5.10，2026-11-15）：卡片以 `GET /counter/members/{member_no}/tickets` 取得，刻意不追加到 `GET /members`（避免 identity → access 循環引用，Epic 6.3 可重用）；「違規點數與停權結束日」（Epic 7）區塊仍待做】會員卡片的「有效票券」（Story 5.10）、「違規點數與停權結束日」（Epic 7）區塊，以及 `GET /members` 回應追加有效會員票券（epics 2.5／5.10 AC）。
@@ -535,7 +535,7 @@
   summary: 5.8 閉館 job 請重用 `service.settle_exit(uow, entry, exit_at)`（已處理 `exit_at` 取 `max(exit_at, entry_at)`、加扣與差額），job 本身要先以 `FOR UPDATE SKIP LOCKED` 鎖 entry 再呼叫。
   evidence: `settle_exit` 第一參數為 `uow`，不開交易、不 commit。
 - source_spec: `spec-5-7-刷卡離場.md`
-  summary: 離場對已退費（`refunded`）的票仍照常加扣次數（Epic 6 退費若允許在場中退費，需決定離場是否略過加扣）；差額也不另產生紀錄，只在回應回報。
+  summary: 【Story 6.3 已處理（2026-11-16）：6.3 以禁止在場中退費處理，離場不需略過加扣】離場對已退費（`refunded`）的票仍照常加扣次數（Epic 6 退費若允許在場中退費，需決定離場是否略過加扣）；差額也不另產生紀錄，只在回應回報。
   evidence: `settle_exit` 只讀 `kind`／`remaining_uses`，不看 `status`。
 - source_spec: `spec-5-7-刷卡離場.md`
   summary: 本張前端沒有瀏覽器手動確認（離場模式 Tabs 在 1280px／390px 的版面、方向鍵切換、切換後焦點回輸入欄、掃描槍 Enter 送出）；只有 jsdom 元件測試。「還差 N 小時」以綠色成功面板呈現（EXPERIENCE 列為「非錯誤，面板提示」）。
@@ -571,7 +571,7 @@
 ## Deferred from: Story 5.10 查詢會員票券與入場紀錄 (2026-11-15)
 
 - source_spec: `spec-5-10-查詢會員票券與入場紀錄.md`
-  summary: 票券表的「操作」欄與「申請退費」鈕（含非有效票的 `aria-disabled` 與「這張票券目前無法退費」原因字）、卡片有效票券列尾的「代辦退費」鈕，留給 Epic 6（6.3）。
+  summary: 【Story 6.3 已處理（2026-11-16）：`MyTicketsTab.tsx` 與 `MemberTicketsSection.tsx`】票券表的「操作」欄與「申請退費」鈕（含非有效票的 `aria-disabled` 與「這張票券目前無法退費」原因字）、卡片有效票券列尾的「代辦退費」鈕，留給 Epic 6（6.3）。
   evidence: EXPERIENCE 第 93、329、331 行規定的欄位與按鈕；本張依指示不做退費。工作人員卡片端點 `GET /counter/members/{member_no}/tickets` 與 `MemberTicketsSection.tsx` 可直接沿用；退費成功後要讓 `["member-tickets", member_no]` 與 `["tickets","me"]` 查詢失效。
 - source_spec: `spec-5-10-查詢會員票券與入場紀錄.md`
   summary: 【「預約清單」與「代取消預約」已處理（Story 6.2，2026-11-16）：`MemberReservationsSection.tsx`】會員查詢卡片尚缺「違規點數與停權結束日」（Epic 7）、「預約清單」與「代取消預約」（Epic 6.2）區塊。
@@ -586,10 +586,10 @@
 ## Deferred from: code review of spec-6-1-退款核心與退款紀錄.md (2026-11-16)
 
 - source_spec: `spec-6-1-退款核心與退款紀錄.md`
-  summary: 【給 Story 6.3】部分退款時 `MemberTicketSource.apply_refunded` 仍把整張票券標為 `refunded`（例如退 200／500 也一樣），剩餘價值作廢。
+  summary: 【Story 6.3 依設計，不需處理（2026-11-16）：計次卡退剩餘價值扣手續費後整張作廢，是預期行為】部分退款時 `MemberTicketSource.apply_refunded` 仍把整張票券標為 `refunded`（例如退 200／500 也一樣），剩餘價值作廢。
   evidence: `access/repository.py` 的 `mark_refunded` 不看金額；6.1 依決定只負責紀錄，「哪些票可退、退費金額試算」屬 6.3，需在 6.3 決定部分退款時票券狀態如何處理。
 - source_spec: `spec-6-1-退款核心與退款紀錄.md`
-  summary: 【給 Story 6.2、6.3】`refund` 寫入的退款列 `idempotency_key` 為 NULL，沒有重送防護；呼叫端逾時重試會多寫一筆退款（僅受「合計 ≤ 付款」上限約束）。退款 API 要決定防重送（例如 Idempotency-Key 或以來源狀態判斷）。【Story 6.2 部分已處理（2026-11-16）：取消預約不另加 Idempotency-Key，取消先鎖預約、取消與退款同一交易，第二次送出時狀態已是 `cancelled` 回 `RESERVATION_NOT_CANCELLABLE`，不會重複退款（並行測試已驗）；Story 6.3 的票券退費另決定。】
+  summary: 【給 Story 6.2、6.3】`refund` 寫入的退款列 `idempotency_key` 為 NULL，沒有重送防護；呼叫端逾時重試會多寫一筆退款（僅受「合計 ≤ 付款」上限約束）。退款 API 要決定防重送（例如 Idempotency-Key 或以來源狀態判斷）。【Story 6.2 部分已處理（2026-11-16）：取消預約不另加 Idempotency-Key，取消先鎖預約、取消與退款同一交易，第二次送出時狀態已是 `cancelled` 回 `RESERVATION_NOT_CANCELLABLE`，不會重複退款（並行測試已驗）；Story 6.3 部分已處理（2026-11-16）：票券退費同樣不加 Idempotency-Key，先鎖 member → member_ticket，退費與 `apply_refunded` 同一交易，第二次送出時票券已是 `refunded`，回 `TICKET_NOT_REFUNDABLE`（並行測試已驗）。】
   evidence: `payments/service.py` 的 `refund` 傳 `idempotency_key=None`；AC 規定退款列 key 為 NULL。
 - source_spec: `spec-6-1-退款核心與退款紀錄.md`
   summary: `payments/repository.py` 的 `refund_totals` 以 `max(member_id)`、`max(method)` 取原付款列的值；若同一來源有多筆付款列且內容不同會取到任意一個。目前 `ALREADY_PAID` 擋住多筆付款所以到不了；日後若允許分次付款，須改為取最早一筆。
@@ -601,7 +601,7 @@
   summary: 【Story 6.2 已處理（2026-11-16）：`test_reservation_cancel_race.py`，鎖順序改為 venue → member 時 20 回全數死結失敗】補「取消預約退款 vs 付款」的跨流程並行測試，目的：`lock_for_refund` 鎖順序被改反時測試要失敗。
   evidence: 6.1 的 4 個並行測試只有「退款 vs 退款」，鎖順序改反時抓不到。
 - source_spec: `spec-6-1-退款核心與退款紀錄.md`
-  summary: 【給 Story 6.3】補「票券退費 vs 入場／離場」的跨流程並行測試（與「在場中能否退費」的決定一起處理），目的：鎖順序被改反時測試要失敗。
+  summary: 【Story 6.3 已處理（2026-11-16）：`test_ticket_refund_race.py`；退費改為 member_ticket → member 鎖順序時 20 回全數死結失敗；在場中不可退費】補「票券退費 vs 入場／離場」的跨流程並行測試（與「在場中能否退費」的決定一起處理），目的：鎖順序被改反時測試要失敗。
   evidence: 同上。
 
 ## Deferred from: code review of spec-6-2-取消場地預約與退費.md (2026-11-16)
@@ -612,3 +612,12 @@
 - source_spec: `spec-6-2-取消場地預約與退費.md`
   summary: 【給 Story 6.4】可退金額以 `reservation.amount_payable` 計算（`booking/payable.cancel_refund`），不讀付款帳本的淨額。目前不變式成立：`confirmed` 只由 `apply_paid` 產生（必有等額付款列），6.2 每筆預約只會取消一次、不會有部分退款，萬一不一致 `payments.refund` 會以 `NO_PAYMENT_TO_REFUND`／`REFUND_EXCEEDS_PAYMENT` 回滾整筆（不會多退）。6.4 場地停用取消也會對預約退款，須重看；若可能出現部分退款或無付款列的 `confirmed`，改為以帳本淨額（已付 − 已退）計算並處理這兩個錯誤碼。（嚴重度未驗證：目前無可觸發的路徑）
   evidence: `repository.confirm_reservation` 只被 `ReservationSource.apply_paid` 呼叫；6.4 尚未實作。
+
+## Deferred from: code review of spec-6-3-會員票券退費.md (2026-11-16)
+
+- source_spec: `spec-6-3-會員票券退費.md`
+  summary: 票券退費金額四捨五入為 0 時（票價低、次數多或手續費高），`request_refund` 不寫退款列、直接作廢票券，因此沒有 `staff_id` 或時間可查是誰作廢的；NFR-9 只要求退款列記 `staff_id`。專案目前沒有稽核紀錄機制，待稽核機制成形（Epic 7 稽核範圍）後補。（嚴重度：中）
+  evidence: `access/payable.request_refund` 在 `amount <= 0` 時只呼叫 `apply_refunded(uow, source_id, 0)`；`member_ticket` 無取消者欄位。
+- source_spec: `spec-6-3-會員票券退費.md`
+  summary: 【給 Epic 9 規則參數維護】Epic 9 提供規則參數編輯端點時，編輯 `punch_card_fee_rate` 必須檢查值介於 0 到 1（含），否則填錯會讓 `punch_card_refund` 拋 `ValueError`，所有計次卡的退費試算與退費都回 500。目前只能直接改資料庫，預設 0.10。
+  evidence: `domain/refund.punch_card_refund` 在 `fee_rate` 不在 0..1 時拋 `ValueError`；`access/payable._refund_quote` 讀 `uow.rules.get("punch_card_fee_rate")` 後直接傳入，無範圍檢查；目前無編輯端點。

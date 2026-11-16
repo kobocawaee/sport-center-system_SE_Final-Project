@@ -107,6 +107,11 @@ SPLIT: dict[str, dict[str, int]] = {
         "guest": 401, "member": 404, "member_other": 404, "front_desk": 404,
         "coach": 403, "ops_manager": 403, "sys_admin": 403,
     },
+    "POST /api/v1/payments/refund": {  # Story 6.3：會員本人（request_refund）或櫃台代辦（refund_ticket_for_member）；
+        # dependency 先擋四鍵皆無者 403，其餘以不存在的票券呼叫得 404（他人的票券同為 404，逐案驗證見 test_ticket_refund.py）
+        "guest": 401, "member": 404, "member_other": 404, "front_desk": 404,
+        "coach": 403, "ops_manager": 403, "sys_admin": 403,
+    },
 }
 
 # 需權限鍵的路由 → 預期允許呼叫的角色（寫角色，不寫權限鍵）。
@@ -527,6 +532,8 @@ def test_依身分分流的端點_逐角色(env, key, role, status):
         kwargs = {"params": {"source_type": "enrollment", "target": 1}}
     elif key == "GET /api/v1/payments/refund-preview":
         kwargs = {"params": {"source_type": "reservation", "target": 999999999}}
+    elif key == "POST /api/v1/payments/refund":
+        kwargs = {"json": {"source_type": "member_ticket", "target": 999999999}}
     res = env.client(role).request(method, path, **kwargs)
     _assert_status(res, key, role, status, "（依身分分流）")
     if status in (401, 403):
@@ -536,6 +543,18 @@ def test_依身分分流的端點_逐角色(env, key, role, status):
         code = res.json()["error"]["code"]
         assert code == "NOT_FOUND", f"{where}404 的 error.code 應為 NOT_FOUND，實際 {code}\n{HOW_TO_FIX}"
         _assert_no_secrets(res, env, where)
+
+
+@pytest.mark.parametrize("role", ROLES)
+def test_refund_preview帶member_ticket_與帶reservation的各角色預期一致(env, role):
+    """SPLIT 的 refund-preview 列只帶 source_type=reservation；Story 6.3 起同一端點也收 member_ticket，這裡補同一組預期。"""
+    status = SPLIT["GET /api/v1/payments/refund-preview"][role]
+    res = env.client(role).get("/api/v1/payments/refund-preview", params={"source_type": "member_ticket", "target": 999999999})
+    _assert_status(res, "GET /api/v1/payments/refund-preview", role, status, "（source_type=member_ticket，依身分分流）")
+    if status in (401, 403):
+        _assert_error_body_only(res, "UNAUTHENTICATED" if status == 401 else "FORBIDDEN", env, "GET /api/v1/payments/refund-preview", role)
+    if status == 404:
+        assert res.json()["error"]["code"] == "NOT_FOUND"
 
 
 def test_分流端點的角色欄位涵蓋所有身分():

@@ -77,6 +77,10 @@ class ReservationSource:
             raise DomainError("NOT_FOUND")
         return locked["member_id"]
 
+    def request_refund(self, uow, payer, source_id: int):
+        """預約退款一律走 Story 6.2 的取消預約，不經 `POST /payments/refund`（service 層已擋，這裡是最後防線）。"""
+        raise DomainError("VALIDATION_ERROR", {"fields": [{"field": "source_type", "reason": "預約請改用取消預約"}]})
+
     def refund_preview(self, uow, payer, source_id: int) -> RefundPreview:
         """唯讀試算（Story 6.2）：不鎖列、不寫資料；與取消共用 `check_cancellable`，不可取消者拋同樣的錯誤。"""
         r = repo.get_reservation(uow.session, source_id)

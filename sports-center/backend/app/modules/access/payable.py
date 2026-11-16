@@ -5,11 +5,14 @@
 """
 from dataclasses import dataclass
 from datetime import timedelta
+from decimal import Decimal
 
 from app.domain.pricing import simple_amount
+from app.domain.refund import check_refundable, punch_card_refund, single_or_monthly_refund
 from app.modules.access import repository as repo
 from app.modules.identity import public as identity
-from app.modules.payments.source import Prepared
+from app.modules.payments import service as payments
+from app.modules.payments.source import Prepared, RefundPreview, RefundResult
 from app.platform.clock import taipei_date
 from app.platform.errors import DomainError
 
@@ -44,6 +47,24 @@ def _lock_and_load(uow, member_id: int, ticket_type_id: int) -> dict:
     if t["status"] != "active":
         raise DomainError("TICKET_TYPE_UNAVAILABLE")
     return t
+
+
+def _load_refund_state(uow, payer, ticket_id: int) -> dict:
+    """讀票券的退費判斷資料；不存在或會員非本人 → NOT_FOUND（先於任何資格判斷）。不鎖。"""
+    t = repo.get_ticket_refund_state(uow.session, ticket_id, taipei_date(uow.now))
+    if t is None or (payer.kind == "member" and payer.id != t["member_id"]):
+        raise DomainError("NOT_FOUND")
+    return t
+
+
+def _refund_quote(uow, t: dict) -> tuple[int, int, str, Decimal | None]:
+    """(付款金額, 可退金額, basis, 手續費比例)；不可退者拋 DomainError。試算、退費與清單共用 `check_refundable`。"""
+    check_refundable(t["effective_status"], t["kind"], t["in_field"], t["ever_entered"])
+    paid = t["amount_payable"]
+    if t["kind"] == "punch_card":
+        fee_rate = Decimal(uow.rules.get("punch_card_fee_rate"))
+        return paid, punch_card_refund(paid, t["remaining_uses"], t["total_uses"], fee_rate), "punch_card", fee_rate
+    return paid, single_or_monthly_refund(paid, t["ever_entered"]), "full", None
 
 
 def _amount(uow, member_id: int, price: int) -> int:
@@ -93,8 +114,36 @@ class MemberTicketSource:
             raise DomainError("NOT_FOUND")
         return member_id
 
-    def refund_preview(self, uow, payer, source_id: int):
-        raise NotImplementedError("Story 6.3 實作")
+    def refund_preview(self, uow, payer, source_id: int) -> RefundPreview:
+        """唯讀試算（Story 6.3）：不鎖列、不寫資料；本人檢查先於能不能退的判斷（他人的票券一律 404，不洩漏狀態）。"""
+        t = _load_refund_state(uow, payer, source_id)
+        paid, amount, basis, fee_rate = _refund_quote(uow, t)
+        return RefundPreview(
+            member_id=t["member_id"],
+            item_name=t["ticket_name"],
+            paid_amount=paid,
+            refundable_amount=amount,
+            basis=basis,
+            refund_deadline=None,
+            remaining_uses=t["remaining_uses"] if basis == "punch_card" else None,
+            total_uses=t["total_uses"] if basis == "punch_card" else None,
+            fee_rate=fee_rate,
+        )
+
+    def request_refund(self, uow, payer, source_id: int) -> RefundResult:
+        """票券退費（Story 6.3）。鎖順序 member → member_ticket（`lock_for_refund`），呼叫前不持有其他鎖。
+
+        ① 本人檢查（不鎖）② 鎖 ③ 鎖後另開 statement 讀有效狀態、在場中、曾入場（入場與離場也先鎖 member，故不必另鎖 entry）
+        ④ `check_refundable` ⑤ 算金額 ⑥ 金額 > 0 才呼叫 `payments.refund`（它會重鎖同樣的列，無妨），為 0 則不寫退款列、直接作廢票券。
+        """
+        _load_refund_state(uow, payer, source_id)  # 本人檢查先於一切（他人的不鎖）
+        self.lock_for_refund(uow, source_id)
+        t = _load_refund_state(uow, payer, source_id)  # 鎖之後重讀，資格以鎖內為準
+        _paid, amount, _basis, _fee = _refund_quote(uow, t)
+        if amount <= 0:
+            self.apply_refunded(uow, source_id, 0)
+            return RefundResult(refund_id=None, refund_amount=0)
+        return RefundResult(refund_id=payments.refund(uow, payer, "member_ticket", source_id, amount), refund_amount=amount)
 
     def apply_refunded(self, uow, source_id: int, amount: int) -> None:
         """把票券改為 `refunded`；已是 `refunded` 時維持原狀、不丟錯。

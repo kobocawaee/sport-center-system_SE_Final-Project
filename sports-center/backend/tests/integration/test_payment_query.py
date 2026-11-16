@@ -248,6 +248,7 @@ def test_路由只有GET與POST_沒有修改或刪除端點(env):
         ("/api/v1/payments", "POST"),
         ("/api/v1/payments/preview", "GET"),
         ("/api/v1/payments/refund-preview", "GET"),  # Story 6.2：唯讀試算，不寫入資料
+        ("/api/v1/payments/refund", "POST"),  # Story 6.3：票券退費，退款列為新增、不修改付款列
     }
     # 對付款紀錄嘗試修改／刪除一律不被支援
     for m in ("put", "patch", "delete"):

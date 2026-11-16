@@ -380,12 +380,33 @@ export interface paths {
         };
         /**
          * Refund Preview
-         * @description 取消預約前的退款試算：回可退金額與計算依據，不寫入任何資料、不需 Idempotency-Key。
-         *     會員只能試算本人的預約（他人 404）；具 cancel_reservation_for_member 的工作人員可試算任何人的。
+         * @description 取消預約／票券退費前的退款試算：回可退金額與計算依據，不寫入任何資料、不需 Idempotency-Key。
+         *     會員只能試算本人的（他人 404）；預約用 reserve／cancel_reservation_for_member，票券用 request_refund／refund_ticket_for_member。
          */
         get: operations["refund_preview_api_v1_payments_refund_preview_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Refund
+         * @description 票券退費：會員本人（request_refund）或工作人員代辦（refund_ticket_for_member，退款列記 staff_id）。
+         *     不需 Idempotency-Key：先鎖票券，重複送出時票券已是 refunded，回 TICKET_NOT_REFUNDABLE。
+         */
+        post: operations["request_refund_api_v1_payments_refund_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1350,6 +1371,8 @@ export interface components {
              * @enum {string}
              */
             effective_status: "active" | "expired" | "exhausted" | "refunded";
+            /** Refundable */
+            refundable: boolean;
         };
         /**
          * MemberUpdate
@@ -1585,16 +1608,33 @@ export interface components {
              */
             state: "current" | "scheduled" | "superseded";
         };
-        /**
-         * RefundPreviewOut
-         * @description 退款試算（唯讀，Story 6.2）。`basis`：full＝全額、after_deadline＝超過期限不退、unpaid＝尚未付款。
-         */
-        RefundPreviewOut: {
+        /** RefundOut */
+        RefundOut: {
             /**
              * Source Type
              * @constant
              */
-            source_type: "reservation";
+            source_type: "member_ticket";
+            /** Target */
+            target: number;
+            /** Refund Id */
+            refund_id: number | null;
+            /** Refund Amount */
+            refund_amount: number;
+        };
+        /**
+         * RefundPreviewOut
+         * @description 退款試算（唯讀，Story 6.2、6.3）。
+         *
+         *     `basis`：full＝全額、after_deadline＝超過期限不退、unpaid＝尚未付款（以上預約）、punch_card＝計次卡依剩餘次數扣手續費。
+         *     `remaining_uses`／`total_uses`／`fee_rate` 只有計次卡有值，供前端顯示計算方式（金額一律後端值）。
+         */
+        RefundPreviewOut: {
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "reservation" | "member_ticket";
             /** Item Name */
             item_name: string;
             /** Paid Amount */
@@ -1605,9 +1645,28 @@ export interface components {
              * Basis
              * @enum {string}
              */
-            basis: "full" | "after_deadline" | "unpaid";
+            basis: "full" | "after_deadline" | "unpaid" | "punch_card";
             /** Refund Deadline */
             refund_deadline: string | null;
+            /** Remaining Uses */
+            remaining_uses?: number | null;
+            /** Total Uses */
+            total_uses?: number | null;
+            /** Fee Rate */
+            fee_rate?: string | null;
+        };
+        /**
+         * RefundRequest
+         * @description 申請退費（Story 6.3）：`source_type` 只接受 member_ticket；預約退款一律走取消預約。
+         */
+        RefundRequest: {
+            /**
+             * Source Type
+             * @constant
+             */
+            source_type: "member_ticket";
+            /** Target */
+            target: number;
         };
         /** ReservationCreate */
         ReservationCreate: {
@@ -3161,7 +3220,7 @@ export interface operations {
     refund_preview_api_v1_payments_refund_preview_get: {
         parameters: {
             query: {
-                source_type: "reservation";
+                source_type: "reservation" | "member_ticket";
                 target: number;
             };
             header?: never;
@@ -3179,7 +3238,7 @@ export interface operations {
                     "application/json": components["schemas"]["RefundPreviewOut"];
                 };
             };
-            /** @description VALIDATION_ERROR：source_type 目前只接受 reservation（member_ticket 於 Story 6.3 加入） */
+            /** @description VALIDATION_ERROR：source_type 只接受 reservation、member_ticket */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3197,7 +3256,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description FORBIDDEN：教練、營運主管、系統管理員 */
+            /** @description FORBIDDEN：無權限（教練、營運主管、系統管理員，或該來源類型對應的鍵皆無） */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3206,7 +3265,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description NOT_FOUND：預約不存在，或會員查詢他人的預約 */
+            /** @description NOT_FOUND：來源不存在，或會員查詢他人的來源 */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3215,7 +3274,76 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description RESERVATION_NOT_CANCELLABLE／CANCEL_AFTER_START：該預約已無法取消 */
+            /** @description RESERVATION_NOT_CANCELLABLE／CANCEL_AFTER_START（預約）、TICKET_NOT_REFUNDABLE／TICKET_USED_NOT_REFUNDABLE（票券）：已無法取消或退費 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    request_refund_api_v1_payments_refund_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：source_type 只接受 member_ticket（預約退款走取消預約） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 request_refund／refund_ticket_for_member 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：票券不存在，或會員退費他人的票券 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TICKET_NOT_REFUNDABLE／TICKET_USED_NOT_REFUNDABLE：票券無法退費（含已退費的重複送出） */
             422: {
                 headers: {
                     [name: string]: unknown;

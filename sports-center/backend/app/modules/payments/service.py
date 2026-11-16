@@ -264,13 +264,40 @@ def list_payments(
     return {"items": items, "total": total, "limit": limit, "offset": offset}
 
 
-def refund_preview(engine, clock, principal: Principal, source_type: str, target: int):
-    """退款試算（唯讀，Story 6.2）：路由已擋掉既無 reserve／cancel_reservation_for_member 者。
+# 各來源類型的退費/取消權限鍵（只列既有鍵）：具其中任一把才可操作該類型；路由閘門（payments/router）由此推導，不另寫一份
+REFUND_KEYS = {
+    "reservation": ("reserve", "cancel_reservation_for_member"),
+    "member_ticket": ("request_refund", "refund_ticket_for_member"),
+}
 
-    具 cancel_reservation_for_member 者可看任何人的；其餘（會員）只能看本人的，他人 404。不寫入任何資料。
+
+def _check_refund_keys(principal: Principal, source_type: str) -> None:
+    """依 source_type 檢查對應的權限鍵（路由已擋掉四鍵皆無者）；不符 403，不支援的類型 400。"""
+    keys = REFUND_KEYS.get(source_type)
+    if keys is None:
+        raise DomainError("VALIDATION_ERROR", {"fields": [{"field": "source_type", "reason": "不支援的來源類型"}]})
+    if not any(allows(principal, k) for k in keys):
+        raise DomainError("FORBIDDEN")
+
+
+def refund_preview(engine, clock, principal: Principal, source_type: str, target: int):
+    """退款試算（唯讀，Story 6.2、6.3）：路由已擋掉四個鍵皆無者；這裡依 source_type 再查對應的鍵。
+
+    預約：具 cancel_reservation_for_member 者可看任何人的，其餘（會員）只能看本人的，他人 404。
+    票券：本人檢查在來源內（會員非本人 404，先於能不能退的判斷）。不寫入任何資料。
     """
+    _check_refund_keys(principal, source_type)
     with open_uow(engine, clock) as uow:
         preview = get_source(source_type).refund_preview(uow, principal, target)
-        if not allows(principal, "cancel_reservation_for_member"):
+        if source_type == "reservation" and not allows(principal, "cancel_reservation_for_member"):
             ensure_self(principal, preview.member_id)
         return preview
+
+
+def request_refund(engine, clock, principal: Principal, source_type: str, target: int):
+    """申請退費（Story 6.3，目前只有 member_ticket）：單一交易，由來源負責本人檢查、鎖、資格與金額，再呼叫 `refund`。"""
+    _check_refund_keys(principal, source_type)
+    if source_type != "member_ticket":  # 預約退款一律走 6.2 的取消預約
+        raise DomainError("VALIDATION_ERROR", {"fields": [{"field": "source_type", "reason": "只接受 member_ticket"}]})
+    with open_uow(engine, clock) as uow:
+        return get_source(source_type).request_refund(uow, principal, target)

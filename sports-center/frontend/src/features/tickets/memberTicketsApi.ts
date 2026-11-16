@@ -26,3 +26,27 @@ export async function fetchMemberActiveTickets(memberNo: string): Promise<Member
   if (error || !data) throw parseApiError(response.status, error);
   return data;
 }
+
+export type RefundPreviewOut = components["schemas"]["RefundPreviewOut"];
+export type RefundOut = components["schemas"]["RefundOut"];
+
+export const MY_TICKETS_KEY = ["tickets", "me"];
+export const memberTicketsKey = (memberNo: string) => ["member-tickets", memberNo];
+
+/** 票券退費前的退款試算（唯讀，Story 6.3）。已無法退費時回 `TICKET_NOT_REFUNDABLE`／`TICKET_USED_NOT_REFUNDABLE`。 */
+export async function getTicketRefundPreview(ticketId: number): Promise<RefundPreviewOut> {
+  const { data, error, response } = await api.GET("/api/v1/payments/refund-preview", {
+    params: { query: { source_type: "member_ticket", target: ticketId } },
+  });
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
+}
+
+/** 申請票券退費（會員本人與櫃台代辦共用）；不需 Idempotency-Key，重複送出會得到 `TICKET_NOT_REFUNDABLE`。 */
+export async function refundTicket(ticketId: number): Promise<RefundOut> {
+  const { data, error, response } = await api.POST("/api/v1/payments/refund", {
+    body: { source_type: "member_ticket", target: ticketId },
+  });
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
+}
