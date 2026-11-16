@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-10-2026 12:00
-last_updated: 2026-11-16
+last_updated: 2026-11-17
 project: sports-center_SE
 project_key: NOKEY
 tracking_system: file-system
@@ -100,8 +100,8 @@ development_status:
   6-4-場地停用時取消既有場地預約: done
   epic-6-retrospective: optional
 
-  epic-7: backlog
-  7-1-未到場判定與記點: backlog
+  epic-7: in-progress
+  7-1-未到場判定與記點: done
   7-2-自動停權與停權檢查: backlog
   7-3-違規紀錄查詢與撤銷: backlog
   7-4-個人頁與會員查詢顯示違規點數與停權: backlog

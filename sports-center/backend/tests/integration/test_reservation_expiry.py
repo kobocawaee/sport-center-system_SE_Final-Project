@@ -52,7 +52,7 @@ def test_取消後他人可預約同時段(env):
 
 def test_已確認與使用中不受影響(env):
     app, engine = env
-    seed_reservation(engine, "m@x.com", "羽球場A", DAY, 9, status="confirmed")
+    seed_reservation(engine, "m@x.com", "羽球場A", DAY, 12, status="confirmed")  # 12 點才開始，不會被未到場 job（Story 7.1）處理
     seed_reservation(engine, "m@x.com", "羽球場A", DAY, 11, status="in_use")
     seed_reservation(engine, "m@x.com", "羽球場A", DAY, 13, status="completed")
     # now 取 11:30：使用中（11–12 點）尚未到結束時間，不會被 Story 4.9 的完成 job 改為已完成
@@ -102,9 +102,19 @@ def test_惰性取消後續失敗_整個交易回滾_舊待繳費不被取消(en
 def test_不呼叫compliance(env):
     """R16：逾時取消不記點；job 模組不 import 任何 compliance 模組。
 
-    目前尚無 compliance 模組與違規資料表（Epic 7），只能做此靜態檢查；
-    Story 7.1 建立違規表後，須改為「取消後違規筆數為 0」（見 deferred-work.md）。"""
+    靜態檢查擋不住間接呼叫，資料庫層的「違規筆數為 0」見下一個測試（Story 7.1 補）。"""
     import inspect
 
     imports = [l for l in inspect.getsource(jobs).splitlines() if l.startswith(("import ", "from "))]
     assert not any("compliance" in l for l in imports)
+
+
+def test_逾時取消後違規筆數為0(env):
+    """R16 的資料庫斷言（Story 7.1 補）：逾時取消不產生違規，之後也不會被當成未到場。"""
+    app, engine = env
+    _pending(engine)
+    assert _job(_tick(engine, at(DAY, 10))).processed == 1
+    _tick(engine, at(DAY, 23))  # 遠過任何點交時間
+    with engine.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM violation")).scalar_one() == 0
+        assert c.execute(text("SELECT count(*) FROM notification WHERE event_type='violation_recorded'")).scalar_one() == 0

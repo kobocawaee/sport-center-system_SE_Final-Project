@@ -238,7 +238,7 @@
   summary: 給 Epic 7 的提醒：停權只限制預約與報名（B 文件 L1411），停權中的會員必須仍能讀 `GET /notifications/me`（也要能看到 `suspension_started` 通知）。Epic 7 實作停權檢查時不可擋住此端點，並補測試。會員沒有「停用」狀態（FR 1.8），只需考慮停權。
   evidence: code review 提出「停用／停權會員是否仍能讀通知」；本張端點只檢查會員身分，未檢查停權，現況符合上述要求。
 - source_spec: `spec-2-9-站內通知.md`
-  summary: `NotificationService.notify` 不檢查 `member_id` 是否存在，不存在時只會在 FK 處拋 `IntegrityError`，離呼叫端較遠。觸發通知的 Story（6.4、7.x、8.x）接線時自行確保會員存在，或屆時包成較清楚的錯誤。
+  summary: `NotificationService.notify` 不檢查 `member_id` 是否存在，不存在時只會在 FK 處拋 `IntegrityError`，離呼叫端較遠。觸發通知的 Story（6.4、7.x、8.x）接線時自行確保會員存在，或屆時包成較清楚的錯誤（2026-11-16 Story 7.1 備註：`record_violation` 呼叫端已先 `lock_member`，且 `violation.member_id` 有外鍵，不存在的會員會在違規插入處以 IntegrityError 重新拋出，已有測試）。
   evidence: code review（Blind Hunter、Edge Case Hunter）。
 - source_spec: `spec-2-9-站內通知.md`
   summary: 內文模板的列舉（如 `violation_recorded` 的 reason、`reservation_venue_closed` 的 reason）是封閉的；Epic 7 或 Epic 6 若新增原因，須同步改 `notification_service.py` 的模板與測試，否則 `ValueError` 會使業務交易回滾。
@@ -410,6 +410,7 @@
 ## Deferred from: code review of spec-4-8-待繳費逾時自動取消 (2026-11-14)
 
 - 「逾時取消不記違規（R16）」目前只以靜態檢查 `booking/jobs.py` 不 import compliance 鎖定（`tests/integration/test_reservation_expiry.py::test_不呼叫compliance`），擋不住經其他模組的間接呼叫；因 compliance 模組與違規資料表尚未建立（Epic 7）。Story 7.1 建立違規表後，須在該測試補「逾時取消後該會員違規筆數為 0」。
+  - 2026-11-16 已處理（Story 7.1）：`test_reservation_expiry.py` 補「逾時取消後違規筆數為 0」，`test_venue_closure.py` 補同類資料庫斷言（見 spec-7-1 code review）。
 - `find_due` 一次取回所有到期 id，無分批上限（`booking/repository.py` `list_expired_pending_ids`）；目前資料量無虞，資料量大時再考慮分批。
 
 ## Deferred from: code review of spec-4-9-場地點交 (2026-11-14)
@@ -630,3 +631,7 @@
 - source_spec: `spec-6-4-場地停用時取消既有場地預約.md`
   summary: 購票與場地停用同時發生的並行測試。`access/payable._lock_and_load` 讀場地不上鎖（鎖順序維持 member → ticket_type），停用瞬間最多多賣出一張票，已售出的票本來就不受停用影響；目前並行測試只涵蓋停用對建立預約、付款。待補一個斷言「最多多賣一張、不死結」的並行測試。（嚴重度：低）
   evidence: `access/payable.py` `_lock_and_load` 的場地檢查；`tests/concurrency/test_venue_closure_race.py` 無購票案例。
+## Deferred from: code review of spec-7-1-未到場判定與記點.md (2026-11-16)
+
+- `suspension` 表沒有「同會員停權期間不重疊」的約束，`created_at` 也沒有預設值。Story 7.2 實作自動停權時決定要用資料庫約束（EXCLUDE）還是在鎖內判斷，並一併決定 `created_at` 是否由程式傳入。（嚴重度：低）
+  evidence: `migrations/versions/0016_violation_suspension.py` 的 `suspension` 定義。

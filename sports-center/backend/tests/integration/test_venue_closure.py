@@ -205,6 +205,7 @@ def test_AC2_確認後五筆取消_三筆全額退款_五位會員各一則通�
     notes = notifications(engine)
     assert sorted(n["member_id"] for n in notes) == sorted(mid(engine, e) for e in EMAILS)
     assert {n["event_type"] for n in notes} == {"reservation_venue_closed"}  # 沒有違規通知
+    assert scalar(engine, "SELECT count(*) FROM violation") == 0  # R16：場地停用取消不記違規（資料庫斷言）
     assert all(word in n["content"] for n in notes)
 
 
