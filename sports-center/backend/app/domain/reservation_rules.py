@@ -17,15 +17,12 @@ def to_taipei(start_at: datetime) -> datetime:
     return start_at.replace(tzinfo=_TAIPEI) if start_at.tzinfo is None else start_at.astimezone(_TAIPEI)
 
 
-def check_slot_rules(
-    start: datetime, hours: int, open_time: time, close_time: time, today: date, window_days: int, now: datetime
+def check_slot_format(
+    start: datetime, hours: int, open_time: time, close_time: time
 ) -> tuple[datetime, date]:
-    """清單 ②④⑤ 依序檢查（第一個失敗者決定錯誤），回傳 (結束時間, 使用日)。
+    """清單 ② 整點、同日且在營業時間內（INVALID_SLOT／OUTSIDE_OPENING_HOURS），回傳 (結束時間, 使用日)。
 
-    ② 整點、同日且在營業時間內（INVALID_SLOT／OUTSIDE_OPENING_HOURS）
-    ④ R9 預約窗口（OUT_OF_WINDOW）  ⑤ 時段尚未開始（SLOT_IN_PAST，開始時間 ≤ 現在即失敗）
-    `start` 須為 aware 的台北時間（見 `to_taipei`）。
-    """
+    `start` 須為 aware 的台北時間（見 `to_taipei`）。"""
     if start.minute or start.second or start.microsecond:
         raise DomainError("INVALID_SLOT")
     end = start + timedelta(hours=hours)
@@ -37,10 +34,25 @@ def check_slot_rules(
             "OUTSIDE_OPENING_HOURS",
             {"open_time": open_time.strftime("%H:%M"), "close_time": close_time.strftime("%H:%M")},
         )
+    return end, use_date
+
+
+def check_slot_timing(start: datetime, use_date: date, today: date, window_days: int, now: datetime) -> None:
+    """清單 ④ R9 預約窗口（OUT_OF_WINDOW）、⑤ 時段尚未開始（SLOT_IN_PAST，開始時間 ≤ 現在即失敗）。"""
     if not (today <= use_date <= today + timedelta(days=window_days)):
         raise DomainError("OUT_OF_WINDOW", {"today": today.isoformat(), "window_days": window_days})
     if start <= now:
         raise DomainError("SLOT_IN_PAST")
+
+
+def check_slot_rules(
+    start: datetime, hours: int, open_time: time, close_time: time, today: date, window_days: int, now: datetime
+) -> tuple[datetime, date]:
+    """清單 ②④⑤ 依序檢查（第一個失敗者決定錯誤），回傳 (結束時間, 使用日)。
+
+    建立預約在 ② 與 ④ 之間要插入 ③ 停權檢查，故 booking 分兩段呼叫；本函式是兩段的組合。"""
+    end, use_date = check_slot_format(start, hours, open_time, close_time)
+    check_slot_timing(start, use_date, today, window_days, now)
     return end, use_date
 
 

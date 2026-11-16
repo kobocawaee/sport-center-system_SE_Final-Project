@@ -239,3 +239,16 @@ def test_非櫃台身分一律被拒(env, who):
     res = scan(client(app, who), ids["健身房"], no)
     assert res.status_code == (401 if who == "guest" else 403)
     assert rows(engine, "SELECT * FROM entry") == [] and remaining(engine) == [3]
+
+
+def test_停權中仍可刷卡入場_R7_Story7_2(env):
+    """R7：停權只限制預約與報名；刷卡入場不檢查停權。"""
+    app, engine, ids, no, fd = base(env)
+    give(engine, ids, remaining=3)
+    with engine.begin() as c:
+        m = c.execute(text("SELECT id FROM member")).scalar_one()
+        c.execute(
+            text("INSERT INTO suspension(member_id,start_date,end_date,created_at) VALUES (:m,'2026-11-01','2026-11-30',:n)"),
+            {"m": m, "n": NOW},
+        )
+    assert scan(fd, ids["健身房"], no).status_code == 201

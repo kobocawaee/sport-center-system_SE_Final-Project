@@ -399,6 +399,18 @@ describe("VenueBookingPage", () => {
       expect(screen.getByText(hint)).toBeTruthy();
     });
 
+    it("SUSPENDED（Story 7.2）：按鈕不停用，按下後才顯示含完整年份結束日的訊息與建議行", async () => {
+      setup();
+      vi.mocked(api.POST).mockResolvedValue(fail(422, "SUSPENDED", { end_date: "2026-12-16" }) as never);
+      await screen.findByRole("grid");
+      press(cell(/羽球場A，11\/05 12:00–13:00/), " ");
+      const btn = screen.getByRole("button", { name: "確認預約" }) as HTMLButtonElement;
+      expect(btn.disabled).toBe(false); // 事前不知道停權，按鈕照常可按
+      fireEvent.click(btn);
+      expect(await screen.findByText("您目前被停權至 2026/12/16，期間無法預約與報名")).toBeTruthy();
+      expect(screen.getByText("停權期間仍可入場與取消既有預約；停權期滿後即可再預約與報名。")).toBeTruthy();
+    });
+
     it("OUTSIDE_OPENING_HOURS 帶出開放時間與建議行", async () => {
       setup();
       vi.mocked(api.POST).mockResolvedValue(fail(422, "OUTSIDE_OPENING_HOURS", { open_time: "08:00", close_time: "22:00" }) as never);

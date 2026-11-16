@@ -90,3 +90,22 @@ def test_R10每日上限_合計不得超過上限(booked, requested, cap, ok):
     assert e.value.code == "DAILY_CAP_EXCEEDED"
     assert e.value.details == {"use_date": "2026-11-06", "venue_type": "羽球場", "booked_hours": booked,
                                "requested_hours": requested, "cap_hours": cap}
+
+
+def test_兩段檢查_format先於timing_且與組合函式一致():
+    """Story 7.2 把 ②④⑤ 拆成兩段（中間插入 ③ 停權檢查）；組合函式行為不變。"""
+    from app.domain.reservation_rules import check_slot_format, check_slot_timing
+
+    ok = to_taipei(datetime(2026, 11, 10, 14, 0))
+    end, use_date = check_slot_format(ok, 1, OPEN, CLOSE)
+    assert (end, use_date) == _check(ok)
+    # 窗口外且不整點：第一段先失敗（② 在 ④ 前）
+    with pytest.raises(DomainError) as e:
+        _check(to_taipei(datetime(2026, 11, 30, 14, 30)))
+    assert e.value.code == "INVALID_SLOT"
+    with pytest.raises(DomainError) as e:
+        check_slot_timing(to_taipei(datetime(2026, 11, 30, 14, 0)), datetime(2026, 11, 30).date(), TODAY, 14, CREATED)
+    assert e.value.code == "OUT_OF_WINDOW"
+    with pytest.raises(DomainError) as e:
+        check_slot_timing(CREATED, TODAY, TODAY, 14, CREATED)  # 開始時間 ≤ 現在
+    assert e.value.code == "SLOT_IN_PAST"

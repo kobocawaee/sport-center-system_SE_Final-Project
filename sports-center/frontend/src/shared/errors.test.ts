@@ -88,6 +88,19 @@ describe("每日預約上限（R10）", () => {
   });
 });
 
+describe("SUSPENDED（Story 7.2）", () => {
+  it("帶結束日時顯示完整年份的結束日；建議行照 EXPERIENCE", () => {
+    const e = new ApiError("SUSPENDED", 422, { end_date: "2026-12-16" });
+    expect(messageForError(e)).toBe("您目前被停權至 2026/12/16，期間無法預約與報名");
+    expect(suggestionForError("SUSPENDED", e.details)).toBe("停權期間仍可入場與取消既有預約；停權期滿後即可再預約與報名。");
+  });
+  it("缺結束日或格式不符時退回固定文案，不顯示 undefined", () => {
+    expect(messageForError(new ApiError("SUSPENDED", 422, {}))).toBe("您目前被停權，期間無法預約與報名");
+    expect(messageForError(new ApiError("SUSPENDED", 422, { end_date: "bad" }))).toBe("您目前被停權，期間無法預約與報名");
+    expect(errorMessage("SUSPENDED")).toBe("您目前被停權，期間無法預約與報名");
+  });
+});
+
 describe("付款相關錯誤", () => {
   it("ALREADY_PAID、IDEMPOTENCY_KEY_* 有中文訊息", () => {
     expect(errorMessage("ALREADY_PAID")).toBe("這筆已經付款完成，不需重複付款");
