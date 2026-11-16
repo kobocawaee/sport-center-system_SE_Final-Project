@@ -45,6 +45,39 @@ export type MyReservationOut = components["schemas"]["MyReservationOut"];
 
 export const MY_RESERVATIONS_KEY = ["reservations", "me"];
 
+export type RefundPreviewOut = components["schemas"]["RefundPreviewOut"];
+export type CancelReservationOut = components["schemas"]["CancelReservationOut"];
+export type CounterReservationOut = components["schemas"]["CounterReservationOut"];
+
+/** 取消預約前的退款試算（唯讀）。已無法取消時回 `RESERVATION_NOT_CANCELLABLE`／`CANCEL_AFTER_START`。 */
+export async function getRefundPreview(reservationId: number): Promise<RefundPreviewOut> {
+  const { data, error, response } = await api.GET("/api/v1/payments/refund-preview", {
+    params: { query: { source_type: "reservation", target: reservationId } },
+  });
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
+}
+
+/** 取消預約（會員本人與櫃台代取消共用）；不需 Idempotency-Key，重複送出會得到 `RESERVATION_NOT_CANCELLABLE`。 */
+export async function cancelReservation(reservationId: number): Promise<CancelReservationOut> {
+  const { data, error, response } = await api.POST("/api/v1/reservations/{reservation_id}/cancel", {
+    params: { path: { reservation_id: reservationId } },
+  });
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
+}
+
+export const memberReservationsKey = (memberNo: string) => ["member-reservations", memberNo];
+
+/** 櫃台會員卡片：該會員未來與進行中的預約，每筆附後端算好的 `cancellable`。 */
+export async function listMemberReservations(memberNo: string): Promise<CounterReservationOut[]> {
+  const { data, error, response } = await api.GET("/api/v1/counter/members/{member_no}/reservations", {
+    params: { path: { member_no: memberNo } },
+  });
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
+}
+
 /** 本人的場地預約（由新到舊）。待繳費列附 `payment_deadline`、`server_now`。 */
 export async function listMyReservations(): Promise<MyReservationOut[]> {
   const { data, error, response } = await api.GET("/api/v1/reservations/me");

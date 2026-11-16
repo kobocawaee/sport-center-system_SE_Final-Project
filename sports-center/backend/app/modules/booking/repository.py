@@ -125,7 +125,7 @@ def get_reservation(session: Session, reservation_id: int, *, for_update: bool =
     lock = " FOR UPDATE OF r" if for_update else ""
     row = session.execute(
         text(
-            "SELECT r.id, r.member_id, r.venue_id, r.status, r.start_at, r.end_at, r.amount_payable, "
+            "SELECT r.id, r.member_id, r.venue_id, r.use_date, r.status, r.start_at, r.end_at, r.amount_payable, "
             f"r.payment_deadline, v.name AS venue_name FROM reservation r JOIN venue v ON v.id = r.venue_id "
             f"WHERE r.id = :id{lock}"
         ),
@@ -238,5 +238,34 @@ def list_member_reservations(session: Session, member_id: int, status: str | Non
             "ORDER BY r.use_date DESC, r.start_at DESC, r.id DESC"
         ),
         {"m": member_id, "st": status},
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def cancel_by_request(session: Session, reservation_id: int, reason: str) -> bool:
+    """取消預約（Story 6.2）：只在狀態仍為待繳費／已確認時才更新；回傳是否更新到（已鎖列，正常必為 True）。"""
+    return (
+        session.execute(
+            text(
+                "UPDATE reservation SET status = 'cancelled', cancel_reason = :reason "
+                "WHERE id = :id AND status IN ('pending_payment', 'confirmed')"
+            ),
+            {"id": reservation_id, "reason": reason},
+        ).rowcount
+        == 1
+    )
+
+
+def list_counter_reservations(session: Session, member_id: int, now: datetime) -> list[dict]:
+    """櫃台代取消用：會員未來與進行中的預約（待繳費未逾期、已確認、使用中，且尚未結束），依開始時間。"""
+    rows = session.execute(
+        text(
+            "SELECT r.id, r.status, r.venue_id, v.name AS venue_name, r.use_date, r.start_at, r.end_at, r.amount_payable, r.payment_deadline "
+            "FROM reservation r JOIN venue v ON v.id = r.venue_id "
+            "WHERE r.member_id = :m AND r.end_at > :now "
+            "AND (r.status IN ('confirmed', 'in_use') OR (r.status = 'pending_payment' AND r.payment_deadline > :now)) "
+            "ORDER BY r.start_at, r.id"
+        ),
+        {"m": member_id, "now": now},
     ).mappings().all()
     return [dict(r) for r in rows]

@@ -17,6 +17,7 @@ from app.modules.access.router import router as access_router
 from app.modules.booking import errors as _booking_errors  # noqa: F401  匯入即註冊錯誤碼
 from app.modules.booking.jobs import COMPLETE_JOB, EXPIRE_JOB
 from app.modules.booking.payable import ReservationSource
+from app.modules.booking.router import counter_reservations_router
 from app.modules.booking.router import router as booking_router
 from app.modules.identity import errors as _identity_errors  # noqa: F401  匯入即註冊錯誤碼
 from app.modules.identity.notification_service import NotificationService
@@ -115,6 +116,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(member_tickets_router, prefix="/api/v1")
     app.include_router(my_entries_router, prefix="/api/v1")
     app.include_router(counter_members_tickets_router, prefix="/api/v1")
+    app.include_router(counter_reservations_router, prefix="/api/v1")
     # 三層機制之一：dev tools 未啟用時不註冊，請求得到 404
     if settings.dev_tools_enabled:
         app.include_router(dev_router)

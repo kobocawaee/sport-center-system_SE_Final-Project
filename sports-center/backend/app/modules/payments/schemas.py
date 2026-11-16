@@ -48,3 +48,14 @@ class PaymentListOut(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class RefundPreviewOut(BaseModel):
+    """退款試算（唯讀，Story 6.2）。`basis`：full＝全額、after_deadline＝超過期限不退、unpaid＝尚未付款。"""
+
+    source_type: Literal["reservation"]
+    item_name: str
+    paid_amount: int
+    refundable_amount: int
+    basis: Literal["full", "after_deadline", "unpaid"]
+    refund_deadline: TaipeiDatetime | None  # 全額退費的截止時間（在此之前取消才全額）；尚未付款為 null

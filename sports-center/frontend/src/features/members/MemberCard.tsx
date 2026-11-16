@@ -5,6 +5,7 @@ import { statusLabel } from "../../shared/statusLabels";
 import { useAuth } from "../auth/AuthProvider";
 import { can } from "../auth/permissions";
 import type { MemberOut } from "./memberApi";
+import MemberReservationsSection from "./MemberReservationsSection";
 import MemberTicketsSection from "./MemberTicketsSection";
 
 type Props = { member: MemberOut; onEdit: (m: MemberOut) => void; onReset: (m: MemberOut) => void };
@@ -13,7 +14,7 @@ const dateText = (iso: string) => iso.replaceAll("-", "/");
 
 /**
  * 會員查詢結果卡片（`member-lookup-card`）：標題 `h3`（tabindex=-1，操作後的焦點落點）、身分別徽章、「基本資料」。
- * 「編輯」「重設密碼」（`maintain_member`）、「售票」（`sell_ticket`，連到 `/s/tickets` 並預填會員編號）；代辦退費、違規撤銷、代取消預約由後續 Story 在此加入。
+ * 「編輯」「重設密碼」（`maintain_member`）、「售票」（`sell_ticket`，連到 `/s/tickets` 並預填會員編號）、「代取消預約」展開鈕與預約清單（`cancel_reservation_for_member`，Story 6.2）；代辦退費、違規撤銷由後續 Story 在此加入。
  */
 const MemberCard = forwardRef<HTMLHeadingElement, Props>(function MemberCard({ member, onEdit, onReset }, titleRef) {
   const { me } = useAuth();
@@ -62,6 +63,13 @@ const MemberCard = forwardRef<HTMLHeadingElement, Props>(function MemberCard({ m
         </dl>
       </div>
       <MemberTicketsSection memberNo={member.member_no} />
+      {can(me, "cancel_reservation_for_member") && (
+        <MemberReservationsSection
+          memberNo={member.member_no}
+          memberName={member.name}
+          onDone={() => setTimeout(() => document.getElementById(titleId)?.focus(), 0)}
+        />
+      )}
     </section>
   );
 });

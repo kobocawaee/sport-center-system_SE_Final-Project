@@ -98,6 +98,15 @@ SPLIT: dict[str, dict[str, int]] = {
         "guest": 401, "member": 404, "member_other": 404, "front_desk": 403,
         "coach": 403, "ops_manager": 403, "sys_admin": 403,
     },
+    "POST /api/v1/reservations/{reservation_id}/cancel": {  # Story 6.2：會員本人（reserve）或櫃台代取消（cancel_reservation_for_member）；
+        # dependency 先擋無權者 403，其餘以不存在的預約呼叫得 404（他人的預約同為 404，逐案驗證見 test_reservation_cancel.py）
+        "guest": 401, "member": 404, "member_other": 404, "front_desk": 404,
+        "coach": 403, "ops_manager": 403, "sys_admin": 403,
+    },
+    "GET /api/v1/payments/refund-preview": {  # Story 6.2：同上兩個權限鍵；帶 source_type=reservation，不存在的預約得 404
+        "guest": 401, "member": 404, "member_other": 404, "front_desk": 404,
+        "coach": 403, "ops_manager": 403, "sys_admin": 403,
+    },
 }
 
 # 需權限鍵的路由 → 預期允許呼叫的角色（寫角色，不寫權限鍵）。
@@ -137,6 +146,7 @@ EXPECTED_ROLES: dict[str, frozenset[str]] = {
     "GET /api/v1/member-tickets/me": frozenset({"member"}),  # Story 5.10：本人票券（buy_ticket）
     "GET /api/v1/entries/me": frozenset({"member"}),  # Story 5.10：本人入場紀錄（buy_ticket）
     "GET /api/v1/counter/members/{member_no}/tickets": frozenset({"front_desk"}),  # Story 5.10：卡片有效票券（maintain_member）
+    "GET /api/v1/counter/members/{member_no}/reservations": frozenset({"front_desk"}),  # Story 6.2：卡片預約清單（cancel_reservation_for_member）
 }
 
 # 只在 dev tools 啟用時存在的路由（例外）：新增 /api/dev/* 路由須同步更新此集合
@@ -515,6 +525,8 @@ def test_依身分分流的端點_逐角色(env, key, role, status):
         }
     elif key == "GET /api/v1/payments/preview":
         kwargs = {"params": {"source_type": "enrollment", "target": 1}}
+    elif key == "GET /api/v1/payments/refund-preview":
+        kwargs = {"params": {"source_type": "reservation", "target": 999999999}}
     res = env.client(role).request(method, path, **kwargs)
     _assert_status(res, key, role, status, "（依身分分流）")
     if status in (401, 403):

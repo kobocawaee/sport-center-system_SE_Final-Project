@@ -19,6 +19,8 @@ register_errors(
         "NO_CHECKIN_CANDIDATE": ErrorSpec(404, "查無可點交的場地預約"),
         "CHECKIN_WINDOW_CLOSED": ErrorSpec(422, "不在可點交時間內"),
         "RESERVATION_NOT_CONFIRMED": ErrorSpec(422, "這筆預約不是「已確認」狀態，無法點交"),
+        "CANCEL_AFTER_START": ErrorSpec(422, "預約已開始，無法取消"),
+        "RESERVATION_NOT_CANCELLABLE": ErrorSpec(422, "這筆預約目前無法取消"),
         "PAST_EFFECTIVE_DATE": ErrorSpec(422, "生效日不可早於今天"),
     }
 )

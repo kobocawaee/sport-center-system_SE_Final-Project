@@ -81,3 +81,27 @@ def check_checkin_window(start_at: datetime, now: datetime, minutes: int) -> Non
             "reason": "too_early" if now < ws else "too_late",
         },
     )
+
+
+def check_cancellable(status: str, start_at: datetime, now: datetime, payment_deadline: datetime | None) -> None:
+    """取消預約的資格（Story 6.2，取消、退款試算與兩個清單的 `cancellable` 共用）。
+
+    順序：狀態不是待繳費／已確認 → `RESERVATION_NOT_CANCELLABLE`；now ≥ 開始時間 → `CANCEL_AFTER_START`；
+    待繳費且已過繳費期限（now ≥ `payment_deadline`，與付款的逾期判斷一致）但排程尚未取消 → `RESERVATION_NOT_CANCELLABLE`，
+    由排程以 `payment_timeout` 取消，不讓會員手動取消而把原因記成 `member_cancelled`。
+    """
+    if status not in ("pending_payment", "confirmed"):
+        raise DomainError("RESERVATION_NOT_CANCELLABLE", {"reservation_status": status})
+    if now >= start_at:
+        raise DomainError("CANCEL_AFTER_START")
+    if status == "pending_payment" and (payment_deadline is None or now >= payment_deadline):
+        raise DomainError("RESERVATION_NOT_CANCELLABLE", {"reservation_status": status})
+
+
+def is_cancellable(status: str, start_at: datetime, now: datetime, payment_deadline: datetime | None) -> bool:
+    """`check_cancellable` 的布林版，供清單的 `cancellable` 欄位使用（前端只依它決定按鈕可否按）。"""
+    try:
+        check_cancellable(status, start_at, now, payment_deadline)
+    except DomainError:
+        return False
+    return True
