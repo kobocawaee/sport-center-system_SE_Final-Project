@@ -3,7 +3,7 @@ title: '6-3 會員票券退費'
 type: 'feature'
 created: '2026-11-16'
 baseline_commit: 'ee9d0166c8d674852a0d4bb57641e05266dd441d'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -113,6 +113,36 @@ context:
 ## Spec Change Log
 
 ## Review Triage Log
+
+### Review Findings
+
+（2026-11-16 `/bmad-code-review`，基準 ee9d016；0 decision-needed、7 patch、2 defer、13 rejected）
+
+- [x] [Review][Patch] 依 source_type 分流的權限檢查無測試：刪掉 `_check_refund_keys` 呼叫或對調對應表，測試仍全過；補只有預約鍵／只有票券鍵的 Principal 測試，試算與退費皆斷言 403，並做變異驗證 [backend/app/modules/payments/service.py:275]
+- [x] [Review][Patch] 對話框收到 `TICKET_NOT_REFUNDABLE` 時重查清單未被釘住：`before` 取得過早，刪掉試算錯誤時的 `refreshLists()` 測試仍過；補會員端與櫃台端、試算 422 與 POST 422 的案例（`before` 在初次載入完成後取），確認會員端有斷言「已完成退費」Toast，並做變異驗證 [frontend/src/features/tickets/TicketRefundDialog.tsx:73]
+- [x] [Review][Patch] AC11 缺「單次票仍在場中（exit_at 為 NULL）」測試 [backend/tests/integration/test_ticket_refund.py]
+- [x] [Review][Patch] permission matrix 缺 `refund-preview` 搭配 `member_ticket` 的案例（spec Code Map 有寫） [backend/tests/integration/test_permission_matrix.py:106]
+- [x] [Review][Patch] `_REFUND_KEYS` 在 router 與 service 各寫一份：路由閘門改由 Service 的對應表推導，不新增權限鍵 [backend/app/modules/payments/router.py:104]
+- [x] [Review][Patch] `MyTicketsTab` 的 `useQuery` 寫死 `["tickets","me"]`，改用 `MY_TICKETS_KEY` [frontend/src/features/tickets/MyTicketsTab.tsx:50]
+- [x] [Review][Patch] `feePercent` 無單元測試（0.125 → 12.5、0.10 → 10） [frontend/src/features/tickets/TicketRefundDialog.tsx:34]
+- [x] [Review][Defer] 金額四捨五入為 0 時直接作廢票券，沒有留下操作者與時間 [backend/app/modules/access/payable.py:143] — deferred: 已同意設計的後果，專案尚無稽核機制，待稽核機制成形後補
+- [x] [Review][Defer] `punch_card_fee_rate` 超出 0..1 會讓所有計次卡試算與退費回 500 [backend/app/modules/access/payable.py:65] — deferred: 目前只能改資料庫、無編輯端點；Epic 9（規則參數維護）提供編輯端點時須檢查範圍
+
+#### Rejected
+
+- 單次票 active 且曾入場會讓 `single_or_monthly_refund` 拋錯（false）：單次票入場後剩餘次數歸零，會先在「不是有效」被擋，走不到。
+- 試算與退費在「沒有付款列／`amount_payable` ≠ 帳本」時不一致（low）：已同意以 `amount_payable` 計算；正常付款流程不會產生此票券；`refund` 以帳本回滾，已有測試。
+- 缺 `NO_PAYMENT_TO_REFUND` 前端訊息（false）：`errors.ts` 已有。
+- 拒絕後對話仍顯示金額、按鈕可按（low）：錯誤已顯示，修正需加狀態。
+- 連點與切換票券時的過時結果（false）：對話為 modal，送出後按鈕停用，後端擋重送。
+- `feePercent` 出現 NaN（false）：後端一律送 Decimal 字串。
+- `request_refund` 多讀一次、缺索引（false）：先本人檢查再鎖是設計；`ix_entry_member_ticket` 存在。
+- `min(…, paid)` 多餘（low）：等價變異，輸入驗證後不會觸發，無害。
+- `MyTicketsTab.test.tsx` 整檔重寫（low）：非換行符號，實為縮排。
+- 對話框未寫無法復原與款項去向（low）：內容依 spec，已人工操作驗證。
+- Toast 與按鈕重複程式、`setTimeout` 移焦點（low）：僅重構。
+- import 排序、`ReservationSource.request_refund` 缺型別標註（low）：外觀問題。
+- Review Triage Log 空白、瀏覽器驗證未記錄於 deferred-work（low）：修正方式是改 spec；已人工操作驗證。
 
 ## Design Notes
 

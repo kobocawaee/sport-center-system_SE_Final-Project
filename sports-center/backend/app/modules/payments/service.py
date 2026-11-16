@@ -264,8 +264,8 @@ def list_payments(
     return {"items": items, "total": total, "limit": limit, "offset": offset}
 
 
-# 各來源類型的退費／取消權限鍵（只列既有鍵）：具其中任一把才可操作該類型
-_REFUND_KEYS = {
+# 各來源類型的退費/取消權限鍵（只列既有鍵）：具其中任一把才可操作該類型；路由閘門（payments/router）由此推導，不另寫一份
+REFUND_KEYS = {
     "reservation": ("reserve", "cancel_reservation_for_member"),
     "member_ticket": ("request_refund", "refund_ticket_for_member"),
 }
@@ -273,7 +273,7 @@ _REFUND_KEYS = {
 
 def _check_refund_keys(principal: Principal, source_type: str) -> None:
     """依 source_type 檢查對應的權限鍵（路由已擋掉四鍵皆無者）；不符 403，不支援的類型 400。"""
-    keys = _REFUND_KEYS.get(source_type)
+    keys = REFUND_KEYS.get(source_type)
     if keys is None:
         raise DomainError("VALIDATION_ERROR", {"fields": [{"field": "source_type", "reason": "不支援的來源類型"}]})
     if not any(allows(principal, k) for k in keys):

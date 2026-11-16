@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ApiError, messageForError } from "../../shared/errors";
 import { useAuth } from "../auth/AuthProvider";
 import { formatDateTime } from "../payments/paymentsApi";
-import { fetchMyEntries, fetchMyTickets, type MemberTicketOut } from "./memberTicketsApi";
+import { fetchMyEntries, fetchMyTickets, MY_TICKETS_KEY, type MemberTicketOut } from "./memberTicketsApi";
 import TicketRefundDialog, { invalidateAfterRefund, type RefundTarget } from "./TicketRefundDialog";
 import TicketStatusBadge, { usesText } from "./TicketStatusBadge";
 
@@ -47,7 +47,7 @@ export default function MyTicketsTab() {
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const toastSeq = useRef(0);
   const sectionRef = useRef<HTMLHeadingElement>(null);
-  const tickets = useQuery({ queryKey: ["tickets", "me"], queryFn: fetchMyTickets, retry: false, refetchOnMount: "always" });
+  const tickets = useQuery({ queryKey: MY_TICKETS_KEY, queryFn: fetchMyTickets, retry: false, refetchOnMount: "always" });
   const entries = useQuery({ queryKey: ["entries", "me"], queryFn: () => fetchMyEntries(10), retry: false, refetchOnMount: "always" });
   const unauthenticated = [tickets.error, entries.error].some((e) => e instanceof ApiError && e.code === "UNAUTHENTICATED");
   useEffect(() => {

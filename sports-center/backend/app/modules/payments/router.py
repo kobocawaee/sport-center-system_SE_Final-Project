@@ -101,7 +101,7 @@ def preview_payment(
 
 
 # 試算與申請退費的入口只檢查「四個鍵至少有一把」，再由 Service 依 source_type 查對應的鍵（只用既有權限鍵）
-_REFUND_KEYS = ("reserve", "cancel_reservation_for_member", "request_refund", "refund_ticket_for_member")
+_REFUND_KEYS = tuple(k for keys in service.REFUND_KEYS.values() for k in keys)  # 由 Service 的對應表推導，不另寫一份
 
 
 def require_refund_actor(principal: Principal = Depends(require_principal)) -> Principal:

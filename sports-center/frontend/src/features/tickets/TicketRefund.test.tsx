@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
 import { AuthProvider } from "../auth/AuthProvider";
 import MyTicketsTab from "./MyTicketsTab";
+import { feePercent } from "./TicketRefundDialog";
 
 vi.mock("../../api/client", () => ({ api: { GET: vi.fn(), POST: vi.fn() } }));
 
@@ -49,8 +50,9 @@ describe("會員端票券退費（Story 6.3）", () => {
       refund: () => { refunded = true; return res(200, { source_type: "member_ticket", target: 1, refund_id: 9, refund_amount: 450 }); },
     });
     setup();
+    const btn = await refundBtn(); // 清單載入完成後才記次數，初次載入不會被算成「重新查詢」
     const before = ticketCalls();
-    fireEvent.click(await refundBtn());
+    fireEvent.click(btn);
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("退費")).toBeTruthy();
     expect(await within(dialog).findByText("退費後可退回 NT$ 450")).toBeTruthy();
@@ -107,8 +109,9 @@ describe("會員端票券退費（Story 6.3）", () => {
   it("後端拒絕：對話保持開啟、就地 role=alert 顯示原因，並重新查詢清單；執行鈕可再按", async () => {
     mock({ refund: () => err(422, "TICKET_NOT_REFUNDABLE") });
     setup();
+    const btn = await refundBtn(); // 清單載入完成後才記次數，初次載入不會被算成「重新查詢」
     const before = ticketCalls();
-    fireEvent.click(await refundBtn());
+    fireEvent.click(btn);
     const dialog = await screen.findByRole("alertdialog");
     await within(dialog).findByText("退費後可退回 NT$ 450");
     fireEvent.click(within(dialog).getByRole("button", { name: "確認退費" }));
@@ -122,10 +125,25 @@ describe("會員端票券退費（Story 6.3）", () => {
   it("月票已使用：試算就回 TICKET_USED_NOT_REFUNDABLE，對話顯示「已使用的月票不可退費」且不能確認", async () => {
     mock({ preview: () => err(422, "TICKET_USED_NOT_REFUNDABLE") });
     setup();
-    fireEvent.click(await refundBtn());
+    const btn = await refundBtn();
+    const before = ticketCalls();
+    fireEvent.click(btn);
     const dialog = await screen.findByRole("alertdialog");
     expect(await within(dialog).findByText("已使用的月票不可退費")).toBeTruthy();
     expect((within(dialog).getByRole("button", { name: "確認退費" }) as HTMLButtonElement).disabled).toBe(true);
+    await waitFor(() => expect(ticketCalls()).toBeGreaterThan(before)); // 試算就發現已不能退：清單狀態已過時，要重新查詢
+  });
+
+  it("試算回 TICKET_NOT_REFUNDABLE（別處已退費）：對話顯示原因、不能確認，並重新查詢清單", async () => {
+    mock({ preview: () => err(422, "TICKET_NOT_REFUNDABLE") });
+    setup();
+    const btn = await refundBtn();
+    const before = ticketCalls();
+    fireEvent.click(btn);
+    const dialog = await screen.findByRole("alertdialog");
+    expect(await within(dialog).findByText("這張票券目前無法退費")).toBeTruthy();
+    expect((within(dialog).getByRole("button", { name: "確認退費" }) as HTMLButtonElement).disabled).toBe(true);
+    await waitFor(() => expect(ticketCalls()).toBeGreaterThan(before));
   });
 
   it("退費成功：本人票券清單與付款紀錄的快取都失效", async () => {
@@ -140,5 +158,16 @@ describe("會員端票券退費（Story 6.3）", () => {
     const keys = spy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown[] }).queryKey));
     expect(keys).toContain(JSON.stringify(["tickets", "me"]));
     expect(keys).toContain(JSON.stringify(["payments"]));
+  });
+});
+
+describe("feePercent：手續費比例（0～1 的字串）轉百分比文字", () => {
+  it("整數百分比與小數百分比，不出現浮點誤差", () => {
+    expect(feePercent("0.10")).toBe("10");
+    expect(feePercent("0.125")).toBe("12.5");
+    expect(feePercent("0.07")).toBe("7");
+    expect(feePercent("0")).toBe("0");
+    expect(feePercent("1")).toBe("100");
+    expect(feePercent(0.1)).toBe("10");
   });
 });

@@ -195,6 +195,16 @@ def test_AC11_在場中的計次卡_TICKET_NOT_REFUNDABLE(env):
     assert refunds(engine, t) == [] and status_of(engine, t) == "active"
 
 
+def test_AC11_在場中的單次票_TICKET_NOT_REFUNDABLE(env):
+    app, engine, ids, no, fd = base(env)
+    t = ticket(engine, ids, kind="single", remaining=0)  # 入場已扣掉唯一一次，人還在場內（exit_at 為 NULL）
+    entry(engine, ids, t, left=False)
+    for c in (client(app, "member"), fd):
+        for res in (post(c, t), prev(c, t)):
+            assert (res.status_code, code(res)) == (422, "TICKET_NOT_REFUNDABLE")
+    assert refunds(engine, t) == [] and status_of(engine, t) == "active"
+
+
 def test_AC11_在場中的月票_TICKET_USED_NOT_REFUNDABLE(env):
     app, engine, ids, no, fd = base(env)
     t = ticket(engine, ids, kind="monthly")
@@ -249,6 +259,19 @@ def test_AC8_員工代辦_退款列staff_id為該員工(env):
     (r,) = refunds(engine, t)
     assert r["staff_id"] == staff_id and r["amount"] == 450
     assert prev(fd, ticket(engine, ids)).status_code == 200  # 員工可試算任何會員的票
+
+
+def test_AC8_員工id不等於票券會員id時仍可代辦_本人檢查只對會員(env):
+    """員工與會員是兩個 id 空間：只有會員才比對本人。若連員工也比 id，員工 id 恰與會員 id 相同時才會通過，其餘 404。"""
+    app, engine, ids, no, fd = base(env)
+    staff_id = rows(engine, "SELECT id FROM staff WHERE username='front_desk'")[0]["id"]
+    bid = other_member(engine)
+    assert bid != staff_id, "測試前提：員工 id 須不同於該會員 id"
+    t = ticket(engine, ids, member_id=bid)
+    assert prev(fd, t).status_code == 200
+    res = post(fd, t)
+    assert res.status_code == 200, res.text
+    assert refunds(engine, t)[0]["staff_id"] == staff_id
 
 
 # ---- AC9：權限 ----

@@ -545,6 +545,18 @@ def test_依身分分流的端點_逐角色(env, key, role, status):
         _assert_no_secrets(res, env, where)
 
 
+@pytest.mark.parametrize("role", ROLES)
+def test_refund_preview帶member_ticket_與帶reservation的各角色預期一致(env, role):
+    """SPLIT 的 refund-preview 列只帶 source_type=reservation；Story 6.3 起同一端點也收 member_ticket，這裡補同一組預期。"""
+    status = SPLIT["GET /api/v1/payments/refund-preview"][role]
+    res = env.client(role).get("/api/v1/payments/refund-preview", params={"source_type": "member_ticket", "target": 999999999})
+    _assert_status(res, "GET /api/v1/payments/refund-preview", role, status, "（source_type=member_ticket，依身分分流）")
+    if status in (401, 403):
+        _assert_error_body_only(res, "UNAUTHENTICATED" if status == 401 else "FORBIDDEN", env, "GET /api/v1/payments/refund-preview", role)
+    if status == 404:
+        assert res.json()["error"]["code"] == "NOT_FOUND"
+
+
 def test_分流端點的角色欄位涵蓋所有身分():
     for key, per_role in SPLIT.items():
         assert set(ROLES) <= set(per_role), f"{key} 的 SPLIT 資料列缺少角色：{sorted(set(ROLES) - set(per_role))}"

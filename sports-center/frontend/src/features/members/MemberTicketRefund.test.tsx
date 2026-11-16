@@ -17,11 +17,13 @@ const ticket = (id: number, name: string, over: object = {}) => ({
 });
 const preview = { source_type: "member_ticket", item_name: "10 次計次卡", paid_amount: 1000, refundable_amount: 450, basis: "punch_card", refund_deadline: null, remaining_uses: 5, total_uses: 10, fee_rate: "0.10" };
 
-function mock(perms: string[], list: () => unknown) {
+const err = (status: number, code: string) => res(status, undefined, { error: { code, message: "x", details: {} } });
+
+function mock(perms: string[], list: () => unknown, previewRes: () => unknown = () => res(200, preview)) {
   vi.mocked(api.GET).mockImplementation((async (path: string) => {
     if (path === "/api/v1/auth/me") return res(200, { kind: "staff", id: 2, role: "front_desk", permissions: perms });
     if (path === "/api/v1/counter/members/{member_no}/tickets") return list();
-    if (path === "/api/v1/payments/refund-preview") return res(200, preview);
+    if (path === "/api/v1/payments/refund-preview") return previewRes();
     return res(200, []);
   }) as never);
   vi.mocked(api.POST).mockImplementation((async () => res(200, { source_type: "member_ticket", target: 1, refund_id: 9, refund_amount: 450 })) as never);
@@ -70,8 +72,9 @@ describe("會員卡片：代辦退費（Story 6.3）", () => {
     vi.mocked(api.POST).mockImplementation((async () => { refunded = true; return res(200, { source_type: "member_ticket", target: 1, refund_id: 9, refund_amount: 450 }); }) as never);
     const qc = setup();
     const spy = vi.spyOn(qc, "invalidateQueries");
-    const before = listCalls();
-    fireEvent.click(await screen.findByRole("button", { name: "代辦退費：10 次計次卡 到期 2026/12/04" }));
+    const btn = await screen.findByRole("button", { name: "代辦退費：10 次計次卡 到期 2026/12/04" });
+    const before = listCalls(); // 清單載入完成後才記次數，初次載入不會被算成「重新查詢」
+    fireEvent.click(btn);
     const dialog = await screen.findByRole("alertdialog");
     expect(await within(dialog).findByText("退費後可退回 NT$ 450")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "確認退費" }));
@@ -84,5 +87,33 @@ describe("會員卡片：代辦退費（Story 6.3）", () => {
     expect(keys).toContain(JSON.stringify(["payments"]));
     await waitFor(() => expect(listCalls()).toBeGreaterThan(before));
     expect(await screen.findByText("沒有有效票券")).toBeTruthy();
+  });
+
+  it("代辦退費被拒（POST 回 TICKET_NOT_REFUNDABLE）：對話保持開啟、role=alert 顯示原因、不顯示 Toast，卡片清單重新查詢", async () => {
+    mock(["refund_ticket_for_member"], () => res(200, [ticket(1, "10 次計次卡")]));
+    vi.mocked(api.POST).mockImplementation((async () => err(422, "TICKET_NOT_REFUNDABLE")) as never);
+    setup();
+    const btn = await screen.findByRole("button", { name: "代辦退費：10 次計次卡 到期 2026/12/04" });
+    const before = listCalls();
+    fireEvent.click(btn);
+    const dialog = await screen.findByRole("alertdialog");
+    await within(dialog).findByText("退費後可退回 NT$ 450");
+    fireEvent.click(within(dialog).getByRole("button", { name: "確認退費" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toBe("這張票券目前無法退費");
+    expect(screen.queryByRole("alertdialog")).toBeTruthy();
+    expect(screen.queryByText("已完成退費")).toBeNull();
+    await waitFor(() => expect(listCalls()).toBeGreaterThan(before));
+  });
+
+  it("代辦試算就回 TICKET_USED_NOT_REFUNDABLE：對話顯示原因、不能確認，卡片清單重新查詢", async () => {
+    mock(["refund_ticket_for_member"], () => res(200, [ticket(1, "10 次計次卡")]), () => err(422, "TICKET_USED_NOT_REFUNDABLE"));
+    setup();
+    const btn = await screen.findByRole("button", { name: "代辦退費：10 次計次卡 到期 2026/12/04" });
+    const before = listCalls();
+    fireEvent.click(btn);
+    const dialog = await screen.findByRole("alertdialog");
+    expect(await within(dialog).findByText("已使用的月票不可退費")).toBeTruthy();
+    expect((within(dialog).getByRole("button", { name: "確認退費" }) as HTMLButtonElement).disabled).toBe(true);
+    await waitFor(() => expect(listCalls()).toBeGreaterThan(before));
   });
 });
