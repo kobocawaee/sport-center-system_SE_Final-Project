@@ -380,13 +380,13 @@
 ## Deferred from: code review of spec-4-5-預約場地-規則檢查鏈.md (2026-11-14)
 
 - 惰性取消後續失敗時整個交易回滾（舊待繳費不被取消）沒有測試鎖定（`booking/service.py:185`）。刻意行為；排程取消屬 Story 4.8，屆時一併補測。
-- 進行中（`start_at ≤ now < end_at`）的 confirmed 預約不會擋場地改維護／停用（`booking/repository.py:114`）。Story 6.4 的受影響預約清單與退款流程須決定是否納入。
-- 場地維護頁收到 `VENUE_HAS_FUTURE_RESERVATIONS` 時只顯示通用訊息，不顯示 `details.reservations`，也沒有前端測試。Story 6.4 取代為清單對話。
+- 進行中（`start_at ≤ now < end_at`）的 confirmed 預約不會擋場地改維護／停用（`booking/repository.py:114`）。Story 6.4 的受影響預約清單與退款流程須決定是否納入。【Story 6.4 已處理（2026-11-16）：依 AC4 不納入進行中預約（`start_at ≤ now`），受影響預約只含 `start_at > now` 的待繳費（未逾期）與已確認。】
+- 場地維護頁收到 `VENUE_HAS_FUTURE_RESERVATIONS` 時只顯示通用訊息，不顯示 `details.reservations`，也沒有前端測試。Story 6.4 取代為清單對話。【Story 6.4 已處理（2026-11-16）：`ConfirmStatusDialog` 改為受影響清單對話並補前端測試。】
 - api 容器以 `APP_ENV=demo` 啟動時，settings／auth／clock／dev 路由的 12 個測試會失敗（需 `env -u APP_ENV -u ENABLE_DEV_TOOLS pytest`）。環境脆弱性，後續 Story 跑測試前須留意。
 
 ## Deferred from: code review of spec-4-6-每日預約上限-r10 (2026-11-14)
 
-- 鎖順序 member → venue → reservation 目前只有 `create_reservation` 遵守；Story 4.7（付款）、4.8（逾時取消）、6.4（場地改狀態）實作時若需鎖 member 列，須維持此順序，否則與 R10 的 member 鎖有死結風險（`booking/service.py:148`）。
+- 鎖順序 member → venue → reservation 目前只有 `create_reservation` 遵守；Story 4.7（付款）、4.8（逾時取消）、6.4（場地改狀態）實作時若需鎖 member 列，須維持此順序，否則與 R10 的 member 鎖有死結風險（`booking/service.py:148`）。【Story 6.4 已處理（2026-11-16）：場地改狀態改為先鎖相關會員（member_id 由小到大）再鎖 venue，`test_venue_closure_race.py` 在改回 venue → member 時死結失敗。】
 - R10（⑦）與 `NO_PRICE_RULE`、`RESERVATION_OVERLAP` 同時違反時的優先順序沒有測試鎖住；規格未規定 ⑦ 與 R1 的先後，若日後要固定順序再補。
 - 前端缺少「送出後回 `DAILY_CAP_EXCEEDED`」的元件層測試（`VenueBookingPage.tsx:125` 既有 `setSubmitError` 路徑）；目前只有 `errors.test.ts` 單元測試。
 
@@ -429,7 +429,7 @@
 
 - source_spec: `spec-5-1-票種維護.md`
   summary: 場地的 `usage_mode` 可被 `PATCH /venues` 改成非入場制，但既有票種仍掛在該場地，也仍可被重新上架（`PATCH /ticket-types` 只改 `status` 時不檢查場地）。
-  evidence: `venues/schemas.py` 的 `VenueUpdate.usage_mode` 可改；`access/service.py` 只在帶 `venue_id` 時 `_check_venue`。未驗證嚴重度 medium；須與場地維護（Story 4.1／6.4）一併決定「場地改模式時如何處理既有票種」。
+  evidence: `venues/schemas.py` 的 `VenueUpdate.usage_mode` 可改；`access/service.py` 只在帶 `venue_id` 時 `_check_venue`。未驗證嚴重度 medium；須與場地維護（Story 4.1／6.4）一併決定「場地改模式時如何處理既有票種」。【Story 6.4 續延（2026-11-16）：6.4 只處理場地維修中／停用（見下方購票擋下），場地改成非入場制屬另一個決策（既有票種下架或阻擋改模式），本張不做。】
 - source_spec: `spec-5-1-票種維護.md`
   summary: 缺少並行與資料庫層測試：兩個同時 `PATCH`（`kind→monthly` 與 `uses→5`）的 `FOR UPDATE` 行為，以及直接對 `ticket_type` INSERT 違規值（單次票帶 uses、計次卡無 uses、price=0）應被 CHECK 擋下。
   evidence: `tests/concurrency` 沒有票種測試；目前 PATCH 測試皆循序；拿掉 `for_update=True` 或 `ck_ticket_type_uses` 時所有測試仍通過。可比照 `tests/concurrency/test_price_rule_race.py` 補；Story 5.11 可一併處理。未驗證，成立的話為 medium。
@@ -473,7 +473,7 @@
 ## Deferred from: code review of spec-5-3-線上購買會員票券 (2026-11-15)
 
 - 付款成功後票種被下架，同 key 重送的回放沒有測試：行為在 3.2 的 `_replay`（下架時項目名稱為空、金額取帳本），規格已記為已知；補測試放 `test_member_ticket_purchase.py`。
-- 票種所屬場地被停用或不再是入場型，票種仍上架時仍可購買（medium，未驗證）：需先確認停用場地時是否連動下架票種；若不連動，購買端要加場地狀態檢查。
+- 票種所屬場地被停用或不再是入場型，票種仍上架時仍可購買（medium，未驗證）：需先確認停用場地時是否連動下架票種；若不連動，購買端要加場地狀態檢查。【Story 6.4 已處理（2026-11-16）：不連動下架票種；場地非 open 時線上購票、櫃台售票與報價回 422 `TICKET_VENUE_UNAVAILABLE`，恢復開放後可直接再賣。「不再是入場型」的部分見第 431～432 行，續延。】
 
 ## Deferred from: Story 5.4 櫃台售票 (2026-11-15)
 
@@ -595,7 +595,7 @@
   summary: `payments/repository.py` 的 `refund_totals` 以 `max(member_id)`、`max(method)` 取原付款列的值；若同一來源有多筆付款列且內容不同會取到任意一個。目前 `ALREADY_PAID` 擋住多筆付款所以到不了；日後若允許分次付款，須改為取最早一筆。
   evidence: 要觸發須先出現同一 `(source_type, source_id)` 的多筆 payment 列。
 - source_spec: `spec-6-1-退款核心與退款紀錄.md`
-  summary: 【給 Story 6.2、6.4】`lock_for_refund` 自己會先鎖 member 再鎖來源；呼叫 `refund` 前不得已持有 member 以外的鎖（例如 6.4 停用場地若先鎖 venue 再呼叫 `refund`，會變成 venue → member，與入場、付款的 member → venue 相反而可能死結）。請在 6.2、6.4 的 spec 註明並維持 member → venue → reservation／member_ticket 的順序。【Story 6.2 部分已處理（2026-11-16）：`cancel_reservation` 鎖 member → venue → reservation 後才呼叫 `refund`，spec 已寫明；Story 6.4 須比照。】
+  summary: 【給 Story 6.2、6.4】`lock_for_refund` 自己會先鎖 member 再鎖來源；呼叫 `refund` 前不得已持有 member 以外的鎖（例如 6.4 停用場地若先鎖 venue 再呼叫 `refund`，會變成 venue → member，與入場、付款的 member → venue 相反而可能死結）。請在 6.2、6.4 的 spec 註明並維持 member → venue → reservation／member_ticket 的順序。【Story 6.2 部分已處理（2026-11-16）：`cancel_reservation` 鎖 member → venue → reservation 後才呼叫 `refund`，spec 已寫明；Story 6.4 須比照。】【Story 6.4 已處理（2026-11-16）：停用先鎖會員再鎖 venue，之後才呼叫 `refund`（`lock_for_refund` 重鎖同樣的列，可重入）；spec 已寫明。】
   evidence: 預約 `lock_for_refund` 順序 member → venue → reservation，票券為 member → member_ticket，與入場（member → venue → member_ticket）、離場（member → entry → member_ticket）、付款（member → venue → reservation）無相反的邊。
 - source_spec: `spec-6-1-退款核心與退款紀錄.md`
   summary: 【Story 6.2 已處理（2026-11-16）：`test_reservation_cancel_race.py`，鎖順序改為 venue → member 時 20 回全數死結失敗】補「取消預約退款 vs 付款」的跨流程並行測試，目的：`lock_for_refund` 鎖順序被改反時測試要失敗。
@@ -610,7 +610,7 @@
   summary: 員工取消預約時，若沒有退款列（待繳費、或已過退費期限），系統只留下 `cancel_reason='staff_cancelled'`，查不到是哪位員工取消的；`staff_id` 只記在退款列。NFR-9 只要求退款列記 `staff_id`；若之後需要取消稽核，要在 `reservation` 加欄位並寫 migration（屬 Epic 7 稽核範圍）。
   evidence: `booking/service.cancel_reservation` 只在 `refundable > 0` 才呼叫 `payments.refund`；`cancel_by_request` 只寫 `status`、`cancel_reason`。
 - source_spec: `spec-6-2-取消場地預約與退費.md`
-  summary: 【給 Story 6.4】可退金額以 `reservation.amount_payable` 計算（`booking/payable.cancel_refund`），不讀付款帳本的淨額。目前不變式成立：`confirmed` 只由 `apply_paid` 產生（必有等額付款列），6.2 每筆預約只會取消一次、不會有部分退款，萬一不一致 `payments.refund` 會以 `NO_PAYMENT_TO_REFUND`／`REFUND_EXCEEDS_PAYMENT` 回滾整筆（不會多退）。6.4 場地停用取消也會對預約退款，須重看；若可能出現部分退款或無付款列的 `confirmed`，改為以帳本淨額（已付 − 已退）計算並處理這兩個錯誤碼。（嚴重度未驗證：目前無可觸發的路徑）
+  summary: 【給 Story 6.4】可退金額以 `reservation.amount_payable` 計算（`booking/payable.cancel_refund`），不讀付款帳本的淨額。目前不變式成立：`confirmed` 只由 `apply_paid` 產生（必有等額付款列），6.2 每筆預約只會取消一次、不會有部分退款，萬一不一致 `payments.refund` 會以 `NO_PAYMENT_TO_REFUND`／`REFUND_EXCEEDS_PAYMENT` 回滾整筆（不會多退）。6.4 場地停用取消也會對預約退款，須重看；若可能出現部分退款或無付款列的 `confirmed`，改為以帳本淨額（已付 − 已退）計算並處理這兩個錯誤碼。（嚴重度未驗證：目前無可觸發的路徑）【6.4 檢查後結案（2026-11-16）：confirmed 只由付款產生、預約只會取消一次，refund 也以帳本上限把關；6.4 以 `amount_payable` 全額退款，不經 `reservation_refund`。】
   evidence: `repository.confirm_reservation` 只被 `ReservationSource.apply_paid` 呼叫；6.4 尚未實作。
 
 ## Deferred from: code review of spec-6-3-會員票券退費.md (2026-11-16)

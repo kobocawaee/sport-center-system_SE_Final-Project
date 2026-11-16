@@ -13,6 +13,7 @@ from app.modules.access import repository as repo
 from app.modules.identity import public as identity
 from app.modules.payments import service as payments
 from app.modules.payments.source import Prepared, RefundPreview, RefundResult
+from app.modules.venues import public as venues
 from app.platform.clock import taipei_date
 from app.platform.errors import DomainError
 
@@ -46,6 +47,11 @@ def _lock_and_load(uow, member_id: int, ticket_type_id: int) -> dict:
         raise DomainError("NOT_FOUND")
     if t["status"] != "active":
         raise DomainError("TICKET_TYPE_UNAVAILABLE")
+    # 場地維修中／停用時不賣（Story 6.4）；不自動下架票種，恢復開放後可直接再賣。
+    # 讀場地不上鎖，鎖順序維持 member → ticket_type（不得先鎖 venue）。
+    venue = venues.get_venue(uow, t["venue_id"]) if t.get("venue_id") is not None else None
+    if venue is not None and venue["status"] != "open":
+        raise DomainError("TICKET_VENUE_UNAVAILABLE")
     return t
 
 

@@ -453,7 +453,9 @@ export interface paths {
         head?: never;
         /**
          * Update Venue
-         * @description 修改欄位或切換狀態（開放／維修中／停用）。有未來待繳費或已確認預約時改維修中／停用回 409；自動取消與退款在 Story 6.4。
+         * @description 修改欄位或切換狀態（開放／維修中／停用）。改維修中／停用時若有未來待繳費或已確認預約：
+         *     未帶 `confirm=true`（或帶的 `seen_reservations` 與實際不同）回 409 並列出最新清單；
+         *     帶 `confirm=true` 則同一交易取消、已確認者全額退款、通知會員（Story 6.4）。
          */
         patch: operations["update_venue_api_v1_venues__venue_id__patch"];
         trace?: never;
@@ -1710,6 +1712,19 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * SeenReservation
+         * @description 管理員在確認對話看到的一筆受影響預約（id＋狀態）；後端重讀後逐筆比對。
+         */
+        SeenReservation: {
+            /** Id */
+            id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_payment" | "confirmed";
+        };
         /** SlotOut */
         SlotOut: {
             /** Start At */
@@ -1996,6 +2011,13 @@ export interface components {
             close_time?: string | null;
             /** Status */
             status?: ("open" | "maintenance" | "disabled") | null;
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
+            /** Seen Reservations */
+            seen_reservations?: components["schemas"]["SeenReservation"][] | null;
         };
     };
     responses: never;
@@ -3517,7 +3539,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description VENUE_HAS_FUTURE_RESERVATIONS：改為維修中／停用但仍有未來預約 */
+            /** @description VENUE_HAS_FUTURE_RESERVATIONS：改為維修中／停用但有未來預約，須確認（details 附最新清單與退款總額） */
             409: {
                 headers: {
                     [name: string]: unknown;

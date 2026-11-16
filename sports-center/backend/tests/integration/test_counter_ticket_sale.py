@@ -96,6 +96,32 @@ def test_下架票種_422_不存在票種_404_皆無寫入(env):
     assert _rows(engine, "member_ticket") == [] and _rows(engine, "payment") == []
 
 
+@pytest.mark.parametrize("status", ["maintenance", "disabled"])
+def test_場地非開放_線上購票_櫃台報價與售票皆422_恢復開放後可買(env, status):
+    """Story 6.4 AC11：場地維修中／停用時票種仍上架，但不能買；不自動下架，恢復開放後直接可賣。"""
+    app, engine, ids, tt, no, fd = _setup(env)
+    with engine.begin() as c:
+        c.execute(text("UPDATE venue SET status=:s WHERE id=:v"), {"s": status, "v": ids["健身房"]})
+    member = client(app, "member")
+    calls = [
+        fd.get(QUOTE, params={"member_no": no, "ticket_type_id": tt["id"]}),
+        _sell(fd, no, tt["id"]),
+        member.get("/api/v1/payments/preview", params={"source_type": "member_ticket", "target": tt["id"]}),
+        member.post(PAY, json={"source_type": "member_ticket", "target": tt["id"], "outcome": "success"},
+                    headers={"Idempotency-Key": "V1"}),
+    ]
+    for res in calls:
+        assert res.status_code == 422 and res.json()["error"]["code"] == "TICKET_VENUE_UNAVAILABLE", res.text
+    assert _rows(engine, "member_ticket") == [] and _rows(engine, "payment") == []
+    with engine.connect() as c:  # 票種沒有被自動下架
+        assert c.execute(text("SELECT status FROM ticket_type WHERE id=:i"), {"i": tt["id"]}).scalar_one() == "active"
+    with engine.begin() as c:
+        c.execute(text("UPDATE venue SET status='open' WHERE id=:v"), {"v": ids["健身房"]})
+    assert fd.get(QUOTE, params={"member_no": no, "ticket_type_id": tt["id"]}).status_code == 200
+    assert _sell(fd, no, tt["id"], key="K2").status_code == 200
+    assert len(_rows(engine, "member_ticket")) == 1
+
+
 def test_同key重送_只有一張票一筆付款_回放同一筆(env):
     app, engine, ids, tt, no, fd = _setup(env)
     first, second = _sell(fd, no, tt["id"]), _sell(fd, no, tt["id"])

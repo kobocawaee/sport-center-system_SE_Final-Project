@@ -45,6 +45,16 @@ def get_member_category(uow: UnitOfWork, member_id: int) -> str | None:
     return member["category"] if member else None
 
 
+def list_member_briefs(uow: UnitOfWork, member_ids: list[int]) -> dict[int, dict]:
+    """會員簡表 `{id: {id, name, member_no}}`（Story 6.4 受影響清單用）；查無的 id 不在結果中。"""
+    out = {}
+    for mid in member_ids:
+        m = repository.get_member(uow.session, mid)
+        if m:
+            out[mid] = {"id": m["id"], "name": m["name"], "member_no": m["member_no"]}
+    return out
+
+
 def lock_member(uow: UnitOfWork, member_id: int) -> bool:
     """鎖定會員列直到交易結束，讓同一會員的並行建立預約排隊（R10 統計前先鎖，鎖順序 member → venue → reservation）；查無回 False。"""
     return repository.lock_member(uow.session, member_id)

@@ -120,6 +120,22 @@ def list_future_reservations(session: Session, venue_id: int, now: datetime) -> 
     return [dict(r) for r in rows]
 
 
+def list_affected_reservations(session: Session, venue_id: int, now: datetime, *, for_update: bool = False) -> list[dict]:
+    """場地停用／維修會被取消的預約（Story 6.4）：條件同 `list_future_reservations`，另帶會員、使用日與應付金額。
+    `for_update` 以 `FOR UPDATE OF r` 只鎖預約列；依 member_id、開始時間、id 排序，輸出順序固定。"""
+    lock = " FOR UPDATE OF r" if for_update else ""
+    rows = session.execute(
+        text(
+            "SELECT r.id, r.member_id, r.use_date, r.start_at, r.end_at, r.status, r.amount_payable "
+            "FROM reservation r WHERE r.venue_id = :v AND r.start_at > :now "
+            "AND (r.status = 'confirmed' OR (r.status = 'pending_payment' AND r.payment_deadline > :now)) "
+            f"ORDER BY r.member_id, r.start_at, r.id{lock}"
+        ),
+        {"v": venue_id, "now": now},
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
 def get_reservation(session: Session, reservation_id: int, *, for_update: bool = False) -> dict | None:
     """依 id 取預約（含場地名）；`for_update` 只鎖 reservation 列（`OF r`），不連帶鎖場地。"""
     lock = " FOR UPDATE OF r" if for_update else ""

@@ -5,6 +5,7 @@ register_errors(
     {
         "TICKET_VENUE_NOT_ENTRY": ErrorSpec(422, "票種只能適用於入場制場地"),
         "TICKET_TYPE_UNAVAILABLE": ErrorSpec(422, "此票券已下架，無法購買"),
+        "TICKET_VENUE_UNAVAILABLE": ErrorSpec(422, "此場地目前不開放，無法購買票券"),
         "ALREADY_INSIDE": ErrorSpec(409, "會員已在場內"),
         "VENUE_FULL": ErrorSpec(409, "人數已滿"),
         "NO_VALID_TICKET": ErrorSpec(422, "會員沒有可用的票券"),
