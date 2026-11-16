@@ -3,7 +3,7 @@ title: '7-2 自動停權與停權檢查'
 type: 'feature'
 created: '2026-11-17'
 baseline_commit: 'a22b7c6'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -115,3 +115,12 @@ context:
 - `docker compose exec web npm test` -- expected: 全部通過（回報通過／失敗數）
 - `npm run check:api`（主機 `frontend/`，必要時先 `gen:api` 並 `git add` schema.d.ts）-- expected: 無差異
 - 五項變異驗證 -- expected: 拿掉保護後對應測試失敗，還原後通過
+
+### Review Findings
+
+（code review，2026-11-17；基準 a22b7c6；四層審查：Blind Hunter、Edge Case Hunter、Verification Gap、Acceptance Auditor）
+
+- [x] [Review][Patch] `record_violation` 違規 created_at 用參數 `now`、停權 created_at 用 `uow.now`，點數歸零靠兩者相同：開頭檢查 `now != uow.now` 就拋 ValueError，docstring 寫明規定 [backend/app/modules/compliance/service.py]
+- [x] [Review][Patch] 補「`now` ≠ `uow.now` 拋錯且不寫入違規」測試；變異驗證：把檢查改成 `if False` 後測試失敗（DID NOT RAISE），還原後通過 [backend/tests/integration/test_suspension.py]
+- [x] [Review][Defer] 同一 tick 多筆違規少算點數（實際情境補充，建議 7.3 改以違規 id 為基準）、規則參數範圍檢查（給 Epic 9，與 6.3 punch_card_fee_rate 同處）、停權重疊時判定不一致、`active_suspension` 回傳型別、停權檢查測試缺口、`record_violation` 鎖順序約定 — 已寫入 deferred-work.md
+- 已駁回：`err.details` 缺漏（ApiError 預設 `{}`，有測試）、櫃台代預約（無建立入口）、`lock_member` 回傳值（呼叫端已鎖、有外鍵）、停權期間違規期滿仍計入（已同意）、補 OUTSIDE_OPENING_HOURS 等單元測試、race 測試 helper 整潔、deferred-work 格式、變異驗證結果未入 diff（屬 spec 文件）

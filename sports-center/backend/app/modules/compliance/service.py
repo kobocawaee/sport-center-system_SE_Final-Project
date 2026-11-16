@@ -54,7 +54,11 @@ def record_violation(
 
     同來源已有未撤銷違規時被 partial unique 擋下：回 None，不重複記點、不通知。
     `source_name`、`occurred_at` 由呼叫端傳入（compliance 不能引用 booking，查不到場地名稱與預約時間）。
-    呼叫端須已鎖住會員列；通知失敗會向上拋，由呼叫端的交易整筆回滾。"""
+    呼叫端須已鎖住會員列；通知失敗會向上拋，由呼叫端的交易整筆回滾。
+    `now` 必須等於 `uow.now`：違規 created_at 用 `now`、停權 created_at 用 `uow.now`，
+    點數歸零靠「違規 created_at 大於停權 created_at」，兩者不同會靜默算錯點數，故不同就拋 ValueError。"""
+    if now != uow.now:
+        raise ValueError("違規時間必須與交易時間相同，點數歸零依賴兩者一致")
     if source_type not in _SOURCE_TYPES or reason not in _REASONS:
         raise ValueError("違規來源類型或原因不在允許的值內")
     identity.lock_member(uow, member_id)  # 鎖內判斷停權，並行達門檻只會有一筆停權（與呼叫端重複鎖無妨）

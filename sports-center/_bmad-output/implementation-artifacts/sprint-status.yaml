@@ -102,7 +102,7 @@ development_status:
 
   epic-7: in-progress
   7-1-未到場判定與記點: done
-  7-2-自動停權與停權檢查: review
+  7-2-自動停權與停權檢查: done
   7-3-違規紀錄查詢與撤銷: backlog
   7-4-個人頁與會員查詢顯示違規點數與停權: backlog
   epic-7-retrospective: optional

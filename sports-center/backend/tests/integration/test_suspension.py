@@ -305,3 +305,16 @@ def test_未停權時各錯誤仍回原本的錯誤碼(env):
     app, engine = env
     assert code(book(app, engine, day="2026-11-30")) == "OUT_OF_WINDOW"
     assert code(book(app, engine, day="2026-11-05", hour=9)) == "SLOT_IN_PAST"
+
+
+def test_違規時間必須等於交易時間_否則拋錯且不寫入(env):
+    """P1：now ≠ uow.now 會讓點數歸零靜默算錯，要在寫入前就擋下。"""
+    app, engine = env
+    m = mid(engine, "m@x.com")
+    with Session(engine) as session, session.begin():
+        uow = UnitOfWork(session, NOW)
+        with pytest.raises(ValueError, match="違規時間必須與交易時間相同"):
+            compliance.record_violation(uow, m, "reservation", 900, "no_show", NOW + timedelta(minutes=1), "羽球場A", NOW)
+    with Session(engine) as session:
+        n = session.execute(text("SELECT count(*) FROM violation WHERE member_id = :m"), {"m": m}).scalar_one()
+    assert n == 0

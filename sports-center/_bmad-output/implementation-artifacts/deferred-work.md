@@ -646,3 +646,24 @@
 - source_spec: `spec-7-2-自動停權與停權檢查.md`
   summary: 點數用 `created_at` 大於「最近一次未取消停權的 `created_at`」計算（決定 D1）。已知例外：同一會員有兩筆預約在同一次排程 tick 被判未到場時，第二筆違規的 `created_at` 與停權相同，被「大於」排除，少算 1 點。很罕見，本張不處理；若要精確，需在 `violation` 或 `suspension` 新增欄位（如停權當下的違規 id）並寫 migration。
   evidence: `compliance/repository.py` `count_points`；觸發停權與同 tick 的下一筆違規共用同一個 `uow.now`。（嚴重度：低）
+
+## Deferred from: code review of spec-7-2-自動停權與停權檢查.md (2026-11-17)
+
+- source_spec: `spec-7-2-自動停權與停權檢查.md`
+  summary: 【給 Story 7.3】同一次排程 tick 內多筆違規少算點數的實際情境（上方「點數用 created_at…已知例外」條目補充）：同一會員有多筆未到場在同一次排程 tick 處理時（例如 api 停機後重啟、筆電休眠後恢復、用開發時鐘一次快轉多天），違規的 created_at 會與停權相同，停權後的點數會少算。示範與測試時這種情況不少見，不是罕見情況。建議 7.3 處理撤銷與取消停權時一併評估：在 `suspension` 存觸發的違規 id（需新增 migration），點數改以違規 id 為基準。（嚴重度：中）
+  evidence: `compliance/repository.py` `count_points`；`booking/no_show_job.handle` 每筆違規共用該次 tick 的 `now`。
+- source_spec: `spec-7-2-自動停權與停權檢查.md`
+  summary: 【給 Epic 9 規則參數維護】編輯 `suspension_days` 須為 ≥ 1 的整數、`suspension_threshold` 須為 ≥ 1 的整數；否則 `_evaluate_suspension` 會算出結束日早於開始日（等於沒停權），或 0 點門檻使每次記點都停權，非數字則讓 `record_violation` 整筆回滾。與 6.3 留下的 `punch_card_fee_rate` 範圍檢查放在同一處實作（見 `spec-6-3-會員票券退費.md` 條目，互相引用）。目前只能直接改資料庫。
+  evidence: `compliance/service.py` `_evaluate_suspension` 以 `int(uow.rules.get(...))` 直接使用，無範圍檢查；目前無規則編輯端點。
+- source_spec: `spec-7-2-自動停權與停權檢查.md`
+  summary: 【給 Story 7.3】「目前是否停權中」（`find_active_suspension`，取結束日最晚）與「點數基準」（`count_points`，取最晚 `created_at`）在停權重疊或 7.3 取消部分停權時可能不一致；7.3 實作取消停權時，兩處要用同一個排序規則核對，並補重疊停權的測試。
+  evidence: `compliance/repository.py` `count_points`、`find_active_suspension`。
+- source_spec: `spec-7-2-自動停權與停權檢查.md`
+  summary: `compliance.public.active_suspension` 回傳裸 `dict | None`（欄位名與 SQL 相同），7.3、7.4 與 Epic 8 開始使用後，評估改為 TypedDict，避免他模組依賴欄位名。
+  evidence: `compliance/service.py` `active_suspension`、`public.py`。
+- source_spec: `spec-7-2-自動停權與停權檢查.md`
+  summary: 停權檢查的測試缺口（目前資料流下不易出現）：停權尚未開始（`start_date > today`）、已取消停權擋預約路徑、重疊停權（`ORDER BY end_date DESC`）、「取消的停權不擋新停權」。7.3 加入取消停權後一併補。
+  evidence: `tests/integration/test_suspension.py`；`find_active_suspension` 的條件。
+- source_spec: `spec-7-2-自動停權與停權檢查.md`
+  summary: `record_violation` 內的 `lock_member` 是為了鎖內判斷停權，但不強制呼叫端先鎖會員；Epic 8 課程缺席記點的呼叫端要在鎖任何場地或課程列之前先鎖會員（鎖順序 member → venue/其他），否則可能與建立預約死結。
+  evidence: `compliance/service.py` `record_violation` docstring「呼叫端須已鎖住會員列」；`booking/no_show_job.handle` 已依此順序。
