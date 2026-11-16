@@ -64,6 +64,13 @@ describe("TicketShopPage", () => {
     expect(screen.getByText("NT$ 1,000").textContent).toBe("您的價格 NT$ 1,000");
   });
 
+  it("場地維修中／停用（TICKET_VENUE_UNAVAILABLE）：該列顯示中文原因，其他列照常", async () => {
+    mock([type(1), type(2)], { 1: 1000, 2: { status: 422, code: "TICKET_VENUE_UNAVAILABLE" } });
+    setup();
+    expect((await screen.findByRole("alert")).textContent).toBe("此場地目前不開放，無法購買票券");
+    expect(screen.getByText("NT$ 1,000").textContent).toBe("您的價格 NT$ 1,000");
+  });
+
   it("清單載入失敗：顯示錯誤訊息", async () => {
     vi.mocked(api.GET).mockResolvedValue(res(500, undefined, { error: { code: "INTERNAL_ERROR", message: "x" } }) as never);
     setup();

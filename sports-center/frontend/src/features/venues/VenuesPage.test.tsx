@@ -155,6 +155,149 @@ describe("VenuesPage", () => {
     expect(screen.getByRole("alertdialog")).toBeTruthy();
   });
 
+  describe("受影響清單對話（Story 6.4）", () => {
+    const resv = (id: number, status: "pending_payment" | "confirmed", name: string, no: string, refundable: number) => ({
+      id, status, use_date: "2026-11-20", start_at: `2026-11-20T${10 + id}:00:00+08:00`, end_at: `2026-11-20T${11 + id}:00:00+08:00`,
+      member: { id, name, member_no: no }, refundable_amount: refundable,
+    });
+    const list2 = { reservations: [resv(1, "pending_payment", "王小明", "M000001", 0), resv(2, "confirmed", "李小華", "M000002", 300)], refund_total: 300 };
+    const conflict = (l: typeof list2) => fail(409, "VENUE_HAS_FUTURE_RESERVATIONS", l);
+    const closed = venue(1, "羽球場A", "羽球場", "reservation", "maintenance");
+
+    function setupWithClient() {
+      vi.mocked(api.GET).mockImplementation((async (path: string) =>
+        path === "/api/v1/auth/me" ? res(200, admin) : res(200, rows)) as never);
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const spy = vi.spyOn(qc, "invalidateQueries");
+      render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter>
+            <AuthProvider>
+              <VenuesPage />
+            </AuthProvider>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+      return spy;
+    }
+
+    async function openList() {
+      vi.mocked(api.PATCH).mockResolvedValueOnce(conflict(list2) as never);
+      fireEvent.click(await screen.findByRole("button", { name: "改為維修中：羽球場A" }));
+      fireEvent.click(await screen.findByRole("button", { name: "確認改為維修中" }));
+      return await screen.findByRole("list", { name: "受影響的預約" });
+    }
+
+    it("後端回 409：對話改為清單，列出會員、時段、狀態、可退金額與退款總額；第一次送出不帶 confirm", async () => {
+      setupWithClient();
+      const ul = await openList();
+      expect(api.PATCH).toHaveBeenCalledWith("/api/v1/venues/{venue_id}", { params: { path: { venue_id: 1 } }, body: { status: "maintenance" } });
+      const items = within(ul).getAllByRole("listitem");
+      expect(items).toHaveLength(2);
+      expect(items[0].textContent).toContain("王小明（M000001）");
+      expect(items[0].textContent).toContain("11/20 11:00–12:00");
+      expect(items[0].textContent).toContain("待繳費");
+      expect(items[0].textContent).toContain("不退款");
+      expect(items[1].textContent).toContain("已確認");
+      expect(items[1].textContent).toContain("可退 NT$ 300");
+      const dialog = screen.getByRole("alertdialog");
+      expect(dialog.textContent).toContain("已確認者全額退款、待繳費者不退款、將通知每位會員");
+      expect(dialog.textContent).toContain("退款總額 NT$ 300");
+      expect(within(dialog).getByRole("button", { name: "確認改為維修中" })).toBeTruthy();
+      expect(within(dialog).getByRole("button", { name: "返回" })).toBeTruthy();
+    });
+
+    it("確認：送出 confirm=true 與看到的預約 id＋狀態；成功關閉對話並顯示 Toast；相關快取失效", async () => {
+      const spy = setupWithClient();
+      await openList();
+      vi.mocked(api.PATCH).mockResolvedValueOnce(res(200, closed) as never);
+      fireEvent.click(screen.getByRole("button", { name: "確認改為維修中" }));
+      await waitFor(() =>
+        expect(api.PATCH).toHaveBeenLastCalledWith("/api/v1/venues/{venue_id}", {
+          params: { path: { venue_id: 1 } },
+          body: { status: "maintenance", confirm: true, seen_reservations: [{ id: 1, status: "pending_payment" }, { id: 2, status: "confirmed" }] },
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+      expect(await screen.findByText("已將羽球場A改為維修中，取消 2 筆預約並通知會員")).toBeTruthy();
+      const keys = spy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey));
+      for (const k of [["venues"], ["booking"], ["pricing", "venues"], ["ticket-types"], ["reservations"], ["member-reservations"], ["payments"]]) {
+        expect(keys).toContain(JSON.stringify(k));
+      }
+    });
+
+    it("沒有受影響預約：直接改狀態成功，相關快取（含票種）同樣失效", async () => {
+      const spy = setupWithClient();
+      vi.mocked(api.PATCH).mockResolvedValueOnce(res(200, closed) as never);
+      fireEvent.click(await screen.findByRole("button", { name: "改為維修中：羽球場A" }));
+      fireEvent.click(await screen.findByRole("button", { name: "確認改為維修中" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+      const keys = spy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey));
+      for (const k of [["venues"], ["booking"], ["pricing", "venues"], ["ticket-types"], ["reservations"], ["member-reservations"], ["payments"]]) {
+        expect(keys).toContain(JSON.stringify(k));
+      }
+    });
+
+    it("送出中：執行鈕停用、文字「處理中…」", async () => {
+      setupWithClient();
+      await openList();
+      let release: (v: unknown) => void = () => undefined;
+      vi.mocked(api.PATCH).mockReturnValueOnce(new Promise((r) => (release = r)) as never);
+      fireEvent.click(screen.getByRole("button", { name: "確認改為維修中" }));
+      const busy = await screen.findByRole("button", { name: "處理中…" });
+      expect((busy as HTMLButtonElement).disabled).toBe(true);
+      release(res(200, closed));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    });
+
+    it("確認時後端回新清單（預約有變動）：就地更新清單並提示重新確認，不關閉、不顯示成功", async () => {
+      setupWithClient();
+      await openList();
+      const newer = { reservations: [resv(2, "confirmed", "李小華", "M000002", 300), resv(3, "confirmed", "陳大同", "M000003", 500)], refund_total: 800 };
+      vi.mocked(api.PATCH).mockResolvedValueOnce(conflict(newer) as never);
+      fireEvent.click(screen.getByRole("button", { name: "確認改為維修中" }));
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toBe("受影響的預約有變動，請重新確認");
+      const items = within(screen.getByRole("list", { name: "受影響的預約" })).getAllByRole("listitem");
+      expect(items).toHaveLength(2);
+      expect(items[1].textContent).toContain("陳大同（M000003）");
+      expect(screen.getByRole("alertdialog").textContent).toContain("退款總額 NT$ 800");
+      // 再按一次，送出的是新清單
+      vi.mocked(api.PATCH).mockResolvedValueOnce(res(200, closed) as never);
+      fireEvent.click(screen.getByRole("button", { name: "確認改為維修中" }));
+      await waitFor(() =>
+        expect(api.PATCH).toHaveBeenLastCalledWith("/api/v1/venues/{venue_id}", {
+          params: { path: { venue_id: 1 } },
+          body: { status: "maintenance", confirm: true, seen_reservations: [{ id: 2, status: "confirmed" }, { id: 3, status: "confirmed" }] },
+        }),
+      );
+    });
+
+    it("確認時被拒絕（非清單變動）：對話保持開啟、清單保留、就地顯示錯誤", async () => {
+      setupWithClient();
+      await openList();
+      vi.mocked(api.PATCH).mockResolvedValueOnce(fail(422, "NO_PAYMENT_TO_REFUND") as never);
+      fireEvent.click(screen.getByRole("button", { name: "確認改為維修中" }));
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).not.toContain("有變動");
+      expect(screen.getByRole("alertdialog")).toBeTruthy();
+      expect(screen.getByRole("list", { name: "受影響的預約" })).toBeTruthy();
+      expect((screen.getByRole("button", { name: "確認改為維修中" }) as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it("返回：不送出確認、不關閉以外的任何動作；停用的按鈕名稱為「確認停用」", async () => {
+      setupWithClient();
+      vi.mocked(api.PATCH).mockResolvedValueOnce(conflict(list2) as never);
+      fireEvent.click(await screen.findByRole("button", { name: "改為停用：羽球場A" }));
+      fireEvent.click(await screen.findByRole("button", { name: "確認停用" }));
+      await screen.findByRole("list", { name: "受影響的預約" });
+      expect(screen.getByRole("button", { name: "確認停用" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "返回" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+      expect(api.PATCH).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("新增場地：缺欄位不送出；既有類型可選，也可輸入新類型", async () => {
     setup();
     fireEvent.click(await screen.findByRole("button", { name: "新增場地" }));

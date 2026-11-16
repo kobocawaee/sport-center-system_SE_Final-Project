@@ -64,6 +64,18 @@ class VenueCreate(BaseModel):
         return self
 
 
+META_FIELDS = {"confirm", "seen_reservations"}
+
+
+class SeenReservation(BaseModel):
+    """管理員在確認對話看到的一筆受影響預約（id＋狀態）；後端重讀後逐筆比對。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: Annotated[int, Field(ge=1, le=2**63 - 1)]
+    status: Literal["pending_payment", "confirmed"]
+
+
 class VenueUpdate(BaseModel):
     """至少一欄、不可為 null；open／close 的先後在 Service 以合併後的值檢查。"""
 
@@ -76,12 +88,18 @@ class VenueUpdate(BaseModel):
     open_time: HHMM | None = None
     close_time: HHMM | None = None
     status: VenueStatus | None = None
+    # 改為維修中／停用時的確認（Story 6.4）：不是場地欄位，不寫入 venue，也不算「至少一欄」
+    confirm: bool = False
+    seen_reservations: Annotated[list[SeenReservation], Field(max_length=1000)] | None = None
 
     @model_validator(mode="after")
     def _not_empty(self):
-        if not self.model_fields_set:
+        fields = self.model_fields_set - META_FIELDS
+        if not fields:
             raise ValueError("須提供至少一個欄位")
-        if any(getattr(self, f) is None for f in self.model_fields_set):
+        if any(getattr(self, f) is None for f in fields):
+            raise ValueError("欄位不可為 null")
+        if "seen_reservations" in self.model_fields_set and self.seen_reservations is None:
             raise ValueError("欄位不可為 null")
         return self
 

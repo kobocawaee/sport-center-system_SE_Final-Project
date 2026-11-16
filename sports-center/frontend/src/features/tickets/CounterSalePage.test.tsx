@@ -175,6 +175,19 @@ describe("CounterSalePage", () => {
     expect(screen.getByRole("radio", { name: /票種1/ })).toBeTruthy();
   });
 
+  it("場地維修中／停用（422 TICKET_VENUE_UNAVAILABLE）：顯示中文原因與建議，不清空", async () => {
+    mockGet([type(1)], { 1: 500 });
+    vi.mocked(api.POST).mockResolvedValue(res(422, undefined, err("TICKET_VENUE_UNAVAILABLE")) as never);
+    setup();
+    lookup();
+    fireEvent.click(await screen.findByRole("radio", { name: /票種1/ }));
+    fireEvent.click(screen.getByRole("button", { name: "確認收款 NT$ 500" }));
+    const deny = (await screen.findByTestId("sale-result-deny")).textContent;
+    expect(deny).toContain("此場地目前不開放，無法購買票券");
+    expect(deny).toContain("請改選其他場地的票券，或待場地恢復開放後再購買。");
+    expect(screen.getByRole("radio", { name: /票種1/ })).toBeTruthy();
+  });
+
   it("網址帶 member_no：進頁自動查詢並預填", async () => {
     mockGet([type(1)], { 1: 500 });
     setup("/s/tickets?member_no=M000001");

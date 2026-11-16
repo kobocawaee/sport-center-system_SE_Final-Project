@@ -1,13 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Toast, ToastDescription, ToastProvider, ToastViewport } from "@/components/ui/toast";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ApiError, messageForError } from "../../shared/errors";
 import { statusLabel } from "../../shared/statusLabels";
 import { useAuth } from "../auth/AuthProvider";
 import ConfirmStatusDialog, { type StatusChange } from "./ConfirmStatusDialog";
 import VenueForm from "./VenueForm";
-import { VENUES_KEY, listAllVenues, type VenueOut } from "./venueApi";
+import { VENUES_KEY, VENUE_RELATED_KEYS, listAllVenues, type VenueOut } from "./venueApi";
 import { VENUE_STATUSES, distinctVenueTypes } from "./venueRules";
 
 type Editing = { mode: "create" } | { mode: "edit"; venue: VenueOut } | null;
@@ -26,6 +27,8 @@ export default function VenuesPage() {
   const [editing, setEditing] = useState<Editing>(null);
   const [change, setChange] = useState<StatusChange | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const toastSeq = useRef(0);
   const h1Ref = useRef<HTMLHeadingElement>(null);
   const lastTrigger = useRef<string | null>(null);
   const types = useMemo(() => distinctVenueTypes(data ?? []), [data]);
@@ -142,8 +145,21 @@ export default function VenuesPage() {
         onClose={() => setChange(null)}
         onFailed={refresh}
         onUnauthenticated={onUnauthenticated}
-        onChanged={(v) => {
-          saved(v, `將狀態改為${statusLabel("venue_status", v.status)}`);
+        onChanged={(v, cancelled) => {
+          if (cancelled && cancelled.reservations.length > 0) {
+            // 取消了預約：場地、空檔、預約、付款等相關快取都要更新；以 Toast 告知結果
+            for (const key of VENUE_RELATED_KEYS) void qc.invalidateQueries({ queryKey: [...key] });
+            setEditing(null);
+            setNotice(null);
+            setToast({
+              id: ++toastSeq.current,
+              text: `已將${v.name}改為${statusLabel("venue_status", v.status)}，取消 ${cancelled.reservations.length} 筆預約並通知會員`,
+            });
+            setTimeout(() => h1Ref.current?.focus(), 0);
+          } else {
+            for (const key of VENUE_RELATED_KEYS) void qc.invalidateQueries({ queryKey: [...key] });
+            saved(v, `將狀態改為${statusLabel("venue_status", v.status)}`);
+          }
           setChange(null);
         }}
         onCloseAutoFocus={(e) => {
@@ -152,6 +168,15 @@ export default function VenuesPage() {
           (target ?? h1Ref.current)?.focus();
         }}
       />
+
+      <ToastProvider label="通知">
+        {toast && (
+          <Toast key={toast.id} open onOpenChange={(o) => !o && setToast(null)}>
+            <ToastDescription>{toast.text}</ToastDescription>
+          </Toast>
+        )}
+        <ToastViewport />
+      </ToastProvider>
     </div>
   );
 }
