@@ -232,7 +232,8 @@ def test_停權中仍可購買票券_R7_Story7_2(env):
     with engine.begin() as c:
         mem = c.execute(text("SELECT id FROM member WHERE email='m@x.com'")).scalar_one()
         c.execute(
-            text("INSERT INTO suspension(member_id,start_date,end_date,created_at) VALUES (:m,'2026-11-01','2026-11-30',:n)"),
+            text("WITH v AS (INSERT INTO violation(member_id,source_type,source_id,reason,created_at) VALUES (:m,'reservation',1,'no_show',:n) RETURNING id) "
+                 "INSERT INTO suspension(member_id,start_date,end_date,created_at,trigger_violation_id) SELECT :m,'2026-11-01','2026-11-30',:n,id FROM v"),
             {"m": mem, "n": NOW},
         )
     res = _pay(m, tt["id"])

@@ -82,3 +82,77 @@ def test_0016_violation_suspension_約束(migrated_engine):
                 c.execute(text("INSERT INTO suspension(member_id,start_date,end_date,created_at) VALUES (:m,'2026-11-10','2026-11-09',now())"), {"m": m})
     finally:
         truncate_business_tables(migrated_engine)
+
+
+def _seed_for_0017(engine):
+    from tests.conftest import truncate_business_tables
+
+    truncate_business_tables(engine)
+    with engine.begin() as c:
+        ms = [
+            c.execute(text("INSERT INTO member(name,birth_date,phone,email,password_hash,category) VALUES (:n,'2000-01-02',:p,:e,'h','general') RETURNING id"),
+                      {"n": f"m{i}", "p": f"091111111{i}", "e": f"mig17-{i}@x.com"}).scalar_one()
+            for i in range(2)
+        ]
+    return ms
+
+
+def test_0017_回填trigger_violation_id_往返(migrated_engine, test_database_url):
+    """降到 0016 造資料（同時間多筆違規、兩次停權、另一位會員），升回 0017：回填取 created_at ≤ 停權 created_at 的最大違規 id；
+    欄位 NOT NULL、有外鍵；downgrade 後欄位消失。"""
+    from tests.conftest import truncate_business_tables
+
+    cfg = alembic_config(test_database_url)
+    try:
+        command.downgrade(cfg, "0016")
+        assert "trigger_violation_id" not in {c["name"] for c in inspect(migrated_engine).get_columns("suspension")}
+        m0, m1 = _seed_for_0017(migrated_engine)
+        ids = {}
+        with migrated_engine.begin() as c:
+            def v(m, sid, at):
+                return c.execute(
+                    text("INSERT INTO violation(member_id,source_type,source_id,reason,created_at) VALUES (:m,'reservation',:s,'no_show',:at) RETURNING id"),
+                    {"m": m, "s": sid, "at": at},
+                ).scalar_one()
+            a = [v(m0, 1, "2026-11-01 10:00+08"), v(m0, 2, "2026-11-01 10:00+08"), v(m0, 3, "2026-11-01 10:00+08")]  # 同一時間三筆
+            other = v(m1, 4, "2026-11-01 10:00+08")  # 他人的違規 id 更大，不得被誤選
+            b = [v(m0, 5, "2026-12-10 09:00+08"), v(m0, 6, "2026-12-10 09:00+08"), v(m0, 7, "2026-12-10 09:00+08"), v(m0, 8, "2026-12-20 09:00+08")]
+            for m, s, e, at in [(m0, "2026-11-01", "2026-11-30", "2026-11-01 10:00+08"), (m0, "2026-12-10", "2027-01-08", "2026-12-10 09:00+08")]:
+                c.execute(text("INSERT INTO suspension(member_id,start_date,end_date,created_at) VALUES (:m,:s,:e,:at)"), {"m": m, "s": s, "e": e, "at": at})
+            ids.update(a=a, b=b, other=other)
+        command.upgrade(cfg, "0017")
+        col = {c["name"]: c for c in inspect(migrated_engine).get_columns("suspension")}["trigger_violation_id"]
+        assert col["nullable"] is False
+        with migrated_engine.connect() as c:
+            got = [r[0] for r in c.execute(text("SELECT trigger_violation_id FROM suspension ORDER BY id"))]
+        # 同一時間的多筆取最大 id；他人的違規（id 較大）不入選
+        assert got == [max(ids["a"]), max(ids["b"][:3])]
+        assert ids["other"] > max(ids["a"]) and got[0] != ids["other"]
+        from sqlalchemy.exc import IntegrityError
+
+        with pytest.raises(IntegrityError):  # 外鍵：須為存在的違規
+            with migrated_engine.begin() as c:
+                c.execute(text("INSERT INTO suspension(member_id,start_date,end_date,created_at,trigger_violation_id) VALUES (:m,'2026-11-01','2026-11-30',now(),999999)"), {"m": m0})
+        command.downgrade(cfg, "0016")
+        assert "trigger_violation_id" not in {c["name"] for c in inspect(migrated_engine).get_columns("suspension")}
+    finally:
+        command.upgrade(cfg, "head")
+        truncate_business_tables(migrated_engine)
+
+
+def test_0017_找不到可回填的違規時中止_不刪資料(migrated_engine, test_database_url):
+    from tests.conftest import truncate_business_tables
+
+    cfg = alembic_config(test_database_url)
+    try:
+        command.downgrade(cfg, "0016")
+        (m0, _m1) = _seed_for_0017(migrated_engine)
+        with migrated_engine.begin() as c:
+            c.execute(text("INSERT INTO suspension(member_id,start_date,end_date,created_at) VALUES (:m,'2026-11-01','2026-11-30',now())"), {"m": m0})
+        with pytest.raises(RuntimeError, match="找不到可回填"):
+            command.upgrade(cfg, "0017")
+        with migrated_engine.connect() as c:
+            assert c.execute(text("SELECT count(*) FROM suspension")).scalar_one() == 1
+    finally:
+        truncate_business_tables(migrated_engine)
+        command.upgrade(cfg, "head")

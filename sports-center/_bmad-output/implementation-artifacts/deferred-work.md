@@ -142,7 +142,7 @@
 ## Story 2.5 實作（2026-11-13）
 
 - source_spec: `spec-2-5-工作人員代註冊與會員資料維護.md`
-  summary: 【Story 6.2「代取消預約」已處理（2026-11-16）；Story 6.3「代辦退費」已處理（2026-11-16）；7.3「違規撤銷」仍待做】**各 Story 實作時，在會員查詢卡片加入對應操作按鈕**：Story 5.4「售票」（`sell_ticket`）、Story 6.3「代辦退費」（`refund_ticket_for_member`，列在有效票券各列尾）、Story 7.3「違規撤銷」（`revoke_violation`）、Story 6.2「代取消預約」（`cancel_reservation_for_member`，展開鈕，需先建 `GET /counter/members/{member_no}/reservations`）；各按鈕只為有對應權限鍵者顯示。
+  summary: 【Story 7.3「違規撤銷」已處理（2026-11-17）：卡片有「違規撤銷」連結，帶 member_no 到 /s/violations】【Story 6.2「代取消預約」已處理（2026-11-16）；Story 6.3「代辦退費」已處理（2026-11-16）；7.3 見前】**各 Story 實作時，在會員查詢卡片加入對應操作按鈕**：Story 5.4「售票」（`sell_ticket`）、Story 6.3「代辦退費」（`refund_ticket_for_member`，列在有效票券各列尾）、Story 7.3「違規撤銷」（`revoke_violation`）、Story 6.2「代取消預約」（`cancel_reservation_for_member`，展開鈕，需先建 `GET /counter/members/{member_no}/reservations`）；各按鈕只為有對應權限鍵者顯示。
   evidence: 本張只做卡片（基本資料、身分別）與「編輯」「重設密碼」；EXPERIENCE.md「會員卡片」規定的四個操作與端點分屬 Epic 5、6、7，尚不存在。卡片元件在 `frontend/src/features/members/MemberCard.tsx`，按鈕區已預留，加入時用 `can(me, <權限鍵>)` 判斷；同頁多顆同名按鈕須有可區分的 `aria-label`。
 - source_spec: `spec-2-5-工作人員代註冊與會員資料維護.md`
   summary: 【有效票券已處理（Story 5.10，2026-11-15）：卡片以 `GET /counter/members/{member_no}/tickets` 取得，刻意不追加到 `GET /members`（避免 identity → access 循環引用，Epic 6.3 可重用）；「違規點數與停權結束日」（Epic 7）區塊仍待做】會員卡片的「有效票券」（Story 5.10）、「違規點數與停權結束日」（Epic 7）區塊，以及 `GET /members` 回應追加有效會員票券（epics 2.5／5.10 AC）。
@@ -217,7 +217,7 @@
   summary: 本次未啟動 code-review 的獨立子代理（Blind／Edge Case／Verification Gap 三層），改由實作者自行檢視 diff；建議之後另開 session 跑 `/code-review`。
   evidence: 工作階段指引不允許自行派生子代理；自行檢視未發現未處理的問題。
 - source_spec: `spec-2-9-站內通知.md`
-  summary: 各 Story 建立「我的紀錄」分頁後，把對應 `event_type` 改為可點擊：Story 4.10（場地預約）→ `reservation_venue_closed`；Story 8.9（課程報名）→ `waitlist_promoted`、`promotion_expired`、`waitlist_cancelled`、`session_cancelled`；Story 7.x（違規）→ `violation_recorded`、`suspension_started`。做法：把該分頁的實際路徑加進 `frontend/src/features/notifications/notificationTargets.ts` 的 `AVAILABLE_TARGETS`，並視實際路由調整 `NOTIFICATION_TARGETS` 的暫定路徑（`/m/records/enrollments`、`/m/records/reservations`、`/m/records/violations`；EXPERIENCE.md 只定到 `/m/records`）。
+  summary: 【Story 7.3 已處理（2026-11-17）：違規分頁為 /m/records?tab=violations，violation_recorded、suspension_started 已改指向並加入 AVAILABLE_TARGETS；剩 4.10 已完成、8.9 課程報名待做】各 Story 建立「我的紀錄」分頁後，把對應 `event_type` 改為可點擊：Story 4.10（場地預約）→ `reservation_venue_closed`；Story 8.9（課程報名）→ `waitlist_promoted`、`promotion_expired`、`waitlist_cancelled`、`session_cancelled`；Story 7.x（違規）→ `violation_recorded`、`suspension_started`。做法：把該分頁的實際路徑加進 `frontend/src/features/notifications/notificationTargets.ts` 的 `AVAILABLE_TARGETS`，並視實際路由調整 `NOTIFICATION_TARGETS` 的暫定路徑（`/m/records/enrollments`、`/m/records/reservations`、`/m/records/violations`；EXPERIENCE.md 只定到 `/m/records`）。
   evidence: 本張時「我的紀錄」尚未建立，所有通知一律純文字。`NotificationsPage.test.tsx` 的「目前沒有任何目標頁已建立」測試會在加入路徑時失敗，屆時一併更新。
 - source_spec: `spec-2-9-站內通知.md`
   summary: `GET /notifications/me` 暫回最新 200 則、不分頁；前端也沒有「載入更多」。
@@ -284,7 +284,7 @@
   summary: Epic 4／5／8 接入 PayableSource 時須約定 `prepare` 對已付款來源的行為：`pay_online` 在 `pay` 前先呼叫 `prepare`，若來源對已付款項目的 `prepare` 拋自己的 `DomainError`，新 key 重付會看到該錯誤而非 `ALREADY_PAID`；`outcome=failure` 也只呼叫 `prepare`，對已付款來源會回 `failed`（依 `prepare` 是否擋下而定）。建議來源的 `prepare` 對已付款狀態拋 `ALREADY_PAID`，並加契約測試。
   evidence: `payments/service.py` 的 `pay_online`；3.2 審查（Blind Hunter、Edge Case Hunter）。目前只有測試用 FakeSource，尚無實際影響。
 - source_spec: `spec-3-3-付款紀錄查詢.md`
-  summary: 「我的紀錄」（`/m/records`）其餘分頁由各 Story 加入：4.10 場地預約、5.10 票券與入場（已處理 2026-11-15）、8.9 課程報名、7.3 違規；目前只有「付款紀錄」。
+  summary: 【Story 7.3 已處理（2026-11-17）：「違規」分頁已加入 recordTabs.ts，分頁權限暫用 reserve（無「看自己違規」的權限鍵）；剩 8.9 課程報名】「我的紀錄」（`/m/records`）其餘分頁由各 Story 加入：4.10 場地預約、5.10 票券與入場（已處理 2026-11-15）、8.9 課程報名、7.3 違規；目前只有「付款紀錄」。
   evidence: 分頁登記在 `frontend/src/features/records/recordTabs.ts` 的 `RECORD_TABS`（`{value, label, permission, Component}`），依 EXPERIENCE.md 順序（場地預約／票券與入場／課程報名／付款紀錄／違規）在對應位置加一項即可，不需改 `RecordsPage`；元件自己負責載入、空狀態（文案見 EXPERIENCE.md State Patterns）與錯誤顯示。`permission` 須用 `permissions.py` 既有的鍵。
 - source_spec: `spec-3-3-付款紀錄查詢.md`
   summary: 會員殼手機底部分頁已改為 5 欄（QR 在正中央、其右為「我的紀錄」、最右為「更多」），首頁、預約兩欄因頁面尚未存在而留空；對應頁面建立時（首頁 Story、4.x 預約）須把入口補進 `MemberShell.tsx` 左側兩欄，桌面導覽列同步補「首頁」「預約場地」「課程」「購買票券」。
@@ -644,26 +644,41 @@
   summary: 給 Story 8.3、8.4：課程報名與加入候補要呼叫 `compliance.public.assert_not_suspended(uow, member_id, today)`（`today` 用 `taipei_date(uow.now)`，在鎖住會員列後呼叫），並補 epics 7.2 AC2（報名與候補被擋，回 422 `SUSPENDED`）的報名部分測試；停權中取消既有報名、停權前已報名維持有效（AC3、AC6 的報名部分）也要各補測試。
   evidence: 7.2 只接了場地預約（4.5 檢查順序 ③）；課程模組尚不存在。
 - source_spec: `spec-7-2-自動停權與停權檢查.md`
-  summary: 點數用 `created_at` 大於「最近一次未取消停權的 `created_at`」計算（決定 D1）。已知例外：同一會員有兩筆預約在同一次排程 tick 被判未到場時，第二筆違規的 `created_at` 與停權相同，被「大於」排除，少算 1 點。很罕見，本張不處理；若要精確，需在 `violation` 或 `suspension` 新增欄位（如停權當下的違規 id）並寫 migration。
+  summary: 【Story 7.3 已改為以違規 id／suspension.trigger_violation_id 判斷（migration 0017），本條作廢】點數用 `created_at` 大於「最近一次未取消停權的 `created_at`」計算（決定 D1）。已知例外：同一會員有兩筆預約在同一次排程 tick 被判未到場時，第二筆違規的 `created_at` 與停權相同，被「大於」排除，少算 1 點。很罕見，本張不處理；若要精確，需在 `violation` 或 `suspension` 新增欄位（如停權當下的違規 id）並寫 migration。
   evidence: `compliance/repository.py` `count_points`；觸發停權與同 tick 的下一筆違規共用同一個 `uow.now`。（嚴重度：低）
 
 ## Deferred from: code review of spec-7-2-自動停權與停權檢查.md (2026-11-17)
 
 - source_spec: `spec-7-2-自動停權與停權檢查.md`
-  summary: 【給 Story 7.3】同一次排程 tick 內多筆違規少算點數的實際情境（上方「點數用 created_at…已知例外」條目補充）：同一會員有多筆未到場在同一次排程 tick 處理時（例如 api 停機後重啟、筆電休眠後恢復、用開發時鐘一次快轉多天），違規的 created_at 會與停權相同，停權後的點數會少算。示範與測試時這種情況不少見，不是罕見情況。建議 7.3 處理撤銷與取消停權時一併評估：在 `suspension` 存觸發的違規 id（需新增 migration），點數改以違規 id 為基準。（嚴重度：中）
+  summary: 【Story 7.3 已處理（2026-11-17）：suspension 新增 trigger_violation_id，點數與觸發集合以違規 id 判斷；同一次排程多筆違規不再少算，見 test_violations.py::test_D1_*】【給 Story 7.3】同一次排程 tick 內多筆違規少算點數的實際情境（上方「點數用 created_at…已知例外」條目補充）：同一會員有多筆未到場在同一次排程 tick 處理時（例如 api 停機後重啟、筆電休眠後恢復、用開發時鐘一次快轉多天），違規的 created_at 會與停權相同，停權後的點數會少算。示範與測試時這種情況不少見，不是罕見情況。建議 7.3 處理撤銷與取消停權時一併評估：在 `suspension` 存觸發的違規 id（需新增 migration），點數改以違規 id 為基準。（嚴重度：中）
   evidence: `compliance/repository.py` `count_points`；`booking/no_show_job.handle` 每筆違規共用該次 tick 的 `now`。
 - source_spec: `spec-7-2-自動停權與停權檢查.md`
   summary: 【給 Epic 9 規則參數維護】編輯 `suspension_days` 須為 ≥ 1 的整數、`suspension_threshold` 須為 ≥ 1 的整數；否則 `_evaluate_suspension` 會算出結束日早於開始日（等於沒停權），或 0 點門檻使每次記點都停權，非數字則讓 `record_violation` 整筆回滾。與 6.3 留下的 `punch_card_fee_rate` 範圍檢查放在同一處實作（見 `spec-6-3-會員票券退費.md` 條目，互相引用）。目前只能直接改資料庫。
   evidence: `compliance/service.py` `_evaluate_suspension` 以 `int(uow.rules.get(...))` 直接使用，無範圍檢查；目前無規則編輯端點。
 - source_spec: `spec-7-2-自動停權與停權檢查.md`
-  summary: 【給 Story 7.3】「目前是否停權中」（`find_active_suspension`，取結束日最晚）與「點數基準」（`count_points`，取最晚 `created_at`）在停權重疊或 7.3 取消部分停權時可能不一致；7.3 實作取消停權時，兩處要用同一個排序規則核對，並補重疊停權的測試。
+  summary: 【Story 7.3 已處理（2026-11-17）：find_active_suspension 與 count_points、取消停權都以 trigger_violation_id 排序；重疊停權測試見 test_violations.py::test_重疊停權_*】【給 Story 7.3】「目前是否停權中」（`find_active_suspension`，取結束日最晚）與「點數基準」（`count_points`，取最晚 `created_at`）在停權重疊或 7.3 取消部分停權時可能不一致；7.3 實作取消停權時，兩處要用同一個排序規則核對，並補重疊停權的測試。
   evidence: `compliance/repository.py` `count_points`、`find_active_suspension`。
 - source_spec: `spec-7-2-自動停權與停權檢查.md`
-  summary: `compliance.public.active_suspension` 回傳裸 `dict | None`（欄位名與 SQL 相同），7.3、7.4 與 Epic 8 開始使用後，評估改為 TypedDict，避免他模組依賴欄位名。
+  summary: 【Story 7.3 未改，仍回 dict：7.3 並未新增使用 active_suspension 欄位的呼叫端，留給 7.4 評估】`compliance.public.active_suspension` 回傳裸 `dict | None`（欄位名與 SQL 相同），7.3、7.4 與 Epic 8 開始使用後，評估改為 TypedDict，避免他模組依賴欄位名。
   evidence: `compliance/service.py` `active_suspension`、`public.py`。
 - source_spec: `spec-7-2-自動停權與停權檢查.md`
-  summary: 停權檢查的測試缺口（目前資料流下不易出現）：停權尚未開始（`start_date > today`）、已取消停權擋預約路徑、重疊停權（`ORDER BY end_date DESC`）、「取消的停權不擋新停權」。7.3 加入取消停權後一併補。
+  summary: 【Story 7.3 已補（2026-11-17）：尚未開始、已取消不擋預約、重疊、已取消不擋新停權，見 test_violations.py】停權檢查的測試缺口（目前資料流下不易出現）：停權尚未開始（`start_date > today`）、已取消停權擋預約路徑、重疊停權（`ORDER BY end_date DESC`）、「取消的停權不擋新停權」。7.3 加入取消停權後一併補。
   evidence: `tests/integration/test_suspension.py`；`find_active_suspension` 的條件。
 - source_spec: `spec-7-2-自動停權與停權檢查.md`
   summary: `record_violation` 內的 `lock_member` 是為了鎖內判斷停權，但不強制呼叫端先鎖會員；Epic 8 課程缺席記點的呼叫端要在鎖任何場地或課程列之前先鎖會員（鎖順序 member → venue/其他），否則可能與建立預約死結。
   evidence: `compliance/service.py` `record_violation` docstring「呼叫端須已鎖住會員列」；`booking/no_show_job.handle` 已依此順序。
+
+## Deferred from: Story 7.3 違規紀錄查詢與撤銷 (2026-11-17)
+
+- source_spec: `spec-7-3-違規紀錄查詢與撤銷.md`
+  summary: 「看自己的違規」沒有對應的權限鍵（依指示不新增），會員「我的紀錄」違規分頁的前端權限暫用 `reserve`；若日後新增 `view_own_violations` 之類的鍵，要改 `recordTabs.ts`，並更新 `/auth/me` 相關測試。後端以登入身分分流，不受影響。
+  evidence: `frontend/src/features/records/recordTabs.ts`、`compliance/router.py` `require_violation_viewer`。
+- source_spec: `spec-7-3-違規紀錄查詢與撤銷.md`
+  summary: `REASON_REQUIRED` 錯誤碼 2.7 已用於「駁回時須填寫原因」，7.3 共用同一個 code，故訊息統一改為「請填寫原因」（後端 `identity/errors.py`、`compliance/errors.py`、前端 `ERROR_MESSAGES` 三處同步）。文件 C 的錯誤碼表若寫了原文，要同步。
+  evidence: `app/platform/errors.py` `register_errors` 不允許同 code 不同內容。
+- source_spec: `spec-7-3-違規紀錄查詢與撤銷.md`
+  summary: 撤銷「已期滿」停權的觸發違規時，只撤銷違規、不取消停權（人的決定）；7.4 若要在個人頁顯示「停權曾被撤銷取消」不在本張範圍。`GET /violations` 不分頁，若單一會員違規筆數日後很多再補分頁。
+  evidence: `compliance/service.py` `_revoke`。
+- source_spec: `spec-7-3-違規紀錄查詢與撤銷.md`
+  summary: 營運主管具 `revoke_violation` 但沒有 `maintain_member`，進不了「會員查詢」頁，只能從側欄「違規撤銷」直接輸入會員編號查詢；若要讓營運主管也能從卡片進入，要另外決定會員查詢頁的權限。
+  evidence: `permissions.py`（`maintain_member` 僅 front_desk）、`StaffShell.tsx`。

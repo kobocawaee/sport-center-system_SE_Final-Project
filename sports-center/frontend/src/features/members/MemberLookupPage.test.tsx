@@ -84,7 +84,7 @@ describe("MemberLookupPage：查詢與卡片", () => {
     expect(within(card).getByRole("heading", { name: "王小明", level: 3 }).getAttribute("tabindex")).toBe("-1");
     expect(within(card).getByRole("heading", { name: "基本資料", level: 4 })).toBeTruthy();
     for (const text of ["M000001", "1990/05/01", "0912345678", "a@x.com", "一般"]) expect(within(card).getAllByText(text).length).toBeGreaterThan(0);
-    // 本張只有編輯與重設密碼，沒有售票、代辦退費、違規撤銷、代取消預約
+    // 只有維護權限時只有編輯與重設密碼（售票、違規撤銷是連結，另有專屬測試）
     expect(within(card).getAllByRole("button").map((b) => b.textContent)).toEqual(["編輯", "重設密碼"]);
   });
 
@@ -370,5 +370,23 @@ describe("MemberLookupPage：售票按鈕（Story 5.4）", () => {
     await lookup("M000001");
     await screen.findByRole("heading", { name: "王小明", level: 3 });
     expect(screen.queryByRole("link", { name: /售票/ })).toBeNull();
+  });
+});
+
+describe("MemberLookupPage：違規撤銷連結（Story 7.3）", () => {
+  const revoker: Me = { kind: "staff", id: 3, role: "front_desk", permissions: ["maintain_member", "revoke_violation"] };
+
+  it("具 revoke_violation：卡片有「違規撤銷」連結，帶會員編號到 /s/violations", async () => {
+    setup(revoker);
+    await lookup("M000001");
+    const link = await screen.findByRole("link", { name: "違規撤銷：王小明" });
+    expect(link.getAttribute("href")).toBe("/s/violations?member_no=M000001");
+  });
+
+  it("沒有 revoke_violation：不顯示「違規撤銷」", async () => {
+    setup(onlyLookup);
+    await lookup("M000001");
+    await screen.findByRole("heading", { name: "王小明", level: 3 });
+    expect(screen.queryByRole("link", { name: /違規撤銷/ })).toBeNull();
   });
 });

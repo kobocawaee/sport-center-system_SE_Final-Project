@@ -630,6 +630,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/violations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Violations
+         * @description 違規紀錄（含已撤銷，新到舊，不分頁）。會員只看本人；具 revoke_violation 的員工依會員編號查詢。
+         */
+        get: operations["list_violations_api_v1_violations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/violations/{violation_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke Violation
+         * @description 撤銷違規（原因必填）；若屬於目前停權的觸發違規，同交易取消該停權。不發通知。
+         */
+        post: operations["revoke_violation_api_v1_violations__violation_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ticket-types": {
         parameters: {
             query?: never;
@@ -1712,6 +1752,14 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** RevokeRequest */
+        RevokeRequest: {
+            /**
+             * Reason
+             * @description 撤銷原因；空白或全空白回 422 REASON_REQUIRED
+             */
+            reason: string;
+        };
         /**
          * SeenReservation
          * @description 管理員在確認對話看到的一筆受影響預約（id＋狀態）；後端重讀後逐筆比對。
@@ -2018,6 +2066,41 @@ export interface components {
             confirm: boolean;
             /** Seen Reservations */
             seen_reservations?: components["schemas"]["SeenReservation"][] | null;
+        };
+        /** ViolationListOut */
+        ViolationListOut: {
+            /** Items */
+            items: components["schemas"]["ViolationOut"][];
+        };
+        /** ViolationOut */
+        ViolationOut: {
+            /** Id */
+            id: number;
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "reservation" | "enrollment";
+            /** Source Id */
+            source_id: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "no_show" | "absent";
+            /** Occurred At */
+            occurred_at: string;
+            /** Revoked */
+            revoked: boolean;
+            /** Revoke Reason */
+            revoke_reason: string | null;
+            /** Revoked At */
+            revoked_at: string | null;
+            /**
+             * Revoked By Name
+             * @description 撤銷的員工姓名；會員查詢時一律為 null
+             */
+            revoked_by_name?: string | null;
         };
     };
     responses: never;
@@ -4126,6 +4209,145 @@ export interface operations {
                 };
             };
             /** @description RESERVATION_NOT_CANCELLABLE（進行中、已完成、未到場、已取消；重複送出亦同）／CANCEL_AFTER_START（已達開始時間） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_violations_api_v1_violations_get: {
+        parameters: {
+            query?: {
+                /** @description 會員編號；員工必填，會員只能是自己 */
+                member?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViolationListOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：教練／系統管理員，或會員指定他人的 member */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：員工查詢的會員不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revoke_violation_api_v1_violations__violation_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                violation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViolationOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 revoke_violation 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：違規不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ALREADY_REVOKED：已撤銷 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REASON_REQUIRED：原因為空或全空白 */
             422: {
                 headers: {
                     [name: string]: unknown;

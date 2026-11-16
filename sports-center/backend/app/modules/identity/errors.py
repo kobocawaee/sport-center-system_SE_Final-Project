@@ -14,7 +14,7 @@ register_errors(
         "FILE_TOO_LARGE": ErrorSpec(422, "檔案超過 5 MB"),
         "FILE_TYPE_NOT_ALLOWED": ErrorSpec(422, "僅接受 JPG、PNG 或 PDF 檔"),
         "APPLICATION_PENDING": ErrorSpec(409, "您已有一筆審核中的申請"),
-        "REASON_REQUIRED": ErrorSpec(422, "駁回時須填寫原因"),
+        "REASON_REQUIRED": ErrorSpec(422, "請填寫原因"),
         "ALREADY_REVIEWED": ErrorSpec(409, "此申請已被審核過"),
         "INVALID_TARGET_CATEGORY": ErrorSpec(422, "不能申請目前的身分別或一般身分別"),
     }

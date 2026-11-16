@@ -13,6 +13,7 @@ export const ROUTE_PERMISSION = {
   "/s/tickets": "sell_ticket",
   "/s/entry": "entry_scan",
   "/s/payments": "view_all_payments",
+  "/s/violations": "revoke_violation",
   "/s/category-review": "review_category",
   "/s/venues": "manage_venue",
   "/s/staff": "manage_staff",
