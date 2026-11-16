@@ -9,9 +9,10 @@ from app.domain.pricing import Slot, reservation_amount
 from app.modules.booking import repository as repo
 from app.modules.booking.payable import cancel_refund
 from app.domain.reservation_rules import (
-    check_cancellable, check_checkin_window, check_daily_cap, check_slot_rules, checkin_window, is_cancellable, payment_deadline, to_taipei,
+    check_cancellable, check_checkin_window, check_daily_cap, check_slot_format, check_slot_timing, checkin_window, is_cancellable, payment_deadline, to_taipei,
 )
 from app.modules.booking.schemas import CategoryDiscountSet, PriceRuleCreate, ReservationCreate
+from app.modules.compliance import public as compliance
 from app.modules.identity import public as identity
 from app.modules.payments import service as payments
 from app.modules.venues import public as venues
@@ -165,14 +166,14 @@ def create_reservation(engine: Engine, clock: Clock, member_id: int, data: Reser
         if venue["status"] != "open":
             raise DomainError("VENUE_CLOSED", {"reason": venue["status"]})
 
-        # ②④⑤ 整點、營業時間內且同日；R9 窗口；時段尚未開始（順序由純函式固定）
-        # ③ 會員不在停權期間（R7）：清單順序在 ② 之後、④ 之前；Story 7.2 接 ComplianceService.assert_not_suspended 時須把 check_slot_rules 拆成兩段
+        # ② 整點、營業時間內且同日（純函式固定順序）
         start = to_taipei(data.start_at)
         today = taipei_date(now)
-        end, use_date = check_slot_rules(
-            start, data.hours, venue["open_time"], venue["close_time"], today,
-            int(uow.rules.get("reservation_window_days")), now,
-        )
+        end, use_date = check_slot_format(start, data.hours, venue["open_time"], venue["close_time"])
+        # ③ 會員不在停權期間（R7）：已鎖 member 列，在鎖內讀
+        compliance.assert_not_suspended(uow, member_id, today)
+        # ④ R9 預約窗口；⑤ 時段尚未開始
+        check_slot_timing(start, use_date, today, int(uow.rules.get("reservation_window_days")), now)
 
         # ⑥ R1 不重疊：先惰性取消已逾期的待繳費，再靠 EXCLUDE 約束擋下其餘重疊（含並行）
         repo.cancel_expired_overlapping(uow.session, venue["id"], start, end, now)

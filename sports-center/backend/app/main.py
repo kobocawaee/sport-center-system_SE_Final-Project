@@ -20,6 +20,7 @@ from app.modules.booking.no_show_job import NO_SHOW_JOB
 from app.modules.booking.payable import ReservationSource
 from app.modules.booking.router import counter_reservations_router
 from app.modules.booking.router import router as booking_router
+from app.modules.compliance import errors as _compliance_errors  # noqa: F401  匯入即註冊錯誤碼
 from app.modules.identity import errors as _identity_errors  # noqa: F401  匯入即註冊錯誤碼
 from app.modules.identity.notification_service import NotificationService
 from app.modules.identity.router import router as identity_router

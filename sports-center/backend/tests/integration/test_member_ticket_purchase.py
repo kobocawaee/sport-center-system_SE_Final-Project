@@ -224,3 +224,17 @@ def test_員工與訪客不能預覽會員票券價格(env):
     params = {"source_type": "member_ticket", "target": tt["id"]}
     assert client(app, "front_desk").get(PREVIEW, params=params).status_code == 403
     assert client(app, "guest").get(PREVIEW, params=params).status_code == 401
+
+
+def test_停權中仍可購買票券_R7_Story7_2(env):
+    """R7：停權只限制預約與報名；購買票券不檢查停權。"""
+    app, engine, ids, tt, m = _setup(env)
+    with engine.begin() as c:
+        mem = c.execute(text("SELECT id FROM member WHERE email='m@x.com'")).scalar_one()
+        c.execute(
+            text("INSERT INTO suspension(member_id,start_date,end_date,created_at) VALUES (:m,'2026-11-01','2026-11-30',:n)"),
+            {"m": mem, "n": NOW},
+        )
+    res = _pay(m, tt["id"])
+    assert res.status_code == 200 and res.json()["result"] == "paid", res.text
+    assert len(_tickets(engine)) == 1

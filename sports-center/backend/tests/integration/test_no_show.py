@@ -204,15 +204,16 @@ def test_多筆逐筆交易_第二筆例外不影響其他(env):
     assert _status(engine) == ["no_show", "confirmed", "no_show"] and len(violations(engine)) == 2
 
 
-def test_停權判定占位不拋錯_且不建立停權(env):
+def test_記點達門檻會停權_且停權中再記點不新增停權列(env):
+    """7.1 的停權判定占位已由 7.2 實作（細節見 test_suspension.py）；這裡只確認 job 路徑同樣會走到。"""
     app, engine = env
     m = mid(engine, "m@x.com")
-    for i in range(4):  # 超過任何預設門檻也不會停權（7.2 才實作）
-        session, uow = _uow(engine, at(DAY, 20))
+    for i in range(4):
+        session, uow = _uow(engine, at(DAY, 20).replace(minute=i))
         with session.begin():
-            compliance.record_violation(uow, m, "reservation", 100 + i, "no_show", at(DAY, 20), "羽球場A", at(DAY, 19))
+            compliance.record_violation(uow, m, "reservation", 100 + i, "no_show", uow.now, "羽球場A", at(DAY, 19))
     with engine.connect() as c:
-        assert c.execute(text("SELECT count(*) FROM suspension")).scalar_one() == 0
+        assert c.execute(text("SELECT count(*) FROM suspension")).scalar_one() == 1
     assert len(violations(engine)) == 4
 
 

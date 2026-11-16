@@ -45,6 +45,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   OUTSIDE_OPENING_HOURS: "所選時段不在開放時間內",
   SLOT_IN_PAST: "這個時段已開始或已過去",
   DAILY_CAP_EXCEEDED: "已超過每日預約上限",
+  SUSPENDED: "您目前被停權，期間無法預約與報名",
   VENUE_HAS_FUTURE_RESERVATIONS: "此場地有未來的預約，請確認受影響的預約後再改為維修中或停用",
   PAYMENT_DEADLINE_PASSED: "已超過繳費期限，無法付款",
   RESERVATION_NOT_PAYABLE: "此預約目前無法付款",
@@ -106,6 +107,11 @@ export function messageForError(err: ApiError | null | undefined): string {
     const { booked_hours: b, requested_hours: r, cap_hours: c } = err.details;
     if ([b, r, c].every((n) => typeof n === "number")) return `已預約 ${b} 小時，本次 ${r} 小時，合計超過每日上限 ${c} 小時`;
   }
+  if (err?.code === "SUSPENDED") {
+    const d = err.details.end_date;
+    const m = typeof d === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(d) : null;
+    if (m) return `您目前被停權至 ${m[1]}/${m[2]}/${m[3]}，期間無法預約與報名`; // 停權結束日一律完整年份（EXPERIENCE）
+  }
   if (err?.code === "CHECKIN_WINDOW_CLOSED") {
     const { window_start: s, window_end: e } = err.details;
     const a = hhmm(s), b = hhmm(e);
@@ -144,6 +150,7 @@ export const ERROR_SUGGESTIONS: Record<string, string> = {
   SLOT_IN_PAST: "請改選其他時段（時段狀態已更新）。",
   NO_PRICE_RULE: "請改選其他場地。",
   DAILY_CAP_EXCEEDED: "請減少選取的時段，或改選其他使用日。",
+  SUSPENDED: "停權期間仍可入場與取消既有預約；停權期滿後即可再預約與報名。",
   PAYMENT_DEADLINE_PASSED: "請重新預約。",
   RESERVATION_NOT_PAYABLE: "請重新預約。",
   TICKET_TYPE_UNAVAILABLE: "請回到票券商店，改選其他票券。",

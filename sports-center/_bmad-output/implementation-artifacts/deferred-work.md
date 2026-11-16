@@ -235,7 +235,7 @@
   summary: 【已處理】原先記載：本次沒有啟動 code-review 的獨立子代理，改由實作者自行檢視 diff；`tests/concurrency/test_staff_last_admin_race.py::…[body0]` 曾失敗一次，疑為既有的不穩定測試。
   evidence: 已處理。(1) code-review 已於 2026-11-13 以四層獨立審查補跑，結果見 spec-2-9 的 `## Review Findings`。(2) 不穩定測試的原因是一方先把另一方停用或降級後，另一方的請求在身分檢查就回 401／403，而不是 `LAST_ADMIN`（422）；結果仍安全（剩一位啟用中的管理員），只是測試預期過嚴。已在 Story 2.9 修正測試預期：輸的一方接受 401／403／422（422 時 code 須為 `LAST_ADMIN`），並確認最後啟用中的 sys_admin 恰為 1；重跑 20 次穩定。
 - source_spec: `spec-2-9-站內通知.md`
-  summary: 給 Epic 7 的提醒：停權只限制預約與報名（B 文件 L1411），停權中的會員必須仍能讀 `GET /notifications/me`（也要能看到 `suspension_started` 通知）。Epic 7 實作停權檢查時不可擋住此端點，並補測試。會員沒有「停用」狀態（FR 1.8），只需考慮停權。
+  summary: 【已處理（Story 7.2，2026-11-17）：決定停權中仍可讀 `GET /notifications/me`，不擋；`test_suspension.py::test_D4_停權中仍可讀站內通知_且看得到suspension_started` 已補測試】給 Epic 7 的提醒：停權只限制預約與報名（B 文件 L1411），停權中的會員必須仍能讀 `GET /notifications/me`（也要能看到 `suspension_started` 通知）。Epic 7 實作停權檢查時不可擋住此端點，並補測試。會員沒有「停用」狀態（FR 1.8），只需考慮停權。
   evidence: code review 提出「停用／停權會員是否仍能讀通知」；本張端點只檢查會員身分，未檢查停權，現況符合上述要求。
 - source_spec: `spec-2-9-站內通知.md`
   summary: `NotificationService.notify` 不檢查 `member_id` 是否存在，不存在時只會在 FK 處拋 `IntegrityError`，離呼叫端較遠。觸發通知的 Story（6.4、7.x、8.x）接線時自行確保會員存在，或屆時包成較清楚的錯誤（2026-11-16 Story 7.1 備註：`record_violation` 呼叫端已先 `lock_member`，且 `violation.member_id` 有外鍵，不存在的會員會在違規插入處以 IntegrityError 重新拋出，已有測試）。
@@ -416,7 +416,7 @@
 ## Deferred from: code review of spec-4-9-場地點交 (2026-11-14)
 
 - 點交沒有留下操作員與時間（`booking/repository.py` `mark_in_use` 只改 `status`，`reservation` 表無 `checked_in_at`／操作員欄）；epics 4.9 未要求且規格禁止新增 migration。若需稽核（例如爭議時查「誰何時放行」），要另立 Story 加欄位。未驗證，成立的話為 medium。
-- 候選清單與 `check_in` 不檢查會員帳號狀態（停權、待審、停用）；epics 4.9 未規定。須先確認「停權會員已有的 `confirmed` 預約是否仍可點交」（Story 7.2 停權規則）才能判斷是缺陷。未驗證，成立的話為 medium。
+- 【已決定（Story 7.2，2026-11-17）：停權中仍可點交停權前已確認的預約（依 epics 7.2 AC6「維持有效」），`check_in` 與候選清單不加停權檢查；`test_D4_停權中仍可點交停權前已確認的預約` 已補測試。待審、停用的部分仍未驗證】候選清單與 `check_in` 不檢查會員帳號狀態（停權、待審、停用）；epics 4.9 未規定。須先確認「停權會員已有的 `confirmed` 預約是否仍可點交」（Story 7.2 停權規則）才能判斷是缺陷。未驗證，成立的話為 medium。
 
 ## Deferred from: code review of spec-4-10-查詢場地預約紀錄 (2026-11-14)
 
@@ -634,4 +634,36 @@
 ## Deferred from: code review of spec-7-1-未到場判定與記點.md (2026-11-16)
 
 - `suspension` 表沒有「同會員停權期間不重疊」的約束，`created_at` 也沒有預設值。Story 7.2 實作自動停權時決定要用資料庫約束（EXCLUDE）還是在鎖內判斷，並一併決定 `created_at` 是否由程式傳入。（嚴重度：低）
+  【已處理（Story 7.2，2026-11-17）：不加 EXCLUDE 約束。`record_violation` 先 `identity.lock_member`，鎖內判斷「目前是否停權中」，不是才 INSERT `suspension`；`created_at` 由程式傳 `uow.now`。`test_suspension_race.py` 以並行與「占住會員列」的確定性測試保護】
   evidence: `migrations/versions/0016_violation_suspension.py` 的 `suspension` 定義。
+
+
+## Deferred from: spec-7-2-自動停權與停權檢查.md (2026-11-17)
+
+- source_spec: `spec-7-2-自動停權與停權檢查.md`
+  summary: 給 Story 8.3、8.4：課程報名與加入候補要呼叫 `compliance.public.assert_not_suspended(uow, member_id, today)`（`today` 用 `taipei_date(uow.now)`，在鎖住會員列後呼叫），並補 epics 7.2 AC2（報名與候補被擋，回 422 `SUSPENDED`）的報名部分測試；停權中取消既有報名、停權前已報名維持有效（AC3、AC6 的報名部分）也要各補測試。
+  evidence: 7.2 只接了場地預約（4.5 檢查順序 ③）；課程模組尚不存在。
+- source_spec: `spec-7-2-自動停權與停權檢查.md`
+  summary: 點數用 `created_at` 大於「最近一次未取消停權的 `created_at`」計算（決定 D1）。已知例外：同一會員有兩筆預約在同一次排程 tick 被判未到場時，第二筆違規的 `created_at` 與停權相同，被「大於」排除，少算 1 點。很罕見，本張不處理；若要精確，需在 `violation` 或 `suspension` 新增欄位（如停權當下的違規 id）並寫 migration。
+  evidence: `compliance/repository.py` `count_points`；觸發停權與同 tick 的下一筆違規共用同一個 `uow.now`。（嚴重度：低）
+
+## Deferred from: code review of spec-7-2-自動停權與停權檢查.md (2026-11-17)
+
+- source_spec: `spec-7-2-自動停權與停權檢查.md`
+  summary: 【給 Story 7.3】同一次排程 tick 內多筆違規少算點數的實際情境（上方「點數用 created_at…已知例外」條目補充）：同一會員有多筆未到場在同一次排程 tick 處理時（例如 api 停機後重啟、筆電休眠後恢復、用開發時鐘一次快轉多天），違規的 created_at 會與停權相同，停權後的點數會少算。示範與測試時這種情況不少見，不是罕見情況。建議 7.3 處理撤銷與取消停權時一併評估：在 `suspension` 存觸發的違規 id（需新增 migration），點數改以違規 id 為基準。（嚴重度：中）
+  evidence: `compliance/repository.py` `count_points`；`booking/no_show_job.handle` 每筆違規共用該次 tick 的 `now`。
+- source_spec: `spec-7-2-自動停權與停權檢查.md`
+  summary: 【給 Epic 9 規則參數維護】編輯 `suspension_days` 須為 ≥ 1 的整數、`suspension_threshold` 須為 ≥ 1 的整數；否則 `_evaluate_suspension` 會算出結束日早於開始日（等於沒停權），或 0 點門檻使每次記點都停權，非數字則讓 `record_violation` 整筆回滾。與 6.3 留下的 `punch_card_fee_rate` 範圍檢查放在同一處實作（見 `spec-6-3-會員票券退費.md` 條目，互相引用）。目前只能直接改資料庫。
+  evidence: `compliance/service.py` `_evaluate_suspension` 以 `int(uow.rules.get(...))` 直接使用，無範圍檢查；目前無規則編輯端點。
+- source_spec: `spec-7-2-自動停權與停權檢查.md`
+  summary: 【給 Story 7.3】「目前是否停權中」（`find_active_suspension`，取結束日最晚）與「點數基準」（`count_points`，取最晚 `created_at`）在停權重疊或 7.3 取消部分停權時可能不一致；7.3 實作取消停權時，兩處要用同一個排序規則核對，並補重疊停權的測試。
+  evidence: `compliance/repository.py` `count_points`、`find_active_suspension`。
+- source_spec: `spec-7-2-自動停權與停權檢查.md`
+  summary: `compliance.public.active_suspension` 回傳裸 `dict | None`（欄位名與 SQL 相同），7.3、7.4 與 Epic 8 開始使用後，評估改為 TypedDict，避免他模組依賴欄位名。
+  evidence: `compliance/service.py` `active_suspension`、`public.py`。
+- source_spec: `spec-7-2-自動停權與停權檢查.md`
+  summary: 停權檢查的測試缺口（目前資料流下不易出現）：停權尚未開始（`start_date > today`）、已取消停權擋預約路徑、重疊停權（`ORDER BY end_date DESC`）、「取消的停權不擋新停權」。7.3 加入取消停權後一併補。
+  evidence: `tests/integration/test_suspension.py`；`find_active_suspension` 的條件。
+- source_spec: `spec-7-2-自動停權與停權檢查.md`
+  summary: `record_violation` 內的 `lock_member` 是為了鎖內判斷停權，但不強制呼叫端先鎖會員；Epic 8 課程缺席記點的呼叫端要在鎖任何場地或課程列之前先鎖會員（鎖順序 member → venue/其他），否則可能與建立預約死結。
+  evidence: `compliance/service.py` `record_violation` docstring「呼叫端須已鎖住會員列」；`booking/no_show_job.handle` 已依此順序。
