@@ -372,3 +372,64 @@ def test_我的預約_每筆帶cancellable_與櫃台同一判斷(env):
     # 4.10 既有欄位不變
     assert {"id", "status", "venue", "use_date", "start_at", "end_at", "amount_payable", "cancel_reason",
             "payment_deadline", "server_now", "checkin_window_minutes"} <= set(by_id[ok])
+
+
+# ---- Code review 補強（Story 6.2）----
+
+def test_員工代取消待繳費_staff_cancelled_無退款(env):
+    app, engine = env
+    rid = seed(engine, status="pending_payment", paid=False, deadline=at(USE, 13))
+    res = cancel(app, "front_desk", rid)
+    assert res.status_code == 200
+    assert res.json() == {"id": rid, "status": "cancelled", "cancel_reason": "staff_cancelled", "refund_amount": 0}
+    assert row(engine, rid) == {"status": "cancelled", "cancel_reason": "staff_cancelled"}
+    assert refunds(engine, rid) == [] and payments_count(engine, rid) == 0
+
+
+@pytest.mark.parametrize("who", ["a@x.com", "front_desk"])
+def test_已過繳費期限的待繳費_取消回422_狀態不變_等於期限即逾期(env, who):
+    app, engine = env
+    rid = seed(engine, status="pending_payment", paid=False, deadline=at(USE, 10))
+    set_now(app, at(USE, 10))  # now == payment_deadline：與付款一致，視為已逾期
+    res = cancel(app, who, rid)
+    assert res.status_code == 422 and code(res) == "RESERVATION_NOT_CANCELLABLE"
+    assert res.json()["error"]["details"]["reservation_status"] == "pending_payment"
+    assert row(engine, rid) == {"status": "pending_payment", "cancel_reason": None}
+    assert refunds(engine, rid) == []
+    set_now(app, at(USE, 10) - timedelta(seconds=1))  # 期限前 1 秒仍可取消
+    assert cancel(app, who, rid).status_code == 200
+
+
+def test_已過繳費期限的待繳費_試算回422(env):
+    app, engine = env
+    rid = seed(engine, status="pending_payment", paid=False, deadline=at(USE, 10))
+    set_now(app, at(USE, 10))
+    for who in ("a@x.com", "front_desk"):
+        res = preview(app, who, rid)
+        assert res.status_code == 422 and code(res) == "RESERVATION_NOT_CANCELLABLE", who
+    set_now(app, at(USE, 10) - timedelta(seconds=1))
+    assert preview(app, "a@x.com", rid).status_code == 200
+
+
+def test_已過繳費期限的待繳費_我的預約cancellable為false(env):
+    app, engine = env
+    expired = seed(engine, hour=16, status="pending_payment", paid=False, deadline=at(USE, 10))
+    live = seed(engine, hour=18, status="pending_payment", paid=False, deadline=at(USE, 11))
+    set_now(app, at(USE, 10))
+    by_id = {r["id"]: r for r in client(app, "a@x.com").get("/api/v1/reservations/me").json()}
+    assert by_id[expired]["cancellable"] is False and by_id[expired]["status"] == "pending_payment"
+    assert by_id[live]["cancellable"] is True
+
+
+@pytest.mark.parametrize("status", ["completed", "cancelled", "in_use", "confirmed_started"])
+def test_試算_他人的預約一律404_不洩漏狀態(env, status):
+    app, engine = env
+    if status == "confirmed_started":
+        rid = seed(engine, hour=10)
+        set_now(app, at(USE, 10))
+    else:
+        rid = seed(engine, status=status, reason="member_cancelled" if status == "cancelled" else None)
+    res = preview(app, "b@x.com", rid)  # 乙看甲的預約
+    assert res.status_code == 404 and code(res) == "NOT_FOUND"
+    assert "reservation_status" not in res.text
+    assert preview(app, "front_desk", rid).status_code in (200, 422)  # 員工不受本人限制

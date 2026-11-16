@@ -46,9 +46,10 @@ class PayableSource(Protocol):
 
     def apply_refunded(self, uow, source_id: int, amount: int) -> None: ...
 
-    def refund_preview(self, uow, source_id: int) -> RefundPreview:
+    def refund_preview(self, uow, payer, source_id: int) -> RefundPreview:
         """唯讀試算可退金額（Story 6.2）：不寫入任何資料、不鎖列；來源不存在拋 `NOT_FOUND`。
-        不可取消／退費的來源拋該來源自己的 `DomainError`。本人檢查由呼叫端以回傳的 `member_id` 負責。"""
+        會員身分的 `payer` 試算他人的來源也拋 `NOT_FOUND`，且須先於任何「不可取消／退費」的判斷（不洩漏他人狀態，比照 `prepare`）；
+        員工身分不做本人檢查，權限由呼叫端負責。不可取消／退費的來源拋該來源自己的 `DomainError`。"""
         ...
 
 

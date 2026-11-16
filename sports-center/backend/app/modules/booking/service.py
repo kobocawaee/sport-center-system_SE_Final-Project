@@ -286,7 +286,7 @@ def list_my_reservations(engine: Engine, clock: Clock, member_id: int, status: s
                     "payment_deadline": r["payment_deadline"] if pending else None,
                     "server_now": uow.now if pending else None,
                     "checkin_window_minutes": minutes if r["status"] == "confirmed" else None,
-                    "cancellable": is_cancellable(r["status"], r["start_at"], uow.now),
+                    "cancellable": is_cancellable(r["status"], r["start_at"], uow.now, r["payment_deadline"]),
                 }
             )
         return out
@@ -316,7 +316,7 @@ def cancel_reservation(engine: Engine, clock: Clock, principal: Principal, reser
         r = repo.get_reservation(uow.session, reservation_id, for_update=True)
         if r is None:
             raise DomainError("NOT_FOUND")
-        check_cancellable(r["status"], r["start_at"], uow.now)
+        check_cancellable(r["status"], r["start_at"], uow.now, r["payment_deadline"])
         _, refundable, _, _ = cancel_refund(uow, r)
         reason = "staff_cancelled" if by_staff else "member_cancelled"
         if not repo.cancel_by_request(uow.session, r["id"], reason):  # 已鎖列，正常不會發生
@@ -343,7 +343,7 @@ def list_counter_reservations(engine: Engine, clock: Clock, member_no: str) -> l
                 "start_at": r["start_at"],
                 "end_at": r["end_at"],
                 "amount_payable": r["amount_payable"],
-                "cancellable": is_cancellable(r["status"], r["start_at"], uow.now),
+                "cancellable": is_cancellable(r["status"], r["start_at"], uow.now, r["payment_deadline"]),
             }
             for r in repo.list_counter_reservations(uow.session, member["id"], uow.now)
         ]

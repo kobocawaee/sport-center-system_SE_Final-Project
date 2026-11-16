@@ -3,7 +3,7 @@ title: '6-2 取消場地預約與退費'
 type: 'feature'
 created: '2026-11-16'
 baseline_commit: '93d7dda8a3ff7699f67455a7bbd56109efdb3b81'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -131,3 +131,31 @@ context:
 - `docker compose exec api pytest -q tests/concurrency/test_reservation_cancel_race.py` -- expected: 通過並印出報告表
 - `docker compose exec web npm test` -- expected: 全數通過
 - `docker compose exec web npm run gen:api`，`git add frontend/src/api/schema.d.ts`，`npm run check:api`（主機 `frontend/`）-- expected: 結束碼 0
+
+### Review Findings
+
+（code review 2026-11-16；基準 commit 93d7dda）
+
+- [x] [Review][Decision] 已過繳費期限但排程尚未取消的待繳費預約 — 人決定選 B：`check_cancellable` 加入 `payment_deadline`（now ≥ 期限即不可取消，與付款一致），取消與試算回 422 `RESERVATION_NOT_CANCELLABLE`，兩個清單的 `cancellable` 為 false；會員端停用鈕說明「已超過繳費期限，系統將自動取消」。已修並補測試與變異驗證。
+- [x] [Review][Patch] 試算洩漏他人預約狀態（AC9）[`booking/payable.py` `refund_preview`] — `PayableSource.refund_preview` 改收 `payer`，會員查他人一律 404 且先於取消資格判斷；補 4 種狀態的測試並做變異驗證。
+- [x] [Review][Patch] 缺「員工取消待繳費預約」測試 [`tests/integration/test_reservation_cancel.py`] — 已補，變異驗證（員工原因固定 `member_cancelled`）會失敗。
+- [x] [Review][Patch] 缺快取失效測試 [`CancelReservation.test.tsx`、`MemberReservationsSection.test.tsx`] — 已補，逐行拿掉 `["payments"]`、`["booking","slots"]`、櫃台 key 皆會失敗。
+- [x] [Review][Patch] 待繳費預約的取消對話標「實付金額」[`CancelReservationDialog.tsx`] — 待繳費改標「應付金額」；已補測試與變異驗證。
+- [x] [Review][Defer] 員工取消無退款列時不留取消者 — deferred: NFR-9 只要求退款列記 `staff_id`；若需取消稽核，要加欄位與 migration（見 deferred-work.md）。
+- [x] [Review][Defer] 可退金額用 `amount_payable`、不讀帳本淨額 — deferred: 目前不變式成立；標給 Story 6.4 重看（見 deferred-work.md）。
+
+#### Rejected
+
+- 鎖順序有死結風險／停用場地取消不了（false）：取消、付款、點交、逾時排程、建立預約皆 member → venue → reservation；`get_venue` 不看場地狀態。
+- 會員端 `in_use` 提示寫死（false）：會員端取消鈕只對待繳費、已確認的列顯示，`in_use` 到不了。
+- 重開對話殘留舊錯誤（false）：對話關閉時 `target` 變 null，effect 會重設。
+- 時間用 `slice(11,16)`（false）：`TaipeiDatetime` 一律輸出 +08:00 格式。
+- 會員端對話框沒有前端測試（false）：`CancelReservation.test.tsx` 已有案例。
+- 櫃台清單出現已開始的已確認預約（false）：設計如此，`cancellable=false` 並說明。
+- Toast 不顯示退款金額、員工取消不通知會員（low）：spec 指定文案「已取消預約」；通知已明確排除。
+- `CANCEL_AFTER_START` 前後端訊息不同（low）：前端依 `code`，使用者看不到後端訊息。
+- `NO_PAYMENT_TO_REFUND` 缺訊息測試、`days_before` 無下限檢查、金額 0 的預約顯示「超過期限」（low）：不太會遇到，修法要加防護。
+- 取消失敗後確認鈕仍可再按（low）：再按只得到同一個 422，無害。
+- 重複的 `require_*` dependency／前端元件（low）：純重構。
+- 測試寫死 7 到 16 點、並行測試為機率性（low）：沿用 5.11 既有做法，變異驗證已證實抓得到。
+- spec 狀態與 Change Log 未更新、最後未重跑完整 pytest（low）：修法是改 spec；完整測試已於本次 review 修完後重跑。

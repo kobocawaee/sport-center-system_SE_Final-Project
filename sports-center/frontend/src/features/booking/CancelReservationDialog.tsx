@@ -11,6 +11,7 @@ import { formatDeadline, mmddWeekday } from "./bookingRules";
 /** 取消對話需要的預約欄位；會員端（MyReservationOut）與櫃台清單（CounterReservationOut）都符合。 */
 export type CancelTarget = {
   id: number;
+  status: string;
   venue: { name: string };
   use_date: string;
   start_at: string;
@@ -112,7 +113,7 @@ export default function CancelReservationDialog({ target, memberNo, onClose, onC
                   <dd className="m-0">{target.venue.name}</dd>
                   <dt className="text-muted-foreground">時段</dt>
                   <dd className="m-0">{target.start_at.slice(11, 16)}–{target.end_at.slice(11, 16)}</dd>
-                  <dt className="text-muted-foreground">實付金額</dt>
+                  <dt className="text-muted-foreground">{target.status === "pending_payment" ? "應付金額" : "實付金額"}</dt>
                   <dd className="m-0">NT$ {target.amount_payable}</dd>
                 </dl>
               )}

@@ -270,7 +270,7 @@ def refund_preview(engine, clock, principal: Principal, source_type: str, target
     具 cancel_reservation_for_member 者可看任何人的；其餘（會員）只能看本人的，他人 404。不寫入任何資料。
     """
     with open_uow(engine, clock) as uow:
-        preview = get_source(source_type).refund_preview(uow, target)
+        preview = get_source(source_type).refund_preview(uow, principal, target)
         if not allows(principal, "cancel_reservation_for_member"):
             ensure_self(principal, preview.member_id)
         return preview

@@ -108,7 +108,7 @@ export default function MemberReservationsSection({ memberNo, memberName, onDone
 
 function ReservationRow({ r, onCancel }: { r: CounterReservationOut; onCancel: (r: CounterReservationOut) => void }) {
   const hintId = `reservation-hint-${r.id}`;
-  const hint = r.status === "in_use" ? "使用中的預約無法取消" : "已開始，無法取消";
+  const hint = r.status === "in_use" ? "使用中的預約無法取消" : r.status === "pending_payment" ? "已超過繳費期限，系統將自動取消" : "已開始，無法取消";
   const time = `${r.start_at.slice(11, 16)}–${r.end_at.slice(11, 16)}`;
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border p-3">

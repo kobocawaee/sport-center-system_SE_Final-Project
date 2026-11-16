@@ -603,3 +603,12 @@
 - source_spec: `spec-6-1-退款核心與退款紀錄.md`
   summary: 【給 Story 6.3】補「票券退費 vs 入場／離場」的跨流程並行測試（與「在場中能否退費」的決定一起處理），目的：鎖順序被改反時測試要失敗。
   evidence: 同上。
+
+## Deferred from: code review of spec-6-2-取消場地預約與退費.md (2026-11-16)
+
+- source_spec: `spec-6-2-取消場地預約與退費.md`
+  summary: 員工取消預約時，若沒有退款列（待繳費、或已過退費期限），系統只留下 `cancel_reason='staff_cancelled'`，查不到是哪位員工取消的；`staff_id` 只記在退款列。NFR-9 只要求退款列記 `staff_id`；若之後需要取消稽核，要在 `reservation` 加欄位並寫 migration（屬 Epic 7 稽核範圍）。
+  evidence: `booking/service.cancel_reservation` 只在 `refundable > 0` 才呼叫 `payments.refund`；`cancel_by_request` 只寫 `status`、`cancel_reason`。
+- source_spec: `spec-6-2-取消場地預約與退費.md`
+  summary: 【給 Story 6.4】可退金額以 `reservation.amount_payable` 計算（`booking/payable.cancel_refund`），不讀付款帳本的淨額。目前不變式成立：`confirmed` 只由 `apply_paid` 產生（必有等額付款列），6.2 每筆預約只會取消一次、不會有部分退款，萬一不一致 `payments.refund` 會以 `NO_PAYMENT_TO_REFUND`／`REFUND_EXCEEDS_PAYMENT` 回滾整筆（不會多退）。6.4 場地停用取消也會對預約退款，須重看；若可能出現部分退款或無付款列的 `confirmed`，改為以帳本淨額（已付 − 已退）計算並處理這兩個錯誤碼。（嚴重度未驗證：目前無可觸發的路徑）
+  evidence: `repository.confirm_reservation` 只被 `ReservationSource.apply_paid` 呼叫；6.4 尚未實作。

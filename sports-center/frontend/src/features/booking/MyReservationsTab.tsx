@@ -36,7 +36,7 @@ function CancelAction({ r, onOpen }: { r: MyReservationOut; onOpen: (r: MyReserv
       >
         取消預約
       </Button>
-      {!r.cancellable && <span id={hintId} className="text-sm text-ink-muted">已開始，無法取消</span>}
+      {!r.cancellable && <span id={hintId} className="text-sm text-ink-muted">{r.status === "pending_payment" ? "已超過繳費期限，系統將自動取消" : "已開始，無法取消"}</span>}
     </div>
   );
 }

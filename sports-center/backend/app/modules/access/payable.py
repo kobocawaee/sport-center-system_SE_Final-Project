@@ -93,7 +93,7 @@ class MemberTicketSource:
             raise DomainError("NOT_FOUND")
         return member_id
 
-    def refund_preview(self, uow, source_id: int):
+    def refund_preview(self, uow, payer, source_id: int):
         raise NotImplementedError("Story 6.3 實作")
 
     def apply_refunded(self, uow, source_id: int, amount: int) -> None:

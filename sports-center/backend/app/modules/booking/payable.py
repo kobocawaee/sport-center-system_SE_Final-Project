@@ -77,12 +77,12 @@ class ReservationSource:
             raise DomainError("NOT_FOUND")
         return locked["member_id"]
 
-    def refund_preview(self, uow, source_id: int) -> RefundPreview:
+    def refund_preview(self, uow, payer, source_id: int) -> RefundPreview:
         """唯讀試算（Story 6.2）：不鎖列、不寫資料；與取消共用 `check_cancellable`，不可取消者拋同樣的錯誤。"""
         r = repo.get_reservation(uow.session, source_id)
-        if r is None:
-            raise DomainError("NOT_FOUND")
-        check_cancellable(r["status"], r["start_at"], uow.now)
+        if r is None or (payer.kind == "member" and payer.id != r["member_id"]):
+            raise DomainError("NOT_FOUND")  # 他人的預約先於取消資格判斷，不洩漏存在與狀態
+        check_cancellable(r["status"], r["start_at"], uow.now, r["payment_deadline"])
         paid, refundable, basis, deadline = cancel_refund(uow, r)
         s, e = to_taipei(r["start_at"]), to_taipei(r["end_at"])
         return RefundPreview(

@@ -123,6 +123,46 @@ describe("會員端取消預約（Story 6.2）", () => {
     expect((within(dialog).getByRole("button", { name: "確認取消預約" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("取消成功：預約清單（含首頁待繳費區）、付款紀錄、空檔查詢的快取都失效", async () => {
+    mock({ list: () => res(200, [row(1, "confirmed", 14)]) });
+    const qc = setup();
+    const spy = vi.spyOn(qc, "invalidateQueries");
+    fireEvent.click(await cancelBtn());
+    const dialog = await screen.findByRole("alertdialog");
+    await within(dialog).findByText("取消後可退回 NT$ 200");
+    fireEvent.click(within(dialog).getByRole("button", { name: "確認取消預約" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    const keys = spy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown[] }).queryKey));
+    expect(keys).toContain(JSON.stringify(["reservations", "me"]));
+    expect(keys).toContain(JSON.stringify(["payments"]));
+    expect(keys).toContain(JSON.stringify(["booking", "slots"]));
+  });
+
+  it("已過繳費期限的待繳費（cancellable=false）：aria-disabled，說明「已超過繳費期限，系統將自動取消」", async () => {
+    mock({ list: () => res(200, [row(1, "pending_payment", 14, { cancellable: false, payment_deadline: "2026-11-06T10:00:00+08:00", server_now: "2026-11-06T10:00:00+08:00" })]) });
+    setup();
+    const btn = await cancelBtn();
+    expect(btn.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(btn.getAttribute("aria-describedby")!)?.textContent).toBe("已超過繳費期限，系統將自動取消");
+    fireEvent.click(btn);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(previewCalls()).toBe(0);
+  });
+
+  it("金額欄：待繳費標「應付金額」，已確認標「實付金額」", async () => {
+    mock({ list: () => res(200, [row(1, "pending_payment", 14, { payment_deadline: "2026-11-07T13:00:00+08:00", server_now: "2026-11-06T10:00:00+08:00" })]), preview: () => res(200, preview({ paid_amount: 0, refundable_amount: 0, basis: "unpaid", refund_deadline: null })) });
+    setup();
+    fireEvent.click(await cancelBtn());
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("應付金額")).toBeTruthy();
+    expect(within(dialog).queryByText("實付金額")).toBeNull();
+    cleanup();
+    mock({ list: () => res(200, [row(1, "confirmed", 14)]) });
+    setup();
+    fireEvent.click(await cancelBtn());
+    expect(within(await screen.findByRole("alertdialog")).getByText("實付金額")).toBeTruthy();
+  });
+
   it("返回：關閉對話、不送出取消", async () => {
     mock({ list: () => res(200, [row(1, "confirmed", 14)]) });
     setup();

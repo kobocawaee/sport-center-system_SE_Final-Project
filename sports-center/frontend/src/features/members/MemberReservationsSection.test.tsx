@@ -32,6 +32,7 @@ function setup() {
       <MemberCard member={member} onEdit={() => undefined} onReset={() => undefined} />
     </AuthProvider></MemoryRouter></QueryClientProvider>,
   );
+  return qc;
 }
 const listCalls = () => vi.mocked(api.GET).mock.calls.filter((c) => c[0] === "/api/v1/counter/members/{member_no}/reservations").length;
 const toggle = () => screen.findByRole("button", { name: "代取消預約：王小明" });
@@ -110,5 +111,22 @@ describe("會員卡片：代取消預約（Story 6.2）", () => {
     expect(await screen.findByText("已取消預約")).toBeTruthy();
     await waitFor(() => expect(listCalls()).toBeGreaterThan(before));
     await waitFor(() => expect(document.activeElement?.id).toBe("member-card-7"));
+  });
+
+  it("代取消成功：該會員預約清單、會員端預約清單、付款紀錄、空檔查詢的快取都失效", async () => {
+    mock(["cancel_reservation_for_member"], () => res(200, [item(3, "confirmed", 16, true)]));
+    const qc = setup();
+    const spy = vi.spyOn(qc, "invalidateQueries");
+    fireEvent.click(await toggle());
+    fireEvent.click(await screen.findByRole("button", { name: "取消預約：羽球場A 11/07 16:00–17:00" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await within(dialog).findByText("取消後可退回 NT$ 200");
+    fireEvent.click(within(dialog).getByRole("button", { name: "確認取消預約" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    const keys = spy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown[] }).queryKey));
+    expect(keys).toContain(JSON.stringify(["member-reservations", "M000001"]));
+    expect(keys).toContain(JSON.stringify(["reservations", "me"]));
+    expect(keys).toContain(JSON.stringify(["payments"]));
+    expect(keys).toContain(JSON.stringify(["booking", "slots"]));
   });
 });
