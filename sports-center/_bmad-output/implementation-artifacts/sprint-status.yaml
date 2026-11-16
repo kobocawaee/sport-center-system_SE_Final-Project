@@ -95,7 +95,7 @@ development_status:
 
   epic-6: in-progress
   6-1-退款核心與退款紀錄: done
-  6-2-取消場地預約與退費: backlog
+  6-2-取消場地預約與退費: review
   6-3-會員票券退費: backlog
   6-4-場地停用時取消既有場地預約: backlog
   epic-6-retrospective: optional

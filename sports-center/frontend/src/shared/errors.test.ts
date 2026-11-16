@@ -23,6 +23,11 @@ describe("錯誤處理", () => {
     expect(parseApiError(502, "<html>").code).toBe("INTERNAL_ERROR");
     expect(parseApiError(500, null).code).toBe("INTERNAL_ERROR");
   });
+  it("取消預約的錯誤碼有中文訊息（Story 6.2）", () => {
+    expect(errorMessage("CANCEL_AFTER_START")).toBe("已開始，無法取消");
+    expect(errorMessage("RESERVATION_NOT_CANCELLABLE")).toBe("這筆預約目前無法取消");
+    expect(errorMessage("REFUND_EXCEEDS_PAYMENT")).toBe("無法退費：沒有可退的付款金額");
+  });
   it("狀態字典查不到回原值", () => {
     expect(statusLabel("reservation", "unknown_state")).toBe("unknown_state");
   });

@@ -155,3 +155,24 @@ class MyReservationOut(BaseModel):
     payment_deadline: TaipeiDatetime | None  # 僅待繳費
     server_now: TaipeiDatetime | None  # 僅待繳費：Clock.now()，前端據此算剩餘時間
     checkin_window_minutes: int | None  # 僅已確認：點交時間窗（規則參數），供點交白話說明
+    cancellable: bool  # 後端判斷（待繳費／已確認且尚未開始），前端只依它決定「取消預約」鈕可否按（Story 6.2）
+
+
+class CancelReservationOut(BaseModel):
+    id: int
+    status: Literal["cancelled"]
+    cancel_reason: Literal["member_cancelled", "staff_cancelled"]
+    refund_amount: int  # 退款金額；無退款為 0
+
+
+class CounterReservationOut(BaseModel):
+    """櫃台會員卡片展開的預約清單（Story 6.2）：未來與進行中。"""
+
+    id: int
+    status: ReservationStatus
+    venue: ReservationVenueOut
+    use_date: date
+    start_at: TaipeiDatetime
+    end_at: TaipeiDatetime
+    amount_payable: int
+    cancellable: bool

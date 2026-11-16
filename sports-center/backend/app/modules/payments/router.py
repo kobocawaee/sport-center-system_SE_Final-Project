@@ -1,10 +1,11 @@
 from datetime import date
+from typing import Literal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Query, Request
 
 from app.modules.payments import service
-from app.modules.payments.schemas import INT64_MAX, PaymentListOut, PaymentOut, PaymentPreviewOut, PaymentRequest, SourceType
+from app.modules.payments.schemas import INT64_MAX, PaymentListOut, PaymentOut, PaymentPreviewOut, PaymentRequest, RefundPreviewOut, SourceType
 from app.platform.auth import Principal, require_principal
 from app.platform.errors import DomainError, ErrorResponse
 from app.platform.permissions import allows
@@ -97,3 +98,41 @@ def preview_payment(
     """付款前預覽金額與項目名稱（唯讀）。"""
     p = service.preview(request.app.state.engine, request.app.state.clock, member, source_type, target)
     return PaymentPreviewOut(source_type=source_type, item_name=p.item_name, amount=p.amount)
+
+
+def require_refund_previewer(principal: Principal = Depends(require_principal)) -> Principal:
+    """退款試算的身分檢查：具 reserve 或 cancel_reservation_for_member 才放行，否則 403（先於參數驗證）。
+    Story 6.3 會再納入 request_refund／refund_ticket_for_member。只用既有權限鍵。"""
+    if not (allows(principal, "reserve") or allows(principal, "cancel_reservation_for_member")):
+        raise DomainError("FORBIDDEN")
+    return principal
+
+
+@router.get(
+    "/payments/refund-preview",
+    response_model=RefundPreviewOut,
+    responses={
+        400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：source_type 目前只接受 reservation（member_ticket 於 Story 6.3 加入）"},
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：教練、營運主管、系統管理員"},
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：預約不存在，或會員查詢他人的預約"},
+        422: {"model": ErrorResponse, "description": "RESERVATION_NOT_CANCELLABLE／CANCEL_AFTER_START：該預約已無法取消"},
+    },
+)
+def refund_preview(
+    request: Request,
+    source_type: Literal["reservation"],
+    target: Annotated[int, Query(ge=1, le=INT64_MAX)],
+    principal: Principal = Depends(require_refund_previewer),
+):
+    """取消預約前的退款試算：回可退金額與計算依據，不寫入任何資料、不需 Idempotency-Key。
+    會員只能試算本人的預約（他人 404）；具 cancel_reservation_for_member 的工作人員可試算任何人的。"""
+    p = service.refund_preview(request.app.state.engine, request.app.state.clock, principal, source_type, target)
+    return RefundPreviewOut(
+        source_type=source_type,
+        item_name=p.item_name,
+        paid_amount=p.paid_amount,
+        refundable_amount=p.refundable_amount,
+        basis=p.basis,
+        refund_deadline=p.refund_deadline,
+    )

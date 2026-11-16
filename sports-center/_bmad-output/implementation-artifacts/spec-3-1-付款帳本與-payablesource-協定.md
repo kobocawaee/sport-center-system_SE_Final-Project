@@ -77,6 +77,7 @@ context: []
 ## Spec Change Log
 
 - 2026-11-16（Story 6.1 修改協定）：`PayableSource` 新增第四個方法 `lock_for_refund(uow, source_id) -> int`（回傳 member_id；找不到來源拋 `DomainError("NOT_FOUND")`）。原因：`payments` 不得 import booking／access，無法自行鎖來源列；而退款需先依鎖順序（member → 來源列 → payment）鎖定來源，再加總付款／退款，並行退款才會排隊而不超退。`refund` 簽章由 `-> None` 改為回傳退款列 id，並已實作（原為 `NotImplementedError`）。測試用 FakeSource 一併補上此方法。
+- 2026-11-16（Story 6.2 修改協定）：`PayableSource` 新增第五個方法 `refund_preview(uow, source_id) -> RefundPreview`（唯讀；`RefundPreview` 為新 dataclass：`member_id`、`item_name`、`paid_amount`、`refundable_amount`、`basis`、`refund_deadline`；來源不存在拋 `DomainError("NOT_FOUND")`，不寫入任何資料、不鎖列）。原因：`GET /payments/refund-preview` 放在 payments，而 payments 不得 import booking／access，無法自行讀預約的使用日與金額，須由來源實作試算。`ReservationSource` 於 6.2 實作；`MemberTicketSource.refund_preview` 先 `raise NotImplementedError("Story 6.3 實作")`（端點目前只接受 `source_type=reservation`）。測試用 FakeSource 一併補上此方法。
 
 ## Review Triage Log
 

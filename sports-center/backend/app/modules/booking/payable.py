@@ -1,8 +1,11 @@
 """場地預約的付款來源（PayableSource，source_type=reservation）。不開交易、不 commit。"""
-from app.domain.reservation_rules import to_taipei
+from datetime import datetime
+
+from app.domain.refund import reservation_refund, reservation_refund_deadline
+from app.domain.reservation_rules import check_cancellable, to_taipei
 from app.modules.booking import repository as repo
 from app.modules.identity import public as identity
-from app.modules.payments.source import Prepared
+from app.modules.payments.source import Prepared, RefundPreview
 from app.modules.venues import public as venues
 from app.platform.errors import DomainError
 
@@ -31,6 +34,16 @@ def _lock_and_load(uow, payer, reservation_id: int) -> dict:
     if locked is None:
         raise DomainError("NOT_FOUND")
     return locked
+
+
+def cancel_refund(uow, r: dict) -> tuple[int, int, str, datetime | None]:
+    """取消這筆預約的 (已付金額, 可退金額, basis, 全額退費截止時間)。待繳費尚未付款：(0, 0, 'unpaid', None)。
+    退費期限天數取自規則參數 `reservation_cancel_refund_days_before`，純函式不讀資料庫。"""
+    if r["status"] == "pending_payment":
+        return 0, 0, "unpaid", None
+    days = int(uow.rules.get("reservation_cancel_refund_days_before"))
+    refundable = reservation_refund(r["amount_payable"], r["use_date"], uow.now, days)
+    return r["amount_payable"], refundable, "full" if refundable > 0 else "after_deadline", reservation_refund_deadline(r["use_date"], days)
 
 
 class ReservationSource:
@@ -63,6 +76,23 @@ class ReservationSource:
         if locked is None:
             raise DomainError("NOT_FOUND")
         return locked["member_id"]
+
+    def refund_preview(self, uow, source_id: int) -> RefundPreview:
+        """唯讀試算（Story 6.2）：不鎖列、不寫資料；與取消共用 `check_cancellable`，不可取消者拋同樣的錯誤。"""
+        r = repo.get_reservation(uow.session, source_id)
+        if r is None:
+            raise DomainError("NOT_FOUND")
+        check_cancellable(r["status"], r["start_at"], uow.now)
+        paid, refundable, basis, deadline = cancel_refund(uow, r)
+        s, e = to_taipei(r["start_at"]), to_taipei(r["end_at"])
+        return RefundPreview(
+            member_id=r["member_id"],
+            item_name=f"{r['venue_name']} {s:%m/%d %H:%M}–{e:%H:%M}",
+            paid_amount=paid,
+            refundable_amount=refundable,
+            basis=basis,
+            refund_deadline=deadline,
+        )
 
     def apply_refunded(self, uow, source_id: int, amount: int) -> None:
         """只確認預約存在，不改預約狀態。

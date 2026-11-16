@@ -1,5 +1,6 @@
 """PayableSource 協定與 registry：付款來源（場地預約、會員票券、課程報名）各自實作並註冊。"""
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Protocol
 
 from app.platform.errors import DomainError
@@ -12,6 +13,18 @@ class Prepared:
     member_id: int
     amount: int  # 新台幣元
     item_name: str
+
+
+@dataclass(frozen=True)
+class RefundPreview:
+    """退款試算結果（唯讀，Story 6.2）。`basis`：`full`（全額）、`after_deadline`（超過期限不退）、`unpaid`（尚未付款）。"""
+
+    member_id: int
+    item_name: str
+    paid_amount: int
+    refundable_amount: int
+    basis: str
+    refund_deadline: datetime | None
 
 
 class PayableSource(Protocol):
@@ -32,6 +45,11 @@ class PayableSource(Protocol):
         ...
 
     def apply_refunded(self, uow, source_id: int, amount: int) -> None: ...
+
+    def refund_preview(self, uow, source_id: int) -> RefundPreview:
+        """唯讀試算可退金額（Story 6.2）：不寫入任何資料、不鎖列；來源不存在拋 `NOT_FOUND`。
+        不可取消／退費的來源拋該來源自己的 `DomainError`。本人檢查由呼叫端以回傳的 `member_id` 負責。"""
+        ...
 
 
 _REGISTRY: dict[str, PayableSource] = {}

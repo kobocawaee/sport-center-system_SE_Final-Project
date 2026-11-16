@@ -7,12 +7,19 @@ from sqlalchemy import Engine
 
 from app.domain.pricing import Slot, reservation_amount
 from app.modules.booking import repository as repo
-from app.domain.reservation_rules import check_checkin_window, check_daily_cap, check_slot_rules, checkin_window, payment_deadline, to_taipei
+from app.modules.booking.payable import cancel_refund
+from app.domain.reservation_rules import (
+    check_cancellable, check_checkin_window, check_daily_cap, check_slot_rules, checkin_window, is_cancellable, payment_deadline, to_taipei,
+)
 from app.modules.booking.schemas import CategoryDiscountSet, PriceRuleCreate, ReservationCreate
 from app.modules.identity import public as identity
+from app.modules.payments import service as payments
 from app.modules.venues import public as venues
 from app.platform.clock import Clock, taipei_date
 from app.platform.errors import DomainError
+from app.platform.auth import Principal
+from app.platform.ownership import ensure_self
+from app.platform.permissions import allows
 from app.platform.uow import open_uow
 
 
@@ -279,6 +286,64 @@ def list_my_reservations(engine: Engine, clock: Clock, member_id: int, status: s
                     "payment_deadline": r["payment_deadline"] if pending else None,
                     "server_now": uow.now if pending else None,
                     "checkin_window_minutes": minutes if r["status"] == "confirmed" else None,
+                    "cancellable": is_cancellable(r["status"], r["start_at"], uow.now),
                 }
             )
         return out
+
+
+def cancel_reservation(engine: Engine, clock: Clock, principal: Principal, reservation_id: int) -> dict:
+    """取消場地預約（Story 6.2）。路由已擋掉既無 reserve 也無 cancel_reservation_for_member 者。
+
+    會員只能取消自己的（他人 404，且不鎖）；具 cancel_reservation_for_member 者可代取消。
+    鎖順序 member → venue → reservation（同 `payable._lock_and_load`，不可先鎖 venue）；鎖完才判定、改狀態、呼叫 `payments.refund`
+    （refund 內的 lock_for_refund 在同一交易重鎖同樣的列，無妨）。
+    重送防護（W2）：取消與退款同一交易，第二次送出時狀態已是 cancelled → RESERVATION_NOT_CANCELLABLE，不另用 Idempotency-Key。
+    """
+    by_staff = allows(principal, "cancel_reservation_for_member")
+    if not by_staff and not allows(principal, "reserve"):
+        raise DomainError("FORBIDDEN")
+    with open_uow(engine, clock) as uow:
+        peek = repo.get_reservation(uow.session, reservation_id)
+        if peek is None:
+            raise DomainError("NOT_FOUND")
+        if not by_staff:
+            ensure_self(principal, peek["member_id"])  # 他人的預約 404，先於任何鎖
+        if not identity.lock_member(uow, peek["member_id"]):
+            raise DomainError("NOT_FOUND")
+        if venues.get_venue(uow, peek["venue_id"], for_update=True) is None:
+            raise DomainError("NOT_FOUND")
+        r = repo.get_reservation(uow.session, reservation_id, for_update=True)
+        if r is None:
+            raise DomainError("NOT_FOUND")
+        check_cancellable(r["status"], r["start_at"], uow.now)
+        _, refundable, _, _ = cancel_refund(uow, r)
+        reason = "staff_cancelled" if by_staff else "member_cancelled"
+        if not repo.cancel_by_request(uow.session, r["id"], reason):  # 已鎖列，正常不會發生
+            raise DomainError("RESERVATION_NOT_CANCELLABLE", {"reservation_status": r["status"]})
+        refund_amount = 0
+        if r["status"] == "confirmed" and refundable > 0:
+            payments.refund(uow, principal, "reservation", r["id"], refundable)
+            refund_amount = refundable
+        return {"id": r["id"], "status": "cancelled", "cancel_reason": reason, "refund_amount": refund_amount}
+
+
+def list_counter_reservations(engine: Engine, clock: Clock, member_no: str) -> list[dict]:
+    """櫃台代取消用：會員未來與進行中的預約，每筆附 cancellable（路由已檢查 cancel_reservation_for_member）。"""
+    with open_uow(engine, clock) as uow:
+        member = identity.find_member_by_no_or_qr(uow, member_no)
+        if member is None:
+            raise DomainError("NOT_FOUND")
+        return [
+            {
+                "id": r["id"],
+                "status": r["status"],
+                "venue": {"id": r["venue_id"], "name": r["venue_name"]},
+                "use_date": r["use_date"],
+                "start_at": r["start_at"],
+                "end_at": r["end_at"],
+                "amount_payable": r["amount_payable"],
+                "cancellable": is_cancellable(r["status"], r["start_at"], uow.now),
+            }
+            for r in repo.list_counter_reservations(uow.session, member["id"], uow.now)
+        ]

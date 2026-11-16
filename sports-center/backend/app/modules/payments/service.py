@@ -262,3 +262,15 @@ def list_payments(
             offset=offset,
         )
     return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+def refund_preview(engine, clock, principal: Principal, source_type: str, target: int):
+    """退款試算（唯讀，Story 6.2）：路由已擋掉既無 reserve／cancel_reservation_for_member 者。
+
+    具 cancel_reservation_for_member 者可看任何人的；其餘（會員）只能看本人的，他人 404。不寫入任何資料。
+    """
+    with open_uow(engine, clock) as uow:
+        preview = get_source(source_type).refund_preview(uow, target)
+        if not allows(principal, "cancel_reservation_for_member"):
+            ensure_self(principal, preview.member_id)
+        return preview

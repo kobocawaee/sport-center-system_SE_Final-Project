@@ -4,10 +4,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query, Request
 
 from app.modules.booking import service
-from app.modules.booking.schemas import CategoryDiscountOut, CheckinCandidatesOut, CheckinOut, CategoryDiscountSet, MyReservationOut, ReservationStatus, PriceRuleCreate, PriceRuleOut, ReservationCreate, ReservationOut, SlotsOut
-from app.platform.auth import Principal
-from app.platform.errors import ErrorResponse
-from app.platform.permissions import require
+from app.modules.booking.schemas import CancelReservationOut, CounterReservationOut, CategoryDiscountOut, CheckinCandidatesOut, CheckinOut, CategoryDiscountSet, MyReservationOut, ReservationStatus, PriceRuleCreate, PriceRuleOut, ReservationCreate, ReservationOut, SlotsOut
+from app.platform.auth import Principal, require_principal
+from app.platform.errors import DomainError, ErrorResponse
+from app.platform.permissions import allows, require
 
 router = APIRouter(tags=["pricing"])
 
@@ -126,6 +126,11 @@ def list_my_reservations(
     return service.list_my_reservations(request.app.state.engine, request.app.state.clock, principal.id, status)
 
 
+_STAFF_AUTH_CANCEL = {
+    401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+    403: {"model": ErrorResponse, "description": "FORBIDDEN：無 cancel_reservation_for_member 權限"},
+}
+
 _STAFF_AUTH = {
     401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
     403: {"model": ErrorResponse, "description": "FORBIDDEN：無 venue_checkin 權限（僅工作人員）"},
@@ -170,3 +175,54 @@ def check_in(
 ):
     """場地點交：已確認的預約在開始前後各 N 分鐘內改為使用中。"""
     return service.check_in(request.app.state.engine, request.app.state.clock, reservation_id)
+
+
+def require_cancel_actor(principal: Principal = Depends(require_principal)) -> Principal:
+    """取消預約的身分檢查：具 reserve（會員本人）或 cancel_reservation_for_member（工作人員）才放行，否則 403。
+    先於路徑／參數驗證，無權者一律 403；Service 層再以 allows() 分流。不掛 require()（一個端點不掛多個權限鍵）。"""
+    if not (allows(principal, "reserve") or allows(principal, "cancel_reservation_for_member")):
+        raise DomainError("FORBIDDEN")
+    return principal
+
+
+@router.post(
+    "/reservations/{reservation_id}/cancel",
+    response_model=CancelReservationOut,
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：教練、營運主管、系統管理員"},
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：預約不存在，或會員取消他人的預約"},
+        422: {
+            "model": ErrorResponse,
+            "description": "RESERVATION_NOT_CANCELLABLE（進行中、已完成、未到場、已取消；重複送出亦同）／CANCEL_AFTER_START（已達開始時間）",
+        },
+    },
+)
+def cancel_reservation(
+    reservation_id: Annotated[int, Path(ge=1, le=2**63 - 1)],
+    request: Request,
+    principal: Principal = Depends(require_cancel_actor),
+):
+    """取消場地預約：會員取消本人的、工作人員代取消。待繳費無退款；已確認依規則退款（使用日前一天結束前全額）。
+    不需 Idempotency-Key：重複送出時狀態已是 cancelled，回 RESERVATION_NOT_CANCELLABLE，不會重複退款。"""
+    return service.cancel_reservation(request.app.state.engine, request.app.state.clock, principal, reservation_id)
+
+
+counter_reservations_router = APIRouter(prefix="/counter/members", tags=["counter"])
+
+
+@counter_reservations_router.get(
+    "/{member_no}/reservations",
+    response_model=list[CounterReservationOut],
+    responses={
+        **_STAFF_AUTH_CANCEL,
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：會員編號不存在"},
+    },
+)
+def list_member_reservations(
+    request: Request,
+    member_no: Annotated[str, Path(min_length=1, max_length=64)],
+    _: Principal = Depends(require("cancel_reservation_for_member")),
+):
+    """會員查詢卡片用：該會員未來與進行中的預約，每筆附後端算好的 cancellable（Story 6.2）。"""
+    return service.list_counter_reservations(request.app.state.engine, request.app.state.clock, member_no)

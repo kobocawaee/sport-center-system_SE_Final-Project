@@ -81,3 +81,23 @@ def check_checkin_window(start_at: datetime, now: datetime, minutes: int) -> Non
             "reason": "too_early" if now < ws else "too_late",
         },
     )
+
+
+def check_cancellable(status: str, start_at: datetime, now: datetime) -> None:
+    """取消預約的資格（Story 6.2，取消與退款試算共用）。
+
+    狀態不是待繳費／已確認 → `RESERVATION_NOT_CANCELLABLE`；待繳費／已確認但 now ≥ 開始時間 → `CANCEL_AFTER_START`。
+    """
+    if status not in ("pending_payment", "confirmed"):
+        raise DomainError("RESERVATION_NOT_CANCELLABLE", {"reservation_status": status})
+    if now >= start_at:
+        raise DomainError("CANCEL_AFTER_START")
+
+
+def is_cancellable(status: str, start_at: datetime, now: datetime) -> bool:
+    """`check_cancellable` 的布林版，供清單的 `cancellable` 欄位使用（前端只依它決定按鈕可否按）。"""
+    try:
+        check_cancellable(status, start_at, now)
+    except DomainError:
+        return False
+    return True
