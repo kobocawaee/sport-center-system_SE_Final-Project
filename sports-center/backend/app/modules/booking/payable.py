@@ -51,5 +51,24 @@ class ReservationSource:
             raise DomainError("RESERVATION_NOT_PAYABLE")
         return r["id"]
 
+    def lock_for_refund(self, uow, source_id: int) -> int:
+        """鎖順序 member → venue → reservation（同 `_lock_and_load`），但不做 payer 本人檢查：
+        權限由 Story 6.2、6.3 的呼叫端負責。回傳預約的 member_id。"""
+        r = repo.get_reservation(uow.session, source_id)
+        if r is None or not identity.lock_member(uow, r["member_id"]):
+            raise DomainError("NOT_FOUND")
+        if venues.get_venue(uow, r["venue_id"], for_update=True) is None:
+            raise DomainError("NOT_FOUND")
+        locked = repo.get_reservation(uow.session, source_id, for_update=True)
+        if locked is None:
+            raise DomainError("NOT_FOUND")
+        return locked["member_id"]
+
     def apply_refunded(self, uow, source_id: int, amount: int) -> None:
-        raise NotImplementedError("Story 6.1 實作")
+        """只確認預約存在，不改預約狀態。
+
+        分工：取消預約（狀態改 `cancelled`、釋出時段）由 Story 6.2、6.4 在呼叫 `payments.refund` 之前完成；
+        本方法不檢查狀態，也不判斷退費金額是否合理。
+        """
+        if repo.get_reservation(uow.session, source_id) is None:
+            raise DomainError("NOT_FOUND")

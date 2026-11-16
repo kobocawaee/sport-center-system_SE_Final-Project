@@ -23,6 +23,14 @@ class PayableSource(Protocol):
         """把來源標為已付／建立來源紀錄，回傳 source_id。不滿足條件時拋 DomainError。"""
         ...
 
+    def lock_for_refund(self, uow, source_id: int) -> int:
+        """退款前鎖來源（鎖順序 member → 來源列 → payment），回傳該來源的 member_id。
+
+        由 `payments.refund` 在加總付款／退款之前呼叫，讓同來源的並行退款排隊（Story 6.1）。
+        不做本人檢查（權限由呼叫端負責）；找不到來源拋 `DomainError("NOT_FOUND")`。
+        """
+        ...
+
     def apply_refunded(self, uow, source_id: int, amount: int) -> None: ...
 
 

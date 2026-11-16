@@ -76,6 +76,8 @@ context: []
 
 ## Spec Change Log
 
+- 2026-11-16（Story 6.1 修改協定）：`PayableSource` 新增第四個方法 `lock_for_refund(uow, source_id) -> int`（回傳 member_id；找不到來源拋 `DomainError("NOT_FOUND")`）。原因：`payments` 不得 import booking／access，無法自行鎖來源列；而退款需先依鎖順序（member → 來源列 → payment）鎖定來源，再加總付款／退款，並行退款才會排隊而不超退。`refund` 簽章由 `-> None` 改為回傳退款列 id，並已實作（原為 `NotImplementedError`）。測試用 FakeSource 一併補上此方法。
+
 ## Review Triage Log
 
 | 發現 | 判定 | 處置 |

@@ -6,10 +6,13 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 import app.main  # noqa: F401  確保 ALREADY_PAID 已註冊
+from app.modules.access.payable import MemberTicketSource
+from app.modules.booking.payable import ReservationSource
 from app.modules.payments.service import pay, refund
+
 from app.modules.payments.source import Prepared, register_source, unregister_source
 from app.platform.auth import Principal
-from app.platform.errors import DomainError
+from app.platform.errors import _REGISTRY as ERRORS, DomainError
 from app.platform.uow import UnitOfWork
 
 pytestmark = pytest.mark.integration
@@ -33,6 +36,9 @@ class FakeSource:
             raise self.fail
         self.applied += 1
         return self.source_id
+
+    def lock_for_refund(self, uow, source_id):
+        return self.member_id
 
     def apply_refunded(self, uow, source_id, amount):
         pass
@@ -171,9 +177,199 @@ def test_同會員同_key_被拒(db_session, ids):
             _raw(db_session, m=m1, sid=2)
 
 
-def test_refund_未實作(uow):
-    with pytest.raises(NotImplementedError):
-        refund(uow, Principal("staff", 1, "front_desk"), "reservation", 1, 100)
+# ---- Story 6.1：refund ----
+
+
+@pytest.fixture
+def real(db_session, ids):
+    """真實來源：已確認的預約（付款 500）與有效的計次票券（付款 500），皆 online_sim。"""
+    s = db_session
+    m1, _, _ = ids
+    register_source("reservation", ReservationSource())
+    register_source("member_ticket", MemberTicketSource())
+    venue = s.execute(text(
+        "INSERT INTO venue(name,venue_type,usage_mode,capacity,open_time,close_time,status,created_at) VALUES ('羽球場','羽球','reservation',4,'06:00','22:00','open',now()) RETURNING id"
+    )).scalar_one()
+    gym = s.execute(text(
+        "INSERT INTO venue(name,venue_type,usage_mode,capacity,open_time,close_time,status,created_at) "
+        "VALUES ('健身房','健身','entry',60,'06:00','22:00','open',now()) RETURNING id"
+    )).scalar_one()
+    rid = s.execute(text(
+        "INSERT INTO reservation(member_id,venue_id,use_date,start_at,end_at,status,amount_payable,payment_deadline,created_at) "
+        "VALUES (:m,:v,'2026-11-20','2026-11-20 14:00+08','2026-11-20 15:00+08','confirmed',500,'2026-11-18 00:00+08',now()) RETURNING id"
+    ), {"m": m1, "v": venue}).scalar_one()
+    tt = s.execute(text(
+        "INSERT INTO ticket_type(name,venue_id,kind,uses,valid_days,price,status,created_at) "
+        "VALUES ('10次卡',:v,'punch_card',10,90,500,'active',now()) RETURNING id"
+    ), {"v": gym}).scalar_one()
+    tid = s.execute(text(
+        "INSERT INTO member_ticket(member_id,ticket_type_id,venue_id,kind,total_uses,remaining_uses,start_date,end_date,status,amount_payable,created_at) "
+        "VALUES (:m,:t,:v,'punch_card',10,10,'2026-11-01','2026-12-31','active',500,now()) RETURNING id"
+    ), {"m": m1, "t": tt, "v": gym}).scalar_one()
+    _raw(s, m=m1, st="reservation", sid=rid, key="kr")
+    _raw(s, m=m1, st="member_ticket", sid=tid, key="kt")
+    return {"reservation": rid, "member_ticket": tid}
+
+
+@pytest.fixture(autouse=True)
+def _cleanup_real():
+    yield
+    unregister_source("member_ticket")
+
+
+def _refunds(s, st, sid):
+    return s.execute(
+        text("SELECT * FROM payment WHERE type='refund' AND source_type=:st AND source_id=:sid ORDER BY id"),
+        {"st": st, "sid": sid},
+    ).mappings().all()
+
+
+def _ticket_status(s, tid):
+    return s.execute(text("SELECT status FROM member_ticket WHERE id=:i"), {"i": tid}).scalar_one()
+
+
+def _res_status(s, rid):
+    return s.execute(text("SELECT status FROM reservation WHERE id=:i"), {"i": rid}).scalar_one()
+
+
+@pytest.mark.parametrize("st", ["reservation", "member_ticket"])
+def test_退款200_新增refund列_沿用來源與method_原付款不變(db_session, uow, ids, real, st):
+    m1, _, _ = ids
+    sid = real[st]
+    before = _rows(db_session)
+    refund(uow, Principal("member", m1), st, sid, 200)
+    (r,) = _refunds(db_session, st, sid)
+    assert (r["amount"], r["method"], r["member_id"], r["source_type"], r["source_id"]) == (200, "online_sim", m1, st, sid)
+    assert r["idempotency_key"] is None and r["staff_id"] is None and r["created_at"] == NOW
+    originals = [x for x in _rows(db_session) if x["type"] == "payment"]
+    assert originals == [x for x in before if x["type"] == "payment"]  # 原付款列不變
+
+
+@pytest.mark.parametrize("st", ["reservation", "member_ticket"])
+def test_退200後再退300成功_再退301被拒不新增列(db_session, uow, ids, real, st):
+    m1, _, _ = ids
+    sid = real[st]
+    actor = Principal("member", m1)
+    refund(uow, actor, st, sid, 200)
+    refund(uow, actor, st, sid, 300)  # 合計 500
+    assert sum(r["amount"] for r in _refunds(db_session, st, sid)) == 500
+    n = len(_rows(db_session))
+    with pytest.raises(DomainError) as e:
+        refund(uow, actor, st, sid, 1)
+    assert e.value.code == "REFUND_EXCEEDS_PAYMENT"
+    assert len(_rows(db_session)) == n
+
+
+def test_先退200_再退301_被拒(db_session, uow, ids, real):
+    m1, _, _ = ids
+    refund(uow, Principal("member", m1), "reservation", real["reservation"], 200)
+    with pytest.raises(DomainError) as e:
+        refund(uow, Principal("member", m1), "reservation", real["reservation"], 301)
+    assert e.value.code == "REFUND_EXCEEDS_PAYMENT"
+    assert len(_refunds(db_session, "reservation", real["reservation"])) == 1
+
+
+def test_沒有payment列_NO_PAYMENT_TO_REFUND(db_session, uow, ids, real):
+    m1, _, _ = ids
+    db_session.execute(text("INSERT INTO ticket_type(name,venue_id,kind,uses,valid_days,price,status,created_at) "
+                            "SELECT '另一種', venue_id, kind, uses, valid_days, price, status, now() FROM ticket_type LIMIT 1"))
+    tid = db_session.execute(text(
+        "INSERT INTO member_ticket(member_id,ticket_type_id,venue_id,kind,total_uses,remaining_uses,start_date,end_date,status,amount_payable,created_at) "
+        "SELECT member_id,ticket_type_id,venue_id,kind,total_uses,remaining_uses,start_date,end_date,status,amount_payable,now() "
+        "FROM member_ticket LIMIT 1 RETURNING id"
+    )).scalar_one()
+    n = len(_rows(db_session))
+    with pytest.raises(DomainError) as e:
+        refund(uow, Principal("member", m1), "member_ticket", tid, 100)
+    assert (e.value.code, len(_rows(db_session))) == ("NO_PAYMENT_TO_REFUND", n)
+
+
+def test_員工代辦記staff_id_會員本人為空(db_session, uow, ids, real):
+    m1, _, st = ids
+    sid = real["reservation"]
+    refund(uow, Principal("staff", st, "front_desk"), "reservation", sid, 100)
+    refund(uow, Principal("member", m1), "reservation", sid, 100)
+    assert [r["staff_id"] for r in _refunds(db_session, "reservation", sid)] == [st, None]
+
+
+def test_counter付款的退款沿用counter且不要求staff_id(db_session, uow, ids):
+    m1, _, st = ids
+    register_source("reservation", FakeSource(m1))
+    _raw(db_session, m=m1, sid=33, meth="counter", staff=st, key="kc")
+    refund(uow, Principal("member", m1), "reservation", 33, 100)
+    (r,) = _refunds(db_session, "reservation", 33)
+    assert (r["method"], r["staff_id"]) == ("counter", None)
+
+
+class FailingRefundSource(FakeSource):
+    """apply_refunded 先寫 DB 再丟 DomainError。"""
+
+    def apply_refunded(self, uow, source_id, amount):
+        uow.session.execute(
+            text("INSERT INTO notification (member_id, event_type, content, created_at) VALUES (:m, 'x', 'x', now())"),
+            {"m": self.member_id},
+        )
+        raise DomainError("RESERVATION_NOT_PAYABLE")
+
+
+def test_apply_refunded丟錯_整筆回滾_外層交易仍可用(db_session, uow, ids):
+    m1, _, _ = ids
+    _raw(db_session, m=m1, sid=9)
+    register_source("reservation", FailingRefundSource(m1))
+    with pytest.raises(DomainError) as e:
+        refund(uow, Principal("member", m1), "reservation", 9, 100)
+    assert e.value.code == "RESERVATION_NOT_PAYABLE"
+    assert not _refunds(db_session, "reservation", 9)
+    assert _side_rows(db_session) == 0
+    assert len(_rows(db_session)) == 1
+
+
+@pytest.mark.parametrize("amt", [0, -1, -500])
+def test_金額0或負數_422_不新增列(db_session, uow, ids, real, amt):
+    n = len(_rows(db_session))
+    with pytest.raises(DomainError) as e:
+        refund(uow, Principal("member", ids[0]), "reservation", real["reservation"], amt)
+    assert e.value.code == "INVALID_REFUND_AMOUNT"
+    assert ERRORS["INVALID_REFUND_AMOUNT"].status == 422
+    assert len(_rows(db_session)) == n
+
+
+def test_新錯誤碼皆為422():
+    for code in ("INVALID_REFUND_AMOUNT", "NO_PAYMENT_TO_REFUND", "REFUND_EXCEEDS_PAYMENT"):
+        assert ERRORS[code].status == 422
+
+
+def test_來源不存在_NOT_FOUND_不新增列(db_session, uow, ids, real):
+    n = len(_rows(db_session))
+    for st in ("reservation", "member_ticket"):
+        with pytest.raises(DomainError) as e:
+            refund(uow, Principal("member", ids[0]), st, 999999, 100)
+        assert e.value.code == "NOT_FOUND"
+    assert len(_rows(db_session)) == n
+
+
+def test_未註冊的source_type_NOT_FOUND(uow, ids):
+    with pytest.raises(DomainError) as e:
+        refund(uow, Principal("member", ids[0]), "enrollment", 1, 100)
+    assert e.value.code == "NOT_FOUND"
+
+
+def test_票券退款後status為refunded_預約狀態不變(db_session, uow, ids, real):
+    m1, _, _ = ids
+    refund(uow, Principal("member", m1), "member_ticket", real["member_ticket"], 100)
+    refund(uow, Principal("member", m1), "reservation", real["reservation"], 100)
+    assert _ticket_status(db_session, real["member_ticket"]) == "refunded"
+    assert _res_status(db_session, real["reservation"]) == "confirmed"
+
+
+def test_票券已是refunded_不丟錯_維持refunded(db_session, uow, ids, real):
+    m1, _, _ = ids
+    tid = real["member_ticket"]
+    refund(uow, Principal("member", m1), "member_ticket", tid, 200)
+    assert _ticket_status(db_session, tid) == "refunded"
+    refund(uow, Principal("member", m1), "member_ticket", tid, 300)  # 已 refunded 仍照常新增退款列
+    assert _ticket_status(db_session, tid) == "refunded"
+    assert [r["amount"] for r in _refunds(db_session, "member_ticket", tid)] == [200, 300]
 
 
 class WritingSource(FakeSource):
