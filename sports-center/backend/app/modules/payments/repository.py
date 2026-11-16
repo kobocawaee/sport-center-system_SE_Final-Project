@@ -38,6 +38,22 @@ def insert_payment(
     ).scalar_one()
 
 
+def refund_totals(session: Session, source_type: str, source_id: int) -> dict:
+    """該來源的付款合計、退款合計，以及原付款列的 member_id／method（無付款列時 paid_count 為 0）。"""
+    row = session.execute(
+        text(
+            "SELECT coalesce(sum(amount) FILTER (WHERE type = 'payment'), 0) AS paid, "
+            "coalesce(sum(amount) FILTER (WHERE type = 'refund'), 0) AS refunded, "
+            "count(*) FILTER (WHERE type = 'payment') AS paid_count, "
+            "max(member_id) FILTER (WHERE type = 'payment') AS member_id, "
+            "max(method) FILTER (WHERE type = 'payment') AS method "
+            "FROM payment WHERE source_type = :st AND source_id = :sid"
+        ),
+        {"st": source_type, "sid": source_id},
+    ).mappings().one()
+    return dict(row)
+
+
 def find_by_key(session: Session, member_id: int, idempotency_key: str):
     """以 (member_id, idempotency_key) 查既有付款列；沒有回 None。"""
     return (

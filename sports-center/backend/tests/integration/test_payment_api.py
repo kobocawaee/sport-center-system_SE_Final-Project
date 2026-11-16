@@ -26,6 +26,9 @@ class FakeSource:
         self.applied += 1
         return target
 
+    def lock_for_refund(self, uow, source_id):
+        return self.owners[source_id]
+
     def apply_refunded(self, uow, source_id, amount):
         pass
 

@@ -83,9 +83,37 @@ def pay(
         raise
 
 
-def refund(uow, actor: Principal, source_type: str, source_id: int, amount: int) -> None:
-    """退款：介面簽章固定，Story 6.1 實作。"""
-    raise NotImplementedError("Story 6.1 實作")
+def refund(uow, actor: Principal, source_type: str, source_id: int, amount: int) -> int:
+    """退款：新增 `type='refund'` 列並呼叫來源的 `apply_refunded`，回傳退款列 id。
+
+    順序：金額檢查 → `lock_for_refund`（鎖來源，之後的加總才看得到先前已提交的退款）→ 加總 → 上限檢查。
+    退款列與 `apply_refunded` 在同一個 savepoint，任一失敗整筆回滾。
+    權限檢查（本人／員工）由呼叫端負責；來源欄位與 `method` 沿用原付款，`staff_id` 只在員工操作時記錄。
+    """
+    if amount <= 0:
+        raise DomainError("INVALID_REFUND_AMOUNT")
+    source = get_source(source_type)
+    source.lock_for_refund(uow, source_id)
+    totals = repository.refund_totals(uow.session, source_type, source_id)
+    if totals["paid_count"] == 0:
+        raise DomainError("NO_PAYMENT_TO_REFUND")
+    if totals["refunded"] + amount > totals["paid"]:
+        raise DomainError("REFUND_EXCEEDS_PAYMENT")
+    with uow.session.begin_nested():
+        refund_id = repository.insert_payment(
+            uow.session,
+            member_id=totals["member_id"],
+            source_type=source_type,
+            source_id=source_id,
+            amount=amount,
+            type_="refund",
+            method=totals["method"],
+            staff_id=actor.id if actor.kind == "staff" else None,
+            idempotency_key=None,
+            created_at=uow.now,
+        )
+        source.apply_refunded(uow, source_id, amount)
+        return refund_id
 
 
 # ---- 會員線上模擬付款的入口（Router 直接呼叫，自己開交易）----

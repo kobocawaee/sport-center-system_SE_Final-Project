@@ -33,4 +33,5 @@ markers = [
     "concurrency: 並行測試",
     "R8: 並行正確性（Story 4.11 預約、Story 5.11 入場）",
     "R4: 在場人數上限（Story 5.11）",
+    "R6: 取消與退費（Story 6.1 退款並行）",
 ]

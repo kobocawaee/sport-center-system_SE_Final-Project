@@ -192,6 +192,21 @@ def lock_ticket(session: Session, ticket_id: int) -> dict:
     )
 
 
+def get_member_ticket_owner(session: Session, ticket_id: int) -> int | None:
+    """票券的 member_id（不鎖）；查無回 None。"""
+    return session.execute(text("SELECT member_id FROM member_ticket WHERE id = :id"), {"id": ticket_id}).scalar()
+
+
+def lock_member_ticket(session: Session, ticket_id: int) -> int | None:
+    """鎖單張票券（FOR UPDATE）；查無回 None。"""
+    return session.execute(text("SELECT id FROM member_ticket WHERE id = :id FOR UPDATE"), {"id": ticket_id}).scalar()
+
+
+def mark_refunded(session: Session, ticket_id: int) -> bool:
+    """票券改為 refunded（已是 refunded 也算成功）；查無該票回 False。"""
+    return session.execute(text("UPDATE member_ticket SET status = 'refunded' WHERE id = :id"), {"id": ticket_id}).rowcount == 1
+
+
 def deduct_uses(session: Session, ticket_id: int, n: int) -> int:
     """扣 n 次並回傳剩餘次數（呼叫端已鎖列並保證 0 ≤ n ≤ 剩餘；CHECK ≥ 0 為最後防線）。"""
     return session.execute(

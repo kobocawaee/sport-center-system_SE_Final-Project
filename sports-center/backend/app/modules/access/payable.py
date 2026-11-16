@@ -84,5 +84,19 @@ class MemberTicketSource:
             created_at=uow.now,
         )
 
+    def lock_for_refund(self, uow, source_id: int) -> int:
+        """鎖順序 member → member_ticket；不做本人檢查（由 Story 6.3 呼叫端負責）。回傳票券的 member_id。"""
+        member_id = repo.get_member_ticket_owner(uow.session, source_id)
+        if member_id is None or not identity.lock_member(uow, member_id):
+            raise DomainError("NOT_FOUND")
+        if repo.lock_member_ticket(uow.session, source_id) is None:
+            raise DomainError("NOT_FOUND")
+        return member_id
+
     def apply_refunded(self, uow, source_id: int, amount: int) -> None:
-        raise NotImplementedError("Story 6.1 實作")
+        """把票券改為 `refunded`；已是 `refunded` 時維持原狀、不丟錯。
+
+        「哪些票可退」與退費金額試算屬 Story 6.3，這裡不檢查有效狀態。
+        """
+        if not repo.mark_refunded(uow.session, source_id):
+            raise DomainError("NOT_FOUND")
