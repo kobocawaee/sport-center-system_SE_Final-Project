@@ -46,6 +46,7 @@ export const VENUE_RELATED_KEYS: readonly (readonly string[])[] = [
   ["venues"],
   ["booking"],
   ["pricing", "venues"],
+  ["ticket-types"],
   ["reservations"],
   ["member-reservations"],
   ["payments"],

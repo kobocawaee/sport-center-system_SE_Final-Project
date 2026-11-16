@@ -93,11 +93,11 @@ development_status:
   5-11-入場人數並行正確性-r8: done
   epic-5-retrospective: optional
 
-  epic-6: in-progress
+  epic-6: done
   6-1-退款核心與退款紀錄: done
   6-2-取消場地預約與退費: done
   6-3-會員票券退費: done
-  6-4-場地停用時取消既有場地預約: review
+  6-4-場地停用時取消既有場地預約: done
   epic-6-retrospective: optional
 
   epic-7: backlog

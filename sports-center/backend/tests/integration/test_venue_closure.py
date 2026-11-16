@@ -208,6 +208,15 @@ def test_AC2_確認後五筆取消_三筆全額退款_五位會員各一則通�
     assert all(word in n["content"] for n in notes)
 
 
+def test_AC2_通知內容用更新後的場地名稱(env):
+    app, engine = env
+    seed(engine, EMAILS[0], hour=10)
+    res = patch(app, engine, {"status": "maintenance", "name": "羽球場新名", "confirm": True})
+    assert res.status_code == 200 and res.json()["name"] == "羽球場新名"
+    (note,) = notifications(engine)
+    assert "羽球場新名" in note["content"] and "羽球場A" not in note["content"]
+
+
 def test_AC10_同一會員兩筆受影響預約_收到兩則通知(env):
     app, engine = env
     seed(engine, EMAILS[0], hour=10)
@@ -264,19 +273,24 @@ def test_AC5_通知失敗_整筆回滾(env):
     app, engine = env
     ids = five(engine)
 
+    real = NotificationService()
+
     class Boom:
         calls = 0
+        written = 0
 
         def notify(self, uow, member_id, event_type, payload):
             Boom.calls += 1
             if Boom.calls == 4:
                 raise RuntimeError("notify down")
+            real.notify(uow, member_id, event_type, payload)  # 前 3 則真的寫入同一交易，之後必須一併回滾
+            Boom.written += 1
 
     register_notifier(Boom())
     c = client(app, "sys_admin")
     c = TestClient(app, raise_server_exceptions=False, cookies=c.cookies)
     res = c.patch(f"/api/v1/venues/{vid(engine)}", json={"status": "maintenance", "confirm": True})
-    assert res.status_code == 500 and Boom.calls == 4
+    assert res.status_code == 500 and Boom.calls == 4 and Boom.written == 3
     assert_untouched(engine, ids, ["pending_payment"] * 2 + ["confirmed"] * 3)
 
 

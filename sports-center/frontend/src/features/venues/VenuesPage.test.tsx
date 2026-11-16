@@ -221,7 +221,19 @@ describe("VenuesPage", () => {
       await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
       expect(await screen.findByText("已將羽球場A改為維修中，取消 2 筆預約並通知會員")).toBeTruthy();
       const keys = spy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey));
-      for (const k of [["venues"], ["booking"], ["pricing", "venues"], ["reservations"], ["member-reservations"], ["payments"]]) {
+      for (const k of [["venues"], ["booking"], ["pricing", "venues"], ["ticket-types"], ["reservations"], ["member-reservations"], ["payments"]]) {
+        expect(keys).toContain(JSON.stringify(k));
+      }
+    });
+
+    it("沒有受影響預約：直接改狀態成功，相關快取（含票種）同樣失效", async () => {
+      const spy = setupWithClient();
+      vi.mocked(api.PATCH).mockResolvedValueOnce(res(200, closed) as never);
+      fireEvent.click(await screen.findByRole("button", { name: "改為維修中：羽球場A" }));
+      fireEvent.click(await screen.findByRole("button", { name: "確認改為維修中" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+      const keys = spy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey));
+      for (const k of [["venues"], ["booking"], ["pricing", "venues"], ["ticket-types"], ["reservations"], ["member-reservations"], ["payments"]]) {
         expect(keys).toContain(JSON.stringify(k));
       }
     });

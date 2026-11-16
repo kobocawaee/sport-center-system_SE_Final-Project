@@ -3,7 +3,7 @@ title: '6-4 場地停用時取消既有場地預約'
 type: 'feature'
 created: '2026-11-16'
 baseline_commit: '027f358b54d706f00461c65444433f1483d521af'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -121,3 +121,26 @@ context:
 - `docker compose exec web npm test` -- expected: 全數通過
 - `cd frontend && npm run check:api`（schema.d.ts 已 `git add`） -- expected: 結束碼 0
 - 變異驗證（鎖順序、第 ⑤ 步、快取失效）-- expected: 變異版失敗、還原版通過，結果寫入回報
+
+### Review Findings
+
+（2026-11-16 程式碼審查；基準 027f358；Blind／Edge Case／Verification Gap／Acceptance 四層。鎖順序與 seen_reservations 邊界審過，無死結、無 AC 違反。）
+
+- [x] [Review][Patch] AC5 通知失敗測試改為前 3 則委派真實 NotificationService 再丟錯，並斷言寫入 3 則後整筆回滾 [backend/tests/integration/test_venue_closure.py]
+- [x] [Review][Patch] 補「通知內容用更新後場地名稱」測試（status＋name 同送）[backend/tests/integration/test_venue_closure.py]（「無違規」已由 event_type 集合斷言涵蓋，無需另補）
+- [x] [Review][Patch] VENUE_RELATED_KEYS 補 `["ticket-types"]`；補「沒有受影響預約」分支的快取失效測試 [frontend/src/features/venues/venueApi.ts、VenuesPage.test.tsx]
+- [x] [Review][Patch] 補 apply_paid 鎖後重驗場地狀態測試（prepare 後場地被停用）[backend/tests/integration/test_counter_ticket_sale.py]
+- [x] [Review][Patch] 刪除無人引用的 `list_future_reservations`（booking/public.py 與 repository.py；grep 確認 app/、tests/ 皆無引用，6.4 的 `list_affected_reservations` 已取代）
+- [x] [Review][Defer] 受影響預約超過 1000 筆時 seen_reservations 超過上限而無法停用 — deferred: 此規模對運動中心不實際，見 deferred-work.md
+- [x] [Review][Defer] 購票與停用的並行測試 — deferred: 檢查讀場地不上鎖是既定設計，見 deferred-work.md
+
+**變異驗證**（變異版失敗、還原版通過）：
+- 通知寫入後在 `NotificationService.notify` 內 commit → 通知失敗測試失敗（註：此變異同時使其他回滾斷言失敗，未單獨證明「通知列」那一項；新增 `Boom.written == 3` 確保回滾前確有 3 則寫入）。
+- 通知用 `current["name"]` 取代 `after["name"]` → 新增名稱測試失敗。
+- apply_paid 不做場地檢查 → 新增 apply_paid 測試失敗（第一版用「第二次讀取」模擬，被 prepare 的重複讀取吃掉而未失敗，已改為在 apply_paid 前另開連線停用場地）。
+- 移除 `["ticket-types"]` → 兩個前端快取測試失敗；移除「無受影響預約」分支的失效迴圈 → 新增測試失敗。
+
+**Rejected**（一行一項）：
+- 通知時區（`_dt` 已轉台北）；`["member-reservations"]` 是死鍵（實際為 `["member-reservations", no]`，前綴有效）；`seen_reservations: null` 被拒（刻意，與其他欄位一致）；缺場地回 None 被放行（票種有 FK）；`RESERVATION_NOT_CANCELLABLE` 分支不可達（鎖住後防禦）。
+- 已同意或屬 AC4：進行中預約不處理、通知不含退款額、入場與既有票券、已知的並行測試 (b) 組機率性。
+- seen 非空但重讀為空時直接停用（結果無害，回 409 附空清單反而卡住前端）；seen 內完全重複的 (id,狀態)（id 唯一，前端不會送）；`list_member_briefs` N+1 與會員不存在顯示空白（FK 使其不會發生）；新會員鑽進來的 409 看似清單未變（spec 設計）；Toast 筆數取自前端；前端重複迴圈、setTimeout 未清除、手寫 `VenueUpdate` 型別；spec 行號與欄位記帳（改 spec 不採）。

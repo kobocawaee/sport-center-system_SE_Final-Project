@@ -621,3 +621,12 @@
 - source_spec: `spec-6-3-會員票券退費.md`
   summary: 【給 Epic 9 規則參數維護】Epic 9 提供規則參數編輯端點時，編輯 `punch_card_fee_rate` 必須檢查值介於 0 到 1（含），否則填錯會讓 `punch_card_refund` 拋 `ValueError`，所有計次卡的退費試算與退費都回 500。目前只能直接改資料庫，預設 0.10。
   evidence: `domain/refund.punch_card_refund` 在 `fee_rate` 不在 0..1 時拋 `ValueError`；`access/payable._refund_quote` 讀 `uow.rules.get("punch_card_fee_rate")` 後直接傳入，無範圍檢查；目前無編輯端點。
+
+## Deferred from: code review of spec-6-4-場地停用時取消既有場地預約.md (2026-11-16)
+
+- source_spec: `spec-6-4-場地停用時取消既有場地預約.md`
+  summary: 受影響預約超過 1000 筆時，前端一律帶的 `seen_reservations` 超過 schema `max_length=1000` 上限，PATCH 回 400，該場地無法停用。此規模對運動中心不實際；真的需要時改為分批取消，或超過上限時改以筆數與退款總額比對。（嚴重度：低）
+  evidence: `venues/schemas.py` `VenueUpdate.seen_reservations` 的 `Field(max_length=1000)`；`venues/service.py` 第 ⑤ 步以集合比對 (id, 狀態)。
+- source_spec: `spec-6-4-場地停用時取消既有場地預約.md`
+  summary: 購票與場地停用同時發生的並行測試。`access/payable._lock_and_load` 讀場地不上鎖（鎖順序維持 member → ticket_type），停用瞬間最多多賣出一張票，已售出的票本來就不受停用影響；目前並行測試只涵蓋停用對建立預約、付款。待補一個斷言「最多多賣一張、不死結」的並行測試。（嚴重度：低）
+  evidence: `access/payable.py` `_lock_and_load` 的場地檢查；`tests/concurrency/test_venue_closure_race.py` 無購票案例。

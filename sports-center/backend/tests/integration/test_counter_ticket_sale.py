@@ -200,6 +200,26 @@ def test_apply_paid鎖後重驗上架狀態_prepare後被下架_422且無寫入(
     assert _rows(engine, "member_ticket") == [] and _rows(engine, "payment") == []
 
 
+def test_apply_paid鎖後重驗場地狀態_prepare後場地被停用_422且無寫入(env, monkeypatch):
+    """Story 6.4 AC11：prepare 通過後、apply_paid 開始前場地被停用，apply_paid 自己的檢查也要擋下。"""
+    from app.modules.access import payable
+
+    app, engine, ids, tt, no, fd = _setup(env)
+    real = payable.MemberTicketSource.apply_paid
+
+    def close_then_apply(self, uow, payer, target, method):
+        with engine.begin() as c:  # 另一個連線：場地剛好被改為維修中（場地列不被本交易鎖住）
+            c.execute(text("UPDATE venue SET status='maintenance' WHERE id=:v"), {"v": ids["健身房"]})
+        return real(self, uow, payer, target, method)
+
+    monkeypatch.setattr(payable.MemberTicketSource, "apply_paid", close_then_apply)
+    member = client(app, "member")
+    res = member.post(PAY, json={"source_type": "member_ticket", "target": tt["id"], "outcome": "success"},
+                      headers={"Idempotency-Key": "V2"})
+    assert res.status_code == 422 and res.json()["error"]["code"] == "TICKET_VENUE_UNAVAILABLE", res.text
+    assert _rows(engine, "member_ticket") == [] and _rows(engine, "payment") == []
+
+
 def test_target型別與付款者不符_FORBIDDEN(env):
     """員工帶 int、會員帶 CounterTarget 都不可（直接呼叫來源，不經路由）。"""
     from app.modules.access.payable import CounterTarget, MemberTicketSource

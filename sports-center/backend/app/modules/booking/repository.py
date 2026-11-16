@@ -107,21 +107,8 @@ def insert_reservation(session: Session, data: dict) -> dict | None:
     return dict(row)
 
 
-def list_future_reservations(session: Session, venue_id: int, now: datetime) -> list[dict]:
-    """場地尚未開始、仍有效的預約：已確認，或未逾期的待繳費。"""
-    rows = session.execute(
-        text(
-            "SELECT id, start_at, end_at, status FROM reservation WHERE venue_id = :v AND start_at > :now "
-            "AND (status = 'confirmed' OR (status = 'pending_payment' AND payment_deadline > :now)) "
-            "ORDER BY start_at"
-        ),
-        {"v": venue_id, "now": now},
-    ).mappings().all()
-    return [dict(r) for r in rows]
-
-
 def list_affected_reservations(session: Session, venue_id: int, now: datetime, *, for_update: bool = False) -> list[dict]:
-    """場地停用／維修會被取消的預約（Story 6.4）：條件同 `list_future_reservations`，另帶會員、使用日與應付金額。
+    """場地停用／維修會被取消的預約（Story 6.4）：已確認且未開始，或未逾期的待繳費；帶會員、使用日與應付金額。
     `for_update` 以 `FOR UPDATE OF r` 只鎖預約列；依 member_id、開始時間、id 排序，輸出順序固定。"""
     lock = " FOR UPDATE OF r" if for_update else ""
     rows = session.execute(

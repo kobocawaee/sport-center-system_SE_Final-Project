@@ -4,11 +4,6 @@ from app.platform.errors import DomainError
 from app.platform.uow import UnitOfWork
 
 
-def list_future_reservations(uow: UnitOfWork, venue_id: int) -> list[dict]:
-    """場地尚未開始、仍有效（已確認，或未逾期的待繳費）的預約，供場地改為維修中／停用前檢查（Story 4.5）。"""
-    return repository.list_future_reservations(uow.session, venue_id, uow.now)
-
-
 def list_affected_reservations(uow: UnitOfWork, venue_id: int, *, for_update: bool = False) -> list[dict]:
     """場地停用／維修時會被取消的預約（Story 6.4），依 member_id、開始時間、id 排序。
     `for_update=True` 鎖住這些預約列；呼叫端須已依 member → venue 順序上鎖。"""
