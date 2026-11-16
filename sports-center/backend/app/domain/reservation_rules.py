@@ -105,3 +105,8 @@ def is_cancellable(status: str, start_at: datetime, now: datetime, payment_deadl
     except DomainError:
         return False
     return True
+
+
+def is_checkin_expired(start_at: datetime, now: datetime, minutes: int) -> bool:
+    """點交時間已過（Story 7.1 未到場判定）：`now` 晚於 `checkin_window` 的截止時間；截止那一秒仍可點交（與 `check_checkin_window` 一致）。"""
+    return now > checkin_window(start_at, minutes)[1]

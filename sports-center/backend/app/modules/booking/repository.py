@@ -272,3 +272,35 @@ def list_counter_reservations(session: Session, member_id: int, now: datetime) -
         {"m": member_id, "now": now},
     ).mappings().all()
     return [dict(r) for r in rows]
+
+
+def list_confirmed_started(session: Session, now: datetime) -> list[dict]:
+    """已確認且已開始（start_at < now）的預約 id 與開始時間；不持鎖，粗篩用，精確判斷由 `is_checkin_expired`。"""
+    rows = session.execute(
+        text("SELECT id, start_at FROM reservation WHERE status = 'confirmed' AND start_at < :now ORDER BY start_at, id"),
+        {"now": now},
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def lock_confirmed(session: Session, reservation_id: int) -> dict | None:
+    """FOR UPDATE SKIP LOCKED 並在鎖內重查仍為已確認；查不到（已處理或被鎖）回 None。時間判斷由呼叫端用 `is_checkin_expired`。"""
+    row = session.execute(
+        text(
+            "SELECT id, member_id, venue_id, start_at FROM reservation "
+            "WHERE id = :id AND status = 'confirmed' FOR UPDATE SKIP LOCKED"
+        ),
+        {"id": reservation_id},
+    ).mappings().first()
+    return dict(row) if row else None
+
+
+def mark_no_show(session: Session, reservation_id: int) -> bool:
+    """已確認才改為未到場；回傳是否更新到。"""
+    return (
+        session.execute(
+            text("UPDATE reservation SET status = 'no_show' WHERE id = :id AND status = 'confirmed'"),
+            {"id": reservation_id},
+        ).rowcount
+        == 1
+    )

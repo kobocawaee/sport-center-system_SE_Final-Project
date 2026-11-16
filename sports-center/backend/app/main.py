@@ -16,6 +16,7 @@ from app.modules.access.router import member_tickets_router, my_entries_router
 from app.modules.access.router import router as access_router
 from app.modules.booking import errors as _booking_errors  # noqa: F401  匯入即註冊錯誤碼
 from app.modules.booking.jobs import COMPLETE_JOB, EXPIRE_JOB
+from app.modules.booking.no_show_job import NO_SHOW_JOB
 from app.modules.booking.payable import ReservationSource
 from app.modules.booking.router import counter_reservations_router
 from app.modules.booking.router import router as booking_router
@@ -69,6 +70,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     scheduler_registry.replace(EXPIRE_JOB)
     scheduler_registry.replace(COMPLETE_JOB)
     scheduler_registry.replace(AUTO_EXIT_JOB)  # 閉館自動離場（Story 5.8）
+    # 未到場判定（Story 7.1）沒有空殼可取代，改為註冊；create_app 會被重複呼叫，已註冊就略過
+    if all(j.name != NO_SHOW_JOB.name for j in scheduler_registry.jobs()):
+        scheduler_registry.register(NO_SHOW_JOB)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):

@@ -195,8 +195,8 @@ def test_使用中到結束時間改已完成_冪等_仍占時段(env):
 
 def test_job只處理使用中(env):
     app, engine = env
-    seed_reservation(engine, "m@x.com", "羽球場A", DAY, 9, status="confirmed")
+    seed_reservation(engine, "m@x.com", "羽球場A", DAY, 22, status="confirmed")  # 22 點才開始；tick 取 21:00，不會被未到場 job（Story 7.1）處理
     seed_reservation(engine, "m@x.com", "羽球場A", DAY, 11, status="pending_payment", deadline=at("2026-11-06", 10))
-    assert _job(run_due_jobs(at(DAY, 23), engine)).processed == 0
+    assert _job(run_due_jobs(at(DAY, 21), engine)).processed == 0
     with engine.connect() as c:
         assert [r[0] for r in c.execute(text("SELECT status FROM reservation ORDER BY id")).all()] == ["confirmed", "pending_payment"]

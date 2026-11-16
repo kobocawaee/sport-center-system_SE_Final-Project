@@ -234,7 +234,7 @@ def test_付款_逾時job_他人預約_三方競爭_狀態自洽(env, request):
         # 有 payment 若且唯若預約為 confirmed（逐筆檢查所有帳）
         with engine.connect() as c:
             orphan = c.execute(text(
-                "SELECT count(*) FROM payment p LEFT JOIN reservation r ON r.id=p.source_id WHERE r.status IS DISTINCT FROM 'confirmed'"
+                "SELECT count(*) FROM payment p LEFT JOIN reservation r ON r.id=p.source_id WHERE r.status IS DISTINCT FROM 'confirmed' AND r.status IS DISTINCT FROM 'no_show'"  # 前幾輪已確認、後來過了點交時間者會被未到場 job 改為 no_show（Story 7.1），仍是有帳的已付款狀態
             )).scalar_one()
         assert orphan == 0
         if status == "confirmed":
