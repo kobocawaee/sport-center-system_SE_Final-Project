@@ -582,3 +582,24 @@
 - source_spec: `spec-5-10-查詢會員票券與入場紀錄.md`
   summary: 會員殼手機底部分頁與桌面導覽已有「購買票券」入口（5.3），但「我的紀錄」票券分頁沒有 `?tab=tickets` 的通知導向目標登記；若日後有票券相關通知（例如到期提醒），須加進 `notificationTargets.ts` 的 `AVAILABLE_TARGETS`。
   evidence: 目前沒有任何票券通知類型，僅記錄。
+
+## Deferred from: code review of spec-6-1-退款核心與退款紀錄.md (2026-11-16)
+
+- source_spec: `spec-6-1-退款核心與退款紀錄.md`
+  summary: 【給 Story 6.3】部分退款時 `MemberTicketSource.apply_refunded` 仍把整張票券標為 `refunded`（例如退 200／500 也一樣），剩餘價值作廢。
+  evidence: `access/repository.py` 的 `mark_refunded` 不看金額；6.1 依決定只負責紀錄，「哪些票可退、退費金額試算」屬 6.3，需在 6.3 決定部分退款時票券狀態如何處理。
+- source_spec: `spec-6-1-退款核心與退款紀錄.md`
+  summary: 【給 Story 6.2、6.3】`refund` 寫入的退款列 `idempotency_key` 為 NULL，沒有重送防護；呼叫端逾時重試會多寫一筆退款（僅受「合計 ≤ 付款」上限約束）。退款 API 要決定防重送（例如 Idempotency-Key 或以來源狀態判斷）。
+  evidence: `payments/service.py` 的 `refund` 傳 `idempotency_key=None`；AC 規定退款列 key 為 NULL。
+- source_spec: `spec-6-1-退款核心與退款紀錄.md`
+  summary: `payments/repository.py` 的 `refund_totals` 以 `max(member_id)`、`max(method)` 取原付款列的值；若同一來源有多筆付款列且內容不同會取到任意一個。目前 `ALREADY_PAID` 擋住多筆付款所以到不了；日後若允許分次付款，須改為取最早一筆。
+  evidence: 要觸發須先出現同一 `(source_type, source_id)` 的多筆 payment 列。
+- source_spec: `spec-6-1-退款核心與退款紀錄.md`
+  summary: 【給 Story 6.2、6.4】`lock_for_refund` 自己會先鎖 member 再鎖來源；呼叫 `refund` 前不得已持有 member 以外的鎖（例如 6.4 停用場地若先鎖 venue 再呼叫 `refund`，會變成 venue → member，與入場、付款的 member → venue 相反而可能死結）。請在 6.2、6.4 的 spec 註明並維持 member → venue → reservation／member_ticket 的順序。
+  evidence: 預約 `lock_for_refund` 順序 member → venue → reservation，票券為 member → member_ticket，與入場（member → venue → member_ticket）、離場（member → entry → member_ticket）、付款（member → venue → reservation）無相反的邊。
+- source_spec: `spec-6-1-退款核心與退款紀錄.md`
+  summary: 【給 Story 6.2】補「取消預約退款 vs 付款」的跨流程並行測試，目的：`lock_for_refund` 鎖順序被改反時測試要失敗。
+  evidence: 6.1 的 4 個並行測試只有「退款 vs 退款」，鎖順序改反時抓不到。
+- source_spec: `spec-6-1-退款核心與退款紀錄.md`
+  summary: 【給 Story 6.3】補「票券退費 vs 入場／離場」的跨流程並行測試（與「在場中能否退費」的決定一起處理），目的：鎖順序被改反時測試要失敗。
+  evidence: 同上。

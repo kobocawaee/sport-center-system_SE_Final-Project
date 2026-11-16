@@ -334,6 +334,25 @@ def test_金額0或負數_422_不新增列(db_session, uow, ids, real, amt):
     assert len(_rows(db_session)) == n
 
 
+@pytest.mark.parametrize("amt", [0, -1])
+def test_金額無效_先於任何來源存取_不鎖(uow, ids, amt):
+    """AC7：金額檢查必須在 `lock_for_refund` 之前；無效金額不得鎖定來源。"""
+
+    class LockSpy(FakeSource):
+        locked = 0
+
+        def lock_for_refund(self, uow, source_id):
+            self.locked += 1
+            return super().lock_for_refund(uow, source_id)
+
+    src = LockSpy(ids[0])
+    register_source("reservation", src)
+    with pytest.raises(DomainError) as e:
+        refund(uow, Principal("member", ids[0]), "reservation", 1, amt)
+    assert e.value.code == "INVALID_REFUND_AMOUNT"
+    assert src.locked == 0
+
+
 def test_新錯誤碼皆為422():
     for code in ("INVALID_REFUND_AMOUNT", "NO_PAYMENT_TO_REFUND", "REFUND_EXCEEDS_PAYMENT"):
         assert ERRORS[code].status == 422

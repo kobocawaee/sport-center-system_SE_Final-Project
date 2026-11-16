@@ -3,7 +3,7 @@ title: '6-1 退款核心與退款紀錄'
 type: 'feature'
 created: '2026-11-16'
 baseline_commit: 'b13842c9293d7917d6406a45409e5a7b85a20958'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -107,3 +107,27 @@ context:
 **Commands:**
 - `docker compose exec api pytest -q` -- expected: 全數通過（約 6～7 分鐘；api 容器不可是 demo 模式）
 - `docker compose exec api pytest -q tests/concurrency/test_payment_refund_race.py` -- expected: 通過並印出報告表
+
+### Review Findings
+
+（`/bmad-code-review`，2026-11-16，基準 b13842c；Blind Hunter、Edge Case Hunter、Verification Gap、Acceptance Auditor 四層。）
+
+- [x] [Review][Decision] `lock_for_refund` 回傳的 `member_id` 不與付款列比對 — 決定 (a)：維持現狀；目前每來源只能付款一次，付款人必等於來源擁有者。
+- [x] [Review][Patch] AC7 測試沒有釘住「金額檢查先於 `lock_for_refund`」 [backend/tests/integration/test_payment_ledger.py] — 新增 `test_金額無效_先於任何來源存取_不鎖`；變異驗證：把金額檢查挪到 `lock_for_refund` 之後，新測試 2 個失敗，還原後通過。
+- [x] [Review][Defer] 部分退款把整張票券標為 `refunded` [backend/app/modules/access/repository.py] — deferred：Story 6.3。
+- [x] [Review][Defer] 退款列無重送防護（`idempotency_key` NULL） [backend/app/modules/payments/service.py] — deferred：Story 6.2、6.3 的退款 API。
+- [x] [Review][Defer] `refund_totals` 的 `max(member_id)`／`max(method)` 在多筆付款列時取任意值 [backend/app/modules/payments/repository.py] — deferred：目前 `ALREADY_PAID` 擋住，到不了。
+- [x] [Review][Defer] `refund` 呼叫前不得已持有 member 以外的鎖 [backend/app/modules/payments/service.py] — deferred：Story 6.2、6.4 的 spec 須註明。
+- [x] [Review][Defer] 跨流程並行測試：取消預約退款 vs 付款 — deferred：Story 6.2。
+- [x] [Review][Defer] 跨流程並行測試：票券退費 vs 入場／離場 — deferred：Story 6.3。
+
+**Rejected：**
+- 預約狀態不檢查 — 已同意，由 6.2、6.4 負責取消。
+- `amount` 型別守衛（None／bool／float） — low，呼叫端由 pydantic 驗證，加守衛是多餘分支。
+- fixture 清理不完整 — false：autouse `_cleanup` 清 `reservation`、`_cleanup_real` 清 `member_ticket`。
+- 匯入私有 `_REGISTRY` — 既有 `test_pricing.py` 同樣做法，非本張新增。
+- 並行測試 `record(...)` 數字寫死 — false：之前已有 `assert Counter(results) == {...}`。
+- 報告標頭 R8 與新 marker R6 — low，呈現問題。
+- 「各退 100」情境 — 已同意。
+- AC3 測試 `LIMIT 1` 無 ORDER BY、多餘 INSERT — low，能跑，改動屬重構。
+- AC2 的 301 只測預約 — low，1 元邊界兩種來源都有測，抓得到 `>` 與 `>=`。
