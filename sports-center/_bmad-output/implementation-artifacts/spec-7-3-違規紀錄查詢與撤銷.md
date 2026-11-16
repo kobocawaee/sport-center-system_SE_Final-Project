@@ -3,7 +3,7 @@ title: '7-3 違規紀錄查詢與撤銷'
 type: 'feature'
 created: '2026-11-17'
 baseline_commit: 'b15e8e7'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -128,3 +128,37 @@ context:
 - `docker compose exec api alembic current` -- expected: `0017 (head)`
 - `npm run check:api`（主機 `frontend/`，先 `gen:api` 並 `git add` schema.d.ts）-- expected: 結束碼 0
 - 五項後端變異驗證＋快取失效變異驗證 -- expected: 拿掉保護後對應測試失敗，還原後通過
+
+### Review Findings
+
+（code review 2026-11-17；人已確認分類，並調整：P7 改後端訊息配合 EXPERIENCE 第 275 行、W1 改為 patch。）
+
+- [x] [Review][Patch] 撤銷時停權期間邊界測試：結束日當天取消、隔天不取消、尚未開始不動 [tests/integration/test_violations.py]（已變異驗證：`<=`→`<`、移除 start_date 判斷，皆失敗）
+- [x] [Review][Patch] D1 觸發集合下界測試：撤銷上一次停權的觸發違規不取消目前停權 [tests/integration/test_violations.py]（變異：`<`→`<=` 失敗）
+- [x] [Review][Patch] D7 排序測試：舊 id 較晚時間、同時間比 id [tests/integration/test_violations.py]（變異：只用 id 排序失敗）
+- [x] [Review][Patch] D3 POST：教練／系統管理員送無效 body 或非整數 id 皆 403 先於驗證 [tests/integration/test_violations.py]（變異：路由不擋無權者，8 條失敗）
+- [x] [Review][Patch] `test_b` 拿掉恆真斷言 `outcomes <= {0, 1}`，註明真並發無法保證兩種交錯都出現 [tests/concurrency/test_violation_revoke_race.py]
+- [x] [Review][Patch] 撤銷原因含 NUL 字元會 500 → 改 400 VALIDATION_ERROR [compliance/schemas.py]（變異：拿掉 pattern 失敗）
+- [x] [Review][Patch] 文案：後端 `ALREADY_REVOKED` 改為「這筆違規紀錄已撤銷」（EXPERIENCE 第 275 行）；對話框提示改「請填寫原因」（第 241 行）[compliance/errors.py, RevokeViolationDialog.tsx, Violations.test.tsx]
+- [x] [Review][Patch] migration 0017 回填：先改為「上一次觸發之後第 N 筆」，經人指出停權中再記點不觸發、會落在 v6 的漏洞後，改為「候選＝與停權 created_at 相同的違規，依 id 取第一筆使『上次觸發之後、id ≤ 它的筆數』達門檻者」，找不到退回 created_at 最大 id；補測試（同刻五筆、兩次停權、停權中累積 v4～v6 後 v7 觸發、同刻 v7/v8、退路）[migrations/versions/0017_suspension_trigger_violation.py, tests/integration/test_migrations.py]（變異：改回第 N 筆，v7 兩個測試失敗）
+- [x] [Review][Defer] `revoke_by_source` 供 8.8 呼叫時須先鎖會員再鎖場地／課程 — deferred: 8.8 才有呼叫端；已寫入 deferred-work.md
+- [x] [Review][Defer] 取消停權沒有記錄操作員與原因 — deferred: 需稽核機制與 migration；已寫入 deferred-work.md，並與 6.2、6.3 稽核條目互相引用
+
+#### Rejected
+
+- 空白原因先報 REASON_REQUIRED 而非回 None：呼叫端用固定原因，不會觸發。
+- find 與 `_revoke` 之間被重新記點：同來源重複記點不在 7.2 行為內。
+- 重疊停權只看最新一筆：需先改 `suspension_days` 才會發生，修法增加分支。
+- 依 id 範圍取消、不看點數是否掉到門檻下：D4 的設計。
+- `trigger_violation_id` 無索引：每位會員停權筆數很少。
+- 員工頁看不到撤銷影響：7.4 處理。
+- 會員違規列表無場地／預約時間：不在 7.3 範圍。
+- `?member_no=` 只在掛載時讀一次、無效編號靜默忽略：會員卡連結來自 `/s/members` 會重新掛載，頁面不推入不同參數的歷史；外觀問題。
+- 全空白且超過 500 字的原因回 VALIDATION_ERROR：不實際。
+- `revoke_by_source` 不驗證 `source_type`／`actor`：僅內部呼叫。
+- import 順序、空行、型別註記、列表 markup 重複：無具體危害。
+- spec 以行號指向 deferred-work、Change Log 為空：修法是改 spec。
+- `test_no_show.py` 未改 id 基準：行為斷言不變，D1 新測試已涵蓋。
+- `MyViolationsTab` UNAUTHENTICATED 無測試、`schema.d.ts` 的 optional：低風險／產生檔。
+- `revoke_by_source` 對已期滿停權無單獨測試：共用 `_revoke`，邊界測試已涵蓋。
+- `.docx` 錯誤碼表尚未同步：已記在 deferred-work，依規則不改 `.docx`。

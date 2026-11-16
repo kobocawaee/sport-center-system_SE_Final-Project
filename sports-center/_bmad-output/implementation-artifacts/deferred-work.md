@@ -608,7 +608,7 @@
 ## Deferred from: code review of spec-6-2-取消場地預約與退費.md (2026-11-16)
 
 - source_spec: `spec-6-2-取消場地預約與退費.md`
-  summary: 員工取消預約時，若沒有退款列（待繳費、或已過退費期限），系統只留下 `cancel_reason='staff_cancelled'`，查不到是哪位員工取消的；`staff_id` 只記在退款列。NFR-9 只要求退款列記 `staff_id`；若之後需要取消稽核，要在 `reservation` 加欄位並寫 migration（屬 Epic 7 稽核範圍）。
+  summary: 員工取消預約時，若沒有退款列（待繳費、或已過退費期限），系統只留下 `cancel_reason='staff_cancelled'`，查不到是哪位員工取消的；`staff_id` 只記在退款列。NFR-9 只要求退款列記 `staff_id`；若之後需要取消稽核，要在 `reservation` 加欄位並寫 migration（屬 Epic 7 稽核範圍）。 另見 Story 7.3 條目「取消停權沒有記錄是誰取消」（同屬稽核機制，建議一起設計）。
   evidence: `booking/service.cancel_reservation` 只在 `refundable > 0` 才呼叫 `payments.refund`；`cancel_by_request` 只寫 `status`、`cancel_reason`。
 - source_spec: `spec-6-2-取消場地預約與退費.md`
   summary: 【給 Story 6.4】可退金額以 `reservation.amount_payable` 計算（`booking/payable.cancel_refund`），不讀付款帳本的淨額。目前不變式成立：`confirmed` 只由 `apply_paid` 產生（必有等額付款列），6.2 每筆預約只會取消一次、不會有部分退款，萬一不一致 `payments.refund` 會以 `NO_PAYMENT_TO_REFUND`／`REFUND_EXCEEDS_PAYMENT` 回滾整筆（不會多退）。6.4 場地停用取消也會對預約退款，須重看；若可能出現部分退款或無付款列的 `confirmed`，改為以帳本淨額（已付 − 已退）計算並處理這兩個錯誤碼。（嚴重度未驗證：目前無可觸發的路徑）【6.4 檢查後結案（2026-11-16）：confirmed 只由付款產生、預約只會取消一次，refund 也以帳本上限把關；6.4 以 `amount_payable` 全額退款，不經 `reservation_refund`。】
@@ -617,7 +617,7 @@
 ## Deferred from: code review of spec-6-3-會員票券退費.md (2026-11-16)
 
 - source_spec: `spec-6-3-會員票券退費.md`
-  summary: 票券退費金額四捨五入為 0 時（票價低、次數多或手續費高），`request_refund` 不寫退款列、直接作廢票券，因此沒有 `staff_id` 或時間可查是誰作廢的；NFR-9 只要求退款列記 `staff_id`。專案目前沒有稽核紀錄機制，待稽核機制成形（Epic 7 稽核範圍）後補。（嚴重度：中）
+  summary: 票券退費金額四捨五入為 0 時（票價低、次數多或手續費高），`request_refund` 不寫退款列、直接作廢票券，因此沒有 `staff_id` 或時間可查是誰作廢的；NFR-9 只要求退款列記 `staff_id`。專案目前沒有稽核紀錄機制，待稽核機制成形（Epic 7 稽核範圍）後補。（嚴重度：中） 另見 Story 7.3 條目「取消停權沒有記錄是誰取消」（同屬稽核機制，建議一起設計）。
   evidence: `access/payable.request_refund` 在 `amount <= 0` 時只呼叫 `apply_refunded(uow, source_id, 0)`；`member_ticket` 無取消者欄位。
 - source_spec: `spec-6-3-會員票券退費.md`
   summary: 【給 Epic 9 規則參數維護】Epic 9 提供規則參數編輯端點時，編輯 `punch_card_fee_rate` 必須檢查值介於 0 到 1（含），否則填錯會讓 `punch_card_refund` 拋 `ValueError`，所有計次卡的退費試算與退費都回 500。目前只能直接改資料庫，預設 0.10。
@@ -682,3 +682,12 @@
 - source_spec: `spec-7-3-違規紀錄查詢與撤銷.md`
   summary: 營運主管具 `revoke_violation` 但沒有 `maintain_member`，進不了「會員查詢」頁，只能從側欄「違規撤銷」直接輸入會員編號查詢；若要讓營運主管也能從卡片進入，要另外決定會員查詢頁的權限。
   evidence: `permissions.py`（`maintain_member` 僅 front_desk）、`StaffShell.tsx`。
+
+## Deferred from: code review of spec-7-3-違規紀錄查詢與撤銷.md (2026-11-17)
+
+- source_spec: `spec-7-3-違規紀錄查詢與撤銷.md`
+  summary: 【給 Story 8.8】`revoke_by_source` 的呼叫端須在鎖任何場地、課程列「之前」先鎖會員（`identity.lock_member`），否則 `_revoke` 內才鎖會員，可能與建立預約（會員 → 場地）形成死結；與 `record_violation` 的要求相同。8.8 實作時請照此順序，並考慮在 `revoke_by_source` docstring 寫明。
+  evidence: `compliance/service.py` `_revoke`、`revoke_by_source`（內部才鎖會員）；7.2 條目「`record_violation` 內的 `lock_member` …」同一規則。
+- source_spec: `spec-7-3-違規紀錄查詢與撤銷.md`
+  summary: 取消停權沒有記錄是誰取消、何時取消、因撤銷哪一筆違規（只改 `suspension.cancelled`）；日後爭議時查不出停權為何消失。專案目前沒有稽核紀錄機制，要與 6.2、6.3 留下的稽核條目（員工取消預約、票券作廢查不到操作員）、2.x 的員工端點稽核條目一起設計（新增稽核表或欄位，需 migration）。嚴重度：低（未驗證）。
+  evidence: `compliance/repository.py` `cancel_suspension` 只 `UPDATE suspension SET cancelled = true`；`_revoke` 已記 `violation.revoked_by`／`revoked_at`，可由違規反查，但停權本身沒有欄位。另見 `spec-6-2-取消場地預約與退費.md`、`spec-6-3-會員票券退費.md` 條目。

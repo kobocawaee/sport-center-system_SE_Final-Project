@@ -141,7 +141,7 @@ describe("員工違規撤銷頁 /s/violations", () => {
     const dialog = await openDialog();
     fireEvent.change(within(dialog).getByLabelText("撤銷原因（必填）"), { target: { value: "   " } });
     fireEvent.click(within(dialog).getByRole("button", { name: "確認撤銷" }));
-    expect((await within(dialog).findByRole("alert")).textContent).toContain("請填寫撤銷原因");
+    expect((await within(dialog).findByRole("alert")).textContent).toContain("請填寫原因");
     expect(vi.mocked(api.POST)).not.toHaveBeenCalled();
     expect(screen.getByRole("alertdialog")).toBeTruthy();
   });

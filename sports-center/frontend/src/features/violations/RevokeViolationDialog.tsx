@@ -38,7 +38,7 @@ export default function RevokeViolationDialog({ target, onClose, onRevoked, onSt
   async function confirm() {
     if (!target) return;
     if (!reason.trim()) {
-      setError("請填寫撤銷原因"); // 前端提示；仍以後端 REASON_REQUIRED 為準
+      setError("請填寫原因"); // 前端提示；仍以後端 REASON_REQUIRED 為準
       return;
     }
     setError(null);

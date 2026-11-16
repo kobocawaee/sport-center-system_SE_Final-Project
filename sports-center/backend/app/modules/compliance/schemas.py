@@ -25,4 +25,5 @@ class ViolationListOut(BaseModel):
 class RevokeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    reason: str = Field(max_length=500, description="撤銷原因；空白或全空白回 422 REASON_REQUIRED")
+    # 不得含 NUL（\x00）：PostgreSQL 的文字欄位不收，會變成 500（與 access/schemas.py 的 TicketName 同一做法）
+    reason: str = Field(max_length=500, pattern=r"^[^\x00]*$", description="撤銷原因；空白或全空白回 422 REASON_REQUIRED")

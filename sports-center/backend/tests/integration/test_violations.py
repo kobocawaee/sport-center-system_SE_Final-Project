@@ -387,3 +387,77 @@ def test_重疊停權_判定與點數基準用同一個排序(env):
         s = compliance.active_suspension(UnitOfWork(session, NOW), m, NOW.date())
         assert s["trigger_violation_id"] == v[2], "trigger 最大者（較新的一次）為準"
     assert pts(engine, m, NOW) == 1  # 基準＝v[2]，之後只有 v[3]
+
+
+# ---- 審查補強（Story 7.3 code review）----
+
+@pytest.mark.parametrize(
+    "clock_at, cancelled",
+    [
+        (at("2026-12-04", 23, 59), True),   # 結束日當天（與 find_active_suspension 同：end_date 含當日）
+        (at("2026-12-05", 0, 0), False),    # 結束日隔天：已期滿，只撤銷違規
+    ],
+)
+def test_D4_停權結束日當天可取消_隔天不取消(env, clock_at, cancelled):
+    app, engine = env
+    v = same_tick(engine, mid(engine, "m@x.com"), 3)  # 停權 2026-11-05 ～ 2026-12-04
+    assert str(suspensions(engine)[0]["end_date"]) == "2026-12-04"
+    app.state.clock = FixedClock(clock_at)
+    assert revoke(app, v[1]).status_code == 200
+    assert suspensions(engine)[0]["cancelled"] is cancelled
+
+
+def test_D4_停權尚未開始_撤銷其觸發違規_停權不動(env):
+    """D4 條件為 start_date ≤ 今天 ≤ end_date：尚未開始的停權不在「仍在期內」，只撤銷違規。"""
+    app, engine = env
+    v = same_tick(engine, mid(engine, "m@x.com"), 3)
+    with engine.begin() as c:
+        c.execute(text("UPDATE suspension SET start_date='2026-11-20', end_date='2026-12-19'"))
+    assert revoke(app, v[1]).status_code == 200
+    assert suspensions(engine)[0]["cancelled"] is False
+
+
+def test_D1_觸發集合下界_撤銷上一次停權的觸發違規_不取消目前停權(env):
+    app, engine = env
+    m = mid(engine, "m@x.com")
+    first = same_tick(engine, m, 3)
+    base = at("2026-12-10", 10)
+    app.state.clock = FixedClock(base)  # 第一次停權期滿
+    second = same_tick(engine, m, 3, start_sid=200, now=base)
+    assert [s["trigger_violation_id"] for s in suspensions(engine)] == [first[2], second[2]]
+    assert revoke(app, first[2]).status_code == 200  # id == previous_trigger_id：不在第二次的集合內
+    assert [s["cancelled"] for s in suspensions(engine)] == [False, False]
+    assert revoke(app, second[0]).status_code == 200  # 第二次集合的第一筆（id 緊接在上一次觸發之後）
+    assert [s["cancelled"] for s in suspensions(engine)] == [False, True]
+
+
+def test_D7_排序_時間新到舊_同時間依id新到舊(env):
+    app, engine = env
+    m = mid(engine, "m@x.com")
+    late = rec(engine, m, 1, minutes(10))   # id 最小但時間最晚
+    early = rec(engine, m, 2, minutes(0))
+    tie = rec(engine, m, 3, minutes(0))     # 與 early 同時間、id 較大
+    res = client(app, "m@x.com").get(LIST)
+    assert [i["id"] for i in res.json()["items"]] == [late, tie, early]
+    res = client(app, "front_desk").get(LIST, params={"member": member_no(engine)})
+    assert [i["id"] for i in res.json()["items"]] == [late, tie, early]
+
+
+@pytest.mark.parametrize("who", ["coach", "sys_admin"])
+@pytest.mark.parametrize("body", [{}, {"reason": 5}, {"reason": "x" * 501}, {"reason": "a", "extra": 1}])
+def test_D3_POST撤銷_教練與系統管理員403先於body驗證(env, who, body):
+    app, engine = env
+    add_staff(engine, "coach", "coach")
+    v = rec(engine, mid(engine, "m@x.com"), 1, minutes(0))
+    res = client(app, who).post(REVOKE.format(v), json=body)
+    assert res.status_code == 403 and code(res) == "FORBIDDEN"
+    assert client(app, who).post(REVOKE.format("abc"), json={"reason": "x"}).status_code == 403  # 非整數 id 也先 403
+    assert vio(engine, v)["revoked"] is False
+
+
+def test_撤銷原因含NUL字元_400_VALIDATION_ERROR_不是500(env):
+    app, engine = env
+    v = rec(engine, mid(engine, "m@x.com"), 1, minutes(0))
+    res = revoke(app, v, "申訴\u0000成立")
+    assert res.status_code == 400 and code(res) == "VALIDATION_ERROR"
+    assert vio(engine, v)["revoked"] is False
