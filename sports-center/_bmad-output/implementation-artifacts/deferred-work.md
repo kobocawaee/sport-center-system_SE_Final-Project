@@ -659,7 +659,7 @@
   summary: 【Story 7.3 已處理（2026-11-17）：find_active_suspension 與 count_points、取消停權都以 trigger_violation_id 排序；重疊停權測試見 test_violations.py::test_重疊停權_*】【給 Story 7.3】「目前是否停權中」（`find_active_suspension`，取結束日最晚）與「點數基準」（`count_points`，取最晚 `created_at`）在停權重疊或 7.3 取消部分停權時可能不一致；7.3 實作取消停權時，兩處要用同一個排序規則核對，並補重疊停權的測試。
   evidence: `compliance/repository.py` `count_points`、`find_active_suspension`。
 - source_spec: `spec-7-2-自動停權與停權檢查.md`
-  summary: 【Story 7.3 未改，仍回 dict：7.3 並未新增使用 active_suspension 欄位的呼叫端，留給 7.4 評估】`compliance.public.active_suspension` 回傳裸 `dict | None`（欄位名與 SQL 相同），7.3、7.4 與 Epic 8 開始使用後，評估改為 TypedDict，避免他模組依賴欄位名。
+  summary: 【Story 7.4 已處理（2026-11-17）：改回傳具名型別 `ActiveSuspension`（frozen dataclass：id、start_date、end_date、trigger_violation_id），`assert_not_suspended`、`_summary` 與測試呼叫端一併更新；經 `compliance.public` 匯出】`compliance.public.active_suspension` 回傳裸 `dict | None`（欄位名與 SQL 相同），7.3、7.4 與 Epic 8 開始使用後，評估改為 TypedDict，避免他模組依賴欄位名。
   evidence: `compliance/service.py` `active_suspension`、`public.py`。
 - source_spec: `spec-7-2-自動停權與停權檢查.md`
   summary: 【Story 7.3 已補（2026-11-17）：尚未開始、已取消不擋預約、重疊、已取消不擋新停權，見 test_violations.py】停權檢查的測試缺口（目前資料流下不易出現）：停權尚未開始（`start_date > today`）、已取消停權擋預約路徑、重疊停權（`ORDER BY end_date DESC`）、「取消的停權不擋新停權」。7.3 加入取消停權後一併補。
@@ -691,3 +691,15 @@
 - source_spec: `spec-7-3-違規紀錄查詢與撤銷.md`
   summary: 取消停權沒有記錄是誰取消、何時取消、因撤銷哪一筆違規（只改 `suspension.cancelled`）；日後爭議時查不出停權為何消失。專案目前沒有稽核紀錄機制，要與 6.2、6.3 留下的稽核條目（員工取消預約、票券作廢查不到操作員）、2.x 的員工端點稽核條目一起設計（新增稽核表或欄位，需 migration）。嚴重度：低（未驗證）。
   evidence: `compliance/repository.py` `cancel_suspension` 只 `UPDATE suspension SET cancelled = true`；`_revoke` 已記 `violation.revoked_by`／`revoked_at`，可由違規反查，但停權本身沒有欄位。另見 `spec-6-2-取消場地預約與退費.md`、`spec-6-3-會員票券退費.md` 條目。
+
+## Deferred from: Story 7.4 個人頁與會員查詢顯示違規點數與停權 (2026-11-17)
+
+- source_spec: `spec-7-4-個人頁與會員查詢顯示違規點數與停權.md`
+  summary: 【給文件 B／C 同步】7.4 刻意偏離 epics：不在 `GET /members/me`、`GET /members?q=` 加 `violation_points`、`suspension_end_date`（會造成 identity ↔ compliance 互相引用），改為 `GET /api/v1/violations/summary`（會員本人，員工 403）與 `GET /api/v1/members/{member_id}/suspension`（`revoke_violation`；`{member_id}` 為內部 id；會員一律 403）。`GET /violations` 另新增頂層 `member: {id, member_no, name}`。同步 .docx 時照實作寫；依規則不改 .docx。
+  evidence: `compliance/router.py`、`compliance/schemas.py`；與 5.10 的 `GET /counter/members/{member_no}/tickets` 同一種處理。
+- source_spec: `spec-7-4-個人頁與會員查詢顯示違規點數與停權.md`
+  summary: 個人頁仍不顯示「停權曾被撤銷取消」的紀錄（沿用 7.3 的取捨）；若要顯示，需新增欄位或稽核紀錄（見 7.3 條目「取消停權沒有記錄操作員與原因」）。
+  evidence: `frontend/src/features/identity/ProfilePage.tsx` 只顯示 `suspension_end_date`。
+- source_spec: `spec-7-4-個人頁與會員查詢顯示違規點數與停權.md`
+  summary: 【給文件 B／C 同步，順帶評估】員工端為了取得內部 id，`GET /violations` 新增的頂層 `member` 與會員卡片已由 `GET /members?q=` 取得的資料重複；卡片與 `/s/violations` 每次查詢都多發一次 `GET /members/{member_id}/suspension`（卡片的摘要不重試、每次打開重新查詢，是已同意的取捨）。若日後要減少請求，可讓 `GET /members?q=` 直接帶 `member.id` 之外的摘要，但會造成 identity ↔ compliance 互相引用，需先重新決定模組邊界。嚴重度：低。
+  evidence: `compliance/schemas.py` `ViolationListOut.member`；`frontend/src/features/members/MemberCard.tsx` `MemberViolationSummary`、`frontend/src/features/violations/StaffViolationsPage.tsx` `useMemberSuspension`。

@@ -7,7 +7,7 @@ import { api } from "../../api/client";
 import { AuthProvider } from "../auth/AuthProvider";
 import MyViolationsTab from "./MyViolationsTab";
 import StaffViolationsPage from "./StaffViolationsPage";
-import { MY_VIOLATIONS_KEY } from "./violationsApi";
+import { MY_VIOLATIONS_KEY, memberSuspensionKey } from "./violationsApi";
 
 vi.mock("../../api/client", () => ({ api: { GET: vi.fn(), POST: vi.fn() } }));
 
@@ -20,11 +20,13 @@ const vio = (id: number, over: object = {}) => ({
 const staffMe = { kind: "staff", id: 2, role: "front_desk", permissions: ["revoke_violation", "maintain_member"] };
 const memberMe = { kind: "member", id: 1, role: null, permissions: ["reserve"] };
 
-type H = { list?: () => unknown; revoke?: () => unknown; me?: unknown };
+const brief = { id: 7, member_no: "M000001", name: "王小明" };
+type H = { list?: () => unknown; revoke?: () => unknown; me?: unknown; suspension?: () => unknown };
 function mock(h: H) {
   vi.mocked(api.GET).mockImplementation((async (path: string) => {
     if (path === "/api/v1/auth/me") return res(200, h.me ?? staffMe);
-    if (path === "/api/v1/violations") return h.list?.() ?? res(200, { items: [] });
+    if (path === "/api/v1/violations") return h.list?.() ?? res(200, { member: brief, items: [] });
+    if (path === "/api/v1/members/{member_id}/suspension") return h.suspension?.() ?? res(200, { violation_points: 0, suspension_end_date: null });
     return res(404);
   }) as never);
   vi.mocked(api.POST).mockImplementation((async () => h.revoke?.() ?? res(200, vio(1, { revoked: true, revoke_reason: "申訴成立", revoked_by_name: "fd" }))) as never);
@@ -111,6 +113,50 @@ describe("員工違規撤銷頁 /s/violations", () => {
     fireEvent.click(screen.getByRole("button", { name: "查詢" }));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("查無此會員"));
     expect(vi.mocked(api.GET)).toHaveBeenCalledWith("/api/v1/violations", { params: { query: { member: "M000009" } } });
+  });
+
+  it("Story 7.4：頁面上方顯示點數與停權（營運主管也看得到）；用回應的會員內部 id 查詢", async () => {
+    mock({ list: () => res(200, { member: brief, items: [vio(1)] }), suspension: () => res(200, { violation_points: 1, suspension_end_date: "2026-12-16" }) });
+    setupStaff();
+    const box = await screen.findByTestId("suspension-summary");
+    expect(box.textContent).toContain("違規點數 1 點");
+    expect(within(box).getByText("停權中")).toBeTruthy();
+    expect(box.textContent).toContain("停權至 2026/12/16");
+    expect(screen.getByText("王小明（M000001）")).toBeTruthy();
+    expect(vi.mocked(api.GET)).toHaveBeenCalledWith("/api/v1/members/{member_id}/suspension", { params: { path: { member_id: 7 } } });
+  });
+
+  it("Story 7.4：沒有停權只顯示點數", async () => {
+    mock({ list: () => res(200, { member: brief, items: [vio(1)] }), suspension: () => res(200, { violation_points: 3, suspension_end_date: null }) });
+    setupStaff();
+    const box = await screen.findByTestId("suspension-summary");
+    expect(box.textContent).toContain("違規點數 3 點");
+    expect(box.textContent).not.toContain("停權");
+  });
+
+  it("Story 7.4：摘要載入失敗時違規清單照常", async () => {
+    mock({ list: () => res(200, { member: brief, items: [vio(1)] }), suspension: () => err(500, "INTERNAL_ERROR") });
+    setupStaff();
+    expect(await screen.findByText("無法載入違規點數與停權狀態")).toBeTruthy();
+    expect(await screen.findAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("Story 7.4：撤銷成功後，停權摘要（與會員卡片共用的快取鍵）與違規清單都失效並重新查詢", async () => {
+    let revoked = false;
+    mock({
+      list: () => res(200, { member: brief, items: [vio(1, revoked ? { revoked: true, revoke_reason: "申訴成立", revoked_at: "2026-11-11T10:00:00+08:00" } : {})] }),
+      suspension: () => res(200, revoked ? { violation_points: 0, suspension_end_date: null } : { violation_points: 0, suspension_end_date: "2026-12-16" }),
+      revoke: () => { revoked = true; return res(200, vio(1, { revoked: true })); },
+    });
+    const qc = setupStaff();
+    expect((await screen.findByTestId("suspension-summary")).textContent).toContain("停權至 2026/12/16");
+    expect(qc.getQueryState(memberSuspensionKey(7))?.isInvalidated).toBe(false);
+    const dialog = await openDialog();
+    fireEvent.change(within(dialog).getByLabelText("撤銷原因（必填）"), { target: { value: "申訴成立" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "確認撤銷" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await waitFor(() => expect(screen.getByTestId("suspension-summary").textContent).not.toContain("停權"));
+    expect(await screen.findByText("撤銷原因：申訴成立")).toBeTruthy();
   });
 
   it("沒有違規時顯示「沒有違規紀錄」", async () => {

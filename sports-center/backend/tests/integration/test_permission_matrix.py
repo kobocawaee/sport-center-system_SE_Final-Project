@@ -112,6 +112,10 @@ SPLIT: dict[str, dict[str, int]] = {
         "guest": 401, "member": 200, "member_other": 200, "front_desk": 400,
         "coach": 403, "ops_manager": 400, "sys_admin": 403,
     },
+    "GET /api/v1/violations/summary": {  # Story 7.4：只有會員本人（dependency 擋員工 403）；不使用權限鍵
+        "guest": 401, "member": 200, "member_other": 200, "front_desk": 403,
+        "coach": 403, "ops_manager": 403, "sys_admin": 403,
+    },
     "POST /api/v1/payments/refund": {  # Story 6.3：會員本人（request_refund）或櫃台代辦（refund_ticket_for_member）；
         # dependency 先擋四鍵皆無者 403，其餘以不存在的票券呼叫得 404（他人的票券同為 404，逐案驗證見 test_ticket_refund.py）
         "guest": 401, "member": 404, "member_other": 404, "front_desk": 404,
@@ -158,6 +162,7 @@ EXPECTED_ROLES: dict[str, frozenset[str]] = {
     "GET /api/v1/counter/members/{member_no}/tickets": frozenset({"front_desk"}),  # Story 5.10：卡片有效票券（maintain_member）
     "GET /api/v1/counter/members/{member_no}/reservations": frozenset({"front_desk"}),  # Story 6.2：卡片預約清單（cancel_reservation_for_member）
     "POST /api/v1/violations/{violation_id}/revoke": frozenset({"front_desk", "ops_manager"}),  # Story 7.3：撤銷違規（revoke_violation）
+    "GET /api/v1/members/{member_id}/suspension": frozenset({"front_desk", "ops_manager"}),  # Story 7.4：會員點數與停權（revoke_violation；會員一律 403）
 }
 
 # 只在 dev tools 啟用時存在的路由（例外）：新增 /api/dev/* 路由須同步更新此集合

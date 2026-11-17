@@ -385,7 +385,7 @@ def test_重疊停權_判定與點數基準用同一個排序(env):
         )
     with Session(engine) as session, session.begin():
         s = compliance.active_suspension(UnitOfWork(session, NOW), m, NOW.date())
-        assert s["trigger_violation_id"] == v[2], "trigger 最大者（較新的一次）為準"
+        assert s.trigger_violation_id == v[2], "trigger 最大者（較新的一次）為準"
     assert pts(engine, m, NOW) == 1  # 基準＝v[2]，之後只有 v[3]
 
 

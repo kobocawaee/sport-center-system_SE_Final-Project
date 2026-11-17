@@ -630,6 +630,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/violations/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Violation Summary
+         * @description 會員本人的違規點數與停權結束日（Story 7.4；偏離 epics：不放在 GET /members/me，避免 identity 引用 compliance）。
+         */
+        get: operations["my_violation_summary_api_v1_violations_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/{member_id}/suspension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Member Suspension
+         * @description 員工查會員的違規點數與停權結束日（Story 7.4）。
+         */
+        get: operations["member_suspension_api_v1_members__member_id__suspension_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/violations": {
         parameters: {
             query?: never;
@@ -1272,6 +1312,15 @@ export interface components {
             /** Permissions */
             permissions: string[];
         };
+        /** MemberBriefOut */
+        MemberBriefOut: {
+            /** Id */
+            id: number;
+            /** Member No */
+            member_no: string;
+            /** Name */
+            name: string;
+        };
         /** MemberLogin */
         MemberLogin: {
             /** Email */
@@ -1886,6 +1935,19 @@ export interface components {
             /** Status */
             status?: ("active" | "disabled") | null;
         };
+        /** SuspensionSummaryOut */
+        SuspensionSummaryOut: {
+            /**
+             * Violation Points
+             * @description 目前點數（停權開始後重新計算、不含已撤銷）
+             */
+            violation_points: number;
+            /**
+             * Suspension End Date
+             * @description 停權結束日（含當天）；無停權、已取消或已期滿為 null
+             */
+            suspension_end_date: string | null;
+        };
         /** TickResponse */
         TickResponse: {
             /** Now */
@@ -2069,6 +2131,7 @@ export interface components {
         };
         /** ViolationListOut */
         ViolationListOut: {
+            member: components["schemas"]["MemberBriefOut"];
             /** Items */
             items: components["schemas"]["ViolationOut"][];
         };
@@ -4210,6 +4273,103 @@ export interface operations {
             };
             /** @description RESERVATION_NOT_CANCELLABLE（進行中、已完成、未到場、已取消；重複送出亦同）／CANCEL_AFTER_START（已達開始時間） */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    my_violation_summary_api_v1_violations_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuspensionSummaryOut"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：員工呼叫（只限會員本人） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    member_suspension_api_v1_members__member_id__suspension_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 會員內部 id */
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuspensionSummaryOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 revoke_violation 權限（會員一律 403，含查自己） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：會員不存在 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

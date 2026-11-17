@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { statusLabel } from "../../shared/statusLabels";
 import { useAuth } from "../auth/AuthProvider";
 import { can } from "../auth/permissions";
+import SuspensionSummary from "../violations/SuspensionSummary";
+import { useMemberSuspension } from "../violations/useViolationSummary";
 import type { MemberOut } from "./memberApi";
 import MemberReservationsSection from "./MemberReservationsSection";
 import MemberTicketsSection from "./MemberTicketsSection";
@@ -11,6 +13,18 @@ import MemberTicketsSection from "./MemberTicketsSection";
 type Props = { member: MemberOut; onEdit: (m: MemberOut) => void; onReset: (m: MemberOut) => void };
 
 const dateText = (iso: string) => iso.replaceAll("-", "/");
+
+/** 違規點數與停權（Story 7.4）；只在具 `revoke_violation` 時渲染，故無權者不會發請求。載入失敗只影響這一列。 */
+function MemberViolationSummary({ memberId }: { memberId: number }) {
+  const { data, error, isLoading } = useMemberSuspension(memberId);
+  return (
+    <div className="border-t border-border px-4 py-3" aria-label="違規點數">
+      {data && <SuspensionSummary summary={data} />}
+      {isLoading && <p className="m-0 text-sm text-muted-foreground">載入違規點數…</p>}
+      {error && <p role="alert" className="m-0 text-sm text-destructive">無法載入違規點數與停權狀態</p>}
+    </div>
+  );
+}
 
 /**
  * 會員查詢結果卡片（`member-lookup-card`）：標題 `h3`（tabindex=-1，操作後的焦點落點）、身分別徽章、「基本資料」。
@@ -47,6 +61,7 @@ const MemberCard = forwardRef<HTMLHeadingElement, Props>(function MemberCard({ m
           )}
         </div>
       </div>
+      {can(me, "revoke_violation") && <MemberViolationSummary memberId={member.id} />}
       <div className="border-t border-border p-4">
         <h4 className="m-0 mb-2 text-sm font-bold">基本資料</h4>
         <dl className="m-0 grid gap-x-6 gap-y-2 sm:grid-cols-2">
