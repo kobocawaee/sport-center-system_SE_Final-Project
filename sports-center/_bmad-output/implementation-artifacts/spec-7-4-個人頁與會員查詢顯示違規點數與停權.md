@@ -3,7 +3,7 @@ title: '7-4 個人頁與會員查詢顯示違規點數與停權'
 type: 'feature'
 created: '2026-11-17'
 baseline_commit: '247ee1a'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:

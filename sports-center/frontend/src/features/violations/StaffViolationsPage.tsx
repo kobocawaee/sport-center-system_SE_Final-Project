@@ -90,7 +90,7 @@ export default function StaffViolationsPage() {
         </p>
       )}
       {data?.member && (
-        <section aria-label="違規點數與停權" className="rounded-md border border-border bg-white p-3">
+        <section aria-label="違規點數" className="rounded-md border border-border bg-white p-3">
           <p className="m-0 mb-1 text-sm text-muted-foreground">
             {data.member.name}（{data.member.member_no}）
           </p>

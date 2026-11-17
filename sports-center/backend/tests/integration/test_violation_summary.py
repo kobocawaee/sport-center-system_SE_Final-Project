@@ -163,14 +163,22 @@ def test_AC4_教練與系統管理員403_訪客401(env):
     assert res.status_code == 401 and code(res) == "UNAUTHENTICATED"
 
 
-def test_403先於參數驗證_非整數id_無權者仍403_有權者422或400(env):
+def test_403先於參數驗證_非整數id_無權者仍403_有權者400(env):
     app, engine = env
     add_staff(engine, "coach", "coach")
     for who in ("m@x.com", "coach", "sys_admin"):
         res = client(app, who).get("/api/v1/members/abc/suspension")
         assert res.status_code == 403, who
     assert client(app, "guest").get("/api/v1/members/abc/suspension").status_code == 401
-    assert client(app, "front_desk").get("/api/v1/members/abc/suspension").status_code in (400, 422)
+    assert client(app, "front_desk").get("/api/v1/members/abc/suspension").status_code == 400
+
+
+def test_member_id超出範圍_有權者400(env):
+    app, _ = env
+    c = client(app, "front_desk")
+    for bad in ("0", "-1", str(2**63)):
+        assert c.get(f"/api/v1/members/{bad}/suspension").status_code == 400, bad
+    assert c.get(f"/api/v1/members/{2**63 - 1}/suspension").status_code == 404  # 上界本身合法，只是查無
 
 
 def test_員工呼叫violations_summary_403_訪客401(env):

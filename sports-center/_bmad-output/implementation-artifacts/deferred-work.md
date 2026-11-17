@@ -700,3 +700,6 @@
 - source_spec: `spec-7-4-個人頁與會員查詢顯示違規點數與停權.md`
   summary: 個人頁仍不顯示「停權曾被撤銷取消」的紀錄（沿用 7.3 的取捨）；若要顯示，需新增欄位或稽核紀錄（見 7.3 條目「取消停權沒有記錄操作員與原因」）。
   evidence: `frontend/src/features/identity/ProfilePage.tsx` 只顯示 `suspension_end_date`。
+- source_spec: `spec-7-4-個人頁與會員查詢顯示違規點數與停權.md`
+  summary: 【給文件 B／C 同步，順帶評估】員工端為了取得內部 id，`GET /violations` 新增的頂層 `member` 與會員卡片已由 `GET /members?q=` 取得的資料重複；卡片與 `/s/violations` 每次查詢都多發一次 `GET /members/{member_id}/suspension`（卡片的摘要不重試、每次打開重新查詢，是已同意的取捨）。若日後要減少請求，可讓 `GET /members?q=` 直接帶 `member.id` 之外的摘要，但會造成 identity ↔ compliance 互相引用，需先重新決定模組邊界。嚴重度：低。
+  evidence: `compliance/schemas.py` `ViolationListOut.member`；`frontend/src/features/members/MemberCard.tsx` `MemberViolationSummary`、`frontend/src/features/violations/StaffViolationsPage.tsx` `useMemberSuspension`。

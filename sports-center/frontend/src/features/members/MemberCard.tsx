@@ -18,7 +18,7 @@ const dateText = (iso: string) => iso.replaceAll("-", "/");
 function MemberViolationSummary({ memberId }: { memberId: number }) {
   const { data, error, isLoading } = useMemberSuspension(memberId);
   return (
-    <div className="border-t border-border px-4 py-3" aria-label="違規點數與停權">
+    <div className="border-t border-border px-4 py-3" aria-label="違規點數">
       {data && <SuspensionSummary summary={data} />}
       {isLoading && <p className="m-0 text-sm text-muted-foreground">載入違規點數…</p>}
       {error && <p role="alert" className="m-0 text-sm text-destructive">無法載入違規點數與停權狀態</p>}

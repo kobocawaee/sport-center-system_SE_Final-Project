@@ -47,7 +47,7 @@ function ProfileViolationSummary() {
   if (error) return null; // 摘要載入失敗不干擾個人頁其他功能
   if (!data) return null;
   return (
-    <Card role="region" aria-label="違規點數與停權" className="gap-2 p-4">
+    <Card role="region" aria-label="違規點數" className="gap-2 p-4">
       <SuspensionSummary summary={data} className="text-base" />
     </Card>
   );
