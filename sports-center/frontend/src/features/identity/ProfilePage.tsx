@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { api } from "../../api/client";
 import { ApiError, messageForError, parseApiError } from "../../shared/errors";
 import { useAuth } from "../auth/AuthProvider";
+import SuspensionSummary from "../violations/SuspensionSummary";
+import { useMyViolationSummary } from "../violations/useViolationSummary";
 import CategoryApplication from "./CategoryApplication";
 import MemberQr from "./MemberQr";
 import { mapProfileError, validateProfile, type ProfileErrors } from "./profileForm";
@@ -36,6 +38,18 @@ export default function ProfilePage() {
       )}
       {member && <ProfileBody member={member} />}
     </div>
+  );
+}
+
+/** 常駐顯示違規點數；停權中另顯示「停權中」徽章與「停權至 ‹日期›」。獨立查詢：失敗時個人頁其他內容照常。 */
+function ProfileViolationSummary() {
+  const { data, error } = useMyViolationSummary();
+  if (error) return null; // 摘要載入失敗不干擾個人頁其他功能
+  if (!data) return null;
+  return (
+    <Card role="region" aria-label="違規點數與停權" className="gap-2 p-4">
+      <SuspensionSummary summary={data} className="text-base" />
+    </Card>
   );
 }
 
@@ -86,6 +100,8 @@ function ProfileBody({ member }: { member: MemberMe }) {
         <p className="m-0 text-lg font-bold">{member.name}</p>
         <p className="mb-0 mt-2 text-[13px] text-muted-foreground">掃不到時，請口述上方編號。可先調高螢幕亮度。</p>
       </Card>
+
+      <ProfileViolationSummary />
 
       <CategoryApplication member={member} />
 

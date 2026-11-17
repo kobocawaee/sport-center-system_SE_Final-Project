@@ -1,4 +1,5 @@
 """違規記點（Story 7.1）、點數與自動停權（Story 7.2）。"""
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from app.modules.compliance import repository as repo
@@ -13,21 +14,34 @@ _SOURCE_TYPES = ("reservation", "enrollment")
 _REASONS = ("no_show", "absent")
 
 
+@dataclass(frozen=True)
+class ActiveSuspension:
+    """目前生效的停權（Story 7.4 起為具名型別，他模組不必依賴 SQL 欄位名）。"""
+
+    id: int
+    start_date: date
+    end_date: date
+    trigger_violation_id: int
+
+
 def points(uow: UnitOfWork, member_id: int) -> int:
     """會員目前點數（派生值）：只計最近一次未取消停權之後、未撤銷的違規。7.3、7.4 沿用這一份算法。"""
     return repo.count_points(uow.session, member_id)
 
 
-def active_suspension(uow: UnitOfWork, member_id: int, today: date) -> dict | None:
+def active_suspension(uow: UnitOfWork, member_id: int, today: date) -> ActiveSuspension | None:
     """`start_date ≤ today ≤ end_date` 且未取消的停權（含 `end_date`）；期滿自動解除，不靠排程。"""
-    return repo.find_active_suspension(uow.session, member_id, today)
+    row = repo.find_active_suspension(uow.session, member_id, today)
+    if row is None:
+        return None
+    return ActiveSuspension(row["id"], row["start_date"], row["end_date"], row["trigger_violation_id"])
 
 
 def assert_not_suspended(uow: UnitOfWork, member_id: int, today: date) -> None:
     """停權中拋 422 `SUSPENDED`（details.end_date 為 ISO 日期）。預約與（Epic 8）報名、候補呼叫。"""
     s = active_suspension(uow, member_id, today)
     if s is not None:
-        raise DomainError("SUSPENDED", {"end_date": s["end_date"].isoformat()})
+        raise DomainError("SUSPENDED", {"end_date": s.end_date.isoformat()})
 
 
 def _evaluate_suspension(uow: UnitOfWork, member_id: int, trigger_violation_id: int) -> None:
@@ -130,6 +144,30 @@ def revoke_violation(engine, clock, principal: Principal, violation_id: int, rea
         return repo.get_violation_view(uow.session, violation_id)
 
 
+def _summary(uow: UnitOfWork, member_id: int) -> dict:
+    """點數與停權結束日；只經 `points()`、`active_suspension`（已取消、已期滿都是 None），前端不再判斷。"""
+    s = active_suspension(uow, member_id, taipei_date(uow.now))
+    return {"violation_points": points(uow, member_id), "suspension_end_date": s.end_date if s else None}
+
+
+def my_summary(engine, clock, principal: Principal) -> dict:
+    """會員本人的點數與停權（Story 7.4，取代 epics 的 GET /members/me 加欄位）；只限會員，員工 403。"""
+    if principal.kind != "member":
+        raise DomainError("FORBIDDEN")
+    with open_uow(engine, clock) as uow:
+        return _summary(uow, principal.id)
+
+
+def member_summary(engine, clock, principal: Principal, member_id: int) -> dict:
+    """員工查會員的點數與停權（`revoke_violation`；會員一律 403，含查自己）；會員不存在 404。"""
+    if principal.kind == "member" or not allows(principal, "revoke_violation"):
+        raise DomainError("FORBIDDEN")
+    with open_uow(engine, clock) as uow:
+        if member_id not in identity.list_member_briefs(uow, [member_id]):
+            raise DomainError("NOT_FOUND")
+        return _summary(uow, member_id)
+
+
 def list_violations(engine, clock, principal: Principal, member: str | None) -> dict:
     """違規查詢。會員只看本人（帶他人編號 403）；具 revoke_violation 的員工依 member 查（缺 400、查無 404）；其他 403。"""
     see_all = allows(principal, "revoke_violation")
@@ -143,12 +181,14 @@ def list_violations(engine, clock, principal: Principal, member: str | None) -> 
             if m is None:
                 raise DomainError("NOT_FOUND")
             member_id = m["id"]
+            brief = {"id": m["id"], "member_no": m["member_no"], "name": m["name"]}
         else:
             member_id = principal.id
-            if member is not None and member != identity.list_member_briefs(uow, [member_id]).get(member_id, {}).get("member_no"):
+            brief = identity.list_member_briefs(uow, [member_id]).get(member_id)
+            if member is not None and member != (brief or {}).get("member_no"):
                 raise DomainError("FORBIDDEN")
         items = repo.list_violations(uow.session, member_id)
     if not see_all:
         for i in items:
             i["revoked_by_name"] = None
-    return {"items": items}
+    return {"member": brief, "items": items}

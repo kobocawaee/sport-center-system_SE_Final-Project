@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query, Request
 
 from app.modules.compliance import service
-from app.modules.compliance.schemas import RevokeRequest, ViolationListOut, ViolationOut
+from app.modules.compliance.schemas import RevokeRequest, SuspensionSummaryOut, ViolationListOut, ViolationOut
 from app.platform.auth import Principal, require_principal
 from app.platform.errors import DomainError, ErrorResponse
 from app.platform.permissions import allows, require
@@ -16,6 +16,44 @@ def require_violation_viewer(principal: Principal = Depends(require_principal)) 
     if principal.kind != "member" and not allows(principal, "revoke_violation"):
         raise DomainError("FORBIDDEN")
     return principal
+
+
+def require_member_only(principal: Principal = Depends(require_principal)) -> Principal:
+    """只有會員放行，員工（任何角色）403。"""
+    if principal.kind != "member":
+        raise DomainError("FORBIDDEN")
+    return principal
+
+
+@router.get(
+    "/violations/summary",
+    response_model=SuspensionSummaryOut,
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：員工呼叫（只限會員本人）"},
+    },
+)
+def my_violation_summary(request: Request, principal: Principal = Depends(require_member_only)):
+    """會員本人的違規點數與停權結束日（Story 7.4；偏離 epics：不放在 GET /members/me，避免 identity 引用 compliance）。"""
+    return service.my_summary(request.app.state.engine, request.app.state.clock, principal)
+
+
+@router.get(
+    "/members/{member_id}/suspension",
+    response_model=SuspensionSummaryOut,
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：無 revoke_violation 權限（會員一律 403，含查自己）"},
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：會員不存在"},
+    },
+)
+def member_suspension(
+    request: Request,
+    member_id: Annotated[int, Path(ge=1, le=2**63 - 1, description="會員內部 id")],
+    principal: Principal = Depends(require("revoke_violation")),
+):
+    """員工查會員的違規點數與停權結束日（Story 7.4）。"""
+    return service.member_summary(request.app.state.engine, request.app.state.clock, principal, member_id)
 
 
 @router.get(

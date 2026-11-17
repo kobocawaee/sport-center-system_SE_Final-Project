@@ -1,4 +1,5 @@
 """compliance 的請求／回應型別。"""
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -18,7 +19,19 @@ class ViolationOut(BaseModel):
     revoked_by_name: str | None = Field(None, description="撤銷的員工姓名；會員查詢時一律為 null")
 
 
+class MemberBriefOut(BaseModel):
+    id: int
+    member_no: str
+    name: str
+
+
+class SuspensionSummaryOut(BaseModel):
+    violation_points: int = Field(description="目前點數（停權開始後重新計算、不含已撤銷）")
+    suspension_end_date: date | None = Field(description="停權結束日（含當天）；無停權、已取消或已期滿為 null")
+
+
 class ViolationListOut(BaseModel):
+    member: MemberBriefOut
     items: list[ViolationOut]
 
 

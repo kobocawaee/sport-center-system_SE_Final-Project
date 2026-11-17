@@ -8,6 +8,8 @@ import { Toast, ToastDescription, ToastProvider, ToastViewport } from "@/compone
 import { ApiError, messageForError } from "../../shared/errors";
 import { useAuth } from "../auth/AuthProvider";
 import RevokeViolationDialog from "./RevokeViolationDialog";
+import SuspensionSummary from "./SuspensionSummary";
+import { useMemberSuspension } from "./useViolationSummary";
 import ViolationStatusBadge from "./ViolationStatusBadge";
 import { fetchMemberViolations, formatDateTime, memberViolationsKey, REASON_LABELS, SOURCE_LABELS, VIOLATIONS_KEY, type ViolationOut } from "./violationsApi";
 
@@ -42,6 +44,8 @@ export default function StaffViolationsPage() {
     retry: false,
     refetchOnMount: "always",
   });
+  const violations = data?.items;
+  const summaryQuery = useMemberSuspension(data?.member?.id ?? null); // 與會員卡片共用快取；撤銷後隨 VIOLATIONS_KEY 失效
   const unauthenticated = error instanceof ApiError && error.code === "UNAUTHENTICATED";
   useEffect(() => {
     if (unauthenticated) void logout().catch(() => undefined);
@@ -85,10 +89,20 @@ export default function StaffViolationsPage() {
           {notFound ? "查無此會員" : messageForError(error as ApiError)}
         </p>
       )}
-      {data && data.length === 0 && <p className="m-0 text-muted-foreground">沒有違規紀錄</p>}
-      {data && data.length > 0 && (
+      {data?.member && (
+        <section aria-label="違規點數與停權" className="rounded-md border border-border bg-white p-3">
+          <p className="m-0 mb-1 text-sm text-muted-foreground">
+            {data.member.name}（{data.member.member_no}）
+          </p>
+          {summaryQuery.data && <SuspensionSummary summary={summaryQuery.data} />}
+          {summaryQuery.isLoading && <p className="m-0 text-sm text-muted-foreground">載入點數與停權狀態…</p>}
+          {summaryQuery.error && <p role="alert" className="m-0 text-sm text-destructive">無法載入違規點數與停權狀態</p>}
+        </section>
+      )}
+      {violations && violations.length === 0 && <p className="m-0 text-muted-foreground">沒有違規紀錄</p>}
+      {violations && violations.length > 0 && (
         <ul aria-label="違規紀錄列表" className="m-0 flex list-none flex-col gap-2 p-0">
-          {data.map((v) => (
+          {violations.map((v) => (
             <li key={v.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border bg-white p-3">
               <b>{REASON_LABELS[v.reason]}</b>
               <span>{SOURCE_LABELS[v.source_type]}</span>
