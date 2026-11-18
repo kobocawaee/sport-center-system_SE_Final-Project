@@ -152,6 +152,9 @@ EXPECTED_ROLES: dict[str, frozenset[str]] = {
     "POST /api/v1/courses": frozenset({"ops_manager"}),
     "PATCH /api/v1/courses/{course_id}": frozenset({"ops_manager"}),
     "GET /api/v1/coaches": frozenset({"ops_manager"}),  # Story 8.1：教練下拉（manage_course）
+    "POST /api/v1/courses/{course_id}/sessions": frozenset({"ops_manager"}),  # Story 8.2：排定場次（manage_course）
+    "GET /api/v1/sessions": frozenset({"ops_manager"}),  # Story 8.2：場次清單（manage_course；8.3 加會員分支時改列 SPLIT）
+    "POST /api/v1/sessions/{session_id}/cancel": frozenset({"ops_manager"}),  # Story 8.2：停課
     "GET /api/v1/venues/{venue_id}/slots": frozenset({"member"}),  # Story 4.4：會員查場地空檔（reserve）
     "POST /api/v1/reservations": frozenset({"member"}),  # Story 4.5：會員預約場地（reserve）
     "GET /api/v1/reservations/me": frozenset({"member"}),  # Story 4.10：本人場地預約紀錄（reserve）

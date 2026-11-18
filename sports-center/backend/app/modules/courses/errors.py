@@ -7,5 +7,6 @@ register_errors(
         "COURSE_VENUE_NOT_CLASSROOM": ErrorSpec(422, "教室須為課程制場地"),
         "SEAT_LIMIT_EXCEEDS_CAPACITY": ErrorSpec(422, "名額不可超過教室容量"),
         "COURSE_SCHEDULE_CONFLICT": ErrorSpec(409, "場次時間衝突"),
+        "SESSION_ALREADY_CANCELLED": ErrorSpec(409, "這個場次已停課"),
     }
 )

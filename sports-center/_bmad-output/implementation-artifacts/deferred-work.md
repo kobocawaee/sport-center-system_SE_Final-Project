@@ -724,3 +724,18 @@
 - courses 缺「不 import 他模組 repository／router」的靜態檢查（spec Task 4 勾選但無檢查或人工確認紀錄）；目前只 import `identity.public`、`venues.public`。可併入日後的模組依賴檢查。
 - 缺並行測試（同課程兩個 PATCH、PATCH 對 `course_session` 寫入）；屬 Story 8.10 範圍。
 - `course.coach_id`、`course.classroom_id`、`course_session.coach_id` 無一般 FK 索引；8.2／8.7 依實際查詢再決定。
+
+## Deferred from: spec-8-2-課程場次排定與停課.md (2026-11-18)
+
+- source_spec: `spec-8-2-課程場次排定與停課.md`
+  summary: 【給 Story 8.3】停課連動未做：停課目前只把場次改為 `cancelled`（`courses/service.py` `cancel_session`），因 `enrollment` 表要到 8.3 才建立。8.3 起須在同一交易補：有效報名全部 `cancelled`、`enrolled` 者呼叫 Story 6.1 全額退款、`waitlisted`／`pending_payment` 不退款、每位會員通知 `session_cancelled`（payload 依 spec-2-9）、停課確認對話顯示受影響人數與退款總額（`ConfirmCancelSessionDialog.tsx` 目前只寫「停課後無法復原。」）。鎖順序 member → 場次／課程 → 報名列；一次影響多位會員照 6.4（先讀、依 member_id 鎖、重讀、有新會員回 409）。已開始或已過去的場次目前仍可停課，有報名後須一併決定是否擋下。
+  evidence: epics Story 8.2 原文三條 AC —— (1) Given 場次有 2 位 `enrolled`（各付 400）、1 位 `waitlisted`、1 位 `pending_payment`／When 營運主管停課／Then 4 筆報名皆 `cancelled`；2 位 `enrolled` 各有一筆 400 的退款；候補與待繳費者無退款；(2) And 4 位會員各收到一則 `session_cancelled` 通知；(3) Given 停課過程中任一步失敗／When 交易回滾／Then 場次與報名維持原狀，無退款列。（(1)(2) 同屬一個 Given。）
+- source_spec: `spec-8-2-課程場次排定與停課.md`
+  summary: 【給 Story 8.3】`GET /sessions` 目前只有 `manage_course` 分支且不回報名與候補人數（E-17）；8.3 須在同一端點補會員分支（只回未下架、`open`、尚未開始的場次，`status`／`from`／`to`／`course_id` 參數對會員無效、不回人數，含剩餘名額與依身分別算的實付金額），並讓 `manage_course` 分支附報名與候補人數；`test_permission_matrix.py` 的 `GET /api/v1/sessions` 列屆時由 `EXPECTED_ROLES` 改列 `SPLIT`。8.3 也要檢查 `course.status='active'`，並確認 8.2 前端場次面板接上人數。
+  evidence: `courses/router.py` `list_sessions` 掛 `require("manage_course")`；sprint-change-proposal-2026-11-12 E-17。
+- source_spec: `spec-8-2-課程場次排定與停課.md`
+  summary: 【給文件 B／C／D 同步】新端點 `POST /courses/{course_id}/sessions`、`GET /sessions`（`status`／`from`／`to`／`course_id`）、`POST /sessions/{session_id}/cancel`，皆 `manage_course`；新錯誤碼 `SESSION_ALREADY_CANCELLED`（409）；排定另沿用 booking 的 `OUTSIDE_OPENING_HOURS`、`SLOT_IN_PAST`（開始時間 ≤ 現在回 422，epics 未寫、屬本張防呆）；新純函式 `domain/time_slots.within_venue_hours`（不要求整點、同日）；`COURSE_SCHEDULE_CONFLICT` 排定時不帶 `context`，`details.sessions` 另含 `course_id`。`GET /sessions` 的 `status=ended` ＝ `open` 且 `end_at <= now`；已停課的過去場次只算 `cancelled`。
+  evidence: `spec-8-2-課程場次排定與停課.md` Design Notes。
+- source_spec: `spec-8-2-課程場次排定與停課.md`
+  summary: 前端排定場次的 `OUTSIDE_OPENING_HOURS` 沿用全域訊息「所選時段不在開放時間內（開放 HH:MM–HH:MM）」，但全域建議行「請改選開放時間內的整點時段。」是給場地預約的，課程不要求整點，所以 `sessionServerError` 刻意不帶建議行；EXPERIENCE.md 未定課程排定的營業時間錯誤文案，若定稿要補。
+  evidence: `frontend/src/features/courses/courseRules.ts` `sessionServerError`。

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../shared/errors";
-import { conflictSessions, mapCourseServerError, sessionStartLabel, validateCourse, type CourseValues } from "./courseRules";
+import {
+  conflictSessions, mapCourseServerError, sessionRangeLabel, sessionServerError, sessionStartLabel, toTaipeiIso, validateCourse,
+  validateSession, type CourseValues,
+} from "./courseRules";
 
 const ok: CourseValues = { name: "瑜珈入門", coach_id: "1", classroom_id: "2", seat_limit: "2", price: "400", description: "" };
 
@@ -41,5 +44,26 @@ describe("courseRules", () => {
       ],
     });
     expect(conflictSessions(e)).toEqual([{ id: 5, course_name: "飛輪", start: "2026/11/20 10:00", end: "11:00", reason: "coach" }]);
+  });
+});
+
+describe("courseRules：場次排定（8.2）", () => {
+  it("日期、開始、結束都要填；結束須晚於開始", () => {
+    expect(validateSession({ date: "2026-11-20", start: "10:00", end: "11:00" })).toEqual({});
+    expect(validateSession({ date: "", start: "", end: "" })).toEqual({ date: "請選擇日期", start: "請選擇開始時間", end: "請選擇結束時間" });
+    expect(validateSession({ date: "2026-11-20", start: "11:00", end: "11:00" }).end).toBe("結束時間須晚於開始時間");
+    expect(validateSession({ date: "2026-11-20", start: "11:00", end: "10:00" }).end).toBe("結束時間須晚於開始時間");
+  });
+
+  it("台北時間組成 +08:00 字串；清單時間欄顯示起訖", () => {
+    expect(toTaipeiIso("2026-11-20", "10:00")).toBe("2026-11-20T10:00:00+08:00");
+    expect(sessionRangeLabel("2026-11-20T10:00:00+08:00", "2026-11-20T11:30:00+08:00")).toBe("2026/11/20 10:00–11:30");
+  });
+
+  it("排定衝突有「請調整場次時間後再儲存。」；營業時間錯誤不帶『整點』建議行", () => {
+    const conflict = new ApiError("COURSE_SCHEDULE_CONFLICT", 409, { sessions: [] });
+    expect(sessionServerError(conflict)).toEqual({ message: "場次時間衝突", hint: "請調整場次時間後再儲存。" });
+    const hours = new ApiError("OUTSIDE_OPENING_HOURS", 422, { open_time: "08:00", close_time: "22:00" });
+    expect(sessionServerError(hours)).toEqual({ message: "所選時段不在開放時間內（開放 08:00–22:00）", hint: null });
   });
 });

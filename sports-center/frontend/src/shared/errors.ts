@@ -62,6 +62,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   COURSE_VENUE_NOT_CLASSROOM: "教室須為課程制場地",
   SEAT_LIMIT_EXCEEDS_CAPACITY: "名額不可超過教室容量",
   COURSE_SCHEDULE_CONFLICT: "場次時間衝突",
+  SESSION_ALREADY_CANCELLED: "這個場次已停課",
   ALREADY_INSIDE: "會員已在場內",
   VENUE_FULL: "人數已滿",
   NO_ENTRY_RECORD: "查無在場紀錄",

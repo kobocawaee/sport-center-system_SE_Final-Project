@@ -1,5 +1,5 @@
 """課程的資料存取。不開交易、不 commit（交易由入口 Service 的 uow 負責）。"""
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
@@ -84,3 +84,85 @@ def find_conflicts(session: Session, course_id: int, coach_id: int, classroom_id
         {"cid": course_id, "coach": coach_id, "room": classroom_id, "now": now},
     ).mappings().all()
     return [dict(r) for r in rows]
+
+
+_EXCLUDES = ("ex_course_session_coach", "ex_course_session_classroom")
+_SESSION_SELECT = (
+    "SELECT x.id, x.course_id, c.name AS course_name, x.coach_id, k.name AS coach_name, "
+    "x.classroom_id, v.name AS classroom_name, x.session_date, x.start_at, x.end_at, x.status "
+    "FROM course_session x JOIN course c ON c.id = x.course_id "
+    "JOIN staff k ON k.id = x.coach_id JOIN venue v ON v.id = x.classroom_id"
+)
+
+
+def insert_session(
+    session: Session, course: dict, session_date: date, start_at: datetime, end_at: datetime, created_at: datetime
+) -> int | None:
+    """寫入 open 場次；違反教練或教室 EXCLUDE（savepoint 已回滾）回 None。"""
+    try:
+        with session.begin_nested():
+            return session.execute(
+                text(
+                    "INSERT INTO course_session (course_id, classroom_id, coach_id, session_date, start_at, end_at, "
+                    "status, created_at) VALUES (:cid, :room, :coach, :d, :s, :e, 'open', :now) RETURNING id"
+                ),
+                {"cid": course["id"], "room": course["classroom_id"], "coach": course["coach_id"],
+                 "d": session_date, "s": start_at, "e": end_at, "now": created_at},
+            ).scalar_one()
+    except IntegrityError as exc:
+        if getattr(getattr(exc.orig, "diag", None), "constraint_name", None) in _EXCLUDES:
+            return None
+        raise
+
+
+def find_overlaps(session: Session, coach_id: int, classroom_id: int, start_at: datetime, end_at: datetime) -> list[dict]:
+    """與時段重疊的 open 場次（含衝突原因 coach／classroom），依開始時間排序。"""
+    rows = session.execute(
+        text(
+            "SELECT o.id, o.course_id, c.name AS course_name, o.start_at, o.end_at, r.reason "
+            "FROM course_session o JOIN course c ON c.id = o.course_id "
+            "CROSS JOIN LATERAL (VALUES ('coach', o.coach_id = :coach), ('classroom', o.classroom_id = :room)) "
+            "  AS r(reason, hit) "
+            "WHERE o.status = 'open' AND r.hit AND tstzrange(o.start_at, o.end_at, '[)') && tstzrange(:s, :e, '[)') "
+            "ORDER BY o.start_at, o.id, r.reason"
+        ),
+        {"coach": coach_id, "room": classroom_id, "s": start_at, "e": end_at},
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def get_session(session: Session, session_id: int, *, for_update: bool = False) -> dict | None:
+    lock = " FOR UPDATE OF x" if for_update else ""
+    row = session.execute(text(f"{_SESSION_SELECT} WHERE x.id = :id{lock}"), {"id": session_id}).mappings().first()
+    return dict(row) if row else None
+
+
+def list_sessions(
+    session: Session, *, status: str | None, date_from: date | None, date_to: date | None,
+    course_id: int | None, now: datetime,
+) -> list[dict]:
+    where, params = [], {}
+    if status == "open":
+        where.append("x.status = 'open' AND x.end_at > :now")
+        params["now"] = now
+    elif status == "cancelled":
+        where.append("x.status = 'cancelled'")
+    elif status == "ended":
+        where.append("x.status = 'open' AND x.end_at <= :now")
+        params["now"] = now
+    if date_from is not None:
+        where.append("x.session_date >= :d_from")
+        params["d_from"] = date_from
+    if date_to is not None:
+        where.append("x.session_date <= :d_to")
+        params["d_to"] = date_to
+    if course_id is not None:
+        where.append("x.course_id = :cid")
+        params["cid"] = course_id
+    clause = f" WHERE {' AND '.join(where)}" if where else ""
+    rows = session.execute(text(f"{_SESSION_SELECT}{clause} ORDER BY x.start_at, x.id"), params).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def cancel_session(session: Session, session_id: int) -> None:
+    session.execute(text("UPDATE course_session SET status = 'cancelled' WHERE id = :id"), {"id": session_id})

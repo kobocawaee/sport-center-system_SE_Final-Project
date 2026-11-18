@@ -1,7 +1,8 @@
 """課程的請求／回應型別（Story 8.1）。自訂訊息不含使用者輸入值。"""
+from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from app.platform.schemas import TaipeiDatetime
 
@@ -73,3 +74,38 @@ class CourseOut(BaseModel):
     description: str | None
     status: CourseStatus
     created_at: TaipeiDatetime
+
+
+SessionStatus = Literal["open", "cancelled"]
+SessionFilter = Literal["open", "cancelled", "ended"]
+
+
+class SessionCreate(BaseModel):
+    """排定場次。時間沒帶時區視為台北時間；結束須晚於開始。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    start_at: datetime
+    end_at: datetime
+
+    @field_validator("end_at")
+    @classmethod
+    def _end_after_start(cls, value: datetime, info: ValidationInfo) -> datetime:
+        start = info.data.get("start_at")
+        if start is not None and (value.tzinfo is None) == (start.tzinfo is None) and value <= start:
+            raise ValueError("結束時間須晚於開始時間")
+        return value
+
+
+class SessionOut(BaseModel):
+    id: int
+    course_id: int
+    course_name: str
+    coach_id: int
+    coach_name: str
+    classroom_id: int
+    classroom_name: str
+    session_date: date
+    start_at: TaipeiDatetime
+    end_at: TaipeiDatetime
+    status: SessionStatus

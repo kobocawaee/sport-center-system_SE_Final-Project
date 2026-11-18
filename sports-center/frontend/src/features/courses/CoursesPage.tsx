@@ -7,6 +7,7 @@ import { statusLabel } from "../../shared/statusLabels";
 import { useAuth } from "../auth/AuthProvider";
 import ConfirmDelistDialog from "./ConfirmDelistDialog";
 import CourseForm from "./CourseForm";
+import SessionsPanel from "./SessionsPanel";
 import {
   CLASSROOMS_KEY, COACHES_KEY, COURSES_KEY, listClassrooms, listCoaches, listCourses, updateCourse, type CourseOut,
 } from "./courseApi";
@@ -30,6 +31,7 @@ export default function CoursesPage() {
   const classrooms = useQuery({ queryKey: CLASSROOMS_KEY, queryFn: listClassrooms, retry: false });
   const [editing, setEditing] = useState<Editing>(null);
   const [delist, setDelist] = useState<CourseOut | null>(null);
+  const [sessionsOf, setSessionsOf] = useState<CourseOut | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const h1Ref = useRef<HTMLHeadingElement>(null);
@@ -144,6 +146,9 @@ export default function CoursesPage() {
                       <Button variant="outline" size="sm" aria-label={`編輯：${c.name}`} onClick={() => startEdit({ mode: "edit", course: c })}>
                         編輯
                       </Button>
+                      <Button variant="outline" size="sm" aria-label={`場次：${c.name}`} onClick={() => { setNotice(null); setActionError(null); setSessionsOf(c); }}>
+                        場次
+                      </Button>
                       {c.status === "active" ? (
                         <Button
                           id={`delist-${c.id}`}
@@ -168,6 +173,8 @@ export default function CoursesPage() {
           </Table>
         </div>
       )}
+
+      {sessionsOf && <SessionsPanel key={sessionsOf.id} course={sessionsOf} onClose={() => setSessionsOf(null)} onUnauthenticated={onUnauthenticated} />}
 
       <ConfirmDelistDialog
         course={delist}

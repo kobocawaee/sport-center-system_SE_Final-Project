@@ -1,14 +1,23 @@
+from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 
 from app.modules.courses import service
-from app.modules.courses.schemas import CourseCreate, CourseOut, CourseUpdate
+from app.modules.courses.schemas import (
+    CourseCreate,
+    CourseOut,
+    CourseUpdate,
+    SessionCreate,
+    SessionFilter,
+    SessionOut,
+)
 from app.platform.auth import Principal
 from app.platform.errors import ErrorResponse
 from app.platform.permissions import require
 
 router = APIRouter(prefix="/courses", tags=["courses"])
+sessions_router = APIRouter(prefix="/sessions", tags=["courses"])
 
 _AUTH = {
     401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
@@ -62,3 +71,68 @@ def update_course(
 ):
     """修改欄位或上下架（`status`）；改教練或教室會同步未來 open 場次。不刪除課程。"""
     return service.update_course(request.app.state.engine, request.app.state.clock, course_id, body)
+
+
+_SESSION_ERRORS = {
+    422: {"model": ErrorResponse, "description": "OUTSIDE_OPENING_HOURS／SLOT_IN_PAST"},
+    409: {"model": ErrorResponse, "description": "COURSE_SCHEDULE_CONFLICT：同教室或同教練時段重疊（details.sessions）"},
+}
+
+
+@router.post(
+    "/{course_id}/sessions",
+    status_code=201,
+    response_model=SessionOut,
+    responses={
+        **_AUTH,
+        **_SESSION_ERRORS,
+        400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：時間格式不正確或結束不晚於開始"},
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：課程不存在"},
+    },
+)
+def create_session(
+    course_id: Annotated[int, Path(ge=1, le=2**63 - 1)],
+    body: SessionCreate,
+    request: Request,
+    _: Principal = Depends(require("manage_course")),
+):
+    """為課程排定場次（教室、教練取自課程）；時間沒帶時區視為台北時間。"""
+    return service.create_session(request.app.state.engine, request.app.state.clock, course_id, body)
+
+
+@sessions_router.get(
+    "",
+    response_model=list[SessionOut],
+    responses={**_AUTH, 400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：參數格式不正確"}},
+)
+def list_sessions(
+    request: Request,
+    _: Principal = Depends(require("manage_course")),
+    status: SessionFilter | None = None,
+    date_from: Annotated[date | None, Query(alias="from")] = None,
+    date_to: Annotated[date | None, Query(alias="to")] = None,
+    course_id: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None,
+):
+    """場次清單（本張不含報名人數）；`status`：open＝開課且未結束、cancelled＝停課、ended＝已結束。"""
+    return service.list_sessions(
+        request.app.state.engine, request.app.state.clock,
+        status=status, date_from=date_from, date_to=date_to, course_id=course_id,
+    )
+
+
+@sessions_router.post(
+    "/{session_id}/cancel",
+    response_model=SessionOut,
+    responses={
+        **_AUTH,
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：場次不存在"},
+        409: {"model": ErrorResponse, "description": "SESSION_ALREADY_CANCELLED：場次已停課"},
+    },
+)
+def cancel_session(
+    session_id: Annotated[int, Path(ge=1, le=2**63 - 1)],
+    request: Request,
+    _: Principal = Depends(require("manage_course")),
+):
+    """停課（場次改為 cancelled）。報名取消、退款與通知待 Story 8.3 之後補。"""
+    return service.cancel_session(request.app.state.engine, request.app.state.clock, session_id)

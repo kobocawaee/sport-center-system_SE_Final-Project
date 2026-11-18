@@ -1,10 +1,14 @@
 """課程維護的入口 Service（Story 8.1）。"""
 from zoneinfo import ZoneInfo
 
+from datetime import date
+
 from sqlalchemy import Engine
 
 from app.modules.courses import repository as repo
-from app.modules.courses.schemas import CourseCreate, CourseUpdate
+from app.domain.reservation_rules import to_taipei
+from app.domain.time_slots import within_venue_hours
+from app.modules.courses.schemas import CourseCreate, CourseUpdate, SessionCreate
 from app.modules.identity import public as identity
 from app.modules.venues import public as venues
 from app.platform.clock import Clock
@@ -95,3 +99,68 @@ def update_course(engine: Engine, clock: Clock, course_id: int, data: CourseUpda
                     _conflict_details(uow, course_id, after["coach_id"], after["classroom_id"]),
                 )
         return repo.get_course(uow.session, course_id)
+
+
+def _overlap_details(uow: UnitOfWork, coach_id: int, classroom_id: int, start_at, end_at) -> dict:
+    """排定場次衝突：不帶 `context`（前端用「請調整場次時間後再儲存。」）。"""
+    items = repo.find_overlaps(uow.session, coach_id, classroom_id, start_at, end_at)
+    return {
+        "sessions": [
+            {
+                "id": r["id"],
+                "course_id": r["course_id"],
+                "course_name": r["course_name"],
+                "start_at": r["start_at"].astimezone(_TAIPEI).isoformat(),
+                "end_at": r["end_at"].astimezone(_TAIPEI).isoformat(),
+                "reason": r["reason"],
+            }
+            for r in items
+        ]
+    }
+
+
+def create_session(engine: Engine, clock: Clock, course_id: int, data: SessionCreate) -> dict:
+    """先鎖課程列（與 PATCH /courses 同序），檢查營業時間與是否已過去，再寫入；EXCLUDE 違反轉 409。"""
+    start, end = to_taipei(data.start_at), to_taipei(data.end_at)
+    with open_uow(engine, clock) as uow:
+        course = repo.get_course(uow.session, course_id, for_update=True)
+        if course is None:
+            raise DomainError("NOT_FOUND")
+        room = venues.get_venue(uow, course["classroom_id"])
+        within_venue_hours(start, end, room["open_time"], room["close_time"])
+        if start <= uow.now:
+            raise DomainError("SLOT_IN_PAST")
+        new_id = repo.insert_session(uow.session, course, start.date(), start, end, uow.now)
+        if new_id is None:
+            raise DomainError(
+                "COURSE_SCHEDULE_CONFLICT",
+                _overlap_details(uow, course["coach_id"], course["classroom_id"], start, end),
+            )
+        return repo.get_session(uow.session, new_id)
+
+
+def list_sessions(
+    engine: Engine, clock: Clock, *, status: str | None, date_from: date | None, date_to: date | None,
+    course_id: int | None,
+) -> list[dict]:
+    with open_uow(engine, clock) as uow:
+        return repo.list_sessions(
+            uow.session, status=status, date_from=date_from, date_to=date_to, course_id=course_id, now=uow.now
+        )
+
+
+def cancel_session(engine: Engine, clock: Clock, session_id: int) -> dict:
+    """停課：場次 open → cancelled。鎖順序 course → session。
+
+    報名取消、退款與通知待 enrollment（Story 8.3）存在後補，見 deferred-work。
+    """
+    with open_uow(engine, clock) as uow:
+        found = repo.get_session(uow.session, session_id)
+        if found is None:
+            raise DomainError("NOT_FOUND")
+        repo.get_course(uow.session, found["course_id"], for_update=True)
+        current = repo.get_session(uow.session, session_id, for_update=True)
+        if current["status"] == "cancelled":
+            raise DomainError("SESSION_ALREADY_CANCELLED")
+        repo.cancel_session(uow.session, session_id)
+        return repo.get_session(uow.session, session_id)
