@@ -123,9 +123,9 @@ def test_skip_locked_each_row_handled_once(probe, independent_connections):
 
 
 def test_default_registry_has_three_placeholder_jobs(probe):
-    assert tuple(j.name for j in registry.jobs()) == (*PLACEHOLDER_JOB_NAMES, "mark_no_show", "cancel_waitlist_at_cutoff")  # 7.1、8.4 起 app.main 多註冊 job
+    assert tuple(j.name for j in registry.jobs()) == (*PLACEHOLDER_JOB_NAMES, "mark_no_show", "cancel_waitlist_at_cutoff", "expire_pending_enrollments", "promote_waitlist_sweep")  # 7.1、8.4、8.6 起 app.main 多註冊 job
     result = run_due_jobs(NOW, probe)
-    assert [(j.name, j.processed, j.failed) for j in result.jobs] == [(n, 0, 0) for n in (*PLACEHOLDER_JOB_NAMES, "mark_no_show", "cancel_waitlist_at_cutoff")]
+    assert [(j.name, j.processed, j.failed) for j in result.jobs] == [(n, 0, 0) for n in (*PLACEHOLDER_JOB_NAMES, "mark_no_show", "cancel_waitlist_at_cutoff", "expire_pending_enrollments", "promote_waitlist_sweep")]
 
 
 def test_duplicate_job_name_rejected():

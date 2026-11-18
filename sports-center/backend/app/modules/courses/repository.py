@@ -181,20 +181,25 @@ _COUNTS_SELECT = (
 )
 
 
-def list_open_sessions_for_member(session: Session, now: datetime) -> list[dict]:
-    """會員可報名的場次：課程上架、場次 open、尚未開始；附課程價格與剩餘名額（占用＝enrolled＋attended＋absent＋pending_payment）。"""
+def list_open_sessions_for_member(session: Session, now: datetime, cutoff_hours: int) -> list[dict]:
+    """會員可報名的場次：課程上架、場次 open、尚未開始；附課程價格與剩餘名額。
+
+    剩餘名額＝名額 − 占用（enrolled＋attended＋absent＋pending_payment）− 有效候補（未到截止的 waitlisted，Story 8.6 空位保留給候補），最低 0。"""
     rows = session.execute(
         text(
             "SELECT x.id, x.course_id, c.name AS course_name, x.coach_id, k.name AS coach_name, "
             "x.classroom_id, v.name AS classroom_name, x.session_date, x.start_at, x.end_at, x.status, "
-            "c.price, GREATEST(c.seat_limit - COALESCE(o.occupied, 0), 0) AS remaining_seats "
+            "c.price, GREATEST(c.seat_limit - COALESCE(o.occupied, 0) - COALESCE(o.waiting, 0), 0) AS remaining_seats "
             "FROM course_session x JOIN course c ON c.id = x.course_id "
             "JOIN staff k ON k.id = x.coach_id JOIN venue v ON v.id = x.classroom_id "
-            "LEFT JOIN LATERAL (SELECT count(*) AS occupied FROM enrollment "
-            "  WHERE session_id = x.id AND status IN ('enrolled','attended','absent','pending_payment')) o ON true "
+            "LEFT JOIN LATERAL (SELECT "
+            "  count(*) FILTER (WHERE status IN ('enrolled','attended','absent','pending_payment')) AS occupied, "
+            "  CASE WHEN x.start_at - make_interval(hours => :h) > :now "
+            "    THEN count(*) FILTER (WHERE status = 'waitlisted') ELSE 0 END AS waiting "
+            "  FROM enrollment WHERE session_id = x.id) o ON true "
             "WHERE c.status = 'active' AND x.status = 'open' AND x.start_at > :now ORDER BY x.start_at, x.id"
         ),
-        {"now": now},
+        {"now": now, "h": cutoff_hours},
     ).mappings().all()
     return [dict(r) for r in rows]
 
@@ -220,6 +225,12 @@ def count_occupied(session: Session, session_id: int) -> int:
             "AND status IN ('enrolled','attended','absent','pending_payment')"
         ),
         {"s": session_id},
+    ).scalar_one()
+
+
+def count_waitlisted(session: Session, session_id: int) -> int:
+    return session.execute(
+        text("SELECT count(*) FROM enrollment WHERE session_id = :s AND status = 'waitlisted'"), {"s": session_id}
     ).scalar_one()
 
 
@@ -257,7 +268,10 @@ def insert_enrollment(
 def get_enrollment(session: Session, enrollment_id: int, *, for_update: bool = False) -> dict | None:
     lock = " FOR UPDATE" if for_update else ""
     row = session.execute(
-        text(f"SELECT id, member_id, session_id, status, amount_payable FROM enrollment WHERE id = :id{lock}"),
+        text(
+            "SELECT id, member_id, session_id, status, amount_payable, payment_deadline "
+            f"FROM enrollment WHERE id = :id{lock}"
+        ),
         {"id": enrollment_id},
     ).mappings().first()
     return dict(row) if row else None
@@ -348,3 +362,79 @@ def my_active_session_ids(session: Session, member_id: int, session_ids: list[in
         {"m": member_id, "ids": session_ids},
     ).all()
     return {r[0] for r in rows}
+
+
+def list_waitlisted_member_ids(session: Session, session_id: int) -> list[int]:
+    """場次候補中的會員 id（不上鎖，供先鎖會員用）。"""
+    rows = session.execute(
+        text("SELECT DISTINCT member_id FROM enrollment WHERE session_id = :s AND status = 'waitlisted'"),
+        {"s": session_id},
+    ).all()
+    return [r[0] for r in rows]
+
+
+def first_waitlisted(session: Session, session_id: int) -> dict | None:
+    """候補第 1 位（`(enrolled_at, id)` 最小），鎖報名列；沒有候補回 None。呼叫端須已鎖場次。"""
+    row = session.execute(
+        text(
+            "SELECT id, member_id FROM enrollment WHERE session_id = :s AND status = 'waitlisted' "
+            "ORDER BY enrolled_at, id LIMIT 1 FOR UPDATE"
+        ),
+        {"s": session_id},
+    ).mappings().first()
+    return dict(row) if row else None
+
+
+def promote_enrollment(session: Session, enrollment_id: int, deadline: datetime, amount: int) -> None:
+    """候補 → 待繳費（保留名額、限時付款）。"""
+    session.execute(
+        text(
+            "UPDATE enrollment SET status = 'pending_payment', payment_deadline = :d, amount_payable = :a "
+            "WHERE id = :id"
+        ),
+        {"id": enrollment_id, "d": deadline, "a": amount},
+    )
+
+
+def mark_enrolled(session: Session, enrollment_id: int) -> None:
+    session.execute(text("UPDATE enrollment SET status = 'enrolled' WHERE id = :id"), {"id": enrollment_id})
+
+
+def find_due_pending(session: Session, now: datetime) -> list[int]:
+    """繳費期限已到（含剛好）的 `pending_payment` 報名 id；不持鎖。"""
+    rows = session.execute(
+        text(
+            "SELECT id FROM enrollment WHERE status = 'pending_payment' AND payment_deadline <= :now "
+            "ORDER BY payment_deadline, id"
+        ),
+        {"now": now},
+    ).all()
+    return [r[0] for r in rows]
+
+
+def lock_expired_pending(session: Session, enrollment_id: int, now: datetime) -> dict | None:
+    """鎖內重查：仍是 `pending_payment` 且已逾期；FOR UPDATE SKIP LOCKED，查不到回 None。"""
+    row = session.execute(
+        text(
+            "SELECT id, member_id, session_id FROM enrollment WHERE id = :id AND status = 'pending_payment' "
+            "AND payment_deadline <= :now FOR UPDATE SKIP LOCKED"
+        ),
+        {"id": enrollment_id, "now": now},
+    ).mappings().first()
+    return dict(row) if row else None
+
+
+def find_sessions_to_promote(session: Session, now: datetime, cutoff_hours: int) -> list[int]:
+    """開放、未到候補截止、有候補且有空位的場次 id；不持鎖。"""
+    rows = session.execute(
+        text(
+            "SELECT x.id FROM course_session x JOIN course c ON c.id = x.course_id "
+            "WHERE x.status = 'open' AND x.start_at - make_interval(hours => :h) > :now "
+            "AND EXISTS (SELECT 1 FROM enrollment w WHERE w.session_id = x.id AND w.status = 'waitlisted') "
+            "AND c.seat_limit > (SELECT count(*) FROM enrollment o WHERE o.session_id = x.id "
+            "  AND o.status IN ('enrolled','attended','absent','pending_payment')) "
+            "ORDER BY x.start_at, x.id"
+        ),
+        {"h": cutoff_hours, "now": now},
+    ).all()
+    return [r[0] for r in rows]

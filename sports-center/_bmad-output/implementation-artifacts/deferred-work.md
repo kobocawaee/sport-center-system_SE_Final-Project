@@ -777,7 +777,7 @@
 ## Deferred from: spec-8-4-額滿候補與候補截止.md (2026-11-18)
 
 - source_spec: `spec-8-4-額滿候補與候補截止.md`
-  summary: 【給 Story 8.6】有空位時候補者與直接報名的優先順序未定：8.3 的直接付款報名在有空位時仍可插隊，候補者排隊期間若出現空位，新會員可能先搶走。須決定並實作遞補與直接報名的優先規則。兩個觸發情境都要涵蓋：①營運主管調高 `seat_limit` 後出現空位（沒有人取消，也不會觸發 8.5 的遞補）；②截止 job 執行前的空檔：已過候補截止點但 `cancel_waitlist_at_cutoff` 尚未跑（tick 每 30 秒），此時候補者仍為 `waitlisted`，取消報名觸發的遞補須與截止判斷一致（已過截止點者不得被遞補）。
+  summary: 【Story 8.6 已處理（2026-11-19）：空位保留給候補——額滿＝占用數＋有效候補數（未到截止）≥ 名額；調高 `seat_limit` 與截止空檔由 `promote_waitlist_sweep` job 補掃，遞補已與截止判斷一致，見 `test_promote_waitlist.py`】【給 Story 8.6】有空位時候補者與直接報名的優先順序未定：8.3 的直接付款報名在有空位時仍可插隊，候補者排隊期間若出現空位，新會員可能先搶走。須決定並實作遞補與直接報名的優先規則。兩個觸發情境都要涵蓋：①營運主管調高 `seat_limit` 後出現空位（沒有人取消，也不會觸發 8.5 的遞補）；②截止 job 執行前的空檔：已過候補截止點但 `cancel_waitlist_at_cutoff` 尚未跑（tick 每 30 秒），此時候補者仍為 `waitlisted`，取消報名觸發的遞補須與截止判斷一致（已過截止點者不得被遞補）。
   evidence: `courses/payable.py` `_lock_and_check`（只看占用數）；`courses/jobs.py`；epics 8.6。
 - source_spec: `spec-8-4-額滿候補與候補截止.md`
   summary: 【給文件 B／C／D 同步】新端點 `POST /sessions/{session_id}/waitlist`（`enroll`；回 `WaitlistOut`：`enrollment_id`、`session_id`、`status`、`position`）；新錯誤碼 `SESSION_NOT_FULL`（422）、`WAITLIST_CLOSED`（422，`details.waitlist_cutoff_hours`）；新排程 job `cancel_waitlist_at_cutoff`（候補到開始前 `waitlist_cutoff_hours` 小時含剛好即取消、通知 `waitlist_cancelled`、不退款不記違規）；`GET /sessions` 會員分支新增 `waitlist_open`、`my_waitlist_position`、`waitlist_cutoff_hours`。候補順位為派生值（`(enrolled_at, id)` 名次），不存欄位。
@@ -790,7 +790,7 @@
 ## Deferred from: spec-8-5-取消報名.md (2026-11-19)
 
 - source_spec: `spec-8-5-取消報名.md`
-  summary: 【給 Story 8.6】取消報名後的遞補本張未做（`promote_waitlist` 尚不存在）：`courses/service.py` `cancel_enrollment` 在取消 `enrolled`／`pending_payment` 後須於同一交易呼叫 `promote_waitlist`（取消 `waitlisted` 不觸發；epics 8.5 AC5「待繳費取消後觸發遞補」、AC8「取消後場次有候補且距開始 > 2 小時，候補第 1 位改為 `pending_payment`」）。同時補這兩條的測試，並確認遞補與 8.4 截止判斷一致（見上方 8.4 給 8.6 的條目）。鎖順序 member → course_session → enrollment 已在 `cancel_enrollment` 完成，遞補時會再鎖候補者會員列，須照「不在持有場次鎖時再鎖會員」的做法（先讀、依 member_id 鎖、重讀）處理。
+  summary: 【Story 8.6 已處理（2026-11-19）：`cancel_enrollment` 取消 `enrolled`／`pending_payment` 後同交易 `promote_waitlist`，鎖會員改為 `lock_waitlist_members`（先讀、依 member_id 鎖、再鎖場次）；`test_promote_waitlist.py` 已補 epics 8.5 AC5、AC8】【給 Story 8.6】取消報名後的遞補本張未做（`promote_waitlist` 尚不存在）：`courses/service.py` `cancel_enrollment` 在取消 `enrolled`／`pending_payment` 後須於同一交易呼叫 `promote_waitlist`（取消 `waitlisted` 不觸發；epics 8.5 AC5「待繳費取消後觸發遞補」、AC8「取消後場次有候補且距開始 > 2 小時，候補第 1 位改為 `pending_payment`」）。同時補這兩條的測試，並確認遞補與 8.4 截止判斷一致（見上方 8.4 給 8.6 的條目）。鎖順序 member → course_session → enrollment 已在 `cancel_enrollment` 完成，遞補時會再鎖候補者會員列，須照「不在持有場次鎖時再鎖會員」的做法（先讀、依 member_id 鎖、重讀）處理。
   evidence: `courses/service.py` `cancel_enrollment` docstring；epics 8.5、8.6。
 - source_spec: `spec-8-5-取消報名.md`
   summary: 【給 Story 8.9】取消報名的前端畫面本張未做（報名紀錄頁要到 8.9 才建立）：8.9 的課程報名分頁須提供「取消報名」鈕與確認對話（顯示可退金額：`enrolled` 且距開始 ≥ `session_cancel_refund_hours_before` 小時為全額，否則 0；候補與待繳費無退款），呼叫 `POST /enrollments/{id}/cancel`（`schema.d.ts` 已有型別）；成功後顯示退款金額、錯誤依 `code` 分支（`ENROLLMENT_NOT_CANCELLABLE`、`SESSION_STARTED`，訊息已在 `errors.ts`，`SESSION_STARTED` 的通用文案是「無法報名」，取消情境須另寫）。可退金額需由後端提供或前端以同一規則算：建議 8.9 的清單回傳 `refundable_amount`，不在前端重寫退費規則。
@@ -801,3 +801,28 @@
 - source_spec: `spec-8-5-取消報名.md`
   summary: 【給 Story 8.8、8.10】`SESSION_STARTED` 在取消情境的語意是「場次已開始，無法取消報名」，`errors.ts` 現有文案為報名／停課用；8.9 做畫面時另寫取消專屬文案。8.10 並行測試補：同一報名同時兩次取消只退一次、取消與停課同時發生（鎖順序 member → course_session → enrollment）。
   evidence: `courses/service.py` `cancel_enrollment`、`cancel_session`。
+
+## Deferred from: spec-8-6-候補自動遞補與逾期處理.md (2026-11-19)
+
+- source_spec: `spec-8-6-候補自動遞補與逾期處理.md`
+  summary: 【給文件 B／C／D 同步】「空位保留給候補」的優先規則：場次「額滿」＝占用數（enrolled＋attended＋absent＋pending_payment）＋有效候補數（`waitlisted` 且距開始 > `waitlist_cutoff_hours`）≥ `seat_limit`。額滿時直接付款報名回 409 `SESSION_FULL`、加入候補照常可排隊；`GET /sessions` 會員分支的 `remaining_seats`（最低 0）與 `waitlist_open` 同此定義。已過候補截止點的候補者不再保留空位。
+  evidence: `courses/payable.py` `is_full`、`effective_waitlist`；`courses/repository.py` `list_open_sessions_for_member`。
+- source_spec: `spec-8-6-候補自動遞補與逾期處理.md`
+  summary: 【給文件 B／C／D 同步】`POST /payments`、`GET /payments/preview` 新增選填 `enrollment_id`（`source_type=enrollment` 時與 `target`（場次 id）二擇一，違反回 400 `VALIDATION_ERROR`）；新錯誤碼 `ENROLLMENT_NOT_PAYABLE`（422，報名不是 `pending_payment`）；`PAYMENT_DEADLINE_PASSED` 同時用於課程待繳費逾期；他人的報名 404。新排程 job `expire_pending_enrollments`（`payment_deadline <= now` → `cancelled`、通知 `promotion_expired`、不記點、同交易遞補）與 `promote_waitlist_sweep`（補掃有候補且有空位、未到截止的場次）。遞補規則：開始前 > `waitlist_cutoff_hours`，`payment_deadline = min(now + payment_deadline_hours, start_at)`，`amount_payable` 依遞補當下身分別折扣，停權中候補者改 `cancelled`（不記點、不通知）續下一位。`request_hash` 沒帶 `enrollment_id` 時維持 `{source_type}:{target}`。
+  evidence: `courses/service.py` `promote_waitlist`、`lock_waitlist_members`；`courses/jobs.py`；`payments/{schemas,router,service}.py`。
+- source_spec: `spec-8-6-候補自動遞補與逾期處理.md`
+  summary: 【給 Story 8.9】本張只做後端與 `errors.ts`／`schema.d.ts`，以下前端留給 8.9：報名紀錄頁待繳費列的期限與「前往付款」、會員首頁待繳費區併入課程待繳費、`/pay` 頁接 `enrollment_id`（呼叫 `POST /payments` 與 `GET /payments/preview` 帶 `enrollment_id`，`schema.d.ts` 已有型別）、`waitlist_promoted`／`promotion_expired` 通知點擊導向我的紀錄／課程報名、`ENROLLMENT_NOT_PAYABLE` 與 `PAYMENT_DEADLINE_PASSED` 的畫面處理。剩餘時間以 `server_now` 計算，遞補通知只寫時間點。
+  evidence: epics Story 8.6 分工「前端」、`spec-8-6-候補自動遞補與逾期處理.md` Never。
+- source_spec: `spec-8-6-候補自動遞補與逾期處理.md`
+  summary: 【給 Story 8.10】`promote_waitlist` 遇到鎖前未讀到的新候補者即停止（座位留給補掃 job，最長一個 tick）；8.10 並行測試可補「取消報名與新候補加入同時發生」的鎖序與順位。逾期、補掃的並行與冪等已在 `tests/concurrency/test_promote_waitlist_race.py`。
+  evidence: `courses/service.py` `promote_waitlist`。
+
+
+## Deferred from: code review of spec-8-6-候補自動遞補與逾期處理.md (2026-11-19)
+
+- source_spec: `spec-8-6-候補自動遞補與逾期處理.md`
+  summary: 以 `enrollment_id` 付款（遞補後的待繳費）不檢查停權：遞補後才被停權的會員仍可付款成為 `enrolled`；需求未定（7.2 只規範停權前已「報名」維持有效），待人決定是否在 `_lock_and_check_pending` 加 `assert_not_suspended`。
+  evidence: `courses/payable.py` `_lock_and_check_pending`。
+- source_spec: `spec-8-6-候補自動遞補與逾期處理.md`
+  summary: 【給 Story 8.9】`PAYMENT_DEADLINE_PASSED` 的建議行（`errors.ts` 約 181 行）寫「請重新預約。」，課程待繳費逾期時不適用，8.9 做畫面時另寫課程文案。
+  evidence: `frontend/src/shared/errors.ts`。

@@ -1877,7 +1877,9 @@ export interface components {
              */
             source_type: "reservation" | "member_ticket" | "enrollment";
             /** Target */
-            target: number;
+            target?: number | null;
+            /** Enrollment Id */
+            enrollment_id?: number | null;
             /**
              * Outcome
              * @enum {string}
@@ -3700,7 +3702,9 @@ export interface operations {
         parameters: {
             query: {
                 source_type: "reservation" | "member_ticket" | "enrollment";
-                target: number;
+                target?: number | null;
+                /** @description 課程報名：遞補後的待繳費報名（與 target 二擇一） */
+                enrollment_id?: number | null;
             };
             header?: never;
             path?: never;

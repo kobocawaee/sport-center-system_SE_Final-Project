@@ -10,12 +10,13 @@ from app.domain.refund import session_refund
 from app.domain.reservation_rules import to_taipei
 from app.domain.time_slots import within_venue_hours
 from app.modules.courses.schemas import CourseCreate, CourseUpdate, SessionCreate
-from app.modules.courses.payable import lock_and_check_enrollable, member_amount
+from app.modules.compliance import public as compliance
+from app.modules.courses.payable import is_full, lock_and_check_enrollable, member_amount
 from app.modules.identity import public as identity
 from app.modules.payments import service as payments
 from app.modules.venues import public as venues
 from app.platform.auth import Principal
-from app.platform.clock import Clock
+from app.platform.clock import Clock, taipei_date
 from app.platform.errors import DomainError
 from app.platform.ownership import ensure_self
 from app.platform.permissions import allows
@@ -159,8 +160,8 @@ def list_sessions(
             )
         if not allows(principal, "enroll"):
             raise DomainError("FORBIDDEN")
-        items = repo.list_open_sessions_for_member(uow.session, uow.now)
         cutoff = int(uow.rules.get("waitlist_cutoff_hours"))
+        items = repo.list_open_sessions_for_member(uow.session, uow.now, cutoff)
         positions = repo.my_waitlist_positions(uow.session, principal.id, [r["id"] for r in items])
         mine = repo.my_active_session_ids(uow.session, principal.id, [r["id"] for r in items])
         for r in items:
@@ -177,7 +178,7 @@ def join_waitlist(engine: Engine, clock: Clock, principal: Principal, session_id
     距開始 <= 截止小時（含剛好）→ `WAITLIST_CLOSED`。"""
     with open_uow(engine, clock) as uow:
         member_id, s = lock_and_check_enrollable(uow, principal, session_id)
-        if repo.count_occupied(uow.session, session_id) < s["seat_limit"]:
+        if not is_full(uow, s):  # 額滿＝占用＋有效候補 >= 名額（Story 8.6：空位保留給候補，候補照常可排隊）
             raise DomainError("SESSION_NOT_FULL")
         cutoff = int(uow.rules.get("waitlist_cutoff_hours"))
         if s["start_at"] - uow.now <= timedelta(hours=cutoff):
@@ -191,6 +192,54 @@ def join_waitlist(engine: Engine, clock: Clock, principal: Principal, session_id
         }
 
 
+def lock_waitlist_members(uow: UnitOfWork, session_id: int, extra_ids: set[int] | frozenset[int] = frozenset()) -> set[int]:
+    """遞補前置（Story 8.6）：無鎖讀出場次的候補會員，連同 `extra_ids` 依 member_id 升冪鎖定，回傳實際鎖到的會員 id。
+
+    必須在鎖場次**之前**呼叫（鎖順序 member → course_session → enrollment，不在持有場次鎖時再鎖會員）；
+    之後 `promote_waitlist` 只處理已鎖的候補者，遇到未鎖者（鎖後才加入候補的人）即停止，留給補掃 job。
+    """
+    ids = set(repo.list_waitlisted_member_ids(uow.session, session_id)) | set(extra_ids)
+    locked: set[int] = set()
+    for member_id in sorted(ids):
+        if identity.lock_member(uow, member_id):
+            locked.add(member_id)
+    return locked
+
+
+def promote_waitlist(uow: UnitOfWork, session_id: int, locked_members: set[int]) -> int:
+    """名額釋出後依候補順位遞補，回傳被改為 `pending_payment` 的人數。呼叫端須已鎖場次（且先呼叫 `lock_waitlist_members`）。
+
+    僅在場次 open 且 `start_at − now > waitlist_cutoff_hours`（剛好等於不遞補）時進行；有空位且有候補就逐一取 `(enrolled_at, id)` 第 1 位：
+    停權中 → `cancelled`（不記點、不通知）續下一位；否則 `pending_payment`、`payment_deadline = min(now + 繳費期限, start_at)`、
+    `amount_payable` 依遞補當下身分別折扣、通知 `waitlist_promoted`。輪到未鎖的候補者即停止（座位留給補掃 job）。
+    """
+    s = repo.get_session_for_enroll(uow.session, session_id)
+    if s is None or s["status"] != "open":
+        return 0
+    cutoff = int(uow.rules.get("waitlist_cutoff_hours"))
+    if s["start_at"] - uow.now <= timedelta(hours=cutoff):
+        return 0
+    free = s["seat_limit"] - repo.count_occupied(uow.session, session_id)
+    promoted = 0
+    today = taipei_date(uow.now)
+    while free > 0:
+        w = repo.first_waitlisted(uow.session, session_id)
+        if w is None or w["member_id"] not in locked_members:
+            break
+        if compliance.active_suspension(uow, w["member_id"], today) is not None:
+            repo.cancel_enrollment(uow.session, w["id"])  # 停權中：取消、不記點、不通知，續下一位
+            continue
+        deadline = min(uow.now + timedelta(hours=int(uow.rules.get("payment_deadline_hours"))), s["start_at"])
+        repo.promote_enrollment(uow.session, w["id"], deadline, member_amount(uow, w["member_id"], s["price"]))
+        uow.notifier.notify(
+            uow, w["member_id"], "waitlist_promoted",
+            {"course_name": s["course_name"], "session_start": s["start_at"], "deadline": deadline},
+        )
+        free -= 1
+        promoted += 1
+    return promoted
+
+
 def cancel_enrollment(engine: Engine, clock: Clock, principal: Principal, enrollment_id: int) -> dict:
     """會員取消自己的報名（Story 8.5）。路由已擋掉無 `enroll` 者（員工 403、訪客 401）。
 
@@ -198,14 +247,16 @@ def cancel_enrollment(engine: Engine, clock: Clock, principal: Principal, enroll
     鎖完才判定：狀態不是有效報名 → `ENROLLMENT_NOT_CANCELLABLE`（先於已開始，`attended`／`absent` 必然已開始）；
     場次已開始 → `SESSION_STARTED`。`enrolled` 依 `session_cancel_refund_hours_before` 全額或不退款，取消與退款同一交易。
     重送時狀態已是 `cancelled`，回 `ENROLLMENT_NOT_CANCELLABLE`，不另用 Idempotency-Key。停權中仍可取消。
-    遞補（取消 `enrolled`／`pending_payment` 後）屬 Story 8.6，本函式尚未呼叫。
+    取消 `enrolled`／`pending_payment` 後同交易遞補（Story 8.6）；鎖會員改由 `lock_waitlist_members`（本人＋候補者，依 member_id 升冪），
+    再鎖場次，不在持有場次鎖時再鎖會員。取消 `waitlisted` 不觸發遞補。
     """
     with open_uow(engine, clock) as uow:
         peek = repo.get_enrollment(uow.session, enrollment_id)
         if peek is None:
             raise DomainError("NOT_FOUND")
         ensure_self(principal, peek["member_id"])
-        if not identity.lock_member(uow, peek["member_id"]):
+        locked_members = lock_waitlist_members(uow, peek["session_id"], {peek["member_id"]})
+        if peek["member_id"] not in locked_members:
             raise DomainError("NOT_FOUND")
         s = repo.get_session_for_enroll(uow.session, peek["session_id"], for_update=True)
         e = repo.get_enrollment(uow.session, enrollment_id, for_update=True)
@@ -223,6 +274,8 @@ def cancel_enrollment(engine: Engine, clock: Clock, principal: Principal, enroll
             )
             if refund_amount > 0:
                 payments.refund(uow, principal, "enrollment", enrollment_id, refund_amount)
+        if e["status"] in ("enrolled", "pending_payment"):
+            promote_waitlist(uow, peek["session_id"], locked_members)
         return {"id": enrollment_id, "status": "cancelled", "refund_amount": refund_amount}
 
 
