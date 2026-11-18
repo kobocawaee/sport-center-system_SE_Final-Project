@@ -132,3 +132,21 @@ describe("課程錯誤碼（Story 8.1）", () => {
     expect(suggestionForError("COURSE_SCHEDULE_CONFLICT", { context: "other" })).toBe("請調整場次時間後再儲存。");
   });
 });
+
+describe("課程報名錯誤碼（Story 8.3）", () => {
+  it("SESSION_FULL 只有主訊息、不帶建議行（候補到 8.4 才有）", () => {
+    expect(errorMessage("SESSION_FULL")).toBe("這個場次已額滿");
+    expect(suggestionForError("SESSION_FULL")).toBeNull();
+  });
+  it("ALREADY_ENROLLED 與不可報名三碼的訊息與建議行（EXPERIENCE.md 第 217、270 行）", () => {
+    expect(errorMessage("ALREADY_ENROLLED")).toBe("已報名或候補");
+    expect(suggestionForError("ALREADY_ENROLLED")).toBe("請到「我的紀錄」的報名分頁查看目前狀態。");
+    for (const code of ["COURSE_INACTIVE", "SESSION_NOT_OPEN", "SESSION_STARTED"]) {
+      expect(errorMessage(code)).toBe("這個課程或場次目前無法報名");
+      expect(suggestionForError(code)).toBe("請改選其他場次。");
+    }
+  });
+  it("SESSION_ENROLLMENT_CHANGED 有中文訊息", () => {
+    expect(errorMessage("SESSION_ENROLLMENT_CHANGED")).toBe("報名狀況剛有變動，請重新確認後再停課");
+  });
+});

@@ -150,6 +150,7 @@ export default function SessionsPanel({ course, onClose, onUnauthenticated }: Pr
                 <TableHead>教室</TableHead>
                 <TableHead>教練</TableHead>
                 <TableHead>狀態</TableHead>
+                <TableHead>人數</TableHead>
                 <TableHead>操作</TableHead>
               </TableRow>
             </TableHeader>
@@ -164,6 +165,7 @@ export default function SessionsPanel({ course, onClose, onUnauthenticated }: Pr
                       {statusLabel("course_session", s.status)}
                     </span>
                   </TableCell>
+                  <TableCell>已報名 {s.enrolled_count ?? 0}／候補 {s.waitlist_count ?? 0}</TableCell>
                   <TableCell>
                     {s.status === "open" && (
                       <Button
@@ -186,7 +188,7 @@ export default function SessionsPanel({ course, onClose, onUnauthenticated }: Pr
       )}
 
       <ConfirmCancelSessionDialog
-        session={cancelling}
+        session={cancelling ? (data?.find((x) => x.id === cancelling.id) ?? cancelling) : null}
         onClose={() => setCancelling(null)}
         onFailed={refresh}
         onUnauthenticated={onUnauthenticated}

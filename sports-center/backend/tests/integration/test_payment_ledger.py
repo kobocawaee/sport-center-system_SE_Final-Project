@@ -114,6 +114,7 @@ def test_櫃台缺_staff_id_被_check拒絕(db_session, ids):
 
 
 def test_未註冊_source_type_404(uow, ids):
+    unregister_source("enrollment")  # Story 8.3 起 create_app 會註冊真實來源，這裡要的是「未註冊」
     with pytest.raises(DomainError) as e:
         pay(uow, Principal("member", ids[0]), "enrollment", object(), "online_sim", "k")
     assert e.value.code == "NOT_FOUND"

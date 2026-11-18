@@ -641,7 +641,7 @@
 ## Deferred from: spec-7-2-自動停權與停權檢查.md (2026-11-17)
 
 - source_spec: `spec-7-2-自動停權與停權檢查.md`
-  summary: 給 Story 8.3、8.4：課程報名與加入候補要呼叫 `compliance.public.assert_not_suspended(uow, member_id, today)`（`today` 用 `taipei_date(uow.now)`，在鎖住會員列後呼叫），並補 epics 7.2 AC2（報名與候補被擋，回 422 `SUSPENDED`）的報名部分測試；停權中取消既有報名、停權前已報名維持有效（AC3、AC6 的報名部分）也要各補測試。
+  summary: 【8.3 已處理（2026-11-18）：`EnrollmentSource._lock_and_check` 在鎖會員後呼叫 `assert_not_suspended`，`test_enrollment.py` 已補報名被擋；停權中取消既有報名（8.5）、候補（8.4）仍待】給 Story 8.3、8.4：課程報名與加入候補要呼叫 `compliance.public.assert_not_suspended(uow, member_id, today)`（`today` 用 `taipei_date(uow.now)`，在鎖住會員列後呼叫），並補 epics 7.2 AC2（報名與候補被擋，回 422 `SUSPENDED`）的報名部分測試；停權中取消既有報名、停權前已報名維持有效（AC3、AC6 的報名部分）也要各補測試。
   evidence: 7.2 只接了場地預約（4.5 檢查順序 ③）；課程模組尚不存在。
 - source_spec: `spec-7-2-自動停權與停權檢查.md`
   summary: 【Story 7.3 已改為以違規 id／suspension.trigger_violation_id 判斷（migration 0017），本條作廢】點數用 `created_at` 大於「最近一次未取消停權的 `created_at`」計算（決定 D1）。已知例外：同一會員有兩筆預約在同一次排程 tick 被判未到場時，第二筆違規的 `created_at` 與停權相同，被「大於」排除，少算 1 點。很罕見，本張不處理；若要精確，需在 `violation` 或 `suspension` 新增欄位（如停權當下的違規 id）並寫 migration。
@@ -728,10 +728,10 @@
 ## Deferred from: spec-8-2-課程場次排定與停課.md (2026-11-18)
 
 - source_spec: `spec-8-2-課程場次排定與停課.md`
-  summary: 【給 Story 8.3】停課連動未做：停課目前只把場次改為 `cancelled`（`courses/service.py` `cancel_session`），因 `enrollment` 表要到 8.3 才建立。8.3 起須在同一交易補：有效報名全部 `cancelled`、`enrolled` 者呼叫 Story 6.1 全額退款、`waitlisted`／`pending_payment` 不退款、每位會員通知 `session_cancelled`（payload 依 spec-2-9）、停課確認對話顯示受影響人數與退款總額（`ConfirmCancelSessionDialog.tsx` 目前只寫「停課後無法復原。」）。鎖順序 member → 場次／課程 → 報名列；一次影響多位會員照 6.4（先讀、依 member_id 鎖、重讀、有新會員回 409）。已開始或已過去的場次目前仍可停課，有報名後須一併決定是否擋下。
+  summary: 【Story 8.3 已處理（2026-11-18）：`cancel_session` 同交易取消報名、`enrolled` 全額退款、通知 `session_cancelled`，對話顯示人數與退款總額；已開始場次改為 422 `SESSION_STARTED` 不可停課】停課連動未做：停課目前只把場次改為 `cancelled`（`courses/service.py` `cancel_session`），因 `enrollment` 表要到 8.3 才建立。8.3 起須在同一交易補：有效報名全部 `cancelled`、`enrolled` 者呼叫 Story 6.1 全額退款、`waitlisted`／`pending_payment` 不退款、每位會員通知 `session_cancelled`（payload 依 spec-2-9）、停課確認對話顯示受影響人數與退款總額（`ConfirmCancelSessionDialog.tsx` 目前只寫「停課後無法復原。」）。鎖順序 member → 場次／課程 → 報名列；一次影響多位會員照 6.4（先讀、依 member_id 鎖、重讀、有新會員回 409）。已開始或已過去的場次目前仍可停課，有報名後須一併決定是否擋下。
   evidence: epics Story 8.2 原文三條 AC —— (1) Given 場次有 2 位 `enrolled`（各付 400）、1 位 `waitlisted`、1 位 `pending_payment`／When 營運主管停課／Then 4 筆報名皆 `cancelled`；2 位 `enrolled` 各有一筆 400 的退款；候補與待繳費者無退款；(2) And 4 位會員各收到一則 `session_cancelled` 通知；(3) Given 停課過程中任一步失敗／When 交易回滾／Then 場次與報名維持原狀，無退款列。（(1)(2) 同屬一個 Given。）
 - source_spec: `spec-8-2-課程場次排定與停課.md`
-  summary: 【給 Story 8.3】`GET /sessions` 目前只有 `manage_course` 分支且不回報名與候補人數（E-17）；8.3 須在同一端點補會員分支（只回未下架、`open`、尚未開始的場次，`status`／`from`／`to`／`course_id` 參數對會員無效、不回人數，含剩餘名額與依身分別算的實付金額），並讓 `manage_course` 分支附報名與候補人數；`test_permission_matrix.py` 的 `GET /api/v1/sessions` 列屆時由 `EXPECTED_ROLES` 改列 `SPLIT`。8.3 也要檢查 `course.status='active'`，並確認 8.2 前端場次面板接上人數。
+  summary: 【Story 8.3 已處理（2026-11-18）：會員分支與人數已補、permission matrix 已改 SPLIT、課程下架已擋報名】`GET /sessions` 目前只有 `manage_course` 分支且不回報名與候補人數（E-17）；8.3 須在同一端點補會員分支（只回未下架、`open`、尚未開始的場次，`status`／`from`／`to`／`course_id` 參數對會員無效、不回人數，含剩餘名額與依身分別算的實付金額），並讓 `manage_course` 分支附報名與候補人數；`test_permission_matrix.py` 的 `GET /api/v1/sessions` 列屆時由 `EXPECTED_ROLES` 改列 `SPLIT`。8.3 也要檢查 `course.status='active'`，並確認 8.2 前端場次面板接上人數。
   evidence: `courses/router.py` `list_sessions` 掛 `require("manage_course")`；sprint-change-proposal-2026-11-12 E-17。
 - source_spec: `spec-8-2-課程場次排定與停課.md`
   summary: 【給文件 B／C／D 同步】新端點 `POST /courses/{course_id}/sessions`、`GET /sessions`（`status`／`from`／`to`／`course_id`）、`POST /sessions/{session_id}/cancel`，皆 `manage_course`；新錯誤碼 `SESSION_ALREADY_CANCELLED`（409）；排定另沿用 booking 的 `OUTSIDE_OPENING_HOURS`、`SLOT_IN_PAST`（開始時間 ≤ 現在回 422，epics 未寫、屬本張防呆）；新純函式 `domain/time_slots.within_venue_hours`（不要求整點、同日）；`COURSE_SCHEDULE_CONFLICT` 排定時不帶 `context`，`details.sessions` 另含 `course_id`。`GET /sessions` 的 `status=ended` ＝ `open` 且 `end_at <= now`；已停課的過去場次只算 `cancelled`。
@@ -746,3 +746,30 @@
 - 停課沒有記錄 `cancelled_at`／`cancelled_by`；8.3 退款與通知若需要再加（unverified medium）。
 - 場次面板關閉後焦點是否回到「場次：{name}」觸發鈕、開啟時是否捲入視野，需對照 EXPERIENCE.md 實測（unverified medium）。
 - `test_course_sessions.py` 以 import 時的 `datetime.now()` 組時間，22–24 時執行可能跨午夜；需在 22:00 後實跑確認（unverified medium）。
+
+## Deferred from: spec-8-3-瀏覽與報名課程.md (2026-11-18)
+
+- source_spec: `spec-8-3-瀏覽與報名課程.md`
+  summary: 【給 Story 8.4】epics 8.3 AC「額滿時前端詢問是否加入候補」本張延後：`/m/courses` 額滿只顯示「額滿」徽章且不提供報名鈕，`/pay` 遇 `SESSION_FULL` 只顯示「這個場次已額滿」、不帶建議行。8.4 須補：候補確認對話（EXPERIENCE.md 第 311 行）、「加入候補」鈕與順位顯示、`errors.ts` 的 `SESSION_FULL` 建議行「您可以加入候補」，以及付款當下名額被搶時的候補詢問（EXPERIENCE.md 第 366 行）。
+  evidence: 本張 Never 段；`MemberCoursesPage.tsx` 與 `shared/errors.ts` 的 `SESSION_FULL` 註解。
+- source_spec: `spec-8-3-瀏覽與報名課程.md`
+  summary: 已開始（`start_at <= now`）的場次不可停課（422 `SESSION_STARTED`），這是 epics 8.2 未寫的決定（避免對已上完的課退款）；停課對話對此碼用專屬文案「場次已開始，無法停課」，與會員報名用的全域文案（EXPERIENCE.md 第 270 行）不同。需要時可回頭改 epics／EXPERIENCE.md 對齊。
+  evidence: `courses/service.py` `cancel_session`、`ConfirmCancelSessionDialog.tsx` `failure()`。
+- source_spec: `spec-8-3-瀏覽與報名課程.md`
+  summary: 報名的課程狀態競態：`prepare` 只鎖 `course_session` 列、讀課程 `status` 不上鎖，與同時發生的 `PATCH /courses`（下架）互不排隊，下架瞬間仍可能有一筆報名成功（下架本就不影響既有報名，後果輕）。8.10 並行測試若要驗證可一併決定是否鎖課程列。
+  evidence: `courses/payable.py` `_lock_and_check`；epics 8.3「prepare 鎖 course_session 列」。
+- source_spec: `spec-8-3-瀏覽與報名課程.md`
+  summary: 同 key 並行重送的回放回應 `item_name` 可能為空字串：後到者在 `prepare` 就遇到 `ALREADY_ENROLLED`，`pay_online` 以 `REPLAYABLE_CODES` 重查回放，回放時 `_replay` 再呼叫 `prepare` 又拋錯，項目名稱留空（金額與 payment_id 正確）。前端付款成功頁會顯示「，已付 NT$ …」前面少項目名。
+  evidence: `payments/service.py` `_replay`；`test_enrollment.py::test_同key重送_只一筆報名一筆付款_回第一次結果` 只驗 payment_id。
+- source_spec: `spec-8-3-瀏覽與報名課程.md`
+  summary: 【給文件 B／C／D 同步】新資料表 `enrollment`（migration 0019，partial unique `uq_enrollment_active`）；`GET /sessions` 改為會員（剩餘名額、實付金額）與 `manage_course`（附 `enrolled_count`、`waitlist_count`、`pending_count`、`refundable_total`）分流；`POST /payments` 新增 `source_type=enrollment`（target＝場次 id）；`POST /sessions/{id}/cancel` 連動報名取消、退款與通知，已開始場次 422；新錯誤碼 `SESSION_FULL`、`ALREADY_ENROLLED`、`SESSION_ENROLLMENT_CHANGED`（409）、`COURSE_INACTIVE`、`SESSION_NOT_OPEN`、`SESSION_STARTED`（422）；新頁 `/m/courses`（`enroll`），會員導覽加「課程」。
+  evidence: `spec-8-3-瀏覽與報名課程.md`。
+- source_spec: `spec-8-3-瀏覽與報名課程.md`
+  summary: 付款成功後 `return_to` 暫指 `/m/courses`（我的紀錄的報名分頁要到 8.9 才有）；8.9 建立「課程報名」分頁後改導向該分頁，並把 `waitlist_promoted`、`session_cancelled` 等通知加入 `AVAILABLE_TARGETS`。
+  evidence: `MemberCoursesPage.tsx` `ENROLL_RETURN_TO`。
+
+
+## Deferred from: code review of spec-8-3-瀏覽與報名課程.md (2026-11-18)
+
+- 會員場次清單沒標示「已報名／停權」，已報名場次的報名鈕仍可按，要到付款頁才得 `ALREADY_ENROLLED`。清單加 `already_enrolled` 欄位屬 8.9／UX 調整。（`courses/repository.py` `list_open_sessions_for_member`）
+- `EnrollmentSource.apply_refunded` 只驗報名存在、不驗 `cancelled`。目前唯一呼叫端（停課）已先改狀態，`request_refund` 亦拒絕；8.5 建立取消報名流程時加防線。（`courses/payable.py`）

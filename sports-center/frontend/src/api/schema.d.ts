@@ -803,7 +803,8 @@ export interface paths {
         };
         /**
          * List Sessions
-         * @description 場次清單（本張不含報名人數）；`status`：open＝開課且未結束、cancelled＝停課、ended＝已結束。
+         * @description 場次清單。manage_course：全部場次（`status`：open＝開課且未結束、cancelled＝停課、ended＝已結束）並附報名、候補、待繳費人數；
+         *     會員：只列課程上架、開課且尚未開始的場次，含剩餘名額與實付金額，篩選參數無效。
          */
         get: operations["list_sessions_api_v1_sessions_get"];
         put?: never;
@@ -825,7 +826,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel Session
-         * @description 停課（場次改為 cancelled）。報名取消、退款與通知待 Story 8.3 之後補。
+         * @description 停課：場次改為 cancelled，同交易取消有效報名、已報名者全額退款並通知會員。
          */
         post: operations["cancel_session_api_v1_sessions__session_id__cancel_post"];
         delete?: never;
@@ -2065,6 +2066,18 @@ export interface components {
              * @enum {string}
              */
             status: "open" | "cancelled";
+            /** Enrolled Count */
+            enrolled_count?: number | null;
+            /** Waitlist Count */
+            waitlist_count?: number | null;
+            /** Pending Count */
+            pending_count?: number | null;
+            /** Refundable Total */
+            refundable_total?: number | null;
+            /** Remaining Seats */
+            remaining_seats?: number | null;
+            /** Amount Payable */
+            amount_payable?: number | null;
         };
         /** SlotOut */
         SlotOut: {
@@ -5099,7 +5112,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description FORBIDDEN：無 manage_course 權限 */
+            /** @description FORBIDDEN：非會員也無 manage_course 權限 */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5130,15 +5143,6 @@ export interface operations {
                     "application/json": components["schemas"]["SessionOut"];
                 };
             };
-            /** @description 請求格式錯誤（VALIDATION_ERROR） */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
             /** @description UNAUTHENTICATED：未登入 */
             401: {
                 headers: {
@@ -5166,8 +5170,17 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description SESSION_ALREADY_CANCELLED：場次已停課 */
+            /** @description SESSION_ALREADY_CANCELLED／SESSION_ENROLLMENT_CHANGED（停課過程中報名有變動） */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SESSION_STARTED：場次已開始，無法停課 */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

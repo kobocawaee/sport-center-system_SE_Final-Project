@@ -12,9 +12,9 @@ from app.modules.courses.schemas import (
     SessionFilter,
     SessionOut,
 )
-from app.platform.auth import Principal
-from app.platform.errors import ErrorResponse
-from app.platform.permissions import require
+from app.platform.auth import Principal, require_principal
+from app.platform.errors import DomainError, ErrorResponse
+from app.platform.permissions import allows, require
 
 router = APIRouter(prefix="/courses", tags=["courses"])
 sessions_router = APIRouter(prefix="/sessions", tags=["courses"])
@@ -100,22 +100,35 @@ def create_session(
     return service.create_session(request.app.state.engine, request.app.state.clock, course_id, body)
 
 
+def require_session_viewer(principal: Principal = Depends(require_principal)) -> Principal:
+    """場次清單的身分檢查：具 manage_course 或 enroll 才放行，否則 403（先於參數驗證）。
+    不掛權限鍵（一個端點不掛多個權限鍵）；分支由 Service 用 `allows()` 決定。"""
+    if not (allows(principal, "manage_course") or allows(principal, "enroll")):
+        raise DomainError("FORBIDDEN")
+    return principal
+
+
 @sessions_router.get(
     "",
     response_model=list[SessionOut],
-    responses={**_AUTH, 400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：參數格式不正確"}},
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：非會員也無 manage_course 權限"},
+        400: {"model": ErrorResponse, "description": "VALIDATION_ERROR：參數格式不正確"},
+    },
 )
 def list_sessions(
     request: Request,
-    _: Principal = Depends(require("manage_course")),
+    principal: Principal = Depends(require_session_viewer),
     status: SessionFilter | None = None,
     date_from: Annotated[date | None, Query(alias="from")] = None,
     date_to: Annotated[date | None, Query(alias="to")] = None,
     course_id: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None,
 ):
-    """場次清單（本張不含報名人數）；`status`：open＝開課且未結束、cancelled＝停課、ended＝已結束。"""
+    """場次清單。manage_course：全部場次（`status`：open＝開課且未結束、cancelled＝停課、ended＝已結束）並附報名、候補、待繳費人數；
+    會員：只列課程上架、開課且尚未開始的場次，含剩餘名額與實付金額，篩選參數無效。"""
     return service.list_sessions(
-        request.app.state.engine, request.app.state.clock,
+        request.app.state.engine, request.app.state.clock, principal,
         status=status, date_from=date_from, date_to=date_to, course_id=course_id,
     )
 
@@ -126,13 +139,14 @@ def list_sessions(
     responses={
         **_AUTH,
         404: {"model": ErrorResponse, "description": "NOT_FOUND：場次不存在"},
-        409: {"model": ErrorResponse, "description": "SESSION_ALREADY_CANCELLED：場次已停課"},
+        409: {"model": ErrorResponse, "description": "SESSION_ALREADY_CANCELLED／SESSION_ENROLLMENT_CHANGED（停課過程中報名有變動）"},
+        422: {"model": ErrorResponse, "description": "SESSION_STARTED：場次已開始，無法停課"},
     },
 )
 def cancel_session(
     session_id: Annotated[int, Path(ge=1, le=2**63 - 1)],
     request: Request,
-    _: Principal = Depends(require("manage_course")),
+    principal: Principal = Depends(require("manage_course")),
 ):
-    """停課（場次改為 cancelled）。報名取消、退款與通知待 Story 8.3 之後補。"""
-    return service.cancel_session(request.app.state.engine, request.app.state.clock, session_id)
+    """停課：場次改為 cancelled，同交易取消有效報名、已報名者全額退款並通知會員。"""
+    return service.cancel_session(request.app.state.engine, request.app.state.clock, principal, session_id)

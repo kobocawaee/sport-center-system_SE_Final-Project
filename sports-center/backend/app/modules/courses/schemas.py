@@ -109,3 +109,11 @@ class SessionOut(BaseModel):
     start_at: TaipeiDatetime
     end_at: TaipeiDatetime
     status: SessionStatus
+    # 管理分支（manage_course）才有：報名、候補、待繳費人數與已報名者已付金額加總（停課可退總額）
+    enrolled_count: int | None = None
+    waitlist_count: int | None = None
+    pending_count: int | None = None
+    refundable_total: int | None = None
+    # 會員分支才有：剩餘名額與依身分別算的實付金額
+    remaining_seats: int | None = None
+    amount_payable: int | None = None

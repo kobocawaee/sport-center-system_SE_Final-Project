@@ -222,7 +222,7 @@ def test_清單_不帶參數回全部_依開始時間排序_不含人數(env):
     assert [r["id"] for r in rows][0] == s_ended and {r["id"] for r in rows} == {s_open, s_cancel, s_ended, s_b}
     starts = [r["start_at"] for r in rows]
     assert starts == sorted(starts)
-    assert not {"enrolled_count", "waitlist_count", "seats_left"} & set(rows[0])
+    assert all(r["enrolled_count"] == 0 and r["waitlist_count"] == 0 for r in rows)  # Story 8.3：管理分支附人數
     row = next(r for r in rows if r["id"] == s_b)
     assert (row["course_name"], row["coach_name"], row["classroom_name"]) == ("進階", "教練二", "小教室")
 
@@ -283,6 +283,9 @@ def test_無權者403_訪客401_不回資料(env, who):
         c.post(f"{SESSIONS}/{sid}/cancel"),
         c.post(f"{SESSIONS}/abc/cancel"),
     )
+    if who == "member":  # Story 8.3：會員可讀 GET /sessions（會員分支），其餘端點仍 403
+        assert calls[0].status_code == 200 and calls[1].status_code == 400  # 參數格式仍驗證
+        calls = calls[2:]
     for res in calls:
         assert res.status_code == 403 and res.json()["error"]["code"] == "FORBIDDEN" and "瑜珈入門" not in res.text
     g = client(app, "guest")

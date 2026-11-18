@@ -1,4 +1,4 @@
-"""課程維護的入口 Service（Story 8.1）。"""
+"""課程維護與報名的入口 Service（Story 8.1～8.3）。"""
 from zoneinfo import ZoneInfo
 
 from datetime import date
@@ -9,10 +9,14 @@ from app.modules.courses import repository as repo
 from app.domain.reservation_rules import to_taipei
 from app.domain.time_slots import within_venue_hours
 from app.modules.courses.schemas import CourseCreate, CourseUpdate, SessionCreate
+from app.modules.courses.payable import member_amount
 from app.modules.identity import public as identity
+from app.modules.payments import service as payments
 from app.modules.venues import public as venues
+from app.platform.auth import Principal
 from app.platform.clock import Clock
 from app.platform.errors import DomainError
+from app.platform.permissions import allows
 from app.platform.uow import UnitOfWork, open_uow
 
 _TAIPEI = ZoneInfo("Asia/Taipei")
@@ -142,27 +146,63 @@ def create_session(engine: Engine, clock: Clock, course_id: int, data: SessionCr
 
 
 def list_sessions(
-    engine: Engine, clock: Clock, *, status: str | None, date_from: date | None, date_to: date | None,
-    course_id: int | None,
+    engine: Engine, clock: Clock, principal: Principal, *, status: str | None, date_from: date | None,
+    date_to: date | None, course_id: int | None,
 ) -> list[dict]:
+    """依身分分流（只用 `allows()`）：manage_course 看全部並附人數；會員只看可報名的場次，篩選參數無效、不回人數。"""
     with open_uow(engine, clock) as uow:
-        return repo.list_sessions(
-            uow.session, status=status, date_from=date_from, date_to=date_to, course_id=course_id, now=uow.now
-        )
+        if allows(principal, "manage_course"):
+            return repo.list_sessions(
+                uow.session, status=status, date_from=date_from, date_to=date_to, course_id=course_id, now=uow.now
+            )
+        if not allows(principal, "enroll"):
+            raise DomainError("FORBIDDEN")
+        items = repo.list_open_sessions_for_member(uow.session, uow.now)
+        for r in items:
+            r["amount_payable"] = member_amount(uow, principal.id, r.pop("price"))
+        return items
 
 
-def cancel_session(engine: Engine, clock: Clock, session_id: int) -> dict:
-    """停課：場次 open → cancelled。鎖順序 course → session。
+def _enrollment_counts(affected: list[dict]) -> dict:
+    return {
+        "enrolled_count": sum(1 for r in affected if r["status"] == "enrolled"),
+        "waitlist_count": sum(1 for r in affected if r["status"] == "waitlisted"),
+        "pending_count": sum(1 for r in affected if r["status"] == "pending_payment"),
+    }
 
-    報名取消、退款與通知待 enrollment（Story 8.3）存在後補，見 deferred-work。
+
+def cancel_session(engine: Engine, clock: Clock, principal: Principal, session_id: int) -> dict:
+    """停課：場次 open → cancelled，同交易取消有效報名、`enrolled` 者全額退款、通知每位會員。
+
+    鎖順序 member → course → session → enrollment（與報名、付款一致），一次影響多位會員照 6.4：
+    ① 不上鎖讀出有效報名 → ② 依 member_id 升冪鎖會員 → ③ 鎖課程與場次 → ④ 鎖住後重讀 →
+    ⑤ 出現第 ② 步沒鎖到的會員回 409 `SESSION_ENROLLMENT_CHANGED`（不在持有場次鎖時再鎖會員）→ ⑥ 逐筆取消、退款、通知。
+    已開始的場次不可停課（避免對已上完的課退款）。任一步失敗整筆回滾。
     """
     with open_uow(engine, clock) as uow:
         found = repo.get_session(uow.session, session_id)
         if found is None:
             raise DomainError("NOT_FOUND")
-        repo.get_course(uow.session, found["course_id"], for_update=True)
+        locked_members: set[int] = set()
+        for member_id in sorted({r["member_id"] for r in repo.list_active_enrollments(uow.session, session_id)}):  # ①②
+            identity.lock_member(uow, member_id)
+            locked_members.add(member_id)
+        repo.get_course(uow.session, found["course_id"], for_update=True)  # ③
         current = repo.get_session(uow.session, session_id, for_update=True)
         if current["status"] == "cancelled":
             raise DomainError("SESSION_ALREADY_CANCELLED")
+        if current["start_at"] <= uow.now:
+            raise DomainError("SESSION_STARTED")
+        affected = repo.list_active_enrollments(uow.session, session_id, for_update=True)  # ④
+        if {r["member_id"] for r in affected} - locked_members:  # ⑤
+            raise DomainError("SESSION_ENROLLMENT_CHANGED", _enrollment_counts(affected))
         repo.cancel_session(uow.session, session_id)
+        for r in affected:  # ⑥
+            repo.cancel_enrollment(uow.session, r["id"])
+            if r["status"] == "enrolled" and (r["amount_payable"] or 0) > 0:
+                payments.refund(uow, principal, "enrollment", r["id"], r["amount_payable"])
+            uow.notifier.notify(
+                uow, r["member_id"], "session_cancelled",
+                {"course_name": current["course_name"], "session_start": current["start_at"]},
+            )
         return repo.get_session(uow.session, session_id)

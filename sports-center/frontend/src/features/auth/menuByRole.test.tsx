@@ -112,8 +112,8 @@ describe("會員頁首與訪客帳號列", () => {
   it("會員只有會員功能：通知（純文字、無徽章）、QR、帳號選單（個人頁、改密碼、登出）；沒有員工側欄", async () => {
     renderApp(ME.member);
     const nav = await screen.findByRole("navigation", { name: "主選單" });
-    // EXPERIENCE.md 順序：預約場地｜購買票券｜我的紀錄｜通知｜QR
-    expect(links(nav)).toEqual([["預約場地", "/m/venues"], ["購買票券", "/m/tickets"], ["我的紀錄", "/m/records"], ["通知", "/m/notifications"], ["QR", "/m/profile"]]);
+    // EXPERIENCE.md 順序：預約場地｜課程｜購買票券｜我的紀錄｜通知｜QR
+    expect(links(nav)).toEqual([["預約場地", "/m/venues"], ["課程", "/m/courses"], ["購買票券", "/m/tickets"], ["我的紀錄", "/m/records"], ["通知", "/m/notifications"], ["QR", "/m/profile"]]);
     // 手機底部分頁：5 欄（首頁尚無頁面而留空，預約在其右），QR 在正中央，我的紀錄在其右，最右是「更多」
     const mobile = screen.getByRole("navigation", { name: "手機主選單" });
     expect(links(mobile).map(([label]) => label)).toEqual(["預約", "QR", "我的紀錄"]);
