@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, Query, Request
 
 from app.modules.payments import service
-from app.modules.payments.schemas import INT64_MAX, PaymentListOut, PaymentOut, PaymentPreviewOut, PaymentRequest, RefundOut, RefundPreviewOut, RefundRequest, SourceType
+from app.modules.payments.schemas import INT64_MAX, PaymentListOut, PaymentOut, PaymentPreviewOut, PaymentRequest, RefundOut, RefundPreviewOut, RefundRequest, SourceType, resolve_target
 from app.platform.auth import Principal, require_principal
 from app.platform.errors import DomainError, ErrorResponse
 from app.platform.permissions import allows
@@ -84,7 +84,8 @@ def create_payment(
     """會員線上模擬付款。以 Idempotency-Key 冪等：同 key 同內容回同一筆，同 key 不同內容 409。"""
     key = service.clean_idempotency_key(idempotency_key)
     return service.pay_online(
-        request.app.state.engine, request.app.state.clock, member, body.source_type, body.target, body.outcome, key
+        request.app.state.engine, request.app.state.clock, member, body.source_type,
+        resolve_target(body.source_type, body.target, body.enrollment_id), body.outcome, key,
     )
 
 
@@ -92,11 +93,13 @@ def create_payment(
 def preview_payment(
     request: Request,
     source_type: SourceType,
-    target: Annotated[int, Query(ge=1, le=INT64_MAX)],
     member: Principal = Depends(require_member),
+    target: Annotated[int | None, Query(ge=1, le=INT64_MAX)] = None,
+    enrollment_id: Annotated[int | None, Query(ge=1, le=INT64_MAX, description="課程報名：遞補後的待繳費報名（與 target 二擇一）")] = None,
 ):
     """付款前預覽金額與項目名稱（唯讀）。"""
-    p = service.preview(request.app.state.engine, request.app.state.clock, member, source_type, target)
+    resolved = resolve_target(source_type, target, enrollment_id)
+    p = service.preview(request.app.state.engine, request.app.state.clock, member, source_type, resolved)
     return PaymentPreviewOut(source_type=source_type, item_name=p.item_name, amount=p.amount)
 
 

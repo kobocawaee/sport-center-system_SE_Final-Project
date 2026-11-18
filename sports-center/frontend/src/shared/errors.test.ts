@@ -138,6 +138,10 @@ describe("課程報名錯誤碼（Story 8.3）", () => {
     expect(errorMessage("ENROLLMENT_NOT_CANCELLABLE")).toBe("這筆報名目前無法取消");
   });
 
+  it("ENROLLMENT_NOT_PAYABLE 有中文訊息（Story 8.6）", () => {
+    expect(errorMessage("ENROLLMENT_NOT_PAYABLE")).toBe("這筆報名目前無法付款");
+  });
+
   it("SESSION_FULL 帶候補建議行；SESSION_NOT_FULL、WAITLIST_CLOSED 文案（N 取自 details）", () => {
     expect(errorMessage("SESSION_FULL")).toBe("這個場次已額滿");
     expect(suggestionForError("SESSION_FULL")).toBe("您可以加入候補，候補不需先付款。");

@@ -229,6 +229,7 @@ def _job(result):
 
 
 def _two_waiting(engine, sid):
+    fill(engine, sid)  # 額滿：否則 8.6 的補掃 job 會把候補者遞補
     a, b = add_member(engine, "a@x.com"), add_member(engine, "b@x.com")
     seed_enrollment(engine, a, sid, "waitlisted", None)
     seed_enrollment(engine, b, sid, "waitlisted", None)
@@ -245,10 +246,10 @@ def test_job_截止前1秒不動_截止當秒全部取消_通知無退款無違�
     a, b = _two_waiting(engine, sid)
     r = _job(run_due_jobs(START_AT - timedelta(hours=2, seconds=1), engine))  # 07:59:59
     assert (r.processed, r.failed) == (0, 0)
-    assert {x["status"] for x in rows(engine, "SELECT status FROM enrollment")} == {"waitlisted"} and _notes(engine) == []
+    assert {x["status"] for x in rows(engine, "SELECT status FROM enrollment WHERE member_id IN (:a, :b)", a=a, b=b)} == {"waitlisted"} and _notes(engine) == []
     r = _job(run_due_jobs(START_AT - timedelta(hours=2), engine))  # 08:00:00
     assert (r.processed, r.failed) == (2, 0)
-    assert {x["status"] for x in rows(engine, "SELECT status FROM enrollment")} == {"cancelled"}
+    assert {x["status"] for x in rows(engine, "SELECT status FROM enrollment WHERE member_id IN (:a, :b)", a=a, b=b)} == {"cancelled"}
     notes = _notes(engine)
     assert sorted(n["member_id"] for n in notes) == sorted([a, b]) and all("瑜珈入門" in n["content"] for n in notes)
     assert rows(engine, "SELECT * FROM payment") == [] and rows(engine, "SELECT * FROM violation") == []

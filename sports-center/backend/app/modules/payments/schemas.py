@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.platform.errors import DomainError
 from app.platform.schemas import TaipeiDatetime
 
 INT64_MAX = 2**63 - 1  # 超過會讓資料庫整數溢位而回 500
@@ -14,8 +15,20 @@ class PaymentRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     source_type: SourceType
-    target: int = Field(ge=1, le=INT64_MAX)
+    target: int | None = Field(default=None, ge=1, le=INT64_MAX)
+    enrollment_id: int | None = Field(default=None, ge=1, le=INT64_MAX)  # 只有 source_type=enrollment：付款遞補後的待繳費報名
     outcome: Literal["success", "failure"]
+
+
+def resolve_target(source_type: str, target: int | None, enrollment_id: int | None) -> int | dict:
+    """付款目標：`enrollment_id` 只用於 `source_type=enrollment`，且與 `target`（場次 id）二擇一；其餘類型須帶 `target`。"""
+    if enrollment_id is not None:
+        if source_type != "enrollment" or target is not None:
+            raise DomainError("VALIDATION_ERROR", {"fields": [{"field": "enrollment_id", "reason": "只能用於課程報名，且不可與 target 同時提供"}]})
+        return {"enrollment_id": enrollment_id}
+    if target is None:
+        raise DomainError("VALIDATION_ERROR", {"fields": [{"field": "target", "reason": "必填"}]})
+    return target
 
 
 class PaymentOut(BaseModel):

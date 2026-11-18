@@ -23,7 +23,7 @@ from app.modules.booking.router import router as booking_router
 from app.modules.compliance import errors as _compliance_errors  # noqa: F401  匯入即註冊錯誤碼
 from app.modules.compliance.router import router as compliance_router
 from app.modules.courses import errors as _courses_errors  # noqa: F401  匯入即註冊錯誤碼
-from app.modules.courses.jobs import WAITLIST_CUTOFF_JOB
+from app.modules.courses.jobs import EXPIRE_PENDING_JOB, PROMOTE_SWEEP_JOB, WAITLIST_CUTOFF_JOB
 from app.modules.courses.payable import EnrollmentSource
 from app.modules.courses.router import router as courses_router
 from app.modules.courses.router import enrollments_router as course_enrollments_router
@@ -82,9 +82,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # 未到場判定（Story 7.1）沒有空殼可取代，改為註冊；create_app 會被重複呼叫，已註冊就略過
     if all(j.name != NO_SHOW_JOB.name for j in scheduler_registry.jobs()):
         scheduler_registry.register(NO_SHOW_JOB)
-    # 候補截止（Story 8.4）同上：未註冊才註冊
-    if all(j.name != WAITLIST_CUTOFF_JOB.name for j in scheduler_registry.jobs()):
-        scheduler_registry.register(WAITLIST_CUTOFF_JOB)
+    # 候補截止（Story 8.4）、待繳費逾期與遞補補掃（Story 8.6）同上：未註冊才註冊
+    for _job in (WAITLIST_CUTOFF_JOB, EXPIRE_PENDING_JOB, PROMOTE_SWEEP_JOB):
+        if all(j.name != _job.name for j in scheduler_registry.jobs()):
+            scheduler_registry.register(_job)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):

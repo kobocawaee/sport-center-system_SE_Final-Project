@@ -1,8 +1,11 @@
 """課程報名的付款來源（PayableSource，source_type=enrollment）。不開交易、不 commit。
 
-`target`＝場次 id（付款前沒有來源列；付款後才建立 `enrolled` 報名）。只有會員可報名。
+`target`＝場次 id（付款前沒有來源列；付款後才建立 `enrolled` 報名）；或 `{"enrollment_id": n}`（Story 8.6：
+遞補後的 `pending_payment` 報名，付款後把原列改 `enrolled`）。只有會員可報名。
 鎖順序 member → course_session（→ enrollment，退款時）；與停課（member → course → session）一致。
 """
+from datetime import timedelta
+
 from app.domain.pricing import simple_amount
 from app.modules.compliance import public as compliance
 from app.modules.courses import repository as repo
@@ -10,6 +13,7 @@ from app.modules.identity import public as identity
 from app.modules.payments.source import Prepared, RefundPreview, RefundResult
 from app.platform.clock import taipei_date
 from app.platform.errors import DomainError
+from app.platform.ownership import ensure_self
 
 
 def member_amount(uow, member_id: int, price: int) -> int:
@@ -43,20 +47,64 @@ def lock_and_check_enrollable(uow, payer, session_id: int) -> tuple[int, dict]:
     return member_id, s
 
 
+def effective_waitlist(uow, s: dict) -> int:
+    """有效候補數：未到截止（開始前 > `waitlist_cutoff_hours`）的 `waitlisted`；已到截止者不再保留空位（Story 8.6）。"""
+    cutoff = int(uow.rules.get("waitlist_cutoff_hours"))
+    if s["start_at"] - uow.now <= timedelta(hours=cutoff):
+        return 0
+    return repo.count_waitlisted(uow.session, s["id"])
+
+
+def is_full(uow, s: dict) -> bool:
+    """額滿＝占用數＋有效候補數 >= 名額（空位保留給候補，Story 8.6）。"""
+    return repo.count_occupied(uow.session, s["id"]) + effective_waitlist(uow, s) >= s["seat_limit"]
+
+
 def _lock_and_check(uow, payer, session_id: int) -> tuple[int, dict]:
-    """付款報名：共用檢查之後再確認尚有名額（占用 >= 名額為 `SESSION_FULL`）。prepare 與 apply_paid 共用（同交易內重驗）。"""
+    """付款報名：共用檢查之後再確認尚有名額（占用＋有效候補 >= 名額為 `SESSION_FULL`）。prepare 與 apply_paid 共用（同交易內重驗）。"""
     member_id, s = lock_and_check_enrollable(uow, payer, session_id)
-    if repo.count_occupied(uow.session, session_id) >= s["seat_limit"]:
+    if is_full(uow, s):
         raise DomainError("SESSION_FULL")
     return member_id, s
 
 
+def _lock_and_check_pending(uow, payer, enrollment_id: int) -> tuple[dict, dict]:
+    """以 `enrollment_id` 付款：他人 404（先於任何鎖）→ 鎖 member → course_session → enrollment → 狀態與期限檢查。
+    回傳 (報名列, 場次列)。"""
+    if payer.kind != "member":
+        raise DomainError("FORBIDDEN")
+    peek = repo.get_enrollment(uow.session, enrollment_id)
+    if peek is None:
+        raise DomainError("NOT_FOUND")
+    ensure_self(payer, peek["member_id"])
+    if not identity.lock_member(uow, peek["member_id"]):
+        raise DomainError("NOT_FOUND")
+    s = repo.get_session_for_enroll(uow.session, peek["session_id"], for_update=True)
+    e = repo.get_enrollment(uow.session, enrollment_id, for_update=True)
+    if s is None or e is None:
+        raise DomainError("NOT_FOUND")
+    if e["status"] == "enrolled":
+        raise DomainError("ALREADY_PAID")
+    if e["status"] != "pending_payment":
+        raise DomainError("ENROLLMENT_NOT_PAYABLE", {"enrollment_status": e["status"]})
+    if e["payment_deadline"] is None or uow.now >= e["payment_deadline"]:  # 剛好等於期限即逾期
+        raise DomainError("PAYMENT_DEADLINE_PASSED")
+    return e, s
+
+
 class EnrollmentSource:
-    def prepare(self, uow, payer, target: int) -> Prepared:
+    def prepare(self, uow, payer, target: int | dict) -> Prepared:
+        if isinstance(target, dict):
+            e, s = _lock_and_check_pending(uow, payer, target["enrollment_id"])
+            return Prepared(member_id=e["member_id"], amount=e["amount_payable"], item_name=s["course_name"])
         member_id, s = _lock_and_check(uow, payer, target)
         return Prepared(member_id=member_id, amount=member_amount(uow, member_id, s["price"]), item_name=s["course_name"])
 
-    def apply_paid(self, uow, payer, target: int, method: str) -> int:
+    def apply_paid(self, uow, payer, target: int | dict, method: str) -> int:
+        if isinstance(target, dict):
+            e, _ = _lock_and_check_pending(uow, payer, target["enrollment_id"])  # 同交易內重驗
+            repo.mark_enrolled(uow.session, e["id"])
+            return e["id"]
         member_id, s = _lock_and_check(uow, payer, target)
         new_id = repo.insert_enrollment(
             uow.session, member_id, target, "enrolled", member_amount(uow, member_id, s["price"]), uow.now

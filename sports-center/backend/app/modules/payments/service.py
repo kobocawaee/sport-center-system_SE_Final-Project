@@ -129,7 +129,10 @@ class PaymentResult:
     item_name: str
 
 
-def request_hash(source_type: str, target: int) -> str:
+def request_hash(source_type: str, target: int | dict) -> str:
+    """沒帶 `enrollment_id` 時維持 `{source_type}:{target}`（既有冪等重放不受影響）；帶 `enrollment_id` 才用不同字串。"""
+    if isinstance(target, dict):
+        return hashlib.sha256(f"{source_type}:enrollment_id={target['enrollment_id']}".encode()).hexdigest()
     return hashlib.sha256(f"{source_type}:{target}".encode()).hexdigest()
 
 
