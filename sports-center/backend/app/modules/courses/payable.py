@@ -78,9 +78,12 @@ class EnrollmentSource:
         return locked["member_id"]
 
     def apply_refunded(self, uow, source_id: int, amount: int) -> None:
-        """只確認報名存在，不改狀態：取消報名（改 `cancelled`）由停課（8.3）與取消報名（8.5）在呼叫退款前完成。"""
-        if repo.get_enrollment(uow.session, source_id) is None:
+        """不改狀態：取消報名（改 `cancelled`）由停課（8.3）與取消報名（8.5）在呼叫退款前完成；這裡只防線——報名須存在且已 `cancelled`。"""
+        e = repo.get_enrollment(uow.session, source_id)
+        if e is None:
             raise DomainError("NOT_FOUND")
+        if e["status"] != "cancelled":
+            raise DomainError("ENROLLMENT_NOT_CANCELLABLE")
 
     def request_refund(self, uow, payer, source_id: int) -> RefundResult:
         """課程退款一律走取消報名（Story 8.5），不經 `POST /payments/refund`。"""
