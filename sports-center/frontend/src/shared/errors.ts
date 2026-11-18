@@ -63,7 +63,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   SEAT_LIMIT_EXCEEDS_CAPACITY: "名額不可超過教室容量",
   COURSE_SCHEDULE_CONFLICT: "場次時間衝突",
   SESSION_ALREADY_CANCELLED: "這個場次已停課",
-  SESSION_FULL: "這個場次已額滿", // 本張不帶建議行（候補按鈕要到 Story 8.4 才有，屆時補「您可以加入候補」）
+  SESSION_FULL: "這個場次已額滿",
+  SESSION_NOT_FULL: "還有名額",
+  WAITLIST_CLOSED: "已額滿且不開放候補", // 帶 details.waitlist_cutoff_hours 時見 messageForError
   ALREADY_ENROLLED: "已報名或候補",
   COURSE_INACTIVE: "這個課程或場次目前無法報名",
   SESSION_NOT_OPEN: "這個課程或場次目前無法報名",
@@ -124,6 +126,10 @@ export function messageForError(err: ApiError | null | undefined): string {
     const m = typeof d === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(d) : null;
     if (m) return `您目前被停權至 ${m[1]}/${m[2]}/${m[3]}，期間無法預約與報名`; // 停權結束日一律完整年份（EXPERIENCE）
   }
+  if (err?.code === "WAITLIST_CLOSED") {
+    const n = err.details.waitlist_cutoff_hours;
+    if (typeof n === "number" && Number.isFinite(n) && n > 0) return `距開始 ${n} 小時以內，已額滿且不開放候補`;
+  }
   if (err?.code === "CHECKIN_WINDOW_CLOSED") {
     const { window_start: s, window_end: e } = err.details;
     const a = hhmm(s), b = hhmm(e);
@@ -167,6 +173,9 @@ export const ERROR_SUGGESTIONS: Record<string, string> = {
   COURSE_INACTIVE: "請改選其他場次。",
   SESSION_NOT_OPEN: "請改選其他場次。",
   SESSION_STARTED: "請改選其他場次。",
+  SESSION_FULL: "您可以加入候補，候補不需先付款。",
+  SESSION_NOT_FULL: "請直接報名。",
+  WAITLIST_CLOSED: "請改選其他場次。",
   PAYMENT_DEADLINE_PASSED: "請重新預約。",
   RESERVATION_NOT_PAYABLE: "請重新預約。",
   TICKET_TYPE_UNAVAILABLE: "請回到票券商店，改選其他票券。",

@@ -1,7 +1,7 @@
 """課程維護與報名的入口 Service（Story 8.1～8.3）。"""
 from zoneinfo import ZoneInfo
 
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import Engine
 
@@ -9,7 +9,7 @@ from app.modules.courses import repository as repo
 from app.domain.reservation_rules import to_taipei
 from app.domain.time_slots import within_venue_hours
 from app.modules.courses.schemas import CourseCreate, CourseUpdate, SessionCreate
-from app.modules.courses.payable import member_amount
+from app.modules.courses.payable import lock_and_check_enrollable, member_amount
 from app.modules.identity import public as identity
 from app.modules.payments import service as payments
 from app.modules.venues import public as venues
@@ -158,9 +158,35 @@ def list_sessions(
         if not allows(principal, "enroll"):
             raise DomainError("FORBIDDEN")
         items = repo.list_open_sessions_for_member(uow.session, uow.now)
+        cutoff = int(uow.rules.get("waitlist_cutoff_hours"))
+        positions = repo.my_waitlist_positions(uow.session, principal.id, [r["id"] for r in items])
+        mine = repo.my_active_session_ids(uow.session, principal.id, [r["id"] for r in items])
         for r in items:
             r["amount_payable"] = member_amount(uow, principal.id, r.pop("price"))
+            r["already_enrolled"] = r["id"] in mine
+            r["waitlist_open"] = r["remaining_seats"] == 0 and r["start_at"] - uow.now > timedelta(hours=cutoff)
+            r["my_waitlist_position"] = positions.get(r["id"])
+            r["waitlist_cutoff_hours"] = cutoff
         return items
+
+
+def join_waitlist(engine: Engine, clock: Clock, principal: Principal, session_id: int) -> dict:
+    """額滿時加入候補（不付款）。前段檢查與付款報名共用；有名額 → `SESSION_NOT_FULL`；
+    距開始 <= 截止小時（含剛好）→ `WAITLIST_CLOSED`。"""
+    with open_uow(engine, clock) as uow:
+        member_id, s = lock_and_check_enrollable(uow, principal, session_id)
+        if repo.count_occupied(uow.session, session_id) < s["seat_limit"]:
+            raise DomainError("SESSION_NOT_FULL")
+        cutoff = int(uow.rules.get("waitlist_cutoff_hours"))
+        if s["start_at"] - uow.now <= timedelta(hours=cutoff):
+            raise DomainError("WAITLIST_CLOSED", {"waitlist_cutoff_hours": cutoff})
+        new_id = repo.insert_enrollment(uow.session, member_id, session_id, "waitlisted", None, uow.now)
+        if new_id is None:  # partial unique 為最終防線
+            raise DomainError("ALREADY_ENROLLED")
+        return {
+            "enrollment_id": new_id, "session_id": session_id, "status": "waitlisted",
+            "position": repo.waitlist_position(uow.session, new_id),
+        }
 
 
 def _enrollment_counts(affected: list[dict]) -> dict:

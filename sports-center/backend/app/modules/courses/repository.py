@@ -282,3 +282,69 @@ def cancel_enrollment(session: Session, enrollment_id: int) -> None:
 
 def cancel_session(session: Session, session_id: int) -> None:
     session.execute(text("UPDATE course_session SET status = 'cancelled' WHERE id = :id"), {"id": session_id})
+
+
+def waitlist_position(session: Session, enrollment_id: int) -> int | None:
+    """候補順位（派生值）：同場次 `waitlisted` 依 (enrolled_at, id) 排序的名次；不在候補中回 None。"""
+    return session.execute(
+        text(
+            "SELECT rn FROM (SELECT id, row_number() OVER (ORDER BY enrolled_at, id) AS rn FROM enrollment "
+            "WHERE status = 'waitlisted' AND session_id = (SELECT session_id FROM enrollment WHERE id = :id)) t "
+            "WHERE id = :id"
+        ),
+        {"id": enrollment_id},
+    ).scalar_one_or_none()
+
+
+def my_waitlist_positions(session: Session, member_id: int, session_ids: list[int]) -> dict[int, int]:
+    """本人在各場次的候補順位 {session_id: position}（只含候補中的）。"""
+    if not session_ids:
+        return {}
+    rows = session.execute(
+        text(
+            "SELECT session_id, rn FROM (SELECT session_id, member_id, "
+            "row_number() OVER (PARTITION BY session_id ORDER BY enrolled_at, id) AS rn FROM enrollment "
+            "WHERE status = 'waitlisted' AND session_id = ANY(:ids)) t WHERE member_id = :m"
+        ),
+        {"m": member_id, "ids": session_ids},
+    ).all()
+    return {r[0]: r[1] for r in rows}
+
+
+def find_due_waitlist(session: Session, now: datetime, cutoff_hours: int) -> list[int]:
+    """已到候補截止（開始前 cutoff 小時，含剛好）的 `waitlisted` 報名 id；不持鎖。"""
+    rows = session.execute(
+        text(
+            "SELECT e.id FROM enrollment e JOIN course_session x ON x.id = e.session_id "
+            "WHERE e.status = 'waitlisted' AND x.start_at - make_interval(hours => :h) <= :now ORDER BY e.id"
+        ),
+        {"h": cutoff_hours, "now": now},
+    ).all()
+    return [r[0] for r in rows]
+
+
+def lock_due_waitlisted(session: Session, enrollment_id: int, now: datetime, cutoff_hours: int) -> dict | None:
+    """鎖內重查：仍是 `waitlisted` 且已到截止；FOR UPDATE SKIP LOCKED，查不到（已處理或被鎖）回 None。"""
+    row = session.execute(
+        text(
+            "SELECT e.id, e.member_id, e.session_id FROM enrollment e JOIN course_session x ON x.id = e.session_id "
+            "WHERE e.id = :id AND e.status = 'waitlisted' AND x.start_at - make_interval(hours => :h) <= :now "
+            "FOR UPDATE OF e SKIP LOCKED"
+        ),
+        {"id": enrollment_id, "h": cutoff_hours, "now": now},
+    ).mappings().first()
+    return dict(row) if row else None
+
+
+def my_active_session_ids(session: Session, member_id: int, session_ids: list[int]) -> set[int]:
+    """本人在這些場次已有有效報名（enrolled／waitlisted／pending_payment）的場次 id。"""
+    if not session_ids:
+        return set()
+    rows = session.execute(
+        text(
+            "SELECT session_id FROM enrollment WHERE member_id = :m AND session_id = ANY(:ids) "
+            "AND status IN ('enrolled','waitlisted','pending_payment')"
+        ),
+        {"m": member_id, "ids": session_ids},
+    ).all()
+    return {r[0] for r in rows}

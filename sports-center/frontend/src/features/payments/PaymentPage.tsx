@@ -1,10 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api } from "../../api/client";
 import { ApiError, messageForError, parseApiError, suggestionForError } from "../../shared/errors";
+import { MEMBER_SESSIONS_KEY, listOpenSessions } from "../courses/courseApi";
+import WaitlistAction from "../courses/WaitlistAction";
 
 const SOURCE_LABEL = { reservation: "場地預約", member_ticket: "票券", enrollment: "課程報名" } as const;
 type SourceType = keyof typeof SOURCE_LABEL;
@@ -99,6 +101,14 @@ function PaymentForm() {
     }
   }
 
+  // 報名時名額被搶（預覽或付款回 SESSION_FULL）：找出該場次，給同一個候補詢問，並重新載入名額
+  const qc = useQueryClient();
+  const seatTaken = sourceType === "enrollment" && (error?.code === "SESSION_FULL" || preview.error instanceof ApiError && preview.error.code === "SESSION_FULL");
+  const sessions = useQuery({ queryKey: MEMBER_SESSIONS_KEY, queryFn: listOpenSessions, enabled: seatTaken, retry: false, refetchOnMount: "always" });
+  const fullSession = seatTaken ? sessions.data?.find((x) => x.id === target) : undefined;
+  const waitlisted = fullSession?.my_waitlist_position != null; // 已加入候補：不再顯示額滿錯誤
+  // 「您可以加入候補」建議行只在確實可候補時附上，避免與「不開放候補」說明互相矛盾
+  const hint = (e: ApiError) => (e.code === "SESSION_FULL" && !fullSession?.waitlist_open ? null : suggestionForError(e.code));
   const item = preview.data;
   const previewError = preview.error
     ? preview.error instanceof ApiError
@@ -117,10 +127,23 @@ function PaymentForm() {
         </p>
       )}
       {valid && !outcome && preview.isLoading && <p className="m-0">載入中…</p>}
-      {previewError && !outcome && (
+      {previewError && !outcome && !(seatTaken && waitlisted) && (
         <p role="alert" className="m-0 text-destructive">
           {messageForError(previewError)}
+          {hint(previewError) && ` ${hint(previewError)}`}
         </p>
+      )}
+      {seatTaken && !outcome && fullSession && !fullSession.already_enrolled && (
+        <Card className="gap-3 p-4 member:p-6">
+          <WaitlistAction
+            session={fullSession}
+            onJoined={() => {
+              void qc.invalidateQueries({ queryKey: MEMBER_SESSIONS_KEY });
+              void preview.refetch();
+            }}
+            onStale={() => void qc.invalidateQueries({ queryKey: MEMBER_SESSIONS_KEY })}
+          />
+        </Card>
       )}
       {outcome?.result === "paid" ? (
         <Card className="gap-2 p-4 member:p-6">
@@ -154,17 +177,17 @@ function PaymentForm() {
                 付款未完成，沒有扣款。{FAILED_HINT[sourceType!]}
               </p>
             )}
-            {error && (
+            {error && !(seatTaken && waitlisted) && (
               <p role="alert" className="m-0 text-destructive">
                 {messageForError(error)}
-                {suggestionForError(error.code) && ` ${suggestionForError(error.code)}`}
+                {hint(error) && ` ${hint(error)}`}
               </p>
             )}
             <div className="flex flex-col gap-2 sm:flex-row">
-              <Button type="button" disabled={submitting} onClick={() => void submit("success")}>
+              <Button type="button" disabled={submitting || waitlisted} onClick={() => void submit("success")}>
                 {submitting ? "處理中…" : "付款成功"}
               </Button>
-              <Button type="button" variant="outline" disabled={submitting} onClick={() => void submit("failure")}>
+              <Button type="button" variant="outline" disabled={submitting || waitlisted} onClick={() => void submit("failure")}>
                 {submitting ? "處理中…" : "付款失敗"}
               </Button>
             </div>

@@ -38,6 +38,6 @@ def test_dev_tick_returns_job_results(env):
     assert body["now"] == "2026-11-05T10:00:00+08:00"
     assert body["skipped"] is False
     assert [(j["name"], j["processed"], j["failed"]) for j in body["jobs"]] == [
-        (n, 0, 0) for n in (*PLACEHOLDER_JOB_NAMES, "mark_no_show")  # Story 7.1 起多註冊一個 job
+        (n, 0, 0) for n in (*PLACEHOLDER_JOB_NAMES, "mark_no_show", "cancel_waitlist_at_cutoff")  # 7.1、8.4 起多註冊 job
     ]
     assert "/api/dev/scheduler/tick" in client.get("/openapi.json").json()["paths"]

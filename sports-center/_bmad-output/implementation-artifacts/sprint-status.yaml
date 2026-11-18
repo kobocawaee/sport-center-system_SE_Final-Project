@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-10-2026 12:00
-last_updated: 2026-11-18
+last_updated: 2026-11-19
 project: sports-center_SE
 project_key: NOKEY
 tracking_system: file-system
@@ -111,7 +111,7 @@ development_status:
   8-1-課程維護: done
   8-2-課程場次排定與停課: done
   8-3-瀏覽與報名課程: done
-  8-4-額滿候補與候補截止: backlog
+  8-4-額滿候補與候補截止: done
   8-5-取消報名: backlog
   8-6-候補自動遞補與逾期處理: backlog
   8-7-教練課表與報名名單: backlog

@@ -835,6 +835,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{session_id}/waitlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join Waitlist
+         * @description 額滿場次加入候補：不付款，建立 waitlisted 報名並回候補順位。
+         */
+        post: operations["join_waitlist_api_v1_sessions__session_id__waitlist_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ticket-types": {
         parameters: {
             query?: never;
@@ -2078,6 +2098,14 @@ export interface components {
             remaining_seats?: number | null;
             /** Amount Payable */
             amount_payable?: number | null;
+            /** Waitlist Open */
+            waitlist_open?: boolean | null;
+            /** My Waitlist Position */
+            my_waitlist_position?: number | null;
+            /** Already Enrolled */
+            already_enrolled?: boolean | null;
+            /** Waitlist Cutoff Hours */
+            waitlist_cutoff_hours?: number | null;
         };
         /** SlotOut */
         SlotOut: {
@@ -2421,6 +2449,20 @@ export interface components {
              * @description 撤銷的員工姓名；會員查詢時一律為 null
              */
             revoked_by_name?: string | null;
+        };
+        /** WaitlistOut */
+        WaitlistOut: {
+            /** Enrollment Id */
+            enrollment_id: number;
+            /** Session Id */
+            session_id: number;
+            /**
+             * Status
+             * @constant
+             */
+            status: "waitlisted";
+            /** Position */
+            position: number;
         };
     };
     responses: never;
@@ -5180,6 +5222,73 @@ export interface operations {
                 };
             };
             /** @description SESSION_STARTED：場次已開始，無法停課 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    join_waitlist_api_v1_sessions__session_id__waitlist_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitlistOut"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：非會員 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：場次不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ALREADY_ENROLLED：已有有效報名 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SUSPENDED／COURSE_INACTIVE／SESSION_NOT_OPEN／SESSION_STARTED／SESSION_NOT_FULL（還有名額）／WAITLIST_CLOSED（距開始已在截止小時內，details.waitlist_cutoff_hours） */
             422: {
                 headers: {
                     [name: string]: unknown;

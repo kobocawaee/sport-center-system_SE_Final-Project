@@ -14,5 +14,7 @@ register_errors(
         "COURSE_INACTIVE": ErrorSpec(422, "這個課程目前無法報名"),
         "SESSION_NOT_OPEN": ErrorSpec(422, "這個場次目前無法報名"),
         "SESSION_STARTED": ErrorSpec(422, "這個場次已開始"),
+        "SESSION_NOT_FULL": ErrorSpec(422, "這個場次還有名額"),
+        "WAITLIST_CLOSED": ErrorSpec(422, "已額滿且不開放候補"),
     }
 )

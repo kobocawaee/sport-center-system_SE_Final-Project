@@ -641,7 +641,7 @@
 ## Deferred from: spec-7-2-自動停權與停權檢查.md (2026-11-17)
 
 - source_spec: `spec-7-2-自動停權與停權檢查.md`
-  summary: 【8.3 已處理（2026-11-18）：`EnrollmentSource._lock_and_check` 在鎖會員後呼叫 `assert_not_suspended`，`test_enrollment.py` 已補報名被擋；停權中取消既有報名（8.5）、候補（8.4）仍待】給 Story 8.3、8.4：課程報名與加入候補要呼叫 `compliance.public.assert_not_suspended(uow, member_id, today)`（`today` 用 `taipei_date(uow.now)`，在鎖住會員列後呼叫），並補 epics 7.2 AC2（報名與候補被擋，回 422 `SUSPENDED`）的報名部分測試；停權中取消既有報名、停權前已報名維持有效（AC3、AC6 的報名部分）也要各補測試。
+  summary: 【8.3 已處理（2026-11-18）：`EnrollmentSource._lock_and_check` 在鎖會員後呼叫 `assert_not_suspended`，`test_enrollment.py` 已補報名被擋；停權中取消既有報名（8.5）仍待；8.4 已處理（2026-11-18）：`join_waitlist` 與付款報名共用 `lock_and_check_enrollable`（含 `assert_not_suspended`），`test_waitlist.py` 補候補被擋與停權前已候補維持有效】給 Story 8.3、8.4：課程報名與加入候補要呼叫 `compliance.public.assert_not_suspended(uow, member_id, today)`（`today` 用 `taipei_date(uow.now)`，在鎖住會員列後呼叫），並補 epics 7.2 AC2（報名與候補被擋，回 422 `SUSPENDED`）的報名部分測試；停權中取消既有報名、停權前已報名維持有效（AC3、AC6 的報名部分）也要各補測試。
   evidence: 7.2 只接了場地預約（4.5 檢查順序 ③）；課程模組尚不存在。
 - source_spec: `spec-7-2-自動停權與停權檢查.md`
   summary: 【Story 7.3 已改為以違規 id／suspension.trigger_violation_id 判斷（migration 0017），本條作廢】點數用 `created_at` 大於「最近一次未取消停權的 `created_at`」計算（決定 D1）。已知例外：同一會員有兩筆預約在同一次排程 tick 被判未到場時，第二筆違規的 `created_at` 與停權相同，被「大於」排除，少算 1 點。很罕見，本張不處理；若要精確，需在 `violation` 或 `suspension` 新增欄位（如停權當下的違規 id）並寫 migration。
@@ -750,7 +750,7 @@
 ## Deferred from: spec-8-3-瀏覽與報名課程.md (2026-11-18)
 
 - source_spec: `spec-8-3-瀏覽與報名課程.md`
-  summary: 【給 Story 8.4】epics 8.3 AC「額滿時前端詢問是否加入候補」本張延後：`/m/courses` 額滿只顯示「額滿」徽章且不提供報名鈕，`/pay` 遇 `SESSION_FULL` 只顯示「這個場次已額滿」、不帶建議行。8.4 須補：候補確認對話（EXPERIENCE.md 第 311 行）、「加入候補」鈕與順位顯示、`errors.ts` 的 `SESSION_FULL` 建議行「您可以加入候補」，以及付款當下名額被搶時的候補詢問（EXPERIENCE.md 第 366 行）。
+  summary: 【Story 8.4 已處理（2026-11-18）：候補確認對話、「加入候補」鈕、順位徽章、`SESSION_FULL` 建議行與 `/pay` 名額被搶的候補詢問皆已補】【給 Story 8.4】epics 8.3 AC「額滿時前端詢問是否加入候補」本張延後：`/m/courses` 額滿只顯示「額滿」徽章且不提供報名鈕，`/pay` 遇 `SESSION_FULL` 只顯示「這個場次已額滿」、不帶建議行。8.4 須補：候補確認對話（EXPERIENCE.md 第 311 行）、「加入候補」鈕與順位顯示、`errors.ts` 的 `SESSION_FULL` 建議行「您可以加入候補」，以及付款當下名額被搶時的候補詢問（EXPERIENCE.md 第 366 行）。
   evidence: 本張 Never 段；`MemberCoursesPage.tsx` 與 `shared/errors.ts` 的 `SESSION_FULL` 註解。
 - source_spec: `spec-8-3-瀏覽與報名課程.md`
   summary: 已開始（`start_at <= now`）的場次不可停課（422 `SESSION_STARTED`），這是 epics 8.2 未寫的決定（避免對已上完的課退款）；停課對話對此碼用專屬文案「場次已開始，無法停課」，與會員報名用的全域文案（EXPERIENCE.md 第 270 行）不同。需要時可回頭改 epics／EXPERIENCE.md 對齊。
@@ -771,5 +771,18 @@
 
 ## Deferred from: code review of spec-8-3-瀏覽與報名課程.md (2026-11-18)
 
-- 會員場次清單沒標示「已報名／停權」，已報名場次的報名鈕仍可按，要到付款頁才得 `ALREADY_ENROLLED`。清單加 `already_enrolled` 欄位屬 8.9／UX 調整。（`courses/repository.py` `list_open_sessions_for_member`）
+- 會員場次清單沒標示「已報名／停權」，已報名場次的報名鈕仍可按，要到付款頁才得 `ALREADY_ENROLLED`。欄位已於 8.4 加入（`already_enrolled`，`service.list_sessions`），8.9 只剩畫面（已報名徽章、報名鈕處理）。（`courses/repository.py` `list_open_sessions_for_member`）
 - `EnrollmentSource.apply_refunded` 只驗報名存在、不驗 `cancelled`。目前唯一呼叫端（停課）已先改狀態，`request_refund` 亦拒絕；8.5 建立取消報名流程時加防線。（`courses/payable.py`）
+
+## Deferred from: spec-8-4-額滿候補與候補截止.md (2026-11-18)
+
+- source_spec: `spec-8-4-額滿候補與候補截止.md`
+  summary: 【給 Story 8.6】有空位時候補者與直接報名的優先順序未定：8.3 的直接付款報名在有空位時仍可插隊，候補者排隊期間若出現空位，新會員可能先搶走。須決定並實作遞補與直接報名的優先規則。兩個觸發情境都要涵蓋：①營運主管調高 `seat_limit` 後出現空位（沒有人取消，也不會觸發 8.5 的遞補）；②截止 job 執行前的空檔：已過候補截止點但 `cancel_waitlist_at_cutoff` 尚未跑（tick 每 30 秒），此時候補者仍為 `waitlisted`，取消報名觸發的遞補須與截止判斷一致（已過截止點者不得被遞補）。
+  evidence: `courses/payable.py` `_lock_and_check`（只看占用數）；`courses/jobs.py`；epics 8.6。
+- source_spec: `spec-8-4-額滿候補與候補截止.md`
+  summary: 【給文件 B／C／D 同步】新端點 `POST /sessions/{session_id}/waitlist`（`enroll`；回 `WaitlistOut`：`enrollment_id`、`session_id`、`status`、`position`）；新錯誤碼 `SESSION_NOT_FULL`（422）、`WAITLIST_CLOSED`（422，`details.waitlist_cutoff_hours`）；新排程 job `cancel_waitlist_at_cutoff`（候補到開始前 `waitlist_cutoff_hours` 小時含剛好即取消、通知 `waitlist_cancelled`、不退款不記違規）；`GET /sessions` 會員分支新增 `waitlist_open`、`my_waitlist_position`、`waitlist_cutoff_hours`。候補順位為派生值（`(enrolled_at, id)` 名次），不存欄位。
+  evidence: `spec-8-4-額滿候補與候補截止.md`。
+
+## Deferred from: code review of spec-8-4-額滿候補與候補截止.md (2026-11-18)
+
+- 候補截止 job 的 course_session 鎖序與 `join_waitlist` 併發沒有測試：`test_waitlist_cutoff_race.py` 三個測試只靠會員鎖與 `SKIP LOCKED`，把 `get_session_for_enroll(..., for_update=True)` 拿掉或換鎖序都不會失敗；`join_waitlist` 本身（兩人同時加入的順位與 `enrolled_at` 同刻排序、同人連點的 `uq_enrollment_active` 後備）也無併發測試。目前 job 只改 enrollment 狀態，影響小。補法：另開一條連線 `SELECT … FROM course_session FOR UPDATE`，斷言 `handle` 會阻塞到放鎖後才完成。（`courses/jobs.py`、`tests/concurrency/test_waitlist_cutoff_race.py`）
