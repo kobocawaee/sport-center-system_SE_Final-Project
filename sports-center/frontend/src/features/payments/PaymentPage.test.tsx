@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { Link, MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -201,5 +201,64 @@ describe("safeReturnTo", () => {
     for (const bad of [null, "", "//evil.com", "/\\evil.com", "https://evil.com", "/\t/evil.com", "/\n/evil.com", "m/records", "javascript:alert(1)"]) {
       expect(safeReturnTo(bad)).toBeNull();
     }
+  });
+});
+
+describe("PaymentPage：報名名額被搶（Story 8.4）", () => {
+  const SESSION = {
+    id: 7, course_id: 1, course_name: "瑜珈入門", coach_id: 2, coach_name: "教練一", classroom_id: 3, classroom_name: "韻律教室",
+    session_date: "2026-11-20", start_at: "2026-11-20T10:00:00+08:00", end_at: "2026-11-20T11:00:00+08:00", status: "open",
+    remaining_seats: 0, amount_payable: 400, waitlist_open: true, my_waitlist_position: null, waitlist_cutoff_hours: 2,
+  };
+
+  function route(session: Record<string, unknown>) {
+    vi.mocked(api.GET).mockImplementation((async (path: string) =>
+      path === "/api/v1/sessions" ? res(200, [session]) : res(200, { source_type: "enrollment", item_name: "瑜珈入門", amount: 400 })) as never);
+  }
+
+  it("付款回 SESSION_FULL：顯示建議行與候補詢問，確認後成功並顯示候補順位", async () => {
+    route(SESSION);
+    vi.mocked(api.POST).mockImplementation((async (path: string) =>
+      path === "/api/v1/payments" ? res(409, undefined, err("SESSION_FULL")) : res(200, { enrollment_id: 1, session_id: 7, status: "waitlisted", position: 1 })) as never);
+    setup("/pay?source_type=enrollment&target=7&return_to=/m/courses");
+    fireEvent.click(await screen.findByRole("button", { name: "付款成功" }));
+    await waitFor(() => expect(screen.getByText(/這個場次已額滿/).textContent).toContain("您可以加入候補，候補不需先付款。"));
+    fireEvent.click(await screen.findByRole("button", { name: /^加入候補 瑜珈入門/ }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "確認加入候補" }));
+    await waitFor(() => expect(vi.mocked(api.POST).mock.calls.some((c) => c[0] === "/api/v1/sessions/{session_id}/waitlist")).toBe(true));
+  });
+
+  it("額滿且已不開放候補：顯示 WAITLIST_CLOSED 說明，沒有加入候補鈕", async () => {
+    route({ ...SESSION, waitlist_open: false });
+    vi.mocked(api.POST).mockResolvedValue(res(409, undefined, err("SESSION_FULL")) as never);
+    setup("/pay?source_type=enrollment&target=7&return_to=/m/courses");
+    fireEvent.click(await screen.findByRole("button", { name: "付款成功" }));
+    expect(await screen.findByText(/距開始 2 小時以內，已額滿且不開放候補/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^加入候補/ })).toBeNull();
+    expect(screen.queryByText(/您可以加入候補/)).toBeNull(); // 不可候補時不附建議行，避免與說明矛盾
+  });
+
+  it("預覽 GET 直接回 SESSION_FULL：訊息含候補建議行，並出現加入候補鈕", async () => {
+    vi.mocked(api.GET).mockImplementation((async (path: string) =>
+      path === "/api/v1/sessions" ? res(200, [SESSION]) : res(409, undefined, err("SESSION_FULL"))) as never);
+    setup("/pay?source_type=enrollment&target=7&return_to=/m/courses");
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("您可以加入候補，候補不需先付款。"));
+    expect(await screen.findByRole("button", { name: /^加入候補 瑜珈入門/ })).toBeTruthy();
+  });
+
+  it("加入候補成功後重取清單帶候補順位：只留「候補順位 1」，不再顯示額滿錯誤", async () => {
+    let listCalls = 0;
+    vi.mocked(api.GET).mockImplementation((async (path: string) => {
+      if (path !== "/api/v1/sessions") return res(409, undefined, err("SESSION_FULL"));
+      listCalls += 1;
+      return res(200, [listCalls === 1 ? SESSION : { ...SESSION, waitlist_open: false, my_waitlist_position: 1 }]);
+    }) as never);
+    vi.mocked(api.POST).mockResolvedValue(res(200, { enrollment_id: 1, session_id: 7, status: "waitlisted", position: 1 }) as never);
+    setup("/pay?source_type=enrollment&target=7&return_to=/m/courses");
+    fireEvent.click(await screen.findByRole("button", { name: /^加入候補 瑜珈入門/ }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "確認加入候補" }));
+    expect(await screen.findByText("候補順位 1")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(/這個場次已額滿/)).toBeNull());
+    expect(screen.queryByText(/您可以加入候補/)).toBeNull();
   });
 });

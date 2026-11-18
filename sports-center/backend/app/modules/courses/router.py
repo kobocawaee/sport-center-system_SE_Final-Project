@@ -11,6 +11,7 @@ from app.modules.courses.schemas import (
     SessionCreate,
     SessionFilter,
     SessionOut,
+    WaitlistOut,
 )
 from app.platform.auth import Principal, require_principal
 from app.platform.errors import DomainError, ErrorResponse
@@ -150,3 +151,27 @@ def cancel_session(
 ):
     """停課：場次改為 cancelled，同交易取消有效報名、已報名者全額退款並通知會員。"""
     return service.cancel_session(request.app.state.engine, request.app.state.clock, principal, session_id)
+
+
+@sessions_router.post(
+    "/{session_id}/waitlist",
+    response_model=WaitlistOut,
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：非會員"},
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：場次不存在"},
+        409: {"model": ErrorResponse, "description": "ALREADY_ENROLLED：已有有效報名"},
+        422: {
+            "model": ErrorResponse,
+            "description": "SUSPENDED／COURSE_INACTIVE／SESSION_NOT_OPEN／SESSION_STARTED／SESSION_NOT_FULL（還有名額）／"
+            "WAITLIST_CLOSED（距開始已在截止小時內，details.waitlist_cutoff_hours）",
+        },
+    },
+)
+def join_waitlist(
+    session_id: Annotated[int, Path(ge=1, le=2**63 - 1)],
+    request: Request,
+    principal: Principal = Depends(require("enroll")),
+):
+    """額滿場次加入候補：不付款，建立 waitlisted 報名並回候補順位。"""
+    return service.join_waitlist(request.app.state.engine, request.app.state.clock, principal, session_id)

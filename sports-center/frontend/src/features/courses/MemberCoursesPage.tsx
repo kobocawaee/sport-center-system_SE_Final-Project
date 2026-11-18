@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { ApiError, messageForError } from "../../shared/errors";
 import { MEMBER_SESSIONS_KEY, listOpenSessions, type SessionOut } from "./courseApi";
 import { sessionRangeLabel } from "./courseRules";
+import WaitlistAction from "./WaitlistAction";
 
 /** 付款後回到課程場次頁（報名分頁要到 Story 8.9 才有）。 */
 export const ENROLL_RETURN_TO = "/m/courses";
@@ -19,7 +20,7 @@ function SeatBadge({ s }: { s: SessionOut }) {
   return left > 0 ? <Badge variant="success">剩 {left} 名</Badge> : <Badge variant="warning">額滿</Badge>;
 }
 
-/** 會員的課程場次頁 `/m/courses`：未來可報名的場次、剩餘名額與實付金額，報名走模擬付款頁。額滿只顯示「額滿」（候補待 Story 8.4）。 */
+/** 會員的課程場次頁 `/m/courses`：未來可報名的場次、剩餘名額與實付金額，報名走模擬付款頁。額滿且開放候補時可加入候補（Story 8.4）。 */
 export default function MemberCoursesPage() {
   const h1Ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -28,6 +29,7 @@ export default function MemberCoursesPage() {
   }, []);
   const list = useQuery({ queryKey: MEMBER_SESSIONS_KEY, queryFn: listOpenSessions, retry: false, refetchOnMount: "always" });
   const sessions = list.data ?? [];
+  const qc = useQueryClient();
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
@@ -61,6 +63,8 @@ export default function MemberCoursesPage() {
                       </Button>
                     </div>
                   )}
+                  {full && <WaitlistAction session={s} onJoined={() => void qc.invalidateQueries({ queryKey: MEMBER_SESSIONS_KEY })}
+                    onStale={() => void qc.invalidateQueries({ queryKey: MEMBER_SESSIONS_KEY })} />}
                 </Card>
               </li>
             );

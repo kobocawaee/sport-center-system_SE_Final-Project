@@ -117,3 +117,14 @@ class SessionOut(BaseModel):
     # 會員分支才有：剩餘名額與依身分別算的實付金額
     remaining_seats: int | None = None
     amount_payable: int | None = None
+    # 會員分支才有：額滿且距開始超過截止小時才可候補（後端算）、本人候補順位（非候補中為 null）、截止小時數（對話文案用）
+    waitlist_open: bool | None = None
+    my_waitlist_position: int | None = None
+    waitlist_cutoff_hours: int | None = None
+
+
+class WaitlistOut(BaseModel):
+    enrollment_id: int
+    session_id: int
+    status: Literal["waitlisted"]
+    position: int

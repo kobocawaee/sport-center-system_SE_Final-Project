@@ -134,9 +134,13 @@ describe("課程錯誤碼（Story 8.1）", () => {
 });
 
 describe("課程報名錯誤碼（Story 8.3）", () => {
-  it("SESSION_FULL 只有主訊息、不帶建議行（候補到 8.4 才有）", () => {
+  it("SESSION_FULL 帶候補建議行；SESSION_NOT_FULL、WAITLIST_CLOSED 文案（N 取自 details）", () => {
     expect(errorMessage("SESSION_FULL")).toBe("這個場次已額滿");
-    expect(suggestionForError("SESSION_FULL")).toBeNull();
+    expect(suggestionForError("SESSION_FULL")).toBe("您可以加入候補，候補不需先付款。");
+    expect(errorMessage("SESSION_NOT_FULL")).toBe("還有名額");
+    expect(suggestionForError("SESSION_NOT_FULL")).toBe("請直接報名。");
+    expect(messageForError(new ApiError("WAITLIST_CLOSED", 422, { waitlist_cutoff_hours: 3 }))).toBe("距開始 3 小時以內，已額滿且不開放候補");
+    expect(suggestionForError("WAITLIST_CLOSED")).toBe("請改選其他場次。");
   });
   it("ALREADY_ENROLLED 與不可報名三碼的訊息與建議行（EXPERIENCE.md 第 217、270 行）", () => {
     expect(errorMessage("ALREADY_ENROLLED")).toBe("已報名或候補");

@@ -20,8 +20,9 @@ def member_amount(uow, member_id: int, price: int) -> int:
     return simple_amount(price, identity.get_discount_rate(uow, category, taipei_date(uow.now)))
 
 
-def _lock_and_check(uow, payer, session_id: int) -> tuple[int, dict]:
-    """鎖會員與場次後依序檢查；回傳 (member_id, 場次列)。prepare 與 apply_paid 共用（同交易內重驗）。"""
+def lock_and_check_enrollable(uow, payer, session_id: int) -> tuple[int, dict]:
+    """鎖會員與場次後依序檢查到 `ALREADY_ENROLLED` 為止；回傳 (member_id, 場次列)。
+    付款報名（prepare／apply_paid）與加入候補（8.4）共用，不複製。"""
     if payer.kind != "member":
         raise DomainError("FORBIDDEN")
     member_id = payer.id
@@ -39,6 +40,12 @@ def _lock_and_check(uow, payer, session_id: int) -> tuple[int, dict]:
         raise DomainError("SESSION_STARTED")
     if repo.has_active_enrollment(uow.session, member_id, session_id):
         raise DomainError("ALREADY_ENROLLED")
+    return member_id, s
+
+
+def _lock_and_check(uow, payer, session_id: int) -> tuple[int, dict]:
+    """付款報名：共用檢查之後再確認尚有名額（占用 >= 名額為 `SESSION_FULL`）。prepare 與 apply_paid 共用（同交易內重驗）。"""
+    member_id, s = lock_and_check_enrollable(uow, payer, session_id)
     if repo.count_occupied(uow.session, session_id) >= s["seat_limit"]:
         raise DomainError("SESSION_FULL")
     return member_id, s

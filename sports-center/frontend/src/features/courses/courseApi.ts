@@ -84,3 +84,14 @@ export async function cancelSession(sessionId: number): Promise<SessionOut> {
   if (error || !data) throw parseApiError(response.status, error);
   return data;
 }
+
+export type WaitlistOut = components["schemas"]["WaitlistOut"];
+
+/** 額滿時加入候補（不付款）；回候補順位。 */
+export async function joinWaitlist(sessionId: number): Promise<WaitlistOut> {
+  const { data, error, response } = await api.POST("/api/v1/sessions/{session_id}/waitlist", {
+    params: { path: { session_id: sessionId } },
+  });
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
+}
