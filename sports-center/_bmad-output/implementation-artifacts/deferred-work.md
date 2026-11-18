@@ -768,3 +768,8 @@
   summary: 付款成功後 `return_to` 暫指 `/m/courses`（我的紀錄的報名分頁要到 8.9 才有）；8.9 建立「課程報名」分頁後改導向該分頁，並把 `waitlist_promoted`、`session_cancelled` 等通知加入 `AVAILABLE_TARGETS`。
   evidence: `MemberCoursesPage.tsx` `ENROLL_RETURN_TO`。
 
+
+## Deferred from: code review of spec-8-3-瀏覽與報名課程.md (2026-11-18)
+
+- 會員場次清單沒標示「已報名／停權」，已報名場次的報名鈕仍可按，要到付款頁才得 `ALREADY_ENROLLED`。清單加 `already_enrolled` 欄位屬 8.9／UX 調整。（`courses/repository.py` `list_open_sessions_for_member`）
+- `EnrollmentSource.apply_refunded` 只驗報名存在、不驗 `cancelled`。目前唯一呼叫端（停課）已先改狀態，`request_refund` 亦拒絕；8.5 建立取消報名流程時加防線。（`courses/payable.py`）

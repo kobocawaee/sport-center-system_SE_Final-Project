@@ -315,10 +315,14 @@ def test_停課_四筆報名取消_已報名者各退400_四則通知(env):
     res = client(app, "ops_manager").post(f"{SESSIONS}/{sid}/cancel")
     assert res.status_code == 200 and res.json()["status"] == "cancelled"
     assert {r["status"] for r in rows(engine, "SELECT status FROM enrollment")} == {"cancelled"}
-    refunds = rows(engine, "SELECT source_id, amount, member_id FROM payment WHERE type='refund' ORDER BY source_id")
-    assert [(r["source_id"], r["amount"]) for r in refunds] == [(e["a"], 400), (e["b"], 400)]
-    notes = rows(engine, "SELECT member_id, event_type FROM notification WHERE event_type='session_cancelled'")
+    refunds = rows(engine, "SELECT source_type, source_id, amount, member_id FROM payment WHERE type='refund' ORDER BY source_id")
+    assert [(r["source_type"], r["source_id"], r["amount"], r["member_id"]) for r in refunds] == [
+        ("enrollment", e["a"], 400, members[0]),
+        ("enrollment", e["b"], 400, members[1]),
+    ]  # 退給各自報名的會員
+    notes = rows(engine, "SELECT member_id, event_type, content FROM notification WHERE event_type='session_cancelled'")
     assert sorted(n["member_id"] for n in notes) == sorted(members)
+    assert all("瑜珈入門" in n["content"] for n in notes)  # 通知內文帶課程名
 
 
 def test_停課失敗_整筆回滾_場次報名維持_無退款列(env, monkeypatch):

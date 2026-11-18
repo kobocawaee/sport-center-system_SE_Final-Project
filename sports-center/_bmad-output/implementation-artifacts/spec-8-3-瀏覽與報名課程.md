@@ -98,3 +98,35 @@ context:
 - `docker compose exec api pytest -q` -- 全綠
 - `docker compose exec web npm test` -- 全綠
 - `npm run check:api`（主機 `frontend/`，先 `git add` schema）-- 結束碼 0
+
+### Review Findings
+
+- [x] [Review][Patch] 停課退款測試斷言不足：補驗退款列 `source_type='enrollment'`、`member_id` 等於各報名會員，以及 `session_cancelled` 通知 payload 含 `course_name`、`session_start` [backend/tests/integration/test_enrollment.py `test_停課_四筆報名取消_已報名者各退400_四則通知`]
+- [x] [Review][Patch] `frontend/tsconfig.tsbuildinfo` 是建置產物卻被一併提交，且沒有 .gitignore：從版控移除（`git rm --cached`）並加入忽略 [frontend/tsconfig.tsbuildinfo]
+- [x] [Review][Defer] 會員場次清單沒標示「已報名／停權」，報名鈕在已報名場次仍可按，要到付款頁才得 `ALREADY_ENROLLED` — deferred: 規格流程本就靠該錯誤碼；清單加 `already_enrolled` 欄位屬 8.9／UX 調整 [backend/app/modules/courses/repository.py `list_open_sessions_for_member`]
+- [x] [Review][Defer] `EnrollmentSource.apply_refunded` 只驗報名存在、不驗 `cancelled` — deferred: 目前唯一呼叫端（停課）已先改 `cancelled`，`request_refund` 也拒絕；8.5 建立取消報名流程時一併加防線 [backend/app/modules/courses/payable.py:73]
+
+#### Rejected
+
+- 退款端點對 `source_type=enrollment` 無測試（VG）— false：兩端點在路由層就以 `Literal` 擋掉（`payments/schemas.py:77,82`、`payments/router.py:130`），回 400 `VALIDATION_ERROR`，`test_ticket_refund.py:320` 已有測試且驗證不產生退款列；`request_refund`／`refund_preview` 的拒絕只是第二層。
+- `schema.d.ts` 不在 diff（Blind）— false：已提交（`git diff --stat` 列出），前端已讀得到 `enrolled_count` 等欄位。
+- 複查只比對會員集合（Edge）— false：會員都已鎖定，報名的建立／取消都要先鎖會員，鎖住期間其狀態不會變；候補遞補是 8.6，到時再看。
+- `lock_member` 回傳被忽略（Edge/VG）— low：FK 保證會員存在，真缺會員時 `payments.refund` 會 `NOT_FOUND` 並整筆回滾；加防線不值得。
+- `enrolled` 但 `amount_payable` 為 NULL 被當 0（Edge/Blind）— false：`apply_paid` 一律寫入金額；0 元課程不退款是正確行為。
+- 管理者 principal 呼叫 `payments.refund`（Edge）— false：停課測試以管理者身分實際退款成功。
+- `member_amount` N+1、單筆失敗拖垮整份清單（Edge/Blind/AA）— low：開放場次數量小，且會員分類必存在；修法要重構金額計算。
+- `_lock_and_check` 未鎖課程列（Edge）— 已在 deferred-work 記錄（課程狀態與報名競態）。
+- `apply_paid` 重算金額可能與 prepare 不同（Edge）— low：同一交易、同一天、同一折扣，除非管理者在毫秒間改折扣，不值得處理。
+- 取消後再報名沿用同 key 重放舊付款（Edge）— false：同 key 重放正是冪等的定義。
+- migration 缺 `member_id` 索引、缺 `cancelled_at`（Edge/Blind）— low：目前沒有依會員查詢；8.9 建紀錄查詢時再加。
+- migration 多一個 `ck_enrollment_amount`（AA）— low：無害的額外防線，刪除只是少一層保護。
+- 前端 401 無導向、`amount_payable` 缺值顯示 NT$ 0（Edge/Blind）— false／low：後端對會員必回金額；全域已有 `UNAUTHENTICATED` 文案，頁面屬一般錯誤顯示。
+- 對話框 counts 為 null／0 筆的文案、`SessionsPanel` 人數欄不含待繳費（Blind/Edge）— low：外觀問題，數字取自剛重取的清單。
+- 停課對話多一句說明（AA）— low：不違反規格，只是文字比 EXPERIENCE.md 多。
+- `ALREADY_ENROLLED` 建議行指向 8.9 才有的分頁（Blind/AA）— low：規格與 EXPERIENCE.md 第 217 行明定；deferred-work 已記錄。
+- 會員 `course_id=0` 回 400（Blind/AA）— 修法是改規格，已在 Implementation Notes 記為已知偏差。
+- 已開始場次不可停課（Edge）— 規格明定的決定（避免對已上完的課退款）。
+- spec `status: done` 與 sprint-status `review` 不一致（Blind）— 本流程結尾會同步。
+- 缺「courses 依賴方向」單元測試（AA）— low：既有 `test_payment_guard` 守的是反向；courses 的 import 已在規格中約定，補測試成本高於收益。
+- 其他測試缺口（停權前報名仍有效、`apply_paid` 重驗、分類 NOT_FOUND）、前端測試斷言偏弱、重複測試 helper（Blind）— low：不影響正確性。
+- monkeypatch 並行測試、`item_name` 重放為空（VG/AA）— 並行測試已延到 8.10，`item_name` 已在 deferred-work 記錄。
