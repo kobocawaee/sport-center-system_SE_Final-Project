@@ -76,3 +76,11 @@ def update_staff(session: Session, staff_id: int, changes: dict, revoke_at: date
         text(f"UPDATE staff SET {sets} WHERE id = :id RETURNING {_COLUMNS}"), params
     ).mappings().first()
     return dict(row) if row else None
+
+
+def list_active_coaches(session: Session) -> list[dict]:
+    """啟用中的教練（id、name），依 id 排序；供課程維護的教練下拉（Story 8.1）。"""
+    rows = session.execute(
+        text("SELECT id, name FROM staff WHERE role = 'coach' AND status = 'active' ORDER BY id")
+    ).mappings().all()
+    return [dict(r) for r in rows]

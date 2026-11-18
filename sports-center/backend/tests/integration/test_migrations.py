@@ -291,3 +291,18 @@ def test_0017_停權中累積三筆_期滿後同一次排程記v7_v8_v7觸發(mi
     finally:
         command.upgrade(cfg, "head")
         truncate_business_tables(migrated_engine)
+
+
+def test_0018_course_往返(migrated_engine, test_database_url):
+    """Story 8.1：降到 0017 兩張課程表消失，升回 0018 兩條 EXCLUDE 與外鍵都在。"""
+    cfg = alembic_config(test_database_url)
+    try:
+        command.downgrade(cfg, "0017")
+        assert not {"course", "course_session"} & set(inspect(migrated_engine).get_table_names())
+        command.upgrade(cfg, "0018")
+        assert {"course", "course_session"} <= set(inspect(migrated_engine).get_table_names())
+        with migrated_engine.connect() as c:
+            names = {r[0] for r in c.execute(text("SELECT conname FROM pg_constraint WHERE contype = 'x'"))}
+        assert {"ex_course_session_classroom", "ex_course_session_coach"} <= names
+    finally:
+        command.upgrade(cfg, "head")

@@ -58,6 +58,10 @@ export const ERROR_MESSAGES: Record<string, string> = {
   NO_PAYMENT_TO_REFUND: "無法退費：沒有可退的付款金額",
   REFUND_EXCEEDS_PAYMENT: "無法退費：沒有可退的付款金額",
   TICKET_VENUE_NOT_ENTRY: "票種只能適用於入場制場地",
+  INVALID_COACH: "教練須為啟用中教練",
+  COURSE_VENUE_NOT_CLASSROOM: "教室須為課程制場地",
+  SEAT_LIMIT_EXCEEDS_CAPACITY: "名額不可超過教室容量",
+  COURSE_SCHEDULE_CONFLICT: "場次時間衝突",
   ALREADY_INSIDE: "會員已在場內",
   VENUE_FULL: "人數已滿",
   NO_ENTRY_RECORD: "查無在場紀錄",
@@ -166,6 +170,13 @@ export const ERROR_SUGGESTIONS: Record<string, string> = {
 };
 
 export function suggestionForError(code: string | undefined | null, details?: Record<string, unknown>): string | null {
+  if (code === "COURSE_SCHEDULE_CONFLICT") {
+    // 8.1 改課程的教練或教室造成衝突（details.context）：使用者無法「調整場次時間」，改給換教練／教室的建議；
+    // 8.2 排定場次的衝突沒有 context，維持 EXPERIENCE 原句。與 EXPERIENCE 有意不同，見 spec-8-1
+    return details?.context === "course_update"
+      ? "請改選其他教練或教室，或先調整衝突的場次。"
+      : "請調整場次時間後再儲存。";
+  }
   if (code === "VENUE_CLOSED") {
     // 預約：維修中／停用→改選其他場地；不在開放時間→改選開放時間內時段（EXPERIENCE.md 錯誤碼節）
     if (details?.reason === "outside_hours") return "請改選開放時間內的時段。";

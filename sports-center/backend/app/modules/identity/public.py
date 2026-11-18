@@ -2,7 +2,7 @@
 from datetime import date
 from decimal import Decimal
 
-from app.modules.identity import repository
+from app.modules.identity import repository, staff_repository
 from app.platform.uow import UnitOfWork
 
 
@@ -58,3 +58,16 @@ def list_member_briefs(uow: UnitOfWork, member_ids: list[int]) -> dict[int, dict
 def lock_member(uow: UnitOfWork, member_id: int) -> bool:
     """鎖定會員列直到交易結束，讓同一會員的並行建立預約排隊（R10 統計前先鎖，鎖順序 member → venue → reservation）；查無回 False。"""
     return repository.lock_member(uow.session, member_id)
+
+
+def get_staff_brief(uow: UnitOfWork, staff_id: int) -> dict | None:
+    """員工簡表 `{id, name, role, status}`（Story 8.1 檢查教練用）；查無回 None。不鎖列。"""
+    staff = staff_repository.get_staff(uow.session, staff_id)
+    if staff is None:
+        return None
+    return {"id": staff["id"], "name": staff["name"], "role": staff["role"], "status": staff["status"]}
+
+
+def list_active_coaches(uow: UnitOfWork) -> list[dict]:
+    """啟用中教練 `[{id, name}]`，依 id 排序（Story 8.1）。"""
+    return staff_repository.list_active_coaches(uow.session)
