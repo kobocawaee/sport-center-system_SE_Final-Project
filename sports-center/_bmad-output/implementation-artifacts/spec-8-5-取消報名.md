@@ -2,7 +2,7 @@
 title: 'Story 8.5 取消報名'
 type: 'feature'
 created: '2026-11-19'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -83,3 +83,20 @@ context:
 - `docker compose exec api pytest -q` -- 全綠
 - `docker compose exec web npm test` -- 全綠
 - `npm run check:api`（主機 `frontend/`，先 `git add` schema）-- 結束碼 0
+
+### Review Findings
+
+- [x] [Review][Patch] 補測試：`enrolled` 且 `amount_payable` 為 0／NULL 取消，應回 200、`refund_amount == 0`、不新增 refund 列 [backend/tests/integration/test_cancel_enrollment.py]
+- [x] [Review][Defer] 取消與停課／兩次取消的並行測試（鎖順序、只退一次）— deferred: 已記在 deferred-work.md 的 8.8／8.10 條目，不重複新增
+- [x] [Review][Defer] `SESSION_STARTED` 在 `errors.ts` 的文案是「無法報名」，取消情境語意不符 [frontend/src/shared/errors.ts:73] — deferred: 已記在 deferred-work.md，8.9 做畫面時寫取消專屬文案
+
+#### Rejected
+
+- 退款金額取自 `amount_payable` 而非付款帳：`payments.refund` 內已以 `refund_totals` 檢查 `REFUND_EXCEEDS_PAYMENT`，且與 `cancel_session` 既有寫法一致（false）。
+- `enrolled` 有金額卻無付款列而卡 422：`enrolled` 只由付款成功轉入，正常資料不會出現（false）。
+- 場次已 `cancelled` 仍有有效報名：停課會同交易取消全部有效報名，不可能出現（false）。
+- 規則參數缺值使 `int()` 失敗：uow 例外會整筆回滾，狀態不會殘留；該參數為既有種子規則（false）。
+- 取消後未遞補候補：規格明訂屬 Story 8.6，已記在 deferred-work（依規格不處理）。
+- `apply_refunded` 沿用 `ENROLLMENT_NOT_CANCELLABLE`：僅內部防線路徑的訊息不精確，使用者不會遇到（low，不值得改）。
+- 時間為 naive 會 TypeError：`start_at`、`uow.now` 皆為 aware（false）。
+- 規格 status／checkbox 未更新、docstring 寫死 24 小時、import 順序、測試雜訊、deferred-work 格式、path 邊界測試、refund 列欄位斷言、稽核通知：改規格不採納；其餘為純外觀或規格範圍外（low，不值得改）。

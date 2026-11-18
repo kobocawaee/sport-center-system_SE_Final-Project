@@ -67,6 +67,18 @@ def test_差1秒_取消成功但無退款(env):
     assert status_of(engine, eid) == "cancelled" and refunds(engine) == []
 
 
+@pytest.mark.parametrize("amount", [0, None])
+def test_已報名但應付金額為0或NULL_取消成功_不退款(env, amount):
+    app, engine, *_, sid, m = setup(env)
+    app.state.clock = FixedClock(START_AT - timedelta(days=3))  # 遠早於 24 小時線
+    m = login(app, "m@x.com")  # 改時鐘後需重新登入（工作階段依時鐘過期）
+    eid = seed_enrollment(engine, me(engine), sid, "enrolled", amount)
+    res = cancel(m, eid)
+    assert res.status_code == 200, res.text
+    assert res.json() == {"id": eid, "status": "cancelled", "refund_amount": 0}
+    assert status_of(engine, eid) == "cancelled" and refunds(engine) == []
+
+
 def test_參數改48小時_界線隨之改變(env):
     app, engine, *_, sid, m = setup(env)
     with engine.begin() as c:
