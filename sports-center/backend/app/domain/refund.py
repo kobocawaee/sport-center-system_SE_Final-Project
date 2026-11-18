@@ -26,6 +26,14 @@ def reservation_refund(amount: int, use_date: date, now: datetime, days_before: 
     return amount if now.astimezone(_TAIPEI) < reservation_refund_deadline(use_date, days_before) else 0
 
 
+def session_refund(amount: int, start_at: datetime, now: datetime, hours_before: int) -> int:
+    """課程報名取消的可退金額（R6，Story 8.5）：距開始 >= `hours_before` 小時（含剛好）全額退，否則 0。
+
+    `hours_before` 取自規則參數 `session_cancel_refund_hours_before`，由呼叫端讀出傳入；`now`、`start_at` 須為 aware 時間。
+    """
+    return amount if start_at - now >= timedelta(hours=hours_before) else 0
+
+
 # ---- 會員票券退費（Story 6.3）----
 
 _ONE = Decimal(1)

@@ -67,6 +67,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   SESSION_NOT_FULL: "還有名額",
   WAITLIST_CLOSED: "已額滿且不開放候補", // 帶 details.waitlist_cutoff_hours 時見 messageForError
   ALREADY_ENROLLED: "已報名或候補",
+  ENROLLMENT_NOT_CANCELLABLE: "這筆報名目前無法取消",
   COURSE_INACTIVE: "這個課程或場次目前無法報名",
   SESSION_NOT_OPEN: "這個課程或場次目前無法報名",
   SESSION_STARTED: "這個課程或場次目前無法報名", // 停課對話另用專屬文案「場次已開始，無法停課」

@@ -772,7 +772,7 @@
 ## Deferred from: code review of spec-8-3-瀏覽與報名課程.md (2026-11-18)
 
 - 會員場次清單沒標示「已報名／停權」，已報名場次的報名鈕仍可按，要到付款頁才得 `ALREADY_ENROLLED`。欄位已於 8.4 加入（`already_enrolled`，`service.list_sessions`），8.9 只剩畫面（已報名徽章、報名鈕處理）。（`courses/repository.py` `list_open_sessions_for_member`）
-- `EnrollmentSource.apply_refunded` 只驗報名存在、不驗 `cancelled`。目前唯一呼叫端（停課）已先改狀態，`request_refund` 亦拒絕；8.5 建立取消報名流程時加防線。（`courses/payable.py`）
+- 【Story 8.5 已處理（2026-11-19）：`apply_refunded` 報名須存在且已 `cancelled`，否則 `NOT_FOUND`／`ENROLLMENT_NOT_CANCELLABLE`，`test_cancel_enrollment.py` 已補】`EnrollmentSource.apply_refunded` 只驗報名存在、不驗 `cancelled`。（`courses/payable.py`）
 
 ## Deferred from: spec-8-4-額滿候補與候補截止.md (2026-11-18)
 
@@ -786,3 +786,18 @@
 ## Deferred from: code review of spec-8-4-額滿候補與候補截止.md (2026-11-18)
 
 - 候補截止 job 的 course_session 鎖序與 `join_waitlist` 併發沒有測試：`test_waitlist_cutoff_race.py` 三個測試只靠會員鎖與 `SKIP LOCKED`，把 `get_session_for_enroll(..., for_update=True)` 拿掉或換鎖序都不會失敗；`join_waitlist` 本身（兩人同時加入的順位與 `enrolled_at` 同刻排序、同人連點的 `uq_enrollment_active` 後備）也無併發測試。目前 job 只改 enrollment 狀態，影響小。補法：另開一條連線 `SELECT … FROM course_session FOR UPDATE`，斷言 `handle` 會阻塞到放鎖後才完成。（`courses/jobs.py`、`tests/concurrency/test_waitlist_cutoff_race.py`）
+
+## Deferred from: spec-8-5-取消報名.md (2026-11-19)
+
+- source_spec: `spec-8-5-取消報名.md`
+  summary: 【給 Story 8.6】取消報名後的遞補本張未做（`promote_waitlist` 尚不存在）：`courses/service.py` `cancel_enrollment` 在取消 `enrolled`／`pending_payment` 後須於同一交易呼叫 `promote_waitlist`（取消 `waitlisted` 不觸發；epics 8.5 AC5「待繳費取消後觸發遞補」、AC8「取消後場次有候補且距開始 > 2 小時，候補第 1 位改為 `pending_payment`」）。同時補這兩條的測試，並確認遞補與 8.4 截止判斷一致（見上方 8.4 給 8.6 的條目）。鎖順序 member → course_session → enrollment 已在 `cancel_enrollment` 完成，遞補時會再鎖候補者會員列，須照「不在持有場次鎖時再鎖會員」的做法（先讀、依 member_id 鎖、重讀）處理。
+  evidence: `courses/service.py` `cancel_enrollment` docstring；epics 8.5、8.6。
+- source_spec: `spec-8-5-取消報名.md`
+  summary: 【給 Story 8.9】取消報名的前端畫面本張未做（報名紀錄頁要到 8.9 才建立）：8.9 的課程報名分頁須提供「取消報名」鈕與確認對話（顯示可退金額：`enrolled` 且距開始 ≥ `session_cancel_refund_hours_before` 小時為全額，否則 0；候補與待繳費無退款），呼叫 `POST /enrollments/{id}/cancel`（`schema.d.ts` 已有型別）；成功後顯示退款金額、錯誤依 `code` 分支（`ENROLLMENT_NOT_CANCELLABLE`、`SESSION_STARTED`，訊息已在 `errors.ts`，`SESSION_STARTED` 的通用文案是「無法報名」，取消情境須另寫）。可退金額需由後端提供或前端以同一規則算：建議 8.9 的清單回傳 `refundable_amount`，不在前端重寫退費規則。
+  evidence: epics 8.5 分工「前端：查詢報名紀錄頁的『取消報名』與確認」。
+- source_spec: `spec-8-5-取消報名.md`
+  summary: 【給文件 B／C／D 同步】新端點 `POST /enrollments/{enrollment_id}/cancel`（`enroll`；回 `CancelEnrollmentOut`：`id`、`status`、`refund_amount`）；新錯誤碼 `ENROLLMENT_NOT_CANCELLABLE`（422）；`domain/refund.py` 新增 `session_refund`；使用規則參數 `session_cancel_refund_hours_before`（預設 24，既有）。停權中仍可取消報名。
+  evidence: `spec-8-5-取消報名.md`。
+- source_spec: `spec-8-5-取消報名.md`
+  summary: 【給 Story 8.8、8.10】`SESSION_STARTED` 在取消情境的語意是「場次已開始，無法取消報名」，`errors.ts` 現有文案為報名／停課用；8.9 做畫面時另寫取消專屬文案。8.10 並行測試補：同一報名同時兩次取消只退一次、取消與停課同時發生（鎖順序 member → course_session → enrollment）。
+  evidence: `courses/service.py` `cancel_enrollment`、`cancel_session`。

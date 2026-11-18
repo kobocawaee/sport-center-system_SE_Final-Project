@@ -125,6 +125,12 @@ class SessionOut(BaseModel):
     waitlist_cutoff_hours: int | None = None
 
 
+class CancelEnrollmentOut(BaseModel):
+    id: int
+    status: Literal["cancelled"]
+    refund_amount: int
+
+
 class WaitlistOut(BaseModel):
     enrollment_id: int
     session_id: int

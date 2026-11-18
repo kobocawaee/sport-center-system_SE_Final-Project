@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request
 
 from app.modules.courses import service
 from app.modules.courses.schemas import (
+    CancelEnrollmentOut,
     CourseCreate,
     CourseOut,
     CourseUpdate,
@@ -175,3 +176,29 @@ def join_waitlist(
 ):
     """額滿場次加入候補：不付款，建立 waitlisted 報名並回候補順位。"""
     return service.join_waitlist(request.app.state.engine, request.app.state.clock, principal, session_id)
+
+
+enrollments_router = APIRouter(prefix="/enrollments", tags=["enrollments"])
+
+
+@enrollments_router.post(
+    "/{enrollment_id}/cancel",
+    response_model=CancelEnrollmentOut,
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：員工（僅會員可取消報名）"},
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：報名不存在，或取消他人的報名"},
+        422: {
+            "model": ErrorResponse,
+            "description": "ENROLLMENT_NOT_CANCELLABLE（已取消、已出席、缺席；重複送出亦同）／SESSION_STARTED（場次已開始）",
+        },
+    },
+)
+def cancel_enrollment(
+    enrollment_id: Annotated[int, Path(ge=1, le=2**63 - 1)],
+    request: Request,
+    principal: Principal = Depends(require("enroll")),
+):
+    """會員取消本人的報名。已報名者依「開始前 24 小時（含）」全額退款，否則取消但不退款；候補與待繳費無退款。
+    不需 Idempotency-Key：重複送出時狀態已是 cancelled，回 ENROLLMENT_NOT_CANCELLABLE，不會重複退款。"""
+    return service.cancel_enrollment(request.app.state.engine, request.app.state.clock, principal, enrollment_id)

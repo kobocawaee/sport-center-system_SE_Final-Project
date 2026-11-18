@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from sqlalchemy import Engine
 
 from app.modules.courses import repository as repo
+from app.domain.refund import session_refund
 from app.domain.reservation_rules import to_taipei
 from app.domain.time_slots import within_venue_hours
 from app.modules.courses.schemas import CourseCreate, CourseUpdate, SessionCreate
@@ -16,6 +17,7 @@ from app.modules.venues import public as venues
 from app.platform.auth import Principal
 from app.platform.clock import Clock
 from app.platform.errors import DomainError
+from app.platform.ownership import ensure_self
 from app.platform.permissions import allows
 from app.platform.uow import UnitOfWork, open_uow
 
@@ -187,6 +189,41 @@ def join_waitlist(engine: Engine, clock: Clock, principal: Principal, session_id
             "enrollment_id": new_id, "session_id": session_id, "status": "waitlisted",
             "position": repo.waitlist_position(uow.session, new_id),
         }
+
+
+def cancel_enrollment(engine: Engine, clock: Clock, principal: Principal, enrollment_id: int) -> dict:
+    """會員取消自己的報名（Story 8.5）。路由已擋掉無 `enroll` 者（員工 403、訪客 401）。
+
+    他人的報名 404（先於任何鎖）；鎖順序 member → course_session → enrollment（與報名、停課一致）。
+    鎖完才判定：狀態不是有效報名 → `ENROLLMENT_NOT_CANCELLABLE`（先於已開始，`attended`／`absent` 必然已開始）；
+    場次已開始 → `SESSION_STARTED`。`enrolled` 依 `session_cancel_refund_hours_before` 全額或不退款，取消與退款同一交易。
+    重送時狀態已是 `cancelled`，回 `ENROLLMENT_NOT_CANCELLABLE`，不另用 Idempotency-Key。停權中仍可取消。
+    遞補（取消 `enrolled`／`pending_payment` 後）屬 Story 8.6，本函式尚未呼叫。
+    """
+    with open_uow(engine, clock) as uow:
+        peek = repo.get_enrollment(uow.session, enrollment_id)
+        if peek is None:
+            raise DomainError("NOT_FOUND")
+        ensure_self(principal, peek["member_id"])
+        if not identity.lock_member(uow, peek["member_id"]):
+            raise DomainError("NOT_FOUND")
+        s = repo.get_session_for_enroll(uow.session, peek["session_id"], for_update=True)
+        e = repo.get_enrollment(uow.session, enrollment_id, for_update=True)
+        if s is None or e is None:
+            raise DomainError("NOT_FOUND")
+        if e["status"] not in ("enrolled", "waitlisted", "pending_payment"):
+            raise DomainError("ENROLLMENT_NOT_CANCELLABLE", {"enrollment_status": e["status"]})
+        if s["start_at"] <= uow.now:  # 剛好開始也算已開始
+            raise DomainError("SESSION_STARTED")
+        repo.cancel_enrollment(uow.session, enrollment_id)
+        refund_amount = 0
+        if e["status"] == "enrolled" and (e["amount_payable"] or 0) > 0:
+            refund_amount = session_refund(
+                e["amount_payable"], s["start_at"], uow.now, int(uow.rules.get("session_cancel_refund_hours_before"))
+            )
+            if refund_amount > 0:
+                payments.refund(uow, principal, "enrollment", enrollment_id, refund_amount)
+        return {"id": enrollment_id, "status": "cancelled", "refund_amount": refund_amount}
 
 
 def _enrollment_counts(affected: list[dict]) -> dict:

@@ -855,6 +855,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/enrollments/{enrollment_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Enrollment
+         * @description 會員取消本人的報名。已報名者依「開始前 24 小時（含）」全額退款，否則取消但不退款；候補與待繳費無退款。
+         *     不需 Idempotency-Key：重複送出時狀態已是 cancelled，回 ENROLLMENT_NOT_CANCELLABLE，不會重複退款。
+         */
+        post: operations["cancel_enrollment_api_v1_enrollments__enrollment_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ticket-types": {
         parameters: {
             query?: never;
@@ -1134,6 +1155,18 @@ export interface components {
             decision: "approve" | "reject";
             /** Reason */
             reason?: string | null;
+        };
+        /** CancelEnrollmentOut */
+        CancelEnrollmentOut: {
+            /** Id */
+            id: number;
+            /**
+             * Status
+             * @constant
+             */
+            status: "cancelled";
+            /** Refund Amount */
+            refund_amount: number;
         };
         /** CancelReservationOut */
         CancelReservationOut: {
@@ -5289,6 +5322,64 @@ export interface operations {
                 };
             };
             /** @description SUSPENDED／COURSE_INACTIVE／SESSION_NOT_OPEN／SESSION_STARTED／SESSION_NOT_FULL（還有名額）／WAITLIST_CLOSED（距開始已在截止小時內，details.waitlist_cutoff_hours） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cancel_enrollment_api_v1_enrollments__enrollment_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancelEnrollmentOut"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：員工（僅會員可取消報名） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：報名不存在，或取消他人的報名 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ENROLLMENT_NOT_CANCELLABLE（已取消、已出席、缺席；重複送出亦同）／SESSION_STARTED（場次已開始） */
             422: {
                 headers: {
                     [name: string]: unknown;
