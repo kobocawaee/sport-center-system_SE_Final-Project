@@ -3,7 +3,7 @@ title: 'Story 8.1 課程維護'
 type: 'feature'
 created: '2026-11-18'
 baseline_commit: 'baa7739a01ffb3010ea8f6b2f25714e0a6a11a67'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -92,6 +92,29 @@ context:
 - Given 課程下架，when 會員報名其場次（Story 8.3），then 被拒絕；但已排定場次與既有報名不受影響（本張只驗：下架不改動場次資料；報名端拒絕由 8.3 實作並測）。
 - Given 工作人員、教練、系統管理員、會員、訪客，when 呼叫 `/courses` 任一端點，then 訪客 401、其餘 403，不回資料。
 
+### Review Findings
+
+- [x] [Review][Decision] （已決定：維持現狀，見 Spec Change Log）PATCH 未以「合併後的值」重驗教練／教室／名額 — frozen 區寫「新增與 PATCH 以合併後的值檢查」，`service.update_course` 只在欄位有改時檢查教練與教室（Implementation Notes 有意為之，並有 `test_教練日後停用_只改價格不被擋`）。需人決定：維持現況並在 Spec Change Log 記一筆，或改回每次 PATCH 都重驗。（acceptance-auditor；low–medium）
+- [x] [Review][Patch] 說明欄空白字串存成 `""`，前端送 `null`，API 有兩種「無說明」表示 [backend/app/modules/courses/schemas.py:Description]；前端 `CourseForm` 比對 `''` 與 `null` 會多送一次 PATCH（同根因）。修法：schema 把 strip 後為空的 description 轉 `None`，補單元測試。（blind-hunter+edge-case-hunter+verification-gap；low）
+- [x] [Review][Patch] 409 衝突清單未顯示結束時間 [frontend/src/features/courses/courseRules.ts `conflictSessions`、CourseForm.tsx] — frozen 區要求列出開始／結束時間，後端已回 `end_at`，前端丟棄。（acceptance-auditor；low）
+- [x] [Review][Patch] 缺資料庫約束與邊界測試 [backend/tests/integration/test_courses.py `test_資料庫約束_兩條EXCLUDE與CHECK`] — 拿掉 `ck_course_price`、`ck_course_status`、`ck_course_session_status`、`ck_course_session_date` 任一條，全部測試仍通過；另缺 PATCH 不存在的 `classroom_id`（422 field `classroom_id`）測試。（verification-gap+blind-hunter；low–medium）
+- [x] [Review][Patch] `staff_repository.py`、`staff_router.py`、`staff_schemas.py`、`staff_service.py` 結尾缺換行。（blind-hunter+acceptance-auditor；low，純外觀）
+- [x] [Review][Defer] 無「courses 不 import 他模組 repository／router」的靜態檢查 [backend/tests/unit/] — deferred: spec 允許「若無則人工確認」，目前 import 皆為 `public`；Task 勾選但未附人工確認紀錄。可併入日後的模組依賴檢查。
+- [x] [Review][Defer] 無並行測試（兩個同課程 PATCH、PATCH 對場次寫入）— deferred: 屬 Story 8.10「課程名額並行正確性」範圍，8.2 寫入場次後才有意義。
+- [x] [Review][Defer] `course.coach_id`／`course.classroom_id`（及 `course_session.coach_id`）無一般 FK 索引 — deferred: 現階段課程量小；8.2／8.7 依實際查詢決定要不要加。
+
+#### Rejected
+
+- 教練／教室為 NULL 容量或 `get_venue` 回 None 導致 500（edge-case）— false：`venue.capacity` 為必填欄位（schema `capacity: Capacity`），課程對教室有 FK，場地不刪除。
+- 進行中場次（start_at ≤ now < end_at）不同步（edge-case）— false：spec 明定「尚未開始且 open」才同步，已有 `start_at > :now` 與測試。
+- 教練並行停用未鎖員工列、409 清單可能為空、非 EXCLUDE 的 IntegrityError 成 500（edge-case）— low：需並行改動才會出現，修法要加鎖或重試分支，不值得。
+- 未改教室時 PATCH 名額不驗 `usage_mode`（edge-case）— low：Implementation Notes 有意為之，場地改模式已記於 deferred-work。
+- 表單改以舊快照比對差異（blind+edge）— false：只送使用者改過的欄位，不會覆蓋伺服器端已改的其他欄位；同一欄位覆蓋已記於 deferred-work（無樂觀鎖）。
+- `suggestionForError(e.code)` 未帶 details（blind+edge）— low：下架不會產生衝突碼，目前無影響。
+- 課程名稱控制字元、重複課程名稱、下架對話文案「無法報名」、UTF-16 長度計算、教練／教室清單失敗時按鈕仍可按、`as VenueOut` 轉型、重複常數上限、`ix_course_status` 未使用、import 排序 — low：開發者或使用者日常不會遇到，或修法多於直接更正。
+- `schema.d.ts` 不在 diff（acceptance-auditor）— false：該檔已提交（+353 行），是本次審查產生 diff 時排除了它。
+- `test_coaches.py` 檔案不存在、`ConfirmDelistDialog` 無獨立測試、`deferred-work.md` 改動既有「Epic 7→Story 8.7」— low：覆蓋率已在 `test_courses.py`／`CoursesPage.test.tsx`，文件校正無害。
+
 ## Implementation Notes
 
 - 檔案：`migrations/versions/0018_course.py`；`modules/courses/{schemas,repository,service,router,errors}.py`；identity 新增 `public.get_staff_brief`／`list_active_coaches`、`staff_repository.list_active_coaches`、`staff_service`、`staff_schemas.CoachOut`、`staff_router.coaches_router`（掛在 identity router 底下）；`main.py` 匯入與掛載。
@@ -102,6 +125,8 @@ context:
 - 與 spec 的小差異：新增「`test_migrations` 0018 往返」與「教練日後停用、只改價格不被擋」兩個額外測試；`seed-demo` 未動。
 
 ## Spec Change Log
+
+- 2026-11-18 code review 決定：「以合併後的值檢查」釐清為——名額檢查以合併後的名額與教室計算；教練、教室資格只在該欄位出現在 PATCH 時檢查。理由：避免教練停用或場地改模式後，連改價格、下架（同走 PATCH）都被擋；依 epics AC2，是「選擇」不合格教練才拒絕。程式不變。
 
 ## Review Triage Log
 

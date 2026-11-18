@@ -157,7 +157,7 @@ describe("CoursesPage", () => {
     expect((await within(form).findByRole("alert")).textContent).toContain("場次時間衝突");
     expect(within(form).getByText("請改選其他教練或教室，或先調整衝突的場次。")).toBeTruthy();
     const items = within(within(form).getByRole("list", { name: "衝突場次" })).getAllByRole("listitem");
-    expect(items.map((i) => i.textContent)).toEqual(["2026/11/20 10:00　飛輪（教練衝突）"]);
+    expect(items.map((i) => i.textContent)).toEqual(["2026/11/20 10:00–11:00　飛輪（教練衝突）"]);
     await waitFor(() =>
       expect(vi.mocked(api.GET).mock.calls.filter((c) => (c as unknown[])[0] === "/api/v1/courses").length).toBeGreaterThan(before),
     );

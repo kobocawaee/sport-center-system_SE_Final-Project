@@ -40,6 +40,9 @@ function ErrorLine({ id, e }: { id: string; e?: FieldError }) {
 }
 
 /** 新增／編輯課程。改教練或教室造成場次衝突（409）時，在表單上方列出衝突場次，課程維持原狀。 */
+// 說明的空字串與 null 視為相同（舊資料可能存成空字串）
+const norm = (x: unknown) => (x === "" ? null : x);
+
 export default function CourseForm({ mode, course, coaches, classrooms, onDone, onFailed, onCancel, onUnauthenticated }: Props) {
   const [v, setV] = useState<CourseValues>({
     name: course?.name ?? "", coach_id: course ? String(course.coach_id) : "", classroom_id: course ? String(course.classroom_id) : "",
@@ -86,7 +89,7 @@ export default function CourseForm({ mode, course, coaches, classrooms, onDone, 
       } else {
         const body: CourseUpdate = {};
         (Object.keys(next) as (keyof typeof next)[]).forEach((k) => {
-          if (next[k] !== course![k]) (body as Record<string, unknown>)[k] = next[k];
+          if (norm(next[k]) !== norm(course![k])) (body as Record<string, unknown>)[k] = next[k];
         });
         if (Object.keys(body).length === 0) return onCancel(); // 沒有變更
         saved = await updateCourse(course!.id, body);
@@ -128,7 +131,7 @@ export default function CourseForm({ mode, course, coaches, classrooms, onDone, 
             <ul aria-label="衝突場次" className="m-0 mt-2 list-disc pl-5 text-sm">
               {conflicts.map((s) => (
                 <li key={`${s.id}-${s.reason}`}>
-                  {s.start}　{s.course_name}（{s.reason === "coach" ? "教練" : "教室"}衝突）
+                  {s.start}{s.end && `–${s.end}`}　{s.course_name}（{s.reason === "coach" ? "教練" : "教室"}衝突）
                 </li>
               ))}
             </ul>

@@ -12,7 +12,7 @@ export type CourseErrors = Partial<Record<CourseField, FieldError>>;
 export const COURSE_FIELD_ORDER: CourseField[] = ["name", "coach_id", "classroom_id", "seat_limit", "price", "description"];
 
 /** 改教練或教室造成衝突時，後端 details.sessions 的一列。 */
-export type ConflictSession = { id: number; course_name: string; start: string; reason: "coach" | "classroom" };
+export type ConflictSession = { id: number; course_name: string; start: string; end: string; reason: "coach" | "classroom" };
 
 const INT = /^[0-9]+$/;
 const inRange = (raw: string, max: number) => INT.test(raw.trim()) && Number(raw) >= 1 && Number(raw) <= max;
@@ -41,9 +41,9 @@ export function conflictSessions(err: ApiError): ConflictSession[] {
   const raw = err.details.sessions;
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((s) => {
-    const r = s as { id?: unknown; course_name?: unknown; start_at?: unknown; reason?: unknown };
+    const r = s as { id?: unknown; course_name?: unknown; start_at?: unknown; end_at?: unknown; reason?: unknown };
     if (typeof r.id !== "number" || typeof r.course_name !== "string" || typeof r.start_at !== "string") return [];
-    return [{ id: r.id, course_name: r.course_name, start: sessionStartLabel(r.start_at), reason: r.reason === "coach" ? "coach" : "classroom" } as ConflictSession];
+    return [{ id: r.id, course_name: r.course_name, start: sessionStartLabel(r.start_at), end: typeof r.end_at === "string" ? (hhmm(r.end_at) ?? "") : "", reason: r.reason === "coach" ? "coach" : "classroom" } as ConflictSession];
   });
 }
 

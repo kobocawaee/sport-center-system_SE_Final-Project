@@ -136,6 +136,15 @@ def test_教室不存在_400(env):
     assert res.json()["error"]["details"]["fields"][0]["field"] == "classroom_id"
 
 
+def test_PATCH教室不存在_400(env):
+    app, _, ids = env
+    om = client(app, "ops_manager")
+    c = make(om, ids)
+    res = om.patch(f"{URL}/{c['id']}", json={"classroom_id": 999999})
+    assert res.status_code == 400 and res.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert res.json()["error"]["details"]["fields"][0]["field"] == "classroom_id"
+
+
 def test_名額邊界_21失敗_20成功(env):
     app, _, ids = env
     om = client(app, "ops_manager")
@@ -299,9 +308,17 @@ def test_資料庫約束_兩條EXCLUDE與CHECK(env):
     with pytest.raises(IntegrityError):  # end_at 須晚於 start_at
         add_session(engine, c["id"], ids["c02"], ids["小教室"], FUTURE, hours=0)
     add_session(engine, c["id"], ids["c01"], ids["韻律教室"], FUTURE + " + interval '1 hour'")  # 首尾相接（[) 區間）不衝突
-    with pytest.raises(IntegrityError):
-        with engine.begin() as conn:
-            conn.execute(text("UPDATE course SET seat_limit = 0"))
+    for stmt in (
+        "UPDATE course SET seat_limit = 0",
+        "UPDATE course SET price = 0",
+        "UPDATE course SET status = 'x'",
+        "UPDATE course_session SET status = 'x'",
+        # session_date 須等於 start_at 的台北日期
+        "UPDATE course_session SET session_date = session_date + 1",
+    ):
+        with pytest.raises(IntegrityError):
+            with engine.begin() as conn:
+                conn.execute(text(stmt))
 
 
 def test_教練下拉只含啟用中教練(env):

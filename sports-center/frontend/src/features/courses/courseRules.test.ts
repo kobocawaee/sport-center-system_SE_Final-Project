@@ -36,10 +36,10 @@ describe("courseRules", () => {
     expect(sessionStartLabel("2026-11-20T10:00:00+08:00")).toBe("2026/11/20 10:00");
     const e = new ApiError("COURSE_SCHEDULE_CONFLICT", 409, {
       sessions: [
-        { id: 5, course_name: "飛輪", start_at: "2026-11-20T10:00:00+08:00", reason: "coach" },
+        { id: 5, course_name: "飛輪", start_at: "2026-11-20T10:00:00+08:00", end_at: "2026-11-20T11:00:00+08:00", reason: "coach" },
         { id: "x", course_name: "壞資料", start_at: "2026-11-20T10:00:00+08:00" },
       ],
     });
-    expect(conflictSessions(e)).toEqual([{ id: 5, course_name: "飛輪", start: "2026/11/20 10:00", reason: "coach" }]);
+    expect(conflictSessions(e)).toEqual([{ id: 5, course_name: "飛輪", start: "2026/11/20 10:00", end: "11:00", reason: "coach" }]);
   });
 });

@@ -1,7 +1,7 @@
 """課程的請求／回應型別（Story 8.1）。自訂訊息不含使用者輸入值。"""
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 from app.platform.schemas import TaipeiDatetime
 
@@ -16,6 +16,11 @@ def _strip(value: object) -> object:
 
 CourseName = Annotated[str, BeforeValidator(_strip), Field(min_length=1, max_length=100, pattern=r"^[^\x00]+$")]
 Description = Annotated[str, BeforeValidator(_strip), Field(max_length=500, pattern=r"^[^\x00]*$")]
+def _blank_to_none(value: str | None) -> str | None:
+    """說明去空白後為空字串時視為未填（None），讓 API 只有一種「無說明」。"""
+    return value or None
+
+
 RefId = Annotated[int, Field(strict=True, ge=1, le=2**63 - 1)]
 SeatLimit = Annotated[int, Field(strict=True, ge=1, le=SEAT_LIMIT_MAX)]
 Price = Annotated[int, Field(strict=True, ge=1, le=PRICE_MAX)]
@@ -28,6 +33,8 @@ class CourseCreate(BaseModel):
     seat_limit: SeatLimit
     price: Price
     description: Description | None = None
+
+    _description_blank = field_validator("description")(_blank_to_none)
 
 
 class CourseUpdate(BaseModel):
@@ -42,6 +49,8 @@ class CourseUpdate(BaseModel):
     price: Price | None = None
     description: Description | None = None
     status: CourseStatus | None = None
+
+    _description_blank = field_validator("description")(_blank_to_none)
 
     @model_validator(mode="after")
     def _not_empty(self):

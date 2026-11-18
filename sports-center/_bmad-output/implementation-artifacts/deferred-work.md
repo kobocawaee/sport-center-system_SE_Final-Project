@@ -718,3 +718,9 @@
 - source_spec: `spec-8-1-課程維護.md`
   summary: 課程維護沒有稽核與樂觀鎖：兩位營運主管同時編輯同一門課，後存者以舊畫面比對差異送出，只會送出自己改的欄位（不會覆蓋對方沒碰的欄位），但可能覆蓋對方剛改的同一欄位；課程無 `updated_at`。嚴重度：低。
   evidence: `frontend/src/features/courses/CourseForm.tsx` 以編輯時的列比對差異；比照票種（5.1 Triage #14）。
+
+## Deferred from: code review of spec-8-1-課程維護.md (2026-11-18)
+
+- courses 缺「不 import 他模組 repository／router」的靜態檢查（spec Task 4 勾選但無檢查或人工確認紀錄）；目前只 import `identity.public`、`venues.public`。可併入日後的模組依賴檢查。
+- 缺並行測試（同課程兩個 PATCH、PATCH 對 `course_session` 寫入）；屬 Story 8.10 範圍。
+- `course.coach_id`、`course.classroom_id`、`course_session.coach_id` 無一般 FK 索引；8.2／8.7 依實際查詢再決定。

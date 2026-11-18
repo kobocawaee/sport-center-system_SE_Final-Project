@@ -13,6 +13,12 @@ def test_名稱與說明前後空白會被去掉():
     assert c.name == "瑜珈" and c.description == "說明"
 
 
+def test_空白說明視為未填():
+    assert CourseCreate(**{**BASE, "description": "   "}).description is None
+    u = CourseUpdate(description="  ")
+    assert u.description is None and "description" in u.model_fields_set
+
+
 @pytest.mark.parametrize(
     "over",
     [
