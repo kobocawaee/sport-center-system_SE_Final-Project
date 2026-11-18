@@ -33,7 +33,7 @@ type Props = {
  * 候補詢問（會員場次頁與付款頁「名額被搶」共用）：「加入候補」鈕開 AlertDialog「候補確認」
  * （EXPERIENCE.md：候補不需先付款、遞補後須在繳費期限內付款、開始前 N 小時未遞補自動取消），
  * 執行鈕「確認加入候補」、放棄鈕「返回」（預設焦點）；失敗就地顯示錯誤、對話不關閉。
- * 已候補者顯示「候補順位 N」；額滿但 `waitlist_open=false` 顯示 WAITLIST_CLOSED 說明。
+ * 已候補者顯示「候補順位 N」；本人已有有效報名（`already_enrolled`）不顯示候補區；額滿但 `waitlist_open=false` 顯示 WAITLIST_CLOSED 說明。
  */
 export default function WaitlistAction({ session, onJoined, onStale, onUnauthenticated }: Props) {
   const [open, setOpen] = useState(false);
@@ -67,7 +67,7 @@ export default function WaitlistAction({ session, onJoined, onStale, onUnauthent
     <>
       {session.my_waitlist_position != null ? (
         <Badge variant="warning">候補順位 {session.my_waitlist_position}</Badge>
-      ) : !session.waitlist_open ? (
+      ) : session.already_enrolled ? null : !session.waitlist_open ? (
         <WaitlistClosedNote cutoffHours={session.waitlist_cutoff_hours} />
       ) : (
         <Button

@@ -133,7 +133,7 @@ function PaymentForm() {
           {hint(previewError) && ` ${hint(previewError)}`}
         </p>
       )}
-      {seatTaken && !outcome && fullSession && (
+      {seatTaken && !outcome && fullSession && !fullSession.already_enrolled && (
         <Card className="gap-3 p-4 member:p-6">
           <WaitlistAction
             session={fullSession}
@@ -184,10 +184,10 @@ function PaymentForm() {
               </p>
             )}
             <div className="flex flex-col gap-2 sm:flex-row">
-              <Button type="button" disabled={submitting} onClick={() => void submit("success")}>
+              <Button type="button" disabled={submitting || waitlisted} onClick={() => void submit("success")}>
                 {submitting ? "處理中…" : "付款成功"}
               </Button>
-              <Button type="button" variant="outline" disabled={submitting} onClick={() => void submit("failure")}>
+              <Button type="button" variant="outline" disabled={submitting || waitlisted} onClick={() => void submit("failure")}>
                 {submitting ? "處理中…" : "付款失敗"}
               </Button>
             </div>

@@ -771,7 +771,7 @@
 
 ## Deferred from: code review of spec-8-3-瀏覽與報名課程.md (2026-11-18)
 
-- 會員場次清單沒標示「已報名／停權」，已報名場次的報名鈕仍可按，要到付款頁才得 `ALREADY_ENROLLED`。清單加 `already_enrolled` 欄位屬 8.9／UX 調整。（`courses/repository.py` `list_open_sessions_for_member`）
+- 會員場次清單沒標示「已報名／停權」，已報名場次的報名鈕仍可按，要到付款頁才得 `ALREADY_ENROLLED`。欄位已於 8.4 加入（`already_enrolled`，`service.list_sessions`），8.9 只剩畫面（已報名徽章、報名鈕處理）。（`courses/repository.py` `list_open_sessions_for_member`）
 - `EnrollmentSource.apply_refunded` 只驗報名存在、不驗 `cancelled`。目前唯一呼叫端（停課）已先改狀態，`request_refund` 亦拒絕；8.5 建立取消報名流程時加防線。（`courses/payable.py`）
 
 ## Deferred from: spec-8-4-額滿候補與候補截止.md (2026-11-18)
@@ -782,3 +782,7 @@
 - source_spec: `spec-8-4-額滿候補與候補截止.md`
   summary: 【給文件 B／C／D 同步】新端點 `POST /sessions/{session_id}/waitlist`（`enroll`；回 `WaitlistOut`：`enrollment_id`、`session_id`、`status`、`position`）；新錯誤碼 `SESSION_NOT_FULL`（422）、`WAITLIST_CLOSED`（422，`details.waitlist_cutoff_hours`）；新排程 job `cancel_waitlist_at_cutoff`（候補到開始前 `waitlist_cutoff_hours` 小時含剛好即取消、通知 `waitlist_cancelled`、不退款不記違規）；`GET /sessions` 會員分支新增 `waitlist_open`、`my_waitlist_position`、`waitlist_cutoff_hours`。候補順位為派生值（`(enrolled_at, id)` 名次），不存欄位。
   evidence: `spec-8-4-額滿候補與候補截止.md`。
+
+## Deferred from: code review of spec-8-4-額滿候補與候補截止.md (2026-11-18)
+
+- 候補截止 job 的 course_session 鎖序與 `join_waitlist` 併發沒有測試：`test_waitlist_cutoff_race.py` 三個測試只靠會員鎖與 `SKIP LOCKED`，把 `get_session_for_enroll(..., for_update=True)` 拿掉或換鎖序都不會失敗；`join_waitlist` 本身（兩人同時加入的順位與 `enrolled_at` 同刻排序、同人連點的 `uq_enrollment_active` 後備）也無併發測試。目前 job 只改 enrollment 狀態，影響小。補法：另開一條連線 `SELECT … FROM course_session FOR UPDATE`，斷言 `handle` 會阻塞到放鎖後才完成。（`courses/jobs.py`、`tests/concurrency/test_waitlist_cutoff_race.py`）

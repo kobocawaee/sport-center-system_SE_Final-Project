@@ -2102,6 +2102,8 @@ export interface components {
             waitlist_open?: boolean | null;
             /** My Waitlist Position */
             my_waitlist_position?: number | null;
+            /** Already Enrolled */
+            already_enrolled?: boolean | null;
             /** Waitlist Cutoff Hours */
             waitlist_cutoff_hours?: number | null;
         };

@@ -198,19 +198,27 @@ def test_會員清單_額滿但已在截止內_waitlist_open為false(env):
 
 
 @pytest.mark.parametrize("status", ["enrolled", "pending_payment", "waitlisted"])
-def test_已有有效報名者_waitlist_open為false(env, status):
+def test_已有有效報名者_already_enrolled為true_waitlist_open維持spec定義(env, status):
     app, engine, *_, sid, m = setup(env)
     fill(engine, sid, 1)
     seed_enrollment(engine, member_id(engine), sid, status)
     seed_enrollment(engine, add_member(engine, "z@x.com"), sid, "enrolled") if status == "waitlisted" else None
     (s,) = m.get(SESSIONS).json()
-    assert s["remaining_seats"] == 0 and s["waitlist_open"] is False
+    assert s["remaining_seats"] == 0 and s["waitlist_open"] is True and s["already_enrolled"] is True
+
+
+def test_沒有報名者_already_enrolled為false(env):
+    app, engine, *_, sid, m = setup(env)
+    fill(engine, sid, 1)
+    (s,) = m.get(SESSIONS).json()
+    assert s["already_enrolled"] is False
 
 
 def test_管理分支不帶會員新欄位(env):
     app, engine, *_, sid, _ = setup(env)
     (s,) = client(app, "ops_manager").get(SESSIONS).json()
     assert s["waitlist_open"] is None and s["my_waitlist_position"] is None and s["waitlist_cutoff_hours"] is None
+    assert s["already_enrolled"] is None
 
 
 # ---- 截止 job ----

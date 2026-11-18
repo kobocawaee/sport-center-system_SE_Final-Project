@@ -88,7 +88,15 @@ context:
 
 ## Spec Change Log
 
+- 2026-11-18 code review：`GET /sessions` 會員分支 `waitlist_open` 回到本 spec 定義（額滿且距開始 > 截止小時），不再含「本人已有報名」；新增 `already_enrolled`（本人在該場次已有 enrolled／waitlisted／pending_payment）。前端 `WaitlistAction` 於 `already_enrolled` 為 true（且無候補順位）時不顯示候補區；不顯示「已報名」徽章、不改報名鈕（8.9）。
+
 ## Review Triage Log
+
+code review（2026-11-18，branch diff vs main；blind-hunter、edge-case-hunter、verification-gap、acceptance-auditor）：1 decision-needed、1 patch、1 defer、19 rejected。
+- [x] [Review][Decision→Patch] 已報名／待付款者在額滿場次看到「不開放候補」 — 選「加 `already_enrolled`、`waitlist_open` 回到 spec 定義」，已修並補後端、前端測試。
+- [x] [Review][Patch] `PaymentPage` 已加入候補後付款鈕仍可按 — 已候補時停用「付款成功／付款失敗」，已補測試。
+- [x] [Review][Defer] job 的 course_session 鎖序與 `join_waitlist` 併發無測試 — deferred：影響小，已記入 deferred-work。
+- Rejected：`remaining_seats` 可能為負（SQL 已 `GREATEST(…,0)`）；`get_session_for_enroll` 回 None（FK 保證存在）；`waitlist_position` 回 None（同交易剛插入）；`find_due` 無 LIMIT／含已開始場次、`waitlist_cutoff_hours` 為 null、stale 錯誤後確認鈕仍可按、`PaymentPage` 查詢失敗無提示、`onUnauthenticated` 未接、`/pay` 雙訊息、deferred-work 缺項、測試風格等（low，修法需加分支或無具體傷害）；spec status 與 sprint 不一致（修法要改 spec）。
 
 ## Verification
 

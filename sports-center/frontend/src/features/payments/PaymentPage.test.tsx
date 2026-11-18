@@ -261,4 +261,14 @@ describe("PaymentPage：報名名額被搶（Story 8.4）", () => {
     await waitFor(() => expect(screen.queryByText(/這個場次已額滿/)).toBeNull());
     expect(screen.queryByText(/您可以加入候補/)).toBeNull();
   });
+
+  it("已加入候補後：付款成功／失敗鈕停用，避免再按得到看不見的 ALREADY_ENROLLED", async () => {
+    route({ ...SESSION, waitlist_open: false, my_waitlist_position: 1 });
+    vi.mocked(api.POST).mockResolvedValue(res(409, undefined, err("SESSION_FULL")) as never);
+    setup("/pay?source_type=enrollment&target=7&return_to=/m/courses");
+    fireEvent.click(await screen.findByRole("button", { name: "付款成功" }));
+    expect(await screen.findByText("候補順位 1")).toBeTruthy();
+    await waitFor(() => expect((screen.getByRole("button", { name: "付款成功" }) as HTMLButtonElement).disabled).toBe(true));
+    expect((screen.getByRole("button", { name: "付款失敗" }) as HTMLButtonElement).disabled).toBe(true);
+  });
 });

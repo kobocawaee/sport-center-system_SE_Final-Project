@@ -101,6 +101,13 @@ describe("會員課程場次頁（Story 8.3）", () => {
     expect(screen.queryByRole("button", { name: /^加入候補/ })).toBeNull();
   });
 
+  it("已有有效報名者（already_enrolled）：額滿也不顯示候補區（不顯示加入鈕、也不顯示不開放候補說明）", async () => {
+    setup(res(200, [session(7, 0, 400, { waitlist_open: true, already_enrolled: true })]));
+    expect(await screen.findByText("額滿")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^加入候補/ })).toBeNull();
+    expect(screen.queryByText(/不開放候補/)).toBeNull();
+  });
+
   it("沒有場次：顯示「目前沒有開放報名的場次」", async () => {
     setup(res(200, []));
     expect(await screen.findByText("目前沒有開放報名的場次")).toBeTruthy();
