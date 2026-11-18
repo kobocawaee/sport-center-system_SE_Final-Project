@@ -38,7 +38,7 @@
   evidence: `permissions.py:68` 的 `require(permission)` 為單鍵；走查時決定本 Story 先不做 `require_any`。選 Service 層分流時要自行檢查權限並對無權者回 403，不能漏掉。
 - source_spec: `spec-1-6-認證與權限骨架.md`
   summary: 本人檢查只涵蓋會員；FR 1.7「自己的課表、報名名單、點名」的教練本人檢查尚無輔助。
-  evidence: `ownership.py:6` 的 `ensure_self` 對員工一律回 404，教練不能用；Epic 7 實作課程相關端點時須補教練版本人檢查（例如 `ensure_own_course`）。
+  evidence: `ownership.py:6` 的 `ensure_self` 對員工一律回 404，教練不能用；Story 8.7 實作課程相關端點時須補教練版本人檢查（例如 `ensure_own_course`）。
 - source_spec: `spec-1-6-認證與權限骨架.md`
   summary: 「權限表只出現在 `permissions.py`」的守門測試防護力弱。
   evidence: `test_permissions.py:40` 只檢查同一檔案是否同時含 `front_desk` 與 `manage_venue`；他處另寫權限表只要不同時含這兩個字串就繞得過。規格要求以 grep 斷言，故依規格實作；若要加強可改為檢查 `frozenset({` 與角色常數同時出現，或以 AST 掃描。
@@ -703,3 +703,18 @@
 - source_spec: `spec-7-4-個人頁與會員查詢顯示違規點數與停權.md`
   summary: 【給文件 B／C 同步，順帶評估】員工端為了取得內部 id，`GET /violations` 新增的頂層 `member` 與會員卡片已由 `GET /members?q=` 取得的資料重複；卡片與 `/s/violations` 每次查詢都多發一次 `GET /members/{member_id}/suspension`（卡片的摘要不重試、每次打開重新查詢，是已同意的取捨）。若日後要減少請求，可讓 `GET /members?q=` 直接帶 `member.id` 之外的摘要，但會造成 identity ↔ compliance 互相引用，需先重新決定模組邊界。嚴重度：低。
   evidence: `compliance/schemas.py` `ViolationListOut.member`；`frontend/src/features/members/MemberCard.tsx` `MemberViolationSummary`、`frontend/src/features/violations/StaffViolationsPage.tsx` `useMemberSuspension`。
+- source_spec: `spec-8-1-課程維護.md`
+  summary: 場地改為非課程制、縮小容量或停用／維修後，既有課程（`course.classroom_id`）與名額不會重新檢查；課程仍掛在不再是課程制或容量不足的教室。與 5.1 票種的 `ticket_type`／場地改模式（第 431～432 行）同源，需和場地維護一併決定（例如場地 PATCH 時檢查是否有課程引用，或課程維護時標示異常）。
+  evidence: `venues/service.py` 的場地更新不查詢 `course`；`courses/service.py` 只在新增與修改課程時檢查 `usage_mode` 與 `capacity`（僅在有改教練／教室／名額時）。
+- source_spec: `spec-8-1-課程維護.md`
+  summary: 課程維護的並行競態：`PATCH /courses` 只鎖課程列，不鎖教室列；與同時發生的場地容量縮小（venues PATCH）互不排隊，可能讓名額大於新容量。窄窗口、僅營運主管與系統管理員同時操作才會發生。
+  evidence: `courses/service.py` `update_course`；場地鎖順序為 member → venue → 其他列，課程維護沒有會員，若要補鎖須在鎖課程前先鎖教室並跑並行測試。
+- source_spec: `spec-8-1-課程維護.md`
+  summary: 【給 Story 8.2、8.3】`course_session` 表本張只建結構、沒有寫入程式。8.2 寫入場次時要自行填 `session_date`（台北日期，DB CHECK 要求與 `start_at` 一致）、鎖課程列（與 8.1 的 `PATCH /courses` 同序，避免改教練與排場次互相等待 EXCLUDE）；停課時 EXCLUDE 只對 `status='open'` 生效。8.3 的報名端要檢查 `course.status='active'`（8.1 AC7 的「報名被拒」部分）並補測試。8.2 的 `COURSE_SCHEDULE_CONFLICT` 不帶 `details.context`（前端依此顯示 EXPERIENCE 原建議行）。
+  evidence: `migrations/versions/0018_course.py`；`frontend/src/shared/errors.ts` `suggestionForError`。
+- source_spec: `spec-8-1-課程維護.md`
+  summary: 【給文件 B／C／D 同步】新資料表 `course`、`course_session`（migration 0018，含兩條 EXCLUDE `ex_course_session_classroom`／`ex_course_session_coach`）；新端點 `GET／POST／PATCH /courses`、`GET /coaches`；新錯誤碼 `INVALID_COACH`、`COURSE_VENUE_NOT_CLASSROOM`、`SEAT_LIMIT_EXCEEDS_CAPACITY`（422）、`COURSE_SCHEDULE_CONFLICT`（409，details 含 `context` 與 `sessions`）；`COURSE_SCHEDULE_CONFLICT` 的建議行與 EXPERIENCE 第 277 行不同（改課程教練／教室時為「請改選其他教練或教室，或先調整衝突的場次。」）；`price` 與 `seat_limit` 至少 1（epics 未寫下限）；`seed-demo` 沒有示範課程。
+  evidence: `spec-8-1-課程維護.md` Design Notes。
+- source_spec: `spec-8-1-課程維護.md`
+  summary: 課程維護沒有稽核與樂觀鎖：兩位營運主管同時編輯同一門課，後存者以舊畫面比對差異送出，只會送出自己改的欄位（不會覆蓋對方沒碰的欄位），但可能覆蓋對方剛改的同一欄位；課程無 `updated_at`。嚴重度：低。
+  evidence: `frontend/src/features/courses/CourseForm.tsx` 以編輯時的列比對差異；比照票種（5.1 Triage #14）。

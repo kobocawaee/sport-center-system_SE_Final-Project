@@ -123,6 +123,13 @@ export function StaffShell({ children }: { children: ReactNode }) {
                 </NavLink>
               </li>
             </Can>
+            <Can permission="manage_course">
+              <li>
+                <NavLink to="/s/courses" className={({ isActive }) => cn(navLink, isActive && "bg-sidebar-active font-bold text-sidebar-active-foreground underline")}>
+                  課程設定
+                </NavLink>
+              </li>
+            </Can>
             <Can permission="manage_staff">
               <li>
                 <NavLink to="/s/staff" className={({ isActive }) => cn(navLink, isActive && "bg-sidebar-active font-bold text-sidebar-active-foreground underline")}>

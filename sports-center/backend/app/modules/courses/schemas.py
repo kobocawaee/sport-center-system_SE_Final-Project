@@ -1,0 +1,66 @@
+"""課程的請求／回應型別（Story 8.1）。自訂訊息不含使用者輸入值。"""
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+
+from app.platform.schemas import TaipeiDatetime
+
+CourseStatus = Literal["active", "inactive"]
+SEAT_LIMIT_MAX = 9999
+PRICE_MAX = 1_000_000  # 與 booking、access 的 PRICE_MAX 同上限（不跨模組 import schemas）
+
+
+def _strip(value: object) -> object:
+    return value.strip() if isinstance(value, str) else value
+
+
+CourseName = Annotated[str, BeforeValidator(_strip), Field(min_length=1, max_length=100, pattern=r"^[^\x00]+$")]
+Description = Annotated[str, BeforeValidator(_strip), Field(max_length=500, pattern=r"^[^\x00]*$")]
+RefId = Annotated[int, Field(strict=True, ge=1, le=2**63 - 1)]
+SeatLimit = Annotated[int, Field(strict=True, ge=1, le=SEAT_LIMIT_MAX)]
+Price = Annotated[int, Field(strict=True, ge=1, le=PRICE_MAX)]
+
+
+class CourseCreate(BaseModel):
+    name: CourseName
+    coach_id: RefId
+    classroom_id: RefId
+    seat_limit: SeatLimit
+    price: Price
+    description: Description | None = None
+
+
+class CourseUpdate(BaseModel):
+    """至少一欄；`description` 允許 null（清除說明），其餘欄位不可為 null。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: CourseName | None = None
+    coach_id: RefId | None = None
+    classroom_id: RefId | None = None
+    seat_limit: SeatLimit | None = None
+    price: Price | None = None
+    description: Description | None = None
+    status: CourseStatus | None = None
+
+    @model_validator(mode="after")
+    def _not_empty(self):
+        if not self.model_fields_set:
+            raise ValueError("須提供至少一個欄位")
+        if any(getattr(self, f) is None for f in self.model_fields_set - {"description"}):
+            raise ValueError("欄位不可為 null")
+        return self
+
+
+class CourseOut(BaseModel):
+    id: int
+    name: str
+    coach_id: int
+    coach_name: str
+    classroom_id: int
+    classroom_name: str
+    seat_limit: int
+    price: int
+    description: str | None
+    status: CourseStatus
+    created_at: TaipeiDatetime

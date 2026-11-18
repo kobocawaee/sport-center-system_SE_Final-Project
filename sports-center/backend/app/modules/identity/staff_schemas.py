@@ -56,3 +56,10 @@ class StaffOut(BaseModel):
     username: str
     status: Status
     created_at: TaipeiDatetime
+
+
+class CoachOut(BaseModel):
+    """課程維護的教練下拉（Story 8.1）：只回 id 與姓名，不含其他員工個資。"""
+
+    id: int
+    name: str

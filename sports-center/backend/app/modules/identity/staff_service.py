@@ -67,3 +67,9 @@ def update_staff(engine: Engine, clock: Clock, staff_id: int, data: StaffUpdate)
         # 由啟用變停用時撤銷既有 token，之後即使重新啟用，停用前簽發的舊 cookie 也不會復活
         revoke_at = uow.now if changes.get("status") == "disabled" and target["status"] == "active" else None
         return repo.update_staff(s, staff_id, changes, revoke_at)
+
+
+def list_active_coaches(engine: Engine, clock: Clock) -> list[dict]:
+    """啟用中的教練（Story 8.1）。"""
+    with open_uow(engine, clock) as uow:
+        return repo.list_active_coaches(uow.session)

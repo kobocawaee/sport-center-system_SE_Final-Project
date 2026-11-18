@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from app.modules.identity import service
 from app.modules.identity.application_router import router as application_router
 from app.modules.identity.notification_router import router as notification_router
+from app.modules.identity.staff_router import coaches_router
 from app.modules.identity.staff_router import router as staff_router
 from app.modules.identity.schemas import (
     ChangePassword, InitialPassword, MemberMeOut, MemberOut, MemberProvisioned, MemberRegister, MemberStaffUpdate, MemberUpdate,
@@ -15,6 +16,7 @@ from app.platform.permissions import require
 
 router = APIRouter(tags=["identity"])
 router.include_router(staff_router)
+router.include_router(coaches_router)
 router.include_router(application_router)
 router.include_router(notification_router)
 

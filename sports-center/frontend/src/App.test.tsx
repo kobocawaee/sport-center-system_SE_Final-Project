@@ -370,6 +370,23 @@ describe("付款紀錄路由（走真實路由）", () => {
     expect(await screen.findByRole("heading", { name: "票種設定", level: 1 })).toBeTruthy();
   });
 
+  it("/s/courses：無 manage_course 者看到無權限頁，訪客導向登入，營運主管看到課程設定頁", async () => {
+    for (const other of [staff, member]) {
+      mockApi(other);
+      renderAt("/s/courses");
+      expect((await screen.findByRole("alert")).textContent).toContain("沒有權限");
+      expect(screen.queryByRole("heading", { name: "課程設定", level: 1 })).toBeNull();
+      cleanup();
+    }
+    mockApi(null);
+    renderAt("/s/courses");
+    expect(await screen.findByRole("heading", { name: "登入" })).toBeTruthy();
+    cleanup();
+    mockApi({ kind: "staff", id: 9, role: "ops_manager", permissions: ["manage_course"] });
+    renderAt("/s/courses");
+    expect(await screen.findByRole("heading", { name: "課程設定", level: 1 })).toBeTruthy();
+  });
+
   it("/m/venues：無 reserve 者（員工、缺權限的會員）看到無權限頁，訪客導向登入，具權限的會員看到預約場地頁", async () => {
     for (const other of [staff, member]) {
       mockApi(other);

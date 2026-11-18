@@ -3,12 +3,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Request
 
 from app.modules.identity import staff_service
-from app.modules.identity.staff_schemas import StaffCreate, StaffOut, StaffUpdate
+from app.modules.identity.staff_schemas import CoachOut, StaffCreate, StaffOut, StaffUpdate
 from app.platform.auth import Principal
 from app.platform.errors import ErrorResponse
 from app.platform.permissions import require
 
 router = APIRouter(prefix="/staff", tags=["staff"])
+coaches_router = APIRouter(prefix="/coaches", tags=["courses"])
 
 _AUTH = {
     401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
@@ -51,3 +52,16 @@ def create_staff(body: StaffCreate, request: Request, _: Principal = Depends(req
 def update_staff(staff_id: Annotated[int, Path(ge=1, le=2**63 - 1)], body: StaffUpdate, request: Request, _: Principal = Depends(require("manage_staff"))):
     """修改姓名、電話、角色或狀態（`status=disabled` 即停用）；不接受密碼，也沒有刪除端點。"""
     return staff_service.update_staff(request.app.state.engine, request.app.state.clock, staff_id, body)
+
+
+@coaches_router.get(
+    "",
+    response_model=list[CoachOut],
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：無 manage_course 權限"},
+    },
+)
+def list_coaches(request: Request, _: Principal = Depends(require("manage_course"))):
+    """啟用中教練的 id 與姓名（課程維護的教練下拉）；員工清單的權限不動。"""
+    return staff_service.list_active_coaches(request.app.state.engine, request.app.state.clock)

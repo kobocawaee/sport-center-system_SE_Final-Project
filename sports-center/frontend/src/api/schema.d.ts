@@ -133,6 +133,26 @@ export interface paths {
         patch: operations["update_staff_api_v1_staff__staff_id__patch"];
         trace?: never;
     };
+    "/api/v1/coaches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Coaches
+         * @description 啟用中教練的 id 與姓名（課程維護的教練下拉）；員工清單的權限不動。
+         */
+        get: operations["list_coaches_api_v1_coaches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/category-applications": {
         parameters: {
             query?: never;
@@ -710,6 +730,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Courses
+         * @description 全部課程（含下架），依 id 排序。
+         */
+        get: operations["list_courses_api_v1_courses_get"];
+        put?: never;
+        /**
+         * Create Course
+         * @description 新增課程（上架狀態）。
+         */
+        post: operations["create_course_api_v1_courses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Course
+         * @description 修改欄位或上下架（`status`）；改教練或教室會同步未來 open 場次。不刪除課程。
+         */
+        patch: operations["update_course_api_v1_courses__course_id__patch"];
+        trace?: never;
+    };
     "/api/v1/ticket-types": {
         parameters: {
             query?: never;
@@ -1138,6 +1202,16 @@ export interface components {
             now: string;
         };
         /**
+         * CoachOut
+         * @description 課程維護的教練下拉（Story 8.1）：只回 id 與姓名，不含其他員工個資。
+         */
+        CoachOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /**
          * CounterReservationOut
          * @description 櫃台會員卡片展開的預約清單（Story 6.2）：未來與進行中。
          */
@@ -1183,6 +1257,69 @@ export interface components {
             member_no: string;
             /** Ticket Type Id */
             ticket_type_id: number;
+        };
+        /** CourseCreate */
+        CourseCreate: {
+            /** Name */
+            name: string;
+            /** Coach Id */
+            coach_id: number;
+            /** Classroom Id */
+            classroom_id: number;
+            /** Seat Limit */
+            seat_limit: number;
+            /** Price */
+            price: number;
+            /** Description */
+            description?: string | null;
+        };
+        /** CourseOut */
+        CourseOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Coach Id */
+            coach_id: number;
+            /** Coach Name */
+            coach_name: string;
+            /** Classroom Id */
+            classroom_id: number;
+            /** Classroom Name */
+            classroom_name: string;
+            /** Seat Limit */
+            seat_limit: number;
+            /** Price */
+            price: number;
+            /** Description */
+            description: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "inactive";
+            /** Created At */
+            created_at: string;
+        };
+        /**
+         * CourseUpdate
+         * @description 至少一欄；`description` 允許 null（清除說明），其餘欄位不可為 null。
+         */
+        CourseUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Coach Id */
+            coach_id?: number | null;
+            /** Classroom Id */
+            classroom_id?: number | null;
+            /** Seat Limit */
+            seat_limit?: number | null;
+            /** Price */
+            price?: number | null;
+            /** Description */
+            description?: string | null;
+            /** Status */
+            status?: ("active" | "inactive") | null;
         };
         /** EntryScanOut */
         EntryScanOut: {
@@ -2521,6 +2658,44 @@ export interface operations {
             };
             /** @description LAST_ADMIN：至少需保留一位啟用中的系統管理員 */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_coaches_api_v1_coaches_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachOut"][];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_course 權限 */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4508,6 +4683,184 @@ export interface operations {
                 };
             };
             /** @description REASON_REQUIRED：原因為空或全空白 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_courses_api_v1_courses_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseOut"][];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_course 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_course_api_v1_courses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：欄位缺漏、格式不正確或教室不存在 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_course 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_COACH／COURSE_VENUE_NOT_CLASSROOM／SEAT_LIMIT_EXCEEDS_CAPACITY */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_course_api_v1_courses__course_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：欄位格式不正確或教室不存在 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_course 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：課程不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COURSE_SCHEDULE_CONFLICT：改教練或教室造成場次衝突（details.sessions） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_COACH／COURSE_VENUE_NOT_CLASSROOM／SEAT_LIMIT_EXCEEDS_CAPACITY */
             422: {
                 headers: {
                     [name: string]: unknown;
