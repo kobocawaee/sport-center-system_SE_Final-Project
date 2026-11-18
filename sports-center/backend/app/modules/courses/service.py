@@ -122,6 +122,8 @@ def _overlap_details(uow: UnitOfWork, coach_id: int, classroom_id: int, start_at
 def create_session(engine: Engine, clock: Clock, course_id: int, data: SessionCreate) -> dict:
     """先鎖課程列（與 PATCH /courses 同序），檢查營業時間與是否已過去，再寫入；EXCLUDE 違反轉 409。"""
     start, end = to_taipei(data.start_at), to_taipei(data.end_at)
+    if end <= start:  # schema 驗證在一方無時區時會略過比較，換算成台北時間後再擋一次
+        raise DomainError("VALIDATION_ERROR", {"fields": [{"field": "end_at", "reason": "結束時間須晚於開始時間"}]})
     with open_uow(engine, clock) as uow:
         course = repo.get_course(uow.session, course_id, for_update=True)
         if course is None:

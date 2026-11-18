@@ -140,6 +140,18 @@ describe("SessionsPanel（Story 8.2）", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   });
 
+  it("停課對話框的 aria-describedby 指到存在的元素，可及描述含「停課後無法復原」", async () => {
+    setup([session(7, 10)]);
+    const panel = await openPanel();
+    fireEvent.click(await within(panel).findByRole("button", { name: /^停課：/ }));
+    const dialog = await screen.findByRole("alertdialog", { name: "停課" });
+    // 專案未裝 jest-dom（toHaveAccessibleDescription），改為手動解析 aria-describedby 的 id
+    const ids = (dialog.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
+    expect(ids.length).toBeGreaterThan(0);
+    const description = ids.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+    expect(description).toMatch(/停課後無法復原/);
+  });
+
   it("停課按返回不送出", async () => {
     setup([session(7, 10)]);
     const panel = await openPanel();

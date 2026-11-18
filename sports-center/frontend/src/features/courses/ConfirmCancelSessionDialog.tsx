@@ -57,7 +57,7 @@ export default function ConfirmCancelSessionDialog({ session, onClose, onChanged
         <AlertDialogHeader>
           <AlertDialogTitle>停課</AlertDialogTitle>
           <AlertDialogDescription asChild>
-            <div id="cancel-session-consequence">
+            <div>
               <p className="m-0">
                 {session ? `${session.course_name}　${sessionRangeLabel(session.start_at, session.end_at)}　${session.classroom_name}` : ""}
               </p>

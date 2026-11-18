@@ -739,3 +739,10 @@
 - source_spec: `spec-8-2-課程場次排定與停課.md`
   summary: 前端排定場次的 `OUTSIDE_OPENING_HOURS` 沿用全域訊息「所選時段不在開放時間內（開放 HH:MM–HH:MM）」，但全域建議行「請改選開放時間內的整點時段。」是給場地預約的，課程不要求整點，所以 `sessionServerError` 刻意不帶建議行；EXPERIENCE.md 未定課程排定的營業時間錯誤文案，若定稿要補。
   evidence: `frontend/src/features/courses/courseRules.ts` `sessionServerError`。
+
+## Deferred from: code review of spec-8-2-課程場次排定與停課.md (2026-11-18)
+
+- 已開始或已結束的 `open` 場次仍可停課，面板也沒有「已結束」標示；8.3 連動退款時須決定是否限制，避免對已上完的課退款。
+- 停課沒有記錄 `cancelled_at`／`cancelled_by`；8.3 退款與通知若需要再加（unverified medium）。
+- 場次面板關閉後焦點是否回到「場次：{name}」觸發鈕、開啟時是否捲入視野，需對照 EXPERIENCE.md 實測（unverified medium）。
+- `test_course_sessions.py` 以 import 時的 `datetime.now()` 組時間，22–24 時執行可能跨午夜；需在 22:00 後實跑確認（unverified medium）。

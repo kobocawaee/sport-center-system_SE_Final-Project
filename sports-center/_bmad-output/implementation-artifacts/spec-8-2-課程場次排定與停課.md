@@ -3,7 +3,7 @@ title: 'Story 8.2 課程場次排定與停課'
 type: 'feature'
 created: '2026-11-18'
 baseline_commit: 'b27d5315c61419746b399b32dd0d9717432bf77a'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -119,3 +119,27 @@ context:
 
 **Manual checks:**
 - 以 `demo_ops` 登入 `/s/courses`：為課程排定場次、衝突時顯示衝突清單、停課；桌面與手機寬度。
+
+### Review Findings
+
+- [x] [Review][Patch] 開始與結束時間一方有時區、一方無時區時，`end_at <= start_at` 檢查被略過，反向區間會打到 `ck_course_session_time_order` 回 500 [backend/app/modules/courses/schemas.py:95、service.py:124-133]（修法：`create_session` 在 `to_taipei` 後再檢查 `end <= start`，拋 `VALIDATION_ERROR` field `end_at`；補「naive 開始＋`Z` 結束」與非 +08:00 時區跨日的測試）
+- [x] [Review][Patch] 停課對話框 `AlertDialogDescription asChild` 的子元素自帶 `id="cancel-session-consequence"`，蓋掉 Radix 產生的 id，Content 的 `aria-describedby` 指到不存在的元素 [frontend/src/features/courses/ConfirmCancelSessionDialog.tsx:59-66]（修法：拿掉自訂 id）
+- [x] [Review][Defer] 已開始或已結束的 `open` 場次仍可停課，面板無「已結束」標示與按鈕限制；8.3 連動退款會對已上完的課退款 [service.py:152-166、SessionsPanel.tsx] — deferred: 規格已接受過去場次可停課，8.3 引入報名與退款時一併決定規則
+- [x] [Review][Defer] 停課沒有記錄 `cancelled_at`／`cancelled_by` [migrations/versions/0018_course.py] — deferred: 8.3 退款與通知若需要再加欄位（unverified medium）
+- [x] [Review][Defer] 場次面板關閉後焦點是否回到「場次：{name}」觸發鈕，且面板開啟時是否捲入視野 [SessionsPanel.tsx、CoursesPage.tsx:177] — deferred: 未驗證（unverified medium）；需實測 EXPERIENCE.md 的焦點規則
+- [x] [Review][Defer] 測試以 import 時的 `datetime.now()` ＋ 3 天、SQL `now()` 組時間，22–24 時執行可能跨午夜影響 `session_date` 與 from／to 篩選 [tests/integration/test_course_sessions.py] — deferred: 未驗證（unverified medium）；需在 22:00 後實跑確認
+
+#### Rejected
+
+- `schema.d.ts`、`sprint-status.yaml` 不在 diff（false）：兩檔皆在提交 af40cf0，是審查 diff 排除了它們。
+- `insert_session` 重拋非 EXCLUDE 的 IntegrityError（low）：課程列已鎖，FK 不會違反，除了第一項的反向區間，無可達路徑。
+- 極端年份造成 `to_taipei` OverflowError（low）：實務不會遇到，修法要加例外分支。
+- 教室 `close_time` 為 00:00 或早於開館（low）：教室設定本身的問題，不在 8.2 範圍。
+- 409 的 `details.sessions` 因併發停課為空（low）：極窄競態，後果只是清單為空。
+- `from` 晚於 `to` 回空清單（low）：呼叫端自己的錯，修法要新增驗證。
+- 面板開著時課程被編輯，教室與教練顯示舊值（low）：面板開啟時列表不可操作，影響極小。
+- 停課對話框遇 NOT_FOUND／ALREADY_CANCELLED 仍可重按（low）：每次只重複同一錯誤，無副作用。
+- 先查營業時間還是先查已過去的順序（low）：兩者皆為 4xx，規格未規定先後。
+- `GET /sessions` 無分頁（low）：管理端資料量小。
+- Spec Change Log 為空、deferred-work 交叉參考不完整（low）：修法是改規格／文件，不處理。
+- 測試斷言偏弱、重新取得清單未被斷言、import 順序、`within_venue_hours` 未驗證前置條件（low）：純風格或只影響測試強度。

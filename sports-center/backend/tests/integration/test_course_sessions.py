@@ -81,6 +81,29 @@ def test_開始過去_422_SLOT_IN_PAST_結束不晚於開始_400(env):
     assert count(engine) == 0
 
 
+def test_一方無時區_結束不晚於開始_400(env):
+    """naive 視為台北時間：開始 11:00（naive）、結束 02:00Z＝10:00 台北，須回 400 而非打到 CHECK 約束變 500。"""
+    app, engine, ids = env
+    om = client(app, "ops_manager")
+    c = make(om, ids)
+    payload = {"start_at": f"{DAY.isoformat()}T11:00:00", "end_at": f"{DAY.isoformat()}T02:00:00Z"}
+    res = post(om, c["id"], payload)
+    assert res.status_code == 400 and res.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert res.json()["error"]["details"]["fields"][0]["field"] == "end_at"
+    assert count(engine) == 0
+
+
+def test_非台北時區_UTC輸入換算成台北日期與時間(env):
+    """02:00Z～03:00Z ＝ 台北 10:00～11:00，應成功且 session_date 為台北日期。"""
+    app, _, ids = env
+    om = client(app, "ops_manager")
+    c = make(om, ids)
+    payload = {"start_at": iso(DAY, "02:00", "Z"), "end_at": iso(DAY, "03:00", "Z")}
+    res = post(om, c["id"], payload)
+    assert res.status_code == 201, res.text
+    assert res.json()["start_at"].startswith(f"{DAY.isoformat()}T10:00")
+
+
 @pytest.mark.parametrize("payload", [{}, {"start_at": "abc", "end_at": "def"}, {**slot("10:00", "11:00"), "x": 1}])
 def test_欄位違規_400(env, payload):
     app, _, ids = env
