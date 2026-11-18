@@ -23,6 +23,7 @@ from app.modules.booking.router import router as booking_router
 from app.modules.compliance import errors as _compliance_errors  # noqa: F401  匯入即註冊錯誤碼
 from app.modules.compliance.router import router as compliance_router
 from app.modules.courses import errors as _courses_errors  # noqa: F401  匯入即註冊錯誤碼
+from app.modules.courses.payable import EnrollmentSource
 from app.modules.courses.router import router as courses_router
 from app.modules.courses.router import sessions_router as course_sessions_router
 from app.modules.identity import errors as _identity_errors  # noqa: F401  匯入即註冊錯誤碼
@@ -71,6 +72,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # 付款來源（Story 4.7）：建立 app 時若尚無註冊就掛上；測試可先放 FakeSource
     register_source_if_absent("reservation", ReservationSource())
     register_source_if_absent("member_ticket", MemberTicketSource())
+    register_source_if_absent("enrollment", EnrollmentSource())
     # 排程 job（Story 4.8）：以真實實作取代空殼，重複建立 app 無副作用
     scheduler_registry.replace(EXPIRE_JOB)
     scheduler_registry.replace(COMPLETE_JOB)

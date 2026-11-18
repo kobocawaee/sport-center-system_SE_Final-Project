@@ -25,11 +25,13 @@ import { useMemberTheme } from "./useMemberTheme";
  */
 const DESKTOP_LINKS = [
   { to: "/m/venues", label: "預約場地" },
+  { to: "/m/courses", label: "課程" },
   { to: "/m/tickets", label: "購買票券" },
   { to: "/m/records", label: "我的紀錄" },
   { to: "/m/notifications", label: "通知" },
 ] as const;
 const MORE_LINKS = [
+  { to: "/m/courses", label: "課程" },
   { to: "/m/tickets", label: "購買票券" },
   { to: "/m/notifications", label: "通知" },
   { to: "/m/profile", label: "個人頁" },

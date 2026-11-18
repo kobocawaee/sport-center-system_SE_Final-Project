@@ -306,3 +306,18 @@ def test_0018_course_往返(migrated_engine, test_database_url):
         assert {"ex_course_session_classroom", "ex_course_session_coach"} <= names
     finally:
         command.upgrade(cfg, "head")
+
+
+def test_0019_enrollment_往返(migrated_engine, test_database_url):
+    """Story 8.3：降到 0018 報名表消失，升回 0019 partial unique 與索引都在。"""
+    cfg = alembic_config(test_database_url)
+    try:
+        command.downgrade(cfg, "0018")
+        assert "enrollment" not in set(inspect(migrated_engine).get_table_names())
+        command.upgrade(cfg, "0019")
+        assert "enrollment" in set(inspect(migrated_engine).get_table_names())
+        with migrated_engine.connect() as c:
+            names = {r[0] for r in c.execute(text("SELECT indexname FROM pg_indexes WHERE tablename = 'enrollment'"))}
+        assert {"uq_enrollment_active", "ix_enrollment_session_status"} <= names
+    finally:
+        command.upgrade(cfg, "head")

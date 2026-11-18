@@ -90,6 +90,10 @@ SPLIT: dict[str, dict[str, int]] = {
         "guest": 401, "member": 403, "member_other": 403, "front_desk": 403,
         "coach": 403, "ops_manager": 200, "sys_admin": 403,
     },
+    "GET /api/v1/sessions": {  # Story 8.3：manage_course 看全部（附人數）、會員（enroll）看可報名的場次；由 dependency 以 allows() 檢查，其餘 403
+        "guest": 401, "member": 200, "member_other": 200, "front_desk": 403,
+        "coach": 403, "ops_manager": 200, "sys_admin": 403,
+    },
     "POST /api/v1/payments": {  # Story 3.2：只有會員；以未註冊的來源呼叫，會員通過權限檢查後得 404
         "guest": 401, "member": 404, "member_other": 404, "front_desk": 403,
         "coach": 403, "ops_manager": 403, "sys_admin": 403,
@@ -153,7 +157,6 @@ EXPECTED_ROLES: dict[str, frozenset[str]] = {
     "PATCH /api/v1/courses/{course_id}": frozenset({"ops_manager"}),
     "GET /api/v1/coaches": frozenset({"ops_manager"}),  # Story 8.1：教練下拉（manage_course）
     "POST /api/v1/courses/{course_id}/sessions": frozenset({"ops_manager"}),  # Story 8.2：排定場次（manage_course）
-    "GET /api/v1/sessions": frozenset({"ops_manager"}),  # Story 8.2：場次清單（manage_course；8.3 加會員分支時改列 SPLIT）
     "POST /api/v1/sessions/{session_id}/cancel": frozenset({"ops_manager"}),  # Story 8.2：停課
     "GET /api/v1/venues/{venue_id}/slots": frozenset({"member"}),  # Story 4.4：會員查場地空檔（reserve）
     "POST /api/v1/reservations": frozenset({"member"}),  # Story 4.5：會員預約場地（reserve）

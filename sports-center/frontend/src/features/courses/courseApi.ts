@@ -49,6 +49,15 @@ export async function updateCourse(id: number, body: CourseUpdate): Promise<Cour
 
 export type SessionOut = components["schemas"]["SessionOut"];
 
+export const MEMBER_SESSIONS_KEY = ["sessions", "list", "member"];
+
+/** 會員可報名的場次（課程上架、開課、尚未開始），含剩餘名額與依身分別算的實付金額。 */
+export async function listOpenSessions(): Promise<SessionOut[]> {
+  const { data, error, response } = await api.GET("/api/v1/sessions");
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
+}
+
 export const sessionsKey = (courseId: number) => ["sessions", "list", courseId];
 
 /** 某課程的全部場次（含停課、已過去；僅 manage_course；本張不含報名人數）。 */

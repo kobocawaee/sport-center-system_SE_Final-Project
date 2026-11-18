@@ -63,6 +63,12 @@ export const ERROR_MESSAGES: Record<string, string> = {
   SEAT_LIMIT_EXCEEDS_CAPACITY: "名額不可超過教室容量",
   COURSE_SCHEDULE_CONFLICT: "場次時間衝突",
   SESSION_ALREADY_CANCELLED: "這個場次已停課",
+  SESSION_FULL: "這個場次已額滿", // 本張不帶建議行（候補按鈕要到 Story 8.4 才有，屆時補「您可以加入候補」）
+  ALREADY_ENROLLED: "已報名或候補",
+  COURSE_INACTIVE: "這個課程或場次目前無法報名",
+  SESSION_NOT_OPEN: "這個課程或場次目前無法報名",
+  SESSION_STARTED: "這個課程或場次目前無法報名", // 停課對話另用專屬文案「場次已開始，無法停課」
+  SESSION_ENROLLMENT_CHANGED: "報名狀況剛有變動，請重新確認後再停課",
   ALREADY_INSIDE: "會員已在場內",
   VENUE_FULL: "人數已滿",
   NO_ENTRY_RECORD: "查無在場紀錄",
@@ -157,6 +163,10 @@ export const ERROR_SUGGESTIONS: Record<string, string> = {
   NO_PRICE_RULE: "請改選其他場地。",
   DAILY_CAP_EXCEEDED: "請減少選取的時段，或改選其他使用日。",
   SUSPENDED: "停權期間仍可入場與取消既有預約；停權期滿後即可再預約與報名。",
+  ALREADY_ENROLLED: "請到「我的紀錄」的報名分頁查看目前狀態。",
+  COURSE_INACTIVE: "請改選其他場次。",
+  SESSION_NOT_OPEN: "請改選其他場次。",
+  SESSION_STARTED: "請改選其他場次。",
   PAYMENT_DEADLINE_PASSED: "請重新預約。",
   RESERVATION_NOT_PAYABLE: "請重新預約。",
   TICKET_TYPE_UNAVAILABLE: "請回到票券商店，改選其他票券。",

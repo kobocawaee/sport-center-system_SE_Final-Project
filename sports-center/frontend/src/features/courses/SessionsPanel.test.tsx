@@ -131,7 +131,7 @@ describe("SessionsPanel（Story 8.2）", () => {
     const panel = await openPanel();
     fireEvent.click(await within(panel).findByRole("button", { name: /^停課：/ }));
     const dialog = await screen.findByRole("alertdialog", { name: "停課" });
-    expect(within(dialog).getByText("停課後無法復原。")).toBeTruthy();
+    expect(within(dialog).getByText(/停課後無法復原。/)).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "返回" })));
     fireEvent.click(within(dialog).getByRole("button", { name: "確認停課" }));
     await waitFor(() =>
@@ -150,6 +150,40 @@ describe("SessionsPanel（Story 8.2）", () => {
     expect(ids.length).toBeGreaterThan(0);
     const description = ids.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
     expect(description).toMatch(/停課後無法復原/);
+  });
+
+  it("停課對話顯示受影響人數與退款總額（後端值）；面板列出已報名與候補人數", async () => {
+    setup([{ ...session(7, 10), enrolled_count: 2, waitlist_count: 1, pending_count: 1, refundable_total: 800 }]);
+    const panel = await openPanel();
+    expect(await within(panel).findByText("已報名 2／候補 1")).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: /^停課：/ }));
+    const dialog = await screen.findByRole("alertdialog", { name: "停課" });
+    expect(within(dialog).getByText(/將取消 4 筆報名（已報名 2、候補 1、待繳費 1），退款總額 NT\$ 800/)).toBeTruthy();
+    expect(within(dialog).getByText(/已報名者全額退款，候補與待繳費者不需退款，將通知受影響會員/)).toBeTruthy();
+  });
+
+  it("停課遇 SESSION_STARTED：用停課專屬文案「場次已開始，無法停課」，不帶報名用的建議行", async () => {
+    setup([session(7, 10)]);
+    vi.mocked(api.POST).mockResolvedValue(fail(422, "SESSION_STARTED") as never);
+    const panel = await openPanel();
+    fireEvent.click(await within(panel).findByRole("button", { name: /^停課：/ }));
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "確認停課" }));
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert.textContent).toBe("場次已開始，無法停課");
+  });
+
+  it("停課遇 SESSION_ENROLLMENT_CHANGED：對話保持開啟、顯示訊息並重新載入場次清單", async () => {
+    setup([session(7, 10)]);
+    vi.mocked(api.POST).mockResolvedValue(fail(409, "SESSION_ENROLLMENT_CHANGED") as never);
+    const panel = await openPanel();
+    fireEvent.click(await within(panel).findByRole("button", { name: /^停課：/ }));
+    const dialog = await screen.findByRole("alertdialog");
+    const before = vi.mocked(api.GET).mock.calls.filter((c) => c[0] === "/api/v1/sessions").length;
+    fireEvent.click(within(dialog).getByRole("button", { name: "確認停課" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toBe("報名狀況剛有變動，請重新確認後再停課");
+    await waitFor(() => expect(vi.mocked(api.GET).mock.calls.filter((c) => c[0] === "/api/v1/sessions").length).toBeGreaterThan(before));
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
   });
 
   it("停課按返回不送出", async () => {

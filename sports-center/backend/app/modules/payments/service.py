@@ -20,6 +20,8 @@ KEY_UNIQUE_INDEX = "uq_payment_member_key"
 CONFLICT_INDEXES = (SOURCE_UNIQUE_INDEX, KEY_UNIQUE_INDEX)
 METHODS = ("online_sim", "counter")
 KEY_MAX = 100
+# 先到者已提交時，後到者在 prepare 就可能看到「已付／已報名」；同 key 時回放第一次的結果，否則原樣拋出
+REPLAYABLE_CODES = ("ALREADY_PAID", "ALREADY_ENROLLED")
 
 
 def clean_idempotency_key(raw: str | None) -> str:
@@ -174,13 +176,14 @@ def pay_online(
             )
             return PaymentResult("paid", payment_id, prepared.amount, prepared.item_name)
     except DomainError as e:
-        if e.code != "ALREADY_PAID":
+        if e.code not in REPLAYABLE_CODES:
             raise
+        first_error = e
     # 並發同 key：對方已提交。回滾後以新 uow 重查，找到同 key 列就走回放／衝突判斷，否則維持 ALREADY_PAID
     replay = _find_replay(engine, clock, member, idempotency_key, source_type, target)
     if replay:
         return replay
-    raise DomainError("ALREADY_PAID")
+    raise first_error
 
 
 def _find_counter_replay(engine, clock, staff: Principal, member_id: int, key: str, source_type: str, target) -> PaymentResult | None:

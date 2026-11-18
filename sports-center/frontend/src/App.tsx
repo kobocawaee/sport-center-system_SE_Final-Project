@@ -24,6 +24,7 @@ import { can } from "./features/auth/permissions";
 import { OccupancySection } from "./features/occupancy/OccupancySection";
 import PricingPage from "./features/pricing/PricingPage";
 import CoursesPage from "./features/courses/CoursesPage";
+import MemberCoursesPage from "./features/courses/MemberCoursesPage";
 import TicketTypesPage from "./features/ticketTypes/TicketTypesPage";
 import CounterSalePage from "./features/tickets/CounterSalePage";
 import TicketShopPage from "./features/tickets/TicketShopPage";
@@ -115,6 +116,14 @@ export default function App() {
           element={
             <RequireAuth permission={ROUTE_PERMISSION["/m/venues"]}>
               <VenueBookingPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/m/courses"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/m/courses"]}>
+              <MemberCoursesPage />
             </RequireAuth>
           }
         />

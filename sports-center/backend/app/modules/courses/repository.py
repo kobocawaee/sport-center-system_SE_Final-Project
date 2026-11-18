@@ -160,8 +160,124 @@ def list_sessions(
         where.append("x.course_id = :cid")
         params["cid"] = course_id
     clause = f" WHERE {' AND '.join(where)}" if where else ""
-    rows = session.execute(text(f"{_SESSION_SELECT}{clause} ORDER BY x.start_at, x.id"), params).mappings().all()
+    rows = session.execute(text(f"{_COUNTS_SELECT}{clause} ORDER BY x.start_at, x.id"), params).mappings().all()
     return [dict(r) for r in rows]
+
+
+# 管理分支：場次加上報名、候補、待繳費人數與已報名者已付金額加總（停課確認對話用）
+_COUNTS_SELECT = (
+    "SELECT x.id, x.course_id, c.name AS course_name, x.coach_id, k.name AS coach_name, "
+    "x.classroom_id, v.name AS classroom_name, x.session_date, x.start_at, x.end_at, x.status, "
+    "COALESCE(e.enrolled_count, 0) AS enrolled_count, COALESCE(e.waitlist_count, 0) AS waitlist_count, "
+    "COALESCE(e.pending_count, 0) AS pending_count, COALESCE(e.refundable_total, 0) AS refundable_total "
+    "FROM course_session x JOIN course c ON c.id = x.course_id "
+    "JOIN staff k ON k.id = x.coach_id JOIN venue v ON v.id = x.classroom_id "
+    "LEFT JOIN LATERAL ("
+    "  SELECT count(*) FILTER (WHERE status = 'enrolled') AS enrolled_count, "
+    "         count(*) FILTER (WHERE status = 'waitlisted') AS waitlist_count, "
+    "         count(*) FILTER (WHERE status = 'pending_payment') AS pending_count, "
+    "         COALESCE(sum(amount_payable) FILTER (WHERE status = 'enrolled'), 0) AS refundable_total "
+    "  FROM enrollment WHERE session_id = x.id) e ON true"
+)
+
+
+def list_open_sessions_for_member(session: Session, now: datetime) -> list[dict]:
+    """會員可報名的場次：課程上架、場次 open、尚未開始；附課程價格與剩餘名額（占用＝enrolled＋attended＋absent＋pending_payment）。"""
+    rows = session.execute(
+        text(
+            "SELECT x.id, x.course_id, c.name AS course_name, x.coach_id, k.name AS coach_name, "
+            "x.classroom_id, v.name AS classroom_name, x.session_date, x.start_at, x.end_at, x.status, "
+            "c.price, GREATEST(c.seat_limit - COALESCE(o.occupied, 0), 0) AS remaining_seats "
+            "FROM course_session x JOIN course c ON c.id = x.course_id "
+            "JOIN staff k ON k.id = x.coach_id JOIN venue v ON v.id = x.classroom_id "
+            "LEFT JOIN LATERAL (SELECT count(*) AS occupied FROM enrollment "
+            "  WHERE session_id = x.id AND status IN ('enrolled','attended','absent','pending_payment')) o ON true "
+            "WHERE c.status = 'active' AND x.status = 'open' AND x.start_at > :now ORDER BY x.start_at, x.id"
+        ),
+        {"now": now},
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def get_session_for_enroll(session: Session, session_id: int, *, for_update: bool = False) -> dict | None:
+    """報名用：場次＋課程狀態、價格、名額與名稱。`for_update` 只鎖場次列。"""
+    lock = " FOR UPDATE OF x" if for_update else ""
+    row = session.execute(
+        text(
+            "SELECT x.id, x.course_id, x.status, x.start_at, c.name AS course_name, c.status AS course_status, "
+            "c.price, c.seat_limit FROM course_session x JOIN course c ON c.id = x.course_id "
+            f"WHERE x.id = :id{lock}"
+        ),
+        {"id": session_id},
+    ).mappings().first()
+    return dict(row) if row else None
+
+
+def count_occupied(session: Session, session_id: int) -> int:
+    return session.execute(
+        text(
+            "SELECT count(*) FROM enrollment WHERE session_id = :s "
+            "AND status IN ('enrolled','attended','absent','pending_payment')"
+        ),
+        {"s": session_id},
+    ).scalar_one()
+
+
+def has_active_enrollment(session: Session, member_id: int, session_id: int) -> bool:
+    return bool(
+        session.execute(
+            text(
+                "SELECT 1 FROM enrollment WHERE member_id = :m AND session_id = :s "
+                "AND status IN ('enrolled','waitlisted','pending_payment')"
+            ),
+            {"m": member_id, "s": session_id},
+        ).first()
+    )
+
+
+def insert_enrollment(
+    session: Session, member_id: int, session_id: int, status: str, amount: int | None, now: datetime
+) -> int | None:
+    """寫入報名；違反 `uq_enrollment_active`（savepoint 已回滾）回 None。"""
+    try:
+        with session.begin_nested():
+            return session.execute(
+                text(
+                    "INSERT INTO enrollment (member_id, session_id, status, enrolled_at, amount_payable) "
+                    "VALUES (:m, :s, :st, :now, :amt) RETURNING id"
+                ),
+                {"m": member_id, "s": session_id, "st": status, "now": now, "amt": amount},
+            ).scalar_one()
+    except IntegrityError as exc:
+        if getattr(getattr(exc.orig, "diag", None), "constraint_name", None) == "uq_enrollment_active":
+            return None
+        raise
+
+
+def get_enrollment(session: Session, enrollment_id: int, *, for_update: bool = False) -> dict | None:
+    lock = " FOR UPDATE" if for_update else ""
+    row = session.execute(
+        text(f"SELECT id, member_id, session_id, status, amount_payable FROM enrollment WHERE id = :id{lock}"),
+        {"id": enrollment_id},
+    ).mappings().first()
+    return dict(row) if row else None
+
+
+def list_active_enrollments(session: Session, session_id: int, *, for_update: bool = False) -> list[dict]:
+    """場次的有效報名（enrolled／waitlisted／pending_payment），依 member_id、id 排序。"""
+    lock = " FOR UPDATE" if for_update else ""
+    rows = session.execute(
+        text(
+            "SELECT id, member_id, status, amount_payable FROM enrollment WHERE session_id = :s "
+            f"AND status IN ('enrolled','waitlisted','pending_payment') ORDER BY member_id, id{lock}"
+        ),
+        {"s": session_id},
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def cancel_enrollment(session: Session, enrollment_id: int) -> None:
+    session.execute(text("UPDATE enrollment SET status = 'cancelled' WHERE id = :id"), {"id": enrollment_id})
 
 
 def cancel_session(session: Session, session_id: int) -> None:

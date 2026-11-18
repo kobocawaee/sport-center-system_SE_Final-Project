@@ -8,5 +8,11 @@ register_errors(
         "SEAT_LIMIT_EXCEEDS_CAPACITY": ErrorSpec(422, "名額不可超過教室容量"),
         "COURSE_SCHEDULE_CONFLICT": ErrorSpec(409, "場次時間衝突"),
         "SESSION_ALREADY_CANCELLED": ErrorSpec(409, "這個場次已停課"),
+        "SESSION_FULL": ErrorSpec(409, "這個場次已額滿"),
+        "ALREADY_ENROLLED": ErrorSpec(409, "已報名或候補這個場次"),
+        "SESSION_ENROLLMENT_CHANGED": ErrorSpec(409, "報名狀況剛有變動，請重新確認後再停課"),
+        "COURSE_INACTIVE": ErrorSpec(422, "這個課程目前無法報名"),
+        "SESSION_NOT_OPEN": ErrorSpec(422, "這個場次目前無法報名"),
+        "SESSION_STARTED": ErrorSpec(422, "這個場次已開始"),
     }
 )
