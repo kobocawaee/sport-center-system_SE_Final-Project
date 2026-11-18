@@ -91,3 +91,78 @@ def _seed_demo_notifications(uow: UnitOfWork) -> None:
         ("suspension_started", {"end_date": uow.now.astimezone(ZoneInfo("Asia/Taipei")).date() + timedelta(days=29)}),
     ]:
         notifier.notify(uow, member_id, event_type, payload)
+
+
+# 示範場地（Story 4.1）：名稱取自 EXPERIENCE.md Flow（羽球場A／B、健身房／泳池、教室）與 Story 2.9 的示範通知；
+# 清單本身 epics 與 EXPERIENCE.md 皆無規定，容量與開放時間為示範值。涵蓋三種使用方式。
+DEMO_VENUES = [
+    # (name, venue_type, usage_mode, capacity, open_time, close_time)
+    ("羽球場A", "羽球場", "reservation", 4, "08:00", "22:00"),
+    ("羽球場B", "羽球場", "reservation", 4, "08:00", "22:00"),
+    ("桌球室", "桌球室", "reservation", 2, "08:00", "22:00"),  # Story 4.3：epics 指定的預約制示範場地
+    ("健身房", "健身房", "entry", 60, "06:00", "22:00"),
+    ("泳池", "泳池", "entry", 40, "06:00", "21:00"),
+    ("瑜伽教室", "教室", "course", 20, "08:00", "22:00"),
+]
+
+
+@register_seed("demo-venues")
+def _seed_demo_venues(uow: UnitOfWork) -> None:
+    """示範場地：以名稱判斷是否已存在（冪等）；不改動既有場地（含管理員改過的狀態）。"""
+    s = uow.session
+    for name, venue_type, usage_mode, capacity, open_time, close_time in DEMO_VENUES:
+        if s.execute(text("SELECT 1 FROM venue WHERE name = :n"), {"n": name}).first():
+            continue
+        s.execute(
+            text(
+                "INSERT INTO venue (name, venue_type, usage_mode, capacity, open_time, close_time, status, created_at) "
+                "VALUES (:n, :vt, :um, :c, CAST(:o AS time), CAST(:cl AS time), 'open', :now)"
+            ),
+            {"n": name, "vt": venue_type, "um": usage_mode, "c": capacity, "o": open_time, "cl": close_time, "now": uow.now},
+        )
+
+
+# 示範價格規則（Story 4.3）：預約制示範場地的平日 200、假日 400，生效日 2026-01-01
+DEMO_PRICE_VENUES = ("羽球場A", "羽球場B", "桌球室")
+DEMO_PRICES = {"weekday": 200, "holiday": 400}
+
+
+@register_seed("demo-price-rules")
+def _seed_demo_price_rules(uow: UnitOfWork) -> None:
+    """示範價格規則：同 (場地, 時段類型, 生效日) 已存在則略過（冪等），不改動既有價格。須在 demo-venues 之後。"""
+    s = uow.session
+    for name in DEMO_PRICE_VENUES:
+        for time_type, price in DEMO_PRICES.items():
+            s.execute(
+                text(
+                    "INSERT INTO price_rule (venue_id, time_type, price, effective_date, created_at) "
+                    "SELECT id, :t, :p, DATE '2026-01-01', :now FROM venue WHERE name = :n "
+                    "ON CONFLICT ON CONSTRAINT uq_price_rule_venue_type_date DO NOTHING"
+                ),
+                {"n": name, "t": time_type, "p": price, "now": uow.now},
+            )
+
+
+# 示範票種（Story 5.1）：epics 指定單次票、10 次計次卡、30 天月票三種
+DEMO_TICKET_TYPES = [
+    # (name, venue_name, kind, uses, valid_days, price)
+    ("健身房單次票", "健身房", "single", None, 1, 150),
+    ("健身房10次卡", "健身房", "punch_card", 10, 90, 1000),
+    ("泳池月票", "泳池", "monthly", None, 30, 1500),
+]
+
+
+@register_seed("demo-ticket-types")
+def _seed_demo_ticket_types(uow: UnitOfWork) -> None:
+    """示範票種：以名稱判斷是否已存在（冪等），不覆蓋營運主管改過的資料。須在 demo-venues 之後。"""
+    s = uow.session
+    for name, venue_name, kind, uses, valid_days, price in DEMO_TICKET_TYPES:
+        if s.execute(text("SELECT 1 FROM ticket_type WHERE name = :n"), {"n": name}).first():
+            continue
+        s.execute(
+            text(
+                "INSERT INTO ticket_type (name, venue_id, kind, uses, valid_days, price, status, created_at) "
+                "SELECT :n, id, :k, :u, :d, :p, 'active', :now FROM venue WHERE name = :v ORDER BY id LIMIT 1"
+            ),
+            {"n": name, "v": venue_name, "k": kind, "u": uses, "d": valid_days, "p": price, "now": uow.now},
+        )

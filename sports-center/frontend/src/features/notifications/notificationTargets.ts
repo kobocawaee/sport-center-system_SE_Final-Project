@@ -10,13 +10,13 @@ export const NOTIFICATION_TARGETS: Record<string, string> = {
   promotion_expired: "/m/records/enrollments",
   waitlist_cancelled: "/m/records/enrollments",
   session_cancelled: "/m/records/enrollments",
-  reservation_venue_closed: "/m/records/reservations", // 我的紀錄／場地預約
-  violation_recorded: "/m/records/violations", // 我的紀錄／違規
-  suspension_started: "/m/records/violations",
+  reservation_venue_closed: "/m/records?tab=reservations", // 我的紀錄／場地預約（Story 4.10 已建立）
+  violation_recorded: "/m/records?tab=violations", // 我的紀錄／違規（Story 7.3 已建立）
+  suspension_started: "/m/records?tab=violations",
 };
 
-/** 已經建立的目標頁。Story 4.10（場地預約）、7.x（違規）、8.9（課程報名）建好分頁後，在此加入路徑。 */
-export const AVAILABLE_TARGETS: ReadonlySet<string> = new Set<string>();
+/** 已經建立的目標頁。Story 8.9（課程報名）建好分頁後，在此加入路徑；4.10 的場地預約分頁已加入。 */
+export const AVAILABLE_TARGETS: ReadonlySet<string> = new Set<string>(["/m/records?tab=reservations", "/m/records?tab=violations"]);
 
 /** 可點擊時回傳目標路徑；未知 event_type 或目標頁尚未建立時回傳 null（純文字）。 */
 export function notificationLink(eventType: string, available: ReadonlySet<string> = AVAILABLE_TARGETS): string | null {

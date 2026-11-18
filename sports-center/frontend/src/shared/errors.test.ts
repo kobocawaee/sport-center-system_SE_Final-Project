@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, errorMessage, GENERIC_ERROR_MESSAGE, messageForError, parseApiError } from "./errors";
+import { ApiError, errorMessage, GENERIC_ERROR_MESSAGE, messageForError, parseApiError, suggestionForError } from "./errors";
 import { statusLabel } from "./statusLabels";
 
 describe("錯誤處理", () => {
@@ -22,6 +22,11 @@ describe("錯誤處理", () => {
   it("body 格式不符時退為 INTERNAL_ERROR", () => {
     expect(parseApiError(502, "<html>").code).toBe("INTERNAL_ERROR");
     expect(parseApiError(500, null).code).toBe("INTERNAL_ERROR");
+  });
+  it("取消預約的錯誤碼有中文訊息（Story 6.2）", () => {
+    expect(errorMessage("CANCEL_AFTER_START")).toBe("已開始，無法取消");
+    expect(errorMessage("RESERVATION_NOT_CANCELLABLE")).toBe("這筆預約目前無法取消");
+    expect(errorMessage("REFUND_EXCEEDS_PAYMENT")).toBe("無法退費：沒有可退的付款金額");
   });
   it("狀態字典查不到回原值", () => {
     expect(statusLabel("reservation", "unknown_state")).toBe("unknown_state");
@@ -51,5 +56,62 @@ describe("Story 2.4 員工帳號錯誤碼", () => {
   it("USERNAME_TAKEN、LAST_ADMIN 有專屬中文訊息", () => {
     expect(errorMessage("USERNAME_TAKEN")).toBe("此員工帳號已存在");
     expect(errorMessage("LAST_ADMIN")).toBe("至少需保留一位啟用中的系統管理員");
+  });
+});
+
+describe("計價相關錯誤", () => {
+  it("PRICE_RULE_EXISTS、PAST_EFFECTIVE_DATE 有中文訊息", () => {
+    expect(errorMessage("PRICE_RULE_EXISTS")).toBe("同場地、同時段類型、同生效日已有價格規則");
+    expect(errorMessage("PAST_EFFECTIVE_DATE")).toBe("生效日不可早於今天");
+  });
+
+  it("OUT_OF_WINDOW 有中文訊息", () => {
+    expect(errorMessage("OUT_OF_WINDOW")).toBe("僅開放今天至第 14 天的使用日");
+  });
+
+  it("NO_PRICE_RULE 有中文訊息", () => {
+    expect(errorMessage("NO_PRICE_RULE")).toBe("此場地尚未設定價格");
+  });
+});
+
+describe("每日預約上限（R10）", () => {
+  it("預約付款的錯誤碼有中文訊息，逾期不聲稱已取消", () => {
+    expect(errorMessage("PAYMENT_DEADLINE_PASSED")).toBe("已超過繳費期限，無法付款");
+    expect(errorMessage("RESERVATION_NOT_PAYABLE")).toBe("此預約目前無法付款");
+  });
+
+  it("DAILY_CAP_EXCEEDED 有中文訊息；帶 details 時含已預約、本次與上限小時數", () => {
+    expect(errorMessage("DAILY_CAP_EXCEEDED")).toBe("已超過每日預約上限");
+    const e = new ApiError("DAILY_CAP_EXCEEDED", 422, { booked_hours: 1, requested_hours: 2, cap_hours: 2 });
+    expect(messageForError(e)).toBe("已預約 1 小時，本次 2 小時，合計超過每日上限 2 小時");
+    expect(suggestionForError("DAILY_CAP_EXCEEDED", e.details)).toBe("請減少選取的時段，或改選其他使用日。");
+  });
+});
+
+describe("SUSPENDED（Story 7.2）", () => {
+  it("帶結束日時顯示完整年份的結束日；建議行照 EXPERIENCE", () => {
+    const e = new ApiError("SUSPENDED", 422, { end_date: "2026-12-16" });
+    expect(messageForError(e)).toBe("您目前被停權至 2026/12/16，期間無法預約與報名");
+    expect(suggestionForError("SUSPENDED", e.details)).toBe("停權期間仍可入場與取消既有預約；停權期滿後即可再預約與報名。");
+  });
+  it("缺結束日或格式不符時退回固定文案，不顯示 undefined", () => {
+    expect(messageForError(new ApiError("SUSPENDED", 422, {}))).toBe("您目前被停權，期間無法預約與報名");
+    expect(messageForError(new ApiError("SUSPENDED", 422, { end_date: "bad" }))).toBe("您目前被停權，期間無法預約與報名");
+    expect(errorMessage("SUSPENDED")).toBe("您目前被停權，期間無法預約與報名");
+  });
+});
+
+describe("付款相關錯誤", () => {
+  it("ALREADY_PAID、IDEMPOTENCY_KEY_* 有中文訊息", () => {
+    expect(errorMessage("ALREADY_PAID")).toBe("這筆已經付款完成，不需重複付款");
+    expect(errorMessage("IDEMPOTENCY_KEY_REQUIRED")).not.toBe(GENERIC_ERROR_MESSAGE);
+    expect(errorMessage("IDEMPOTENCY_KEY_REUSED")).not.toBe(GENERIC_ERROR_MESSAGE);
+  });
+  it("VALIDATION_ERROR 且 details 指出 Idempotency-Key 時改顯示付款請求訊息", () => {
+    const e = new ApiError("VALIDATION_ERROR", 400, { fields: [{ field: "Idempotency-Key", reason: "x" }] });
+    expect(messageForError(e)).toBe(errorMessage("IDEMPOTENCY_KEY_REQUIRED"));
+    expect(messageForError(new ApiError("VALIDATION_ERROR", 400, { fields: [{ field: "name" }] }))).toBe(
+      errorMessage("VALIDATION_ERROR"),
+    );
   });
 });

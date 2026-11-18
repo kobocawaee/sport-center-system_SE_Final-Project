@@ -54,6 +54,13 @@ def get_member(session: Session, member_id: int) -> dict | None:
     return dict(row) if row else None
 
 
+def lock_member(session: Session, member_id: int) -> bool:
+    """鎖定會員列（FOR UPDATE，直到交易結束）；查無回 False。供 R10 每日上限統計前序列化同會員的建立。"""
+    return session.execute(
+        text("SELECT 1 FROM member WHERE id = :id FOR UPDATE"), {"id": member_id}
+    ).first() is not None
+
+
 def update_member_contact(
     session: Session, member_id: int, *, phone: str | None, email: str | None
 ) -> dict | None:
@@ -210,3 +217,23 @@ def get_discount_rate(session: Session, category: str, on_date) -> Decimal | Non
         ),
         {"c": category, "d": on_date},
     ).scalar()
+
+
+def list_category_discounts(session: Session) -> list[dict]:
+    rows = session.execute(
+        text("SELECT id, category, rate, effective_date FROM category_discount ORDER BY category, effective_date DESC")
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def upsert_category_discount(session: Session, category: str, rate: Decimal, effective_date) -> dict:
+    """同 (category, effective_date) 已有紀錄時覆寫 rate，否則新增；回傳該筆。"""
+    row = session.execute(
+        text(
+            "INSERT INTO category_discount (category, rate, effective_date) VALUES (:c, :r, :d) "
+            "ON CONFLICT ON CONSTRAINT uq_category_discount_category_date DO UPDATE SET rate = EXCLUDED.rate "
+            "RETURNING id, category, rate, effective_date"
+        ),
+        {"c": category, "r": rate, "d": effective_date},
+    ).mappings().one()
+    return dict(row)

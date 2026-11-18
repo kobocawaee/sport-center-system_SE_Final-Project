@@ -19,9 +19,14 @@ const res = (status: number, data?: unknown, error?: unknown) => ({ data, error,
 const fail = (status: number, code: string, details = {}) =>
   res(status, undefined, { error: { code, message: "x", details } });
 
-function mockGet(me: Me | null, profileRes: unknown = res(200, profile)) {
-  vi.mocked(api.GET).mockImplementation((async (path: string) =>
-    path === "/api/v1/auth/me" ? (me ? res(200, me) : res(401)) : profileRes) as never);
+const noSuspension = { violation_points: 0, suspension_end_date: null };
+
+function mockGet(me: Me | null, profileRes: unknown = res(200, profile), summaryRes: unknown = res(200, noSuspension)) {
+  vi.mocked(api.GET).mockImplementation((async (path: string) => {
+    if (path === "/api/v1/auth/me") return me ? res(200, me) : res(401);
+    if (path === "/api/v1/violations/summary") return summaryRes;
+    return profileRes;
+  }) as never);
 }
 
 function setup(ui: React.ReactNode) {
@@ -51,7 +56,34 @@ describe("ProfilePage", () => {
     expect(screen.getByRole("img", { name: "會員 QR 碼" })).toBeTruthy();
     expect(screen.getByText("一般")).toBeTruthy();
     expect(screen.queryByLabelText("姓名")).toBeNull();
-    expect(screen.queryByText(/違規點數|停權/)).toBeNull();
+    expect(screen.queryByText(/停權/)).toBeNull(); // 沒有停權：不出現停權相關字樣
+  });
+
+  it("Story 7.4：常駐顯示違規點數；沒有停權時沒有「停權中」徽章與「停權至」", async () => {
+    mockGet(member, res(200, profile), res(200, { violation_points: 2, suspension_end_date: null }));
+    setup(<ProfilePage />);
+    const box = await screen.findByTestId("suspension-summary");
+    expect(box.textContent).toContain("違規點數 2 點");
+    expect(screen.queryByText("停權中")).toBeNull();
+    expect(screen.queryByText(/停權至/)).toBeNull();
+  });
+
+  it("Story 7.4：停權中顯示紅色（danger）「停權中」徽章與完整年份的「停權至 2026/12/16」", async () => {
+    mockGet(member, res(200, profile), res(200, { violation_points: 1, suspension_end_date: "2026-12-16" }));
+    setup(<ProfilePage />);
+    const badge = await screen.findByText("停權中");
+    expect(badge.className).toContain("bg-danger-tint");
+    expect(screen.getByText("停權至 2026/12/16")).toBeTruthy();
+    expect(screen.getByTestId("suspension-summary").textContent).toContain("違規點數 1 點");
+    expect(vi.mocked(api.GET)).toHaveBeenCalledWith("/api/v1/violations/summary");
+  });
+
+  it("Story 7.4：摘要載入失敗，個人頁其他內容照常", async () => {
+    mockGet(member, res(200, profile), fail(500, "INTERNAL_ERROR"));
+    setup(<ProfilePage />);
+    expect(await screen.findByText("M000388")).toBeTruthy();
+    expect(screen.getByLabelText("電話")).toBeTruthy();
+    expect(screen.queryByTestId("suspension-summary")).toBeNull();
   });
 
   it("儲存成功：送出去空白的電話與 Email、顯示已更新", async () => {

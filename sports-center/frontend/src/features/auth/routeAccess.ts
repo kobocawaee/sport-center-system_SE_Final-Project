@@ -6,9 +6,19 @@ import { can, type Me } from "./permissions";
  */
 export const ROUTE_PERMISSION = {
   "/m/profile": "edit_profile",
+  "/m/venues": "reserve",
+  "/m/tickets": "buy_ticket",
   "/s/members": "maintain_member",
+  "/s/checkin": "venue_checkin",
+  "/s/tickets": "sell_ticket",
+  "/s/entry": "entry_scan",
+  "/s/payments": "view_all_payments",
+  "/s/violations": "revoke_violation",
   "/s/category-review": "review_category",
+  "/s/venues": "manage_venue",
   "/s/staff": "manage_staff",
+  "/s/pricing": "manage_price",
+  "/s/ticket-types": "manage_ticket_type",
 } as const;
 
 /**

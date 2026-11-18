@@ -325,6 +325,616 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Payments
+         * @description 付款紀錄查詢：具 view_all_payments 看全部並可篩選；會員只看本人（帶他人 member 回 403）；其他身分 403。
+         *     不掛權限鍵（一個端點不掛多個權限鍵）：先由 require_payment_viewer 擋無權者（403 先於參數驗證），再於 Service 層用 allows() 分流。
+         *     結果依時間新到舊，分頁。
+         */
+        get: operations["list_payments_api_v1_payments_get"];
+        put?: never;
+        /**
+         * Create Payment
+         * @description 會員線上模擬付款。以 Idempotency-Key 冪等：同 key 同內容回同一筆，同 key 不同內容 409。
+         */
+        post: operations["create_payment_api_v1_payments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Payment
+         * @description 付款前預覽金額與項目名稱（唯讀）。
+         */
+        get: operations["preview_payment_api_v1_payments_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/refund-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Refund Preview
+         * @description 取消預約／票券退費前的退款試算：回可退金額與計算依據，不寫入任何資料、不需 Idempotency-Key。
+         *     會員只能試算本人的（他人 404）；預約用 reserve／cancel_reservation_for_member，票券用 request_refund／refund_ticket_for_member。
+         */
+        get: operations["refund_preview_api_v1_payments_refund_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Refund
+         * @description 票券退費：會員本人（request_refund）或工作人員代辦（refund_ticket_for_member，退款列記 staff_id）。
+         *     不需 Idempotency-Key：先鎖票券，重複送出時票券已是 refunded，回 TICKET_NOT_REFUNDABLE。
+         */
+        post: operations["request_refund_api_v1_payments_refund_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/venues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Venues
+         * @description 已登入者：只回開放中的場地。`include_inactive=true` 僅系統管理員，回開放／維修中／停用。
+         *     既有場地類型由本端點回傳的 `venue_type` 去重取得（已正規化）。
+         */
+        get: operations["list_venues_api_v1_venues_get"];
+        put?: never;
+        /**
+         * Create Venue
+         * @description 新增場地（`venue_type` 存入前 NFKC＋trim 正規化）。
+         */
+        post: operations["create_venue_api_v1_venues_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/venues/{venue_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Venue
+         * @description 修改欄位或切換狀態（開放／維修中／停用）。改維修中／停用時若有未來待繳費或已確認預約：
+         *     未帶 `confirm=true`（或帶的 `seen_reservations` 與實際不同）回 409 並列出最新清單；
+         *     帶 `confirm=true` 則同一交易取消、已確認者全額退款、通知會員（Story 6.4）。
+         */
+        patch: operations["update_venue_api_v1_venues__venue_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/price-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Price Rules
+         * @description 價格規則，依場地、時段類型、生效日新到舊；每筆附 state（current／scheduled／superseded，以台北今天判定）。
+         */
+        get: operations["list_price_rules_api_v1_price_rules_get"];
+        put?: never;
+        /**
+         * Create Price Rule
+         * @description 新增價格規則（不提供修改／刪除；更正價格請以新的生效日新增）。
+         */
+        post: operations["create_price_rule_api_v1_price_rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/category-discounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Category Discounts
+         * @description 全部身分別折扣紀錄，每筆附 state。
+         */
+        get: operations["list_category_discounts_api_v1_category_discounts_get"];
+        /**
+         * Set Category Discount
+         * @description 設定身分別折扣；同身分別、同生效日已有紀錄則覆寫比例。只影響之後建立的交易。
+         */
+        put: operations["set_category_discount_api_v1_category_discounts_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/venues/{venue_id}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Slots
+         * @description 該場地該使用日每小時格的狀態（available／booked／closed）、本人折後金額，
+         *     以及本人同使用日、同場地類型的已預約小時與每日上限（供前端即時警示；後端仍為最終裁決）。
+         */
+        get: operations["list_slots_api_v1_venues__venue_id__slots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Reservation
+         * @description 預約場地：一筆預約＝一段連續整點時段。建立後為待繳費，回應含繳費期限與伺服器現在時間。
+         */
+        post: operations["create_reservation_api_v1_reservations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Reservations
+         * @description 本人的場地預約，依使用日由新到舊；可用 status 篩選。待繳費列附 payment_deadline 與 server_now。
+         */
+        get: operations["list_my_reservations_api_v1_reservations_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/counter/checkin-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Checkin Candidates
+         * @description 會員當日已確認的場地預約及是否在可點交時間內。
+         */
+        get: operations["list_checkin_candidates_api_v1_counter_checkin_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/{reservation_id}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check In
+         * @description 場地點交：已確認的預約在開始前後各 N 分鐘內改為使用中。
+         */
+        post: operations["check_in_api_v1_reservations__reservation_id__check_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/{reservation_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Reservation
+         * @description 取消場地預約：會員取消本人的、工作人員代取消。待繳費無退款；已確認依規則退款（使用日前一天結束前全額）。
+         *     不需 Idempotency-Key：重複送出時狀態已是 cancelled，回 RESERVATION_NOT_CANCELLABLE，不會重複退款。
+         */
+        post: operations["cancel_reservation_api_v1_reservations__reservation_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/violations/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Violation Summary
+         * @description 會員本人的違規點數與停權結束日（Story 7.4；偏離 epics：不放在 GET /members/me，避免 identity 引用 compliance）。
+         */
+        get: operations["my_violation_summary_api_v1_violations_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/{member_id}/suspension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Member Suspension
+         * @description 員工查會員的違規點數與停權結束日（Story 7.4）。
+         */
+        get: operations["member_suspension_api_v1_members__member_id__suspension_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/violations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Violations
+         * @description 違規紀錄（含已撤銷，新到舊，不分頁）。會員只看本人；具 revoke_violation 的員工依會員編號查詢。
+         */
+        get: operations["list_violations_api_v1_violations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/violations/{violation_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke Violation
+         * @description 撤銷違規（原因必填）；若屬於目前停權的觸發違規，同交易取消該停權。不發通知。
+         */
+        post: operations["revoke_violation_api_v1_violations__violation_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ticket-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Ticket Types
+         * @description `status=active`：已登入者可用，只回上架票種。不帶 status 回全部、`status=inactive` 回下架，僅營運主管。
+         */
+        get: operations["list_ticket_types_api_v1_ticket_types_get"];
+        put?: never;
+        /**
+         * Create Ticket Type
+         * @description 新增票種（上架狀態）。
+         */
+        post: operations["create_ticket_type_api_v1_ticket_types_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ticket-types/{ticket_type_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Ticket Type
+         * @description 修改欄位或上下架（`status`）。不刪除票種。
+         */
+        patch: operations["update_ticket_type_api_v1_ticket_types__ticket_type_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/counter/tickets/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quote Ticket
+         * @description 櫃台售票前的唯讀報價（會員姓名、身分別、折後金額）；金額與線上購買同一套計算。
+         */
+        get: operations["quote_ticket_api_v1_counter_tickets_quote_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/counter/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sell Ticket
+         * @description 櫃台售票並現場收款（method=counter，記錄經手員工）。同 Idempotency-Key 同內容回放同一筆。
+         */
+        post: operations["sell_ticket_api_v1_counter_tickets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/venues/occupancy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Occupancy
+         * @description 各開放中入場制場地的即時在場人數。公開、免登入；每次現算，不設快取。
+         */
+        get: operations["list_occupancy_api_v1_venues_occupancy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/venues/{venue_id}/entry-scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Entry Scan
+         * @description 刷卡入場：驗證會員、場地開放、不在場內，再選票扣次並建立入場紀錄；任何拒絕整筆回滾。
+         */
+        post: operations["entry_scan_api_v1_venues__venue_id__entry_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/venues/{venue_id}/exit-scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exit Scan
+         * @description 刷卡離場：補登離場時間並依時數加扣次數（月票不扣；不足扣到 0 並回報還差幾小時；不退次數）。
+         *     不檢查開放時間與場地狀態。
+         */
+        post: operations["exit_scan_api_v1_venues__venue_id__exit_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/member-tickets/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Tickets
+         * @description 本人的全部票券。狀態於讀取時依台北今日判定；有效者在前（到期日由近到遠），其餘在後（到期日由新到舊）。
+         */
+        get: operations["list_my_tickets_api_v1_member_tickets_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/entries/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Entries
+         * @description 本人最近的入場紀錄（入場時間遞減），預設 10 筆。
+         */
+        get: operations["list_my_entries_api_v1_entries_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/counter/members/{member_no}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Member Active Tickets
+         * @description 會員查詢卡片用：只回該會員狀態為有效的票券（Story 5.10；Epic 6.3 代辦退費沿用）。
+         */
+        get: operations["list_member_active_tickets_api_v1_counter_members__member_no__tickets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/counter/members/{member_no}/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Member Reservations
+         * @description 會員查詢卡片用：該會員未來與進行中的預約，每筆附後端算好的 cancellable（Story 6.2）。
+         */
+        get: operations["list_member_reservations_api_v1_counter_members__member_no__reservations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/scheduler/tick": {
         parameters: {
             query?: never;
@@ -380,6 +990,23 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** CancelReservationOut */
+        CancelReservationOut: {
+            /** Id */
+            id: number;
+            /**
+             * Status
+             * @constant
+             */
+            status: "cancelled";
+            /**
+             * Cancel Reason
+             * @enum {string}
+             */
+            cancel_reason: "member_cancelled" | "staff_cancelled";
+            /** Refund Amount */
+            refund_amount: number;
+        };
         /**
          * CategoryApplicationOut
          * @description 身分別申請（不含證明文件路徑）。`reject_reason` 由 Story 2.7 的審核寫入，之前一律為 null。
@@ -396,6 +1023,43 @@ export interface components {
             /** Created At */
             created_at: string;
         };
+        /** CategoryDiscountOut */
+        CategoryDiscountOut: {
+            /** Id */
+            id: number;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "general" | "senior" | "disabled" | "local_resident";
+            /** Rate */
+            rate: string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "current" | "scheduled" | "superseded";
+        };
+        /** CategoryDiscountSet */
+        CategoryDiscountSet: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "general" | "senior" | "disabled" | "local_resident";
+            /** Rate */
+            rate: number | string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+        };
         /**
          * ChangePassword
          * @description 新密碼長度由 `validate_password` 判斷（422 WEAK_PASSWORD）；舊密碼與登入端點同上限。
@@ -405,6 +1069,56 @@ export interface components {
             old_password: string;
             /** New Password */
             new_password: string;
+        };
+        /** CheckinCandidateOut */
+        CheckinCandidateOut: {
+            /** Id */
+            id: number;
+            venue: components["schemas"]["ReservationVenueOut"];
+            /**
+             * Use Date
+             * Format: date
+             */
+            use_date: string;
+            /** Start At */
+            start_at: string;
+            /** End At */
+            end_at: string;
+            /** Window Start */
+            window_start: string;
+            /** Window End */
+            window_end: string;
+            /** In Window */
+            in_window: boolean;
+        };
+        /** CheckinCandidatesOut */
+        CheckinCandidatesOut: {
+            member: components["schemas"]["CheckinMemberOut"];
+            /** Server Now */
+            server_now: string;
+            /** Candidates */
+            candidates: components["schemas"]["CheckinCandidateOut"][];
+        };
+        /** CheckinMemberOut */
+        CheckinMemberOut: {
+            /** Id */
+            id: number;
+            /** Member No */
+            member_no: string;
+            /** Name */
+            name: string;
+        };
+        /** CheckinOut */
+        CheckinOut: {
+            /** Id */
+            id: number;
+            /** Status */
+            status: string;
+            venue: components["schemas"]["ReservationVenueOut"];
+            /** Start At */
+            start_at: string;
+            /** End At */
+            end_at: string;
         };
         /** ClockRequest */
         ClockRequest: {
@@ -423,6 +1137,95 @@ export interface components {
             /** Now */
             now: string;
         };
+        /**
+         * CounterReservationOut
+         * @description 櫃台會員卡片展開的預約清單（Story 6.2）：未來與進行中。
+         */
+        CounterReservationOut: {
+            /** Id */
+            id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_payment" | "confirmed" | "in_use" | "completed" | "cancelled" | "no_show";
+            venue: components["schemas"]["ReservationVenueOut"];
+            /**
+             * Use Date
+             * Format: date
+             */
+            use_date: string;
+            /** Start At */
+            start_at: string;
+            /** End At */
+            end_at: string;
+            /** Amount Payable */
+            amount_payable: number;
+            /** Cancellable */
+            cancellable: boolean;
+        };
+        /** CounterSaleOut */
+        CounterSaleOut: {
+            /** Payment Id */
+            payment_id: number;
+            /** Member No */
+            member_no: string;
+            /** Member Name */
+            member_name: string;
+            /** Item Name */
+            item_name: string;
+            /** Amount */
+            amount: number;
+        };
+        /** CounterSaleRequest */
+        CounterSaleRequest: {
+            /** Member No */
+            member_no: string;
+            /** Ticket Type Id */
+            ticket_type_id: number;
+        };
+        /** EntryScanOut */
+        EntryScanOut: {
+            /** Entry Id */
+            entry_id: number;
+            /** Member No */
+            member_no: string;
+            /** Member Name */
+            member_name: string;
+            /** Venue Id */
+            venue_id: number;
+            /** Venue Name */
+            venue_name: string;
+            /** Entry At */
+            entry_at: string;
+            /** Occupancy */
+            occupancy: number;
+            /** Capacity */
+            capacity: number;
+            ticket: components["schemas"]["EntryTicketOut"];
+        };
+        /** EntryScanRequest */
+        EntryScanRequest: {
+            /** Member No */
+            member_no: string;
+        };
+        /** EntryTicketOut */
+        EntryTicketOut: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "single" | "punch_card" | "monthly";
+            /** Remaining Uses */
+            remaining_uses: number | null;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+        };
         /** ErrorBody */
         ErrorBody: {
             /** Code */
@@ -440,6 +1243,36 @@ export interface components {
          */
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
+        };
+        /** ExitScanOut */
+        ExitScanOut: {
+            /** Entry Id */
+            entry_id: number;
+            /** Member No */
+            member_no: string;
+            /** Member Name */
+            member_name: string;
+            /** Venue Id */
+            venue_id: number;
+            /** Venue Name */
+            venue_name: string;
+            /** Entry At */
+            entry_at: string;
+            /** Exit At */
+            exit_at: string;
+            /** Stay Minutes */
+            stay_minutes: number;
+            /** Billable Hours */
+            billable_hours: number;
+            /** Deducted */
+            deducted: number;
+            /** Shortfall Hours */
+            shortfall_hours: number;
+            /** Occupancy */
+            occupancy: number;
+            /** Capacity */
+            capacity: number;
+            ticket: components["schemas"]["EntryTicketOut"];
         };
         /** HealthResponse */
         HealthResponse: {
@@ -478,6 +1311,15 @@ export interface components {
             role: string | null;
             /** Permissions */
             permissions: string[];
+        };
+        /** MemberBriefOut */
+        MemberBriefOut: {
+            /** Id */
+            id: number;
+            /** Member No */
+            member_no: string;
+            /** Name */
+            name: string;
         };
         /** MemberLogin */
         MemberLogin: {
@@ -584,6 +1426,46 @@ export interface components {
             phone?: string | null;
         };
         /**
+         * MemberTicketOut
+         * @description 會員票券（Story 5.10）。`effective_status` 於讀取時由 `member_ticket_effective(今天)` 判定，前端不推算。
+         */
+        MemberTicketOut: {
+            /** Id */
+            id: number;
+            /** Ticket Name */
+            ticket_name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "single" | "punch_card" | "monthly";
+            /** Venue Id */
+            venue_id: number;
+            /** Venue Name */
+            venue_name: string;
+            /** Total Uses */
+            total_uses: number | null;
+            /** Remaining Uses */
+            remaining_uses: number | null;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Effective Status
+             * @enum {string}
+             */
+            effective_status: "active" | "expired" | "exhausted" | "refunded";
+            /** Refundable */
+            refundable: boolean;
+        };
+        /**
          * MemberUpdate
          * @description 會員自行修改：只有電話與 Email。`name`／`birth_date`／`birthday` 由下方 before 驗證器以 422 `FIELD_NOT_EDITABLE` 擋下，
          *     其他未知欄位忽略（pydantic 預設）。
@@ -593,6 +1475,51 @@ export interface components {
             phone?: string | null;
             /** Email */
             email?: string | null;
+        };
+        /** MyEntryOut */
+        MyEntryOut: {
+            /** Id */
+            id: number;
+            /** Venue Id */
+            venue_id: number;
+            /** Venue Name */
+            venue_name: string;
+            /** Entry At */
+            entry_at: string;
+            /** Exit At */
+            exit_at: string | null;
+        };
+        /** MyReservationOut */
+        MyReservationOut: {
+            /** Id */
+            id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_payment" | "confirmed" | "in_use" | "completed" | "cancelled" | "no_show";
+            venue: components["schemas"]["ReservationVenueOut"];
+            /**
+             * Use Date
+             * Format: date
+             */
+            use_date: string;
+            /** Start At */
+            start_at: string;
+            /** End At */
+            end_at: string;
+            /** Amount Payable */
+            amount_payable: number;
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Payment Deadline */
+            payment_deadline: string | null;
+            /** Server Now */
+            server_now: string | null;
+            /** Checkin Window Minutes */
+            checkin_window_minutes: number | null;
+            /** Cancellable */
+            cancellable: boolean;
         };
         /**
          * NotificationOut
@@ -607,6 +1534,104 @@ export interface components {
             content: string;
             /** Created At */
             created_at: string;
+        };
+        /**
+         * OccupancyOut
+         * @description 公開的即時在場人數（Story 5.9）：每個開放中的入場制場地一筆。
+         */
+        OccupancyOut: {
+            /** Venue Id */
+            venue_id: number;
+            /** Name */
+            name: string;
+            /** Current */
+            current: number;
+            /** Capacity */
+            capacity: number;
+        };
+        /** PaymentItemOut */
+        PaymentItemOut: {
+            /** Id */
+            id: number;
+            /** Created At */
+            created_at: string;
+            /** Member No */
+            member_no: string;
+            /** Member Name */
+            member_name: string;
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "reservation" | "member_ticket" | "enrollment";
+            /** Source Id */
+            source_id: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "payment" | "refund";
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "online_sim" | "counter";
+            /** Amount */
+            amount: number;
+            /** Staff Name */
+            staff_name: string | null;
+        };
+        /** PaymentListOut */
+        PaymentListOut: {
+            /** Items */
+            items: components["schemas"]["PaymentItemOut"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** PaymentOut */
+        PaymentOut: {
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "paid" | "failed";
+            /** Payment Id */
+            payment_id: number | null;
+            /** Amount */
+            amount: number;
+            /** Item Name */
+            item_name: string;
+        };
+        /** PaymentPreviewOut */
+        PaymentPreviewOut: {
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "reservation" | "member_ticket" | "enrollment";
+            /** Item Name */
+            item_name: string;
+            /** Amount */
+            amount: number;
+        };
+        /** PaymentRequest */
+        PaymentRequest: {
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "reservation" | "member_ticket" | "enrollment";
+            /** Target */
+            target: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "success" | "failure";
         };
         /**
          * PendingApplicationOut
@@ -630,6 +1655,225 @@ export interface components {
             category: string;
             /** Created At */
             created_at: string;
+        };
+        /** PriceRuleCreate */
+        PriceRuleCreate: {
+            /** Venue Id */
+            venue_id: number;
+            /**
+             * Time Type
+             * @enum {string}
+             */
+            time_type: "weekday" | "holiday";
+            /** Price */
+            price: number;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+        };
+        /** PriceRuleOut */
+        PriceRuleOut: {
+            /** Id */
+            id: number;
+            /** Venue Id */
+            venue_id: number;
+            /**
+             * Time Type
+             * @enum {string}
+             */
+            time_type: "weekday" | "holiday";
+            /** Price */
+            price: number;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /** Created At */
+            created_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "current" | "scheduled" | "superseded";
+        };
+        /** RefundOut */
+        RefundOut: {
+            /**
+             * Source Type
+             * @constant
+             */
+            source_type: "member_ticket";
+            /** Target */
+            target: number;
+            /** Refund Id */
+            refund_id: number | null;
+            /** Refund Amount */
+            refund_amount: number;
+        };
+        /**
+         * RefundPreviewOut
+         * @description 退款試算（唯讀，Story 6.2、6.3）。
+         *
+         *     `basis`：full＝全額、after_deadline＝超過期限不退、unpaid＝尚未付款（以上預約）、punch_card＝計次卡依剩餘次數扣手續費。
+         *     `remaining_uses`／`total_uses`／`fee_rate` 只有計次卡有值，供前端顯示計算方式（金額一律後端值）。
+         */
+        RefundPreviewOut: {
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "reservation" | "member_ticket";
+            /** Item Name */
+            item_name: string;
+            /** Paid Amount */
+            paid_amount: number;
+            /** Refundable Amount */
+            refundable_amount: number;
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "full" | "after_deadline" | "unpaid" | "punch_card";
+            /** Refund Deadline */
+            refund_deadline: string | null;
+            /** Remaining Uses */
+            remaining_uses?: number | null;
+            /** Total Uses */
+            total_uses?: number | null;
+            /** Fee Rate */
+            fee_rate?: string | null;
+        };
+        /**
+         * RefundRequest
+         * @description 申請退費（Story 6.3）：`source_type` 只接受 member_ticket；預約退款一律走取消預約。
+         */
+        RefundRequest: {
+            /**
+             * Source Type
+             * @constant
+             */
+            source_type: "member_ticket";
+            /** Target */
+            target: number;
+        };
+        /** ReservationCreate */
+        ReservationCreate: {
+            /** Venue Id */
+            venue_id: number;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /** Hours */
+            hours: number;
+        };
+        /** ReservationOut */
+        ReservationOut: {
+            /** Id */
+            id: number;
+            /** Status */
+            status: string;
+            venue: components["schemas"]["ReservationVenueOut"];
+            /**
+             * Use Date
+             * Format: date
+             */
+            use_date: string;
+            /** Start At */
+            start_at: string;
+            /** End At */
+            end_at: string;
+            /** Amount Payable */
+            amount_payable: number;
+            /** Payment Deadline */
+            payment_deadline: string | null;
+            /** Server Now */
+            server_now: string;
+        };
+        /** ReservationVenueOut */
+        ReservationVenueOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** RevokeRequest */
+        RevokeRequest: {
+            /**
+             * Reason
+             * @description 撤銷原因；空白或全空白回 422 REASON_REQUIRED
+             */
+            reason: string;
+        };
+        /**
+         * SeenReservation
+         * @description 管理員在確認對話看到的一筆受影響預約（id＋狀態）；後端重讀後逐筆比對。
+         */
+        SeenReservation: {
+            /** Id */
+            id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_payment" | "confirmed";
+        };
+        /** SlotOut */
+        SlotOut: {
+            /** Start At */
+            start_at: string;
+            /** End At */
+            end_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "available" | "booked" | "closed";
+            /** Amount */
+            amount: number | null;
+        };
+        /** SlotVenueOut */
+        SlotVenueOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Venue Type */
+            venue_type: string;
+            /** Open Time */
+            open_time: string;
+            /** Close Time */
+            close_time: string;
+        };
+        /** SlotsOut */
+        SlotsOut: {
+            /**
+             * Use Date
+             * Format: date
+             */
+            use_date: string;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Window Days */
+            window_days: number;
+            venue: components["schemas"]["SlotVenueOut"];
+            /** Slots */
+            slots: components["schemas"]["SlotOut"][];
+            /** Booked Hours */
+            booked_hours: number;
+            /** Cap Hours */
+            cap_hours: number;
+            /** Server Now */
+            server_now: string;
+            /** Payment Deadline Hours */
+            payment_deadline_hours: number;
         };
         /** StaffCreate */
         StaffCreate: {
@@ -691,6 +1935,19 @@ export interface components {
             /** Status */
             status?: ("active" | "disabled") | null;
         };
+        /** SuspensionSummaryOut */
+        SuspensionSummaryOut: {
+            /**
+             * Violation Points
+             * @description 目前點數（停權開始後重新計算、不含已撤銷）
+             */
+            violation_points: number;
+            /**
+             * Suspension End Date
+             * @description 停權結束日（含當天）；無停權、已取消或已期滿為 null
+             */
+            suspension_end_date: string | null;
+        };
         /** TickResponse */
         TickResponse: {
             /** Now */
@@ -699,6 +1956,214 @@ export interface components {
             skipped: boolean;
             /** Jobs */
             jobs: components["schemas"]["JobResultOut"][];
+        };
+        /**
+         * TicketQuoteOut
+         * @description 櫃台售票前的唯讀報價：金額與線上購買、售票同一套計算（MemberTicketSource.prepare）。
+         */
+        TicketQuoteOut: {
+            /** Member No */
+            member_no: string;
+            /** Member Name */
+            member_name: string;
+            /**
+             * Member Category
+             * @enum {string}
+             */
+            member_category: "general" | "senior" | "disabled" | "local_resident";
+            /** Ticket Type Id */
+            ticket_type_id: number;
+            /** Item Name */
+            item_name: string;
+            /** Amount */
+            amount: number;
+        };
+        /** TicketTypeCreate */
+        TicketTypeCreate: {
+            /** Name */
+            name: string;
+            /** Venue Id */
+            venue_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "single" | "punch_card" | "monthly";
+            /** Uses */
+            uses?: number | null;
+            /** Valid Days */
+            valid_days: number;
+            /** Price */
+            price: number;
+        };
+        /** TicketTypeOut */
+        TicketTypeOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Venue Id */
+            venue_id: number;
+            /** Venue Name */
+            venue_name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "single" | "punch_card" | "monthly";
+            /** Uses */
+            uses: number | null;
+            /** Valid Days */
+            valid_days: number;
+            /** Price */
+            price: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "inactive";
+            /** Created At */
+            created_at: string;
+        };
+        /**
+         * TicketTypeUpdate
+         * @description 至少一欄；`uses` 允許 null（改為非計次卡時清除），其餘欄位不可為 null。
+         */
+        TicketTypeUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Venue Id */
+            venue_id?: number | null;
+            /** Kind */
+            kind?: ("single" | "punch_card" | "monthly") | null;
+            /** Uses */
+            uses?: number | null;
+            /** Valid Days */
+            valid_days?: number | null;
+            /** Price */
+            price?: number | null;
+            /** Status */
+            status?: ("active" | "inactive") | null;
+        };
+        /** VenueCreate */
+        VenueCreate: {
+            /** Name */
+            name: string;
+            /** Venue Type */
+            venue_type: string;
+            /**
+             * Usage Mode
+             * @enum {string}
+             */
+            usage_mode: "reservation" | "entry" | "course";
+            /** Capacity */
+            capacity: number;
+            /**
+             * Open Time
+             * Format: time
+             */
+            open_time: string;
+            /**
+             * Close Time
+             * Format: time
+             */
+            close_time: string;
+            /**
+             * Status
+             * @default open
+             * @enum {string}
+             */
+            status: "open" | "maintenance" | "disabled";
+        };
+        /** VenueOut */
+        VenueOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Venue Type */
+            venue_type: string;
+            /**
+             * Usage Mode
+             * @enum {string}
+             */
+            usage_mode: "reservation" | "entry" | "course";
+            /** Capacity */
+            capacity: number;
+            /** Open Time */
+            open_time: string;
+            /** Close Time */
+            close_time: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "maintenance" | "disabled";
+            /** Created At */
+            created_at: string;
+        };
+        /**
+         * VenueUpdate
+         * @description 至少一欄、不可為 null；open／close 的先後在 Service 以合併後的值檢查。
+         */
+        VenueUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Venue Type */
+            venue_type?: string | null;
+            /** Usage Mode */
+            usage_mode?: ("reservation" | "entry" | "course") | null;
+            /** Capacity */
+            capacity?: number | null;
+            /** Open Time */
+            open_time?: string | null;
+            /** Close Time */
+            close_time?: string | null;
+            /** Status */
+            status?: ("open" | "maintenance" | "disabled") | null;
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
+            /** Seen Reservations */
+            seen_reservations?: components["schemas"]["SeenReservation"][] | null;
+        };
+        /** ViolationListOut */
+        ViolationListOut: {
+            member: components["schemas"]["MemberBriefOut"];
+            /** Items */
+            items: components["schemas"]["ViolationOut"][];
+        };
+        /** ViolationOut */
+        ViolationOut: {
+            /** Id */
+            id: number;
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "reservation" | "enrollment";
+            /** Source Id */
+            source_id: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "no_show" | "absent";
+            /** Occurred At */
+            occurred_at: string;
+            /** Revoked */
+            revoked: boolean;
+            /** Revoke Reason */
+            revoke_reason: string | null;
+            /** Revoked At */
+            revoked_at: string | null;
+            /**
+             * Revoked By Name
+             * @description 撤銷的員工姓名；會員查詢時一律為 null
+             */
+            revoked_by_name?: string | null;
         };
     };
     responses: never;
@@ -1723,6 +3188,2010 @@ export interface operations {
                 };
             };
             /** @description NOT_FOUND：會員不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_payments_api_v1_payments_get: {
+        parameters: {
+            query?: {
+                /** @description 會員編號（member_no） */
+                member?: string | null;
+                /** @description 起日（台北日期，含當天），2000-01-01～2100-12-31 */
+                date_from?: string | null;
+                /** @description 迄日（台北日期，含當天），2000-01-01～2100-12-31 */
+                date_to?: string | null;
+                source_type?: ("reservation" | "member_ticket" | "enrollment") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentListOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：教練／系統管理員，或會員指定他人的 member */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_payment_api_v1_payments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：非會員（員工） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：來源不存在、未註冊或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ALREADY_PAID／IDEMPOTENCY_KEY_REUSED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    preview_payment_api_v1_payments_preview_get: {
+        parameters: {
+            query: {
+                source_type: "reservation" | "member_ticket" | "enrollment";
+                target: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentPreviewOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：非會員（員工） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：來源不存在、未註冊或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    refund_preview_api_v1_payments_refund_preview_get: {
+        parameters: {
+            query: {
+                source_type: "reservation" | "member_ticket";
+                target: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundPreviewOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：source_type 只接受 reservation、member_ticket */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無權限（教練、營運主管、系統管理員，或該來源類型對應的鍵皆無） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：來源不存在，或會員查詢他人的來源 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESERVATION_NOT_CANCELLABLE／CANCEL_AFTER_START（預約）、TICKET_NOT_REFUNDABLE／TICKET_USED_NOT_REFUNDABLE（票券）：已無法取消或退費 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    request_refund_api_v1_payments_refund_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：source_type 只接受 member_ticket（預約退款走取消預約） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 request_refund／refund_ticket_for_member 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：票券不存在，或會員退費他人的票券 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TICKET_NOT_REFUNDABLE／TICKET_USED_NOT_REFUNDABLE：票券無法退費（含已退費的重複送出） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_venues_api_v1_venues_get: {
+        parameters: {
+            query?: {
+                usage_mode?: ("reservation" | "entry" | "course") | null;
+                venue_type?: string | null;
+                /** @description 回全部狀態；僅 manage_venue（系統管理員）可用 */
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueOut"][];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：非 manage_venue 者帶 include_inactive=true */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_venue_api_v1_venues_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VenueCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_venue 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_venue_api_v1_venues__venue_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VenueUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_venue 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：場地不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VENUE_HAS_FUTURE_RESERVATIONS：改為維修中／停用但有未來預約，須確認（details 附最新清單與退款總額） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_price_rules_api_v1_price_rules_get: {
+        parameters: {
+            query?: {
+                venue_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceRuleOut"][];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_price 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_price_rule_api_v1_price_rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceRuleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceRuleOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_price 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：場地不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PRICE_RULE_EXISTS：同場地、時段類型、生效日已有規則 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_category_discounts_api_v1_category_discounts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryDiscountOut"][];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_price 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_category_discount_api_v1_category_discounts_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryDiscountSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryDiscountOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：欄位缺漏或格式不正確 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_price 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PAST_EFFECTIVE_DATE：生效日早於今天 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_slots_api_v1_venues__venue_id__slots_get: {
+        parameters: {
+            query: {
+                use_date: string;
+            };
+            header?: never;
+            path: {
+                venue_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotsOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：use_date 缺漏或格式不正確 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 reserve 權限（僅會員） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：場地不存在、非開放中或非預約制 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description OUT_OF_WINDOW：使用日不在預約窗口內（今天至第 N 天） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_reservation_api_v1_reservations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReservationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：欄位缺漏或格式不正確 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 reserve 權限（僅會員） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：場地不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESERVATION_OVERLAP：該時段已被預約 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VENUE_NOT_RESERVABLE／VENUE_CLOSED／INVALID_SLOT／OUTSIDE_OPENING_HOURS／OUT_OF_WINDOW／SLOT_IN_PAST／NO_PRICE_RULE：規則檢查依序，第一個失敗者決定錯誤 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_my_reservations_api_v1_reservations_me_get: {
+        parameters: {
+            query?: {
+                status?: ("pending_payment" | "confirmed" | "in_use" | "completed" | "cancelled" | "no_show") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyReservationOut"][];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 reserve 權限（僅會員） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_checkin_candidates_api_v1_counter_checkin_candidates_get: {
+        parameters: {
+            query: {
+                member_no: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckinCandidatesOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 venue_checkin 權限（僅工作人員） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：會員編號不存在／NO_CHECKIN_CANDIDATE：查無可點交的場地預約 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    check_in_api_v1_reservations__reservation_id__check_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckinOut"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 venue_checkin 權限（僅工作人員） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：預約不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESERVATION_NOT_CONFIRMED（details.reservation_status）／CHECKIN_WINDOW_CLOSED（details.window_start、window_end、reason） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cancel_reservation_api_v1_reservations__reservation_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancelReservationOut"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：教練、營運主管、系統管理員 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：預約不存在，或會員取消他人的預約 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESERVATION_NOT_CANCELLABLE（進行中、已完成、未到場、已取消；重複送出亦同）／CANCEL_AFTER_START（已達開始時間） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    my_violation_summary_api_v1_violations_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuspensionSummaryOut"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：員工呼叫（只限會員本人） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    member_suspension_api_v1_members__member_id__suspension_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 會員內部 id */
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuspensionSummaryOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 revoke_violation 權限（會員一律 403，含查自己） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：會員不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_violations_api_v1_violations_get: {
+        parameters: {
+            query?: {
+                /** @description 會員編號；員工必填，會員只能是自己 */
+                member?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViolationListOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：教練／系統管理員，或會員指定他人的 member */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：員工查詢的會員不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revoke_violation_api_v1_violations__violation_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                violation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViolationOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 revoke_violation 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：違規不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ALREADY_REVOKED：已撤銷 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REASON_REQUIRED：原因為空或全空白 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_ticket_types_api_v1_ticket_types_get: {
+        parameters: {
+            query?: {
+                status?: ("active" | "inactive") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketTypeOut"][];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：非 manage_ticket_type 者未帶 status=active */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_ticket_type_api_v1_ticket_types_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketTypeCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketTypeOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：欄位缺漏、格式不正確或場地不存在 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_ticket_type 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TICKET_VENUE_NOT_ENTRY：場地不是入場制 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_ticket_type_api_v1_ticket_types__ticket_type_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_type_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketTypeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketTypeOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：欄位格式不正確、次數與類型不符或場地不存在 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_ticket_type 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：票種不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TICKET_VENUE_NOT_ENTRY：場地不是入場制 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    quote_ticket_api_v1_counter_tickets_quote_get: {
+        parameters: {
+            query: {
+                member_no: string;
+                ticket_type_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketQuoteOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：參數缺漏或格式不正確 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 sell_ticket 權限（僅工作人員） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：會員編號或票種不存在（請先代為註冊） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TICKET_TYPE_UNAVAILABLE：票種已下架 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sell_ticket_api_v1_counter_tickets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CounterSaleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterSaleOut"];
+                };
+            };
+            /** @description IDEMPOTENCY_KEY_REQUIRED／VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 sell_ticket 權限（僅工作人員） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：會員編號或票種不存在（請先代為註冊） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ALREADY_PAID／IDEMPOTENCY_KEY_REUSED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TICKET_TYPE_UNAVAILABLE：票種已下架 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_occupancy_api_v1_venues_occupancy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OccupancyOut"][];
+                };
+            };
+        };
+    };
+    entry_scan_api_v1_venues__venue_id__entry_scan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryScanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryScanOut"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 entry_scan 權限（僅工作人員） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：會員編號不存在，或場地不存在／非入場制 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ALREADY_INSIDE：會員已在場內／VENUE_FULL：在場人數已達容量（details：current、capacity） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VENUE_CLOSED（details：reason、open_time、close_time）／NO_VALID_TICKET／TICKET_EXPIRED／TICKET_EXHAUSTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    exit_scan_api_v1_venues__venue_id__exit_scan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryScanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExitScanOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 entry_scan 權限（僅工作人員） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：會員編號不存在，或場地不存在／非入場制／NO_ENTRY_RECORD：查無在場紀錄 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_my_tickets_api_v1_member_tickets_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberTicketOut"][];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：非會員 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_my_entries_api_v1_entries_me_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyEntryOut"][];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：非會員 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_member_active_tickets_api_v1_counter_members__member_no__tickets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_no: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberTicketOut"][];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 maintain_member 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：會員編號不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_member_reservations_api_v1_counter_members__member_no__reservations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_no: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterReservationOut"][];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 cancel_reservation_for_member 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：會員編號不存在 */
             404: {
                 headers: {
                     [name: string]: unknown;

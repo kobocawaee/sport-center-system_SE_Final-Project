@@ -19,12 +19,20 @@ const res = (status: number, data?: unknown, error?: unknown) => ({ data, error,
 const fail = (status: number, code: string, details = {}) => res(status, undefined, { error: { code, message: "x", details } });
 
 let searchResponse: (q: string) => unknown = () => res(200, [wang]);
+let ticketsResponse: () => unknown = () => res(200, []);
+let suspensionResponse: () => unknown = () => res(200, { violation_points: 0, suspension_end_date: null });
 const searchCalls = () => vi.mocked(api.GET).mock.calls.filter((c) => c[0] === "/api/v1/members").map((c) => (c[1] as { params: { query: { q: string } } }).params.query.q);
 
 function setup(me: Me = frontDesk) {
   searchResponse = () => res(200, [wang]);
-  vi.mocked(api.GET).mockImplementation((async (path: string, opts?: { params: { query: { q: string } } }) =>
-    path === "/api/v1/auth/me" ? res(200, me) : searchResponse(opts!.params.query.q)) as never);
+  ticketsResponse = () => res(200, []);
+  suspensionResponse = () => res(200, { violation_points: 0, suspension_end_date: null });
+  vi.mocked(api.GET).mockImplementation((async (path: string, opts?: { params: { query: { q: string } } }) => {
+    if (path === "/api/v1/auth/me") return res(200, me);
+    if (path === "/api/v1/counter/members/{member_no}/tickets") return ticketsResponse();
+    if (path === "/api/v1/members/{member_id}/suspension") return suspensionResponse();
+    return searchResponse(opts!.params.query.q);
+  }) as never);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
@@ -79,8 +87,40 @@ describe("MemberLookupPage：查詢與卡片", () => {
     expect(within(card).getByRole("heading", { name: "王小明", level: 3 }).getAttribute("tabindex")).toBe("-1");
     expect(within(card).getByRole("heading", { name: "基本資料", level: 4 })).toBeTruthy();
     for (const text of ["M000001", "1990/05/01", "0912345678", "a@x.com", "一般"]) expect(within(card).getAllByText(text).length).toBeGreaterThan(0);
-    // 本張只有編輯與重設密碼，沒有售票、代辦退費、違規撤銷、代取消預約
+    // 只有維護權限時只有編輯與重設密碼（售票、違規撤銷是連結，另有專屬測試）
     expect(within(card).getAllByRole("button").map((b) => b.textContent)).toEqual(["編輯", "重設密碼"]);
+  });
+
+  it("卡片「有效票券」區塊：每張一列（票種、剩餘次數、到期日、有效徽章），月票剩餘次數為「不限」", async () => {
+    setup();
+    ticketsResponse = () =>
+      res(200, [
+        { id: 1, ticket_name: "10 次計次卡", kind: "punch_card", venue_id: 1, venue_name: "健身房", total_uses: 10, remaining_uses: 5, start_date: "2026-10-20", end_date: "2027-01-17", effective_status: "active" },
+        { id: 2, ticket_name: "30 天月票", kind: "monthly", venue_id: 1, venue_name: "健身房", total_uses: null, remaining_uses: null, start_date: "2026-11-01", end_date: "2026-11-30", effective_status: "active" },
+      ]);
+    await lookup("M000001");
+    const card = await screen.findByRole("region", { name: "王小明" });
+    expect(within(card).getByRole("heading", { name: "有效票券", level: 4 })).toBeTruthy();
+    const rows = await within(card).findAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      "10 次計次卡剩餘次數 5 次到期日 2027/01/17有效",
+      "30 天月票剩餘次數 不限到期日 2026/11/30有效",
+    ]);
+    const call = vi.mocked(api.GET).mock.calls.find((c) => c[0] === "/api/v1/counter/members/{member_no}/tickets") as unknown as [string, { params: { path: { member_no: string } } }];
+    expect(call[1].params.path.member_no).toBe("M000001");
+  });
+
+  it("卡片無有效票券：顯示「沒有有效票券」；查詢失敗顯示錯誤但不影響基本資料", async () => {
+    setup();
+    await lookup("M000001");
+    expect(await screen.findByText("沒有有效票券")).toBeTruthy();
+    cleanup();
+    setup();
+    ticketsResponse = () => fail(500, "INTERNAL_ERROR");
+    await lookup("M000001");
+    const card = await screen.findByRole("region", { name: "王小明" });
+    expect(await within(card).findByRole("alert")).toBeTruthy();
+    expect(within(card).getAllByText("M000001").length).toBeGreaterThan(0);
   });
 
   it("空白查詢不送出並就地提示", async () => {
@@ -315,5 +355,80 @@ describe("MemberLookupPage：編輯與重設密碼", () => {
     expect(screen.getByRole("alertdialog", { name: "重設密碼" })).toBeTruthy();
     fireEvent.click(within(confirm).getByRole("button", { name: "返回" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+});
+
+describe("MemberLookupPage：售票按鈕（Story 5.4）", () => {
+  const seller: Me = { kind: "staff", id: 3, role: "front_desk", permissions: ["maintain_member", "sell_ticket"] };
+
+  it("具 sell_ticket：卡片有「售票」連結，帶會員編號到 /s/tickets", async () => {
+    setup(seller);
+    await lookup("M000001");
+    const link = await screen.findByRole("link", { name: "售票：王小明" });
+    expect(link.getAttribute("href")).toBe("/s/tickets?member_no=M000001");
+  });
+
+  it("沒有 sell_ticket：不顯示「售票」", async () => {
+    setup(onlyLookup);
+    await lookup("M000001");
+    await screen.findByRole("heading", { name: "王小明", level: 3 });
+    expect(screen.queryByRole("link", { name: /售票/ })).toBeNull();
+  });
+});
+
+describe("MemberLookupPage：違規撤銷連結（Story 7.3）", () => {
+  const revoker: Me = { kind: "staff", id: 3, role: "front_desk", permissions: ["maintain_member", "revoke_violation"] };
+
+  it("具 revoke_violation：卡片有「違規撤銷」連結，帶會員編號到 /s/violations", async () => {
+    setup(revoker);
+    await lookup("M000001");
+    const link = await screen.findByRole("link", { name: "違規撤銷：王小明" });
+    expect(link.getAttribute("href")).toBe("/s/violations?member_no=M000001");
+  });
+
+  it("Story 7.4：停權中顯示點數、「停權中」徽章與完整年份的結束日；用會員內部 id 查詢", async () => {
+    setup(revoker);
+    suspensionResponse = () => res(200, { violation_points: 1, suspension_end_date: "2026-12-16" });
+    await lookup("M000001");
+    const box = await screen.findByTestId("suspension-summary");
+    expect(box.textContent).toContain("違規點數 1 點");
+    expect(within(box).getByText("停權中")).toBeTruthy();
+    expect(box.textContent).toContain("停權至 2026/12/16");
+    expect(vi.mocked(api.GET)).toHaveBeenCalledWith("/api/v1/members/{member_id}/suspension", { params: { path: { member_id: 7 } } });
+  });
+
+  it("Story 7.4：沒有停權只顯示點數，不出現任何停權字樣", async () => {
+    setup(revoker);
+    suspensionResponse = () => res(200, { violation_points: 2, suspension_end_date: null });
+    await lookup("M000001");
+    const box = await screen.findByTestId("suspension-summary");
+    expect(box.textContent).toContain("違規點數 2 點");
+    expect(box.textContent).not.toContain("停權");
+  });
+
+  it("Story 7.4：沒有 revoke_violation 不查詢、不顯示摘要（避免打到 403）", async () => {
+    setup(onlyLookup);
+    await lookup("M000001");
+    await screen.findByRole("heading", { name: "王小明", level: 3 });
+    await settle();
+    expect(screen.queryByTestId("suspension-summary")).toBeNull();
+    expect(vi.mocked(api.GET).mock.calls.some((c) => c[0] === "/api/v1/members/{member_id}/suspension")).toBe(false);
+  });
+
+  it("Story 7.4：摘要載入失敗，卡片其他內容照常顯示", async () => {
+    setup(revoker);
+    suspensionResponse = () => fail(500, "INTERNAL_ERROR");
+    await lookup("M000001");
+    expect(await screen.findByText("無法載入違規點數與停權狀態")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "王小明", level: 3 })).toBeTruthy();
+    expect(screen.getByText("基本資料")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "違規撤銷：王小明" })).toBeTruthy();
+  });
+
+  it("沒有 revoke_violation：不顯示「違規撤銷」", async () => {
+    setup(onlyLookup);
+    await lookup("M000001");
+    await screen.findByRole("heading", { name: "王小明", level: 3 });
+    expect(screen.queryByRole("link", { name: /違規撤銷/ })).toBeNull();
   });
 });

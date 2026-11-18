@@ -1,6 +1,8 @@
 services:
   db:
     image: postgres:18
+    # Story 4.11 並行測試：100 個請求 × 每請求 2 條連線，預設 100 不夠
+    command: ["postgres", "-c", "max_connections=300"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-sports}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sports_dev_pw}

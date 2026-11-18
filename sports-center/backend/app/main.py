@@ -6,9 +6,29 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 
 from app.health import router as health_router
+from app.modules.access import errors as _access_errors  # noqa: F401  匯入即註冊錯誤碼
+from app.modules.access.jobs import AUTO_EXIT_JOB
+from app.modules.access.payable import MemberTicketSource
+from app.modules.access.router import counter_router as counter_tickets_router
+from app.modules.access.router import entry_router as entry_scan_router
+from app.modules.access.router import counter_members_router as counter_members_tickets_router
+from app.modules.access.router import member_tickets_router, my_entries_router
+from app.modules.access.router import router as access_router
+from app.modules.booking import errors as _booking_errors  # noqa: F401  匯入即註冊錯誤碼
+from app.modules.booking.jobs import COMPLETE_JOB, EXPIRE_JOB
+from app.modules.booking.no_show_job import NO_SHOW_JOB
+from app.modules.booking.payable import ReservationSource
+from app.modules.booking.router import counter_reservations_router
+from app.modules.booking.router import router as booking_router
+from app.modules.compliance import errors as _compliance_errors  # noqa: F401  匯入即註冊錯誤碼
+from app.modules.compliance.router import router as compliance_router
 from app.modules.identity import errors as _identity_errors  # noqa: F401  匯入即註冊錯誤碼
 from app.modules.identity.notification_service import NotificationService
 from app.modules.identity.router import router as identity_router
+from app.modules.payments import errors as _payments_errors  # noqa: F401  匯入即註冊錯誤碼
+from app.modules.payments.router import router as payments_router
+from app.modules.payments.source import register_source_if_absent
+from app.modules.venues.router import router as venues_router
 from app.platform.notify import register_notifier
 from app.platform.auth import auth_router
 from app.platform.clock import build_clock
@@ -17,6 +37,7 @@ from app.platform.db import make_engine
 from app.platform.errors import install_error_handlers, unhandled_response
 from app.platform.logging import clock_var, principal_var, request_id_var, setup_logging
 from app.platform.scheduler import build_scheduler
+from app.platform.scheduler import registry as scheduler_registry
 from app.platform.settings import Settings, get_settings
 
 access_log = logging.getLogger("app.access")
@@ -44,6 +65,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_error_handlers(app)
     # 站內通知（Story 2.9）：以 identity 的實作取代預設 no-op；測試以 conftest 的 fixture 還原
     register_notifier(NotificationService())
+    # 付款來源（Story 4.7）：建立 app 時若尚無註冊就掛上；測試可先放 FakeSource
+    register_source_if_absent("reservation", ReservationSource())
+    register_source_if_absent("member_ticket", MemberTicketSource())
+    # 排程 job（Story 4.8）：以真實實作取代空殼，重複建立 app 無副作用
+    scheduler_registry.replace(EXPIRE_JOB)
+    scheduler_registry.replace(COMPLETE_JOB)
+    scheduler_registry.replace(AUTO_EXIT_JOB)  # 閉館自動離場（Story 5.8）
+    # 未到場判定（Story 7.1）沒有空殼可取代，改為註冊；create_app 會被重複呼叫，已註冊就略過
+    if all(j.name != NO_SHOW_JOB.name for j in scheduler_registry.jobs()):
+        scheduler_registry.register(NO_SHOW_JOB)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):
@@ -82,6 +113,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(identity_router, prefix="/api/v1")
+    app.include_router(payments_router, prefix="/api/v1")
+    app.include_router(venues_router, prefix="/api/v1")
+    app.include_router(booking_router, prefix="/api/v1")
+    app.include_router(compliance_router, prefix="/api/v1")
+    app.include_router(access_router, prefix="/api/v1")
+    app.include_router(counter_tickets_router, prefix="/api/v1")
+    app.include_router(entry_scan_router, prefix="/api/v1")
+    app.include_router(member_tickets_router, prefix="/api/v1")
+    app.include_router(my_entries_router, prefix="/api/v1")
+    app.include_router(counter_members_tickets_router, prefix="/api/v1")
+    app.include_router(counter_reservations_router, prefix="/api/v1")
     # 三層機制之一：dev tools 未啟用時不註冊，請求得到 404
     if settings.dev_tools_enabled:
         app.include_router(dev_router)

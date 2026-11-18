@@ -26,3 +26,35 @@ def get_discount_rate(uow: UnitOfWork, category: str, on_date: date) -> Decimal:
     if rate is None:
         raise ValueError(f"查無 {category} 在 {on_date} 的折扣")
     return rate
+
+
+def list_category_discounts(uow: UnitOfWork) -> list[dict]:
+    """全部身分別折扣紀錄（含已被取代與尚未生效者），依身分別、生效日新到舊。"""
+    return repository.list_category_discounts(uow.session)
+
+
+def set_category_discount(uow: UnitOfWork, category: str, rate: Decimal, effective_date: date) -> dict:
+    """設定身分別折扣（Story 4.3）：同身分別、同生效日已有紀錄則覆寫 rate，否則新增。
+    範圍（0＜rate≤1）與生效日不得早於今天由呼叫端（入口 Service）檢查；資料庫 CHECK 為最後防線。"""
+    return repository.upsert_category_discount(uow.session, category, rate, effective_date)
+
+
+def get_member_category(uow: UnitOfWork, member_id: int) -> str | None:
+    """會員目前的身分別（`general`／`senior`／`disabled`／`local_resident`）；查無會員回 None。"""
+    member = repository.get_member(uow.session, member_id)
+    return member["category"] if member else None
+
+
+def list_member_briefs(uow: UnitOfWork, member_ids: list[int]) -> dict[int, dict]:
+    """會員簡表 `{id: {id, name, member_no}}`（Story 6.4 受影響清單用）；查無的 id 不在結果中。"""
+    out = {}
+    for mid in member_ids:
+        m = repository.get_member(uow.session, mid)
+        if m:
+            out[mid] = {"id": m["id"], "name": m["name"], "member_no": m["member_no"]}
+    return out
+
+
+def lock_member(uow: UnitOfWork, member_id: int) -> bool:
+    """鎖定會員列直到交易結束，讓同一會員的並行建立預約排隊（R10 統計前先鎖，鎖順序 member → venue → reservation）；查無回 False。"""
+    return repository.lock_member(uow.session, member_id)

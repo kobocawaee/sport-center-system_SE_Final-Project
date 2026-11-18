@@ -38,6 +38,14 @@ const ME: Record<string, Me> = {
 const STAFF_NAV: [path: keyof typeof ROUTE_PERMISSION, label: string][] = [
   ["/s/members", "會員查詢"],
   ["/s/category-review", "身分別審核"],
+  ["/s/checkin", "場地點交"],
+  ["/s/entry", "刷卡入場／離場"],
+  ["/s/tickets", "櫃台售票"],
+  ["/s/payments", "付款查詢"],
+  ["/s/violations", "違規撤銷"],
+  ["/s/venues", "場地維護"],
+  ["/s/pricing", "價格設定"],
+  ["/s/ticket-types", "票種設定"],
   ["/s/staff", "員工帳號"],
 ];
 
@@ -91,10 +99,10 @@ describe("員工側欄：只顯示該角色 permissions 內的項目", () => {
       cleanup();
     }
     expect(shown).toEqual({
-      front_desk: ["會員查詢", "身分別審核"],
+      front_desk: ["會員查詢", "身分別審核", "場地點交", "刷卡入場／離場", "櫃台售票", "付款查詢", "違規撤銷"],
       coach: [],
-      ops_manager: [],
-      sys_admin: ["員工帳號"],
+      ops_manager: ["付款查詢", "違規撤銷", "價格設定", "票種設定"],
+      sys_admin: ["場地維護", "員工帳號"],
     });
   });
 });
@@ -103,7 +111,12 @@ describe("會員頁首與訪客帳號列", () => {
   it("會員只有會員功能：通知（純文字、無徽章）、QR、帳號選單（個人頁、改密碼、登出）；沒有員工側欄", async () => {
     renderApp(ME.member);
     const nav = await screen.findByRole("navigation", { name: "主選單" });
-    expect(links(nav)).toEqual([["通知", "/m/notifications"], ["QR", "/m/profile"]]);
+    // EXPERIENCE.md 順序：預約場地｜購買票券｜我的紀錄｜通知｜QR
+    expect(links(nav)).toEqual([["預約場地", "/m/venues"], ["購買票券", "/m/tickets"], ["我的紀錄", "/m/records"], ["通知", "/m/notifications"], ["QR", "/m/profile"]]);
+    // 手機底部分頁：5 欄（首頁尚無頁面而留空，預約在其右），QR 在正中央，我的紀錄在其右，最右是「更多」
+    const mobile = screen.getByRole("navigation", { name: "手機主選單" });
+    expect(links(mobile).map(([label]) => label)).toEqual(["預約", "QR", "我的紀錄"]);
+    expect(mobile.className).toContain("grid-cols-5");
     expect(screen.getByRole("link", { name: "通知" }).textContent).toBe("通知"); // 沒有未讀數字或徽章
     fireEvent.keyDown(await screen.findByRole("button", { name: /測試會員/ }), { key: "Enter" });
     expect(await screen.findByRole("menuitem", { name: "登出" })).toBeTruthy();

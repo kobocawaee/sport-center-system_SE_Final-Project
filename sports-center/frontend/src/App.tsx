@@ -11,8 +11,23 @@ import RegisterPage from "./features/identity/RegisterPage";
 import { useAuth } from "./features/auth/AuthProvider";
 import CategoryReviewPage from "./features/identity/CategoryReviewPage";
 import { GuestShell, MemberShell, PendingShell } from "./features/member/MemberShell";
+import CheckinPage from "./features/checkin/CheckinPage";
+import EntryPage from "./features/entry/EntryPage";
 import MemberLookupPage from "./features/members/MemberLookupPage";
 import NotificationsPage from "./features/notifications/NotificationsPage";
+import PaymentPage from "./features/payments/PaymentPage";
+import StaffPaymentsPage from "./features/payments/StaffPaymentsPage";
+import StaffViolationsPage from "./features/violations/StaffViolationsPage";
+import VenueBookingPage from "./features/booking/VenueBookingPage";
+import PendingPaymentPanel from "./features/booking/PendingPaymentPanel";
+import { can } from "./features/auth/permissions";
+import { OccupancySection } from "./features/occupancy/OccupancySection";
+import PricingPage from "./features/pricing/PricingPage";
+import TicketTypesPage from "./features/ticketTypes/TicketTypesPage";
+import CounterSalePage from "./features/tickets/CounterSalePage";
+import TicketShopPage from "./features/tickets/TicketShopPage";
+import RecordsPage from "./features/records/RecordsPage";
+import VenuesPage from "./features/venues/VenuesPage";
 import StaffAccountsPage from "./features/staff/StaffAccountsPage";
 import { StaffShell } from "./features/staff/StaffShell";
 import { parseApiError } from "./shared/errors";
@@ -57,10 +72,13 @@ function AppShell() {
 }
 
 function Home() {
+  const { me } = useAuth();
   const { data, error, isLoading } = useQuery({ queryKey: ["health"], queryFn: fetchHealth });
   return (
     <div className="mx-auto w-full max-w-4xl">
       <h1 className="mb-4 mt-0 text-[clamp(1.25rem,5vw,2rem)] font-bold">運動中心整合管理系統</h1>
+      {can(me, "reserve") && <PendingPaymentPanel />}
+      <OccupancySection />
       <section className="mb-4 rounded-md border border-border bg-white p-4 [overflow-wrap:anywhere]">
         <h2 className="mt-0 text-xl font-bold">後端狀態</h2>
         {isLoading && <p>檢查中…</p>}
@@ -71,13 +89,13 @@ function Home() {
           </p>
         )}
       </section>
-      <ClockPanel />
     </div>
   );
 }
 
 export default function App() {
   return (
+    <>
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
@@ -92,10 +110,58 @@ export default function App() {
           }
         />
         <Route
+          path="/m/venues"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/m/venues"]}>
+              <VenueBookingPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/m/tickets"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/m/tickets"]}>
+              <TicketShopPage />
+            </RequireAuth>
+          }
+        />
+        <Route
           path="/m/notifications"
           element={
             <RequireAuth>
               <NotificationsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/m/records"
+          element={
+            <RequireAuth>
+              <RecordsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/payments"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/payments"]}>
+              <StaffPaymentsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/violations"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/violations"]}>
+              <StaffViolationsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/pay"
+          element={
+            <RequireAuth>
+              <PaymentPage />
             </RequireAuth>
           }
         />
@@ -108,10 +174,58 @@ export default function App() {
           }
         />
         <Route
+          path="/s/checkin"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/checkin"]}>
+              <CheckinPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/entry"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/entry"]}>
+              <EntryPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/tickets"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/tickets"]}>
+              <CounterSalePage />
+            </RequireAuth>
+          }
+        />
+        <Route
           path="/s/category-review"
           element={
             <RequireAuth permission={ROUTE_PERMISSION["/s/category-review"]}>
               <CategoryReviewPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/venues"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/venues"]}>
+              <VenuesPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/pricing"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/pricing"]}>
+              <PricingPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/ticket-types"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/ticket-types"]}>
+              <TicketTypesPage />
             </RequireAuth>
           }
         />
@@ -133,5 +247,7 @@ export default function App() {
         />
       </Route>
     </Routes>
+    <ClockPanel />
+    </>
   );
 }

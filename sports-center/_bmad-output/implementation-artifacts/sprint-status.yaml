@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-10-2026 12:00
-last_updated: 11-13-2026 14:33
+last_updated: 2026-11-17
 project: sports-center_SE
 project_key: NOKEY
 tracking_system: file-system
@@ -59,52 +59,52 @@ development_status:
   2-10-會員端版型與既有頁面改用-shadcn: done
   epic-2-retrospective: optional
 
-  epic-3: backlog
-  3-1-付款帳本與-payablesource-協定: backlog
-  3-2-模擬付款畫面-失敗與重複送出: backlog
-  3-3-付款紀錄查詢: backlog
+  epic-3: done
+  3-1-付款帳本與-payablesource-協定: done
+  3-2-模擬付款畫面-失敗與重複送出: done
+  3-3-付款紀錄查詢: done
   epic-3-retrospective: optional
 
-  epic-4: backlog
-  4-1-維護場地: backlog
-  4-2-時段類型與計價-純函式: backlog
-  4-3-價格規則與身分別折扣維護: backlog
-  4-4-查詢場地空檔: backlog
-  4-5-預約場地-規則檢查鏈: backlog
-  4-6-每日預約上限-r10: backlog
-  4-7-預約付款並確認: backlog
-  4-8-待繳費逾時自動取消: backlog
-  4-9-場地點交: backlog
-  4-10-查詢場地預約紀錄: backlog
-  4-11-預約並行正確性-r8: backlog
+  epic-4: done
+  4-1-維護場地: done
+  4-2-時段類型與計價-純函式: done
+  4-3-價格規則與身分別折扣維護: done
+  4-4-查詢場地空檔: done
+  4-5-預約場地-規則檢查鏈: done
+  4-6-每日預約上限-r10: done
+  4-7-預約付款並確認: done
+  4-8-待繳費逾時自動取消: done
+  4-9-場地點交: done
+  4-10-查詢場地預約紀錄: done
+  4-11-預約並行正確性-r8: done
   epic-4-retrospective: optional
 
-  epic-5: backlog
-  5-1-票種維護: backlog
-  5-2-會員票券與有效狀態判定: backlog
-  5-3-線上購買會員票券: backlog
-  5-4-櫃台售票: backlog
-  5-5-刷卡入場-票券驗證與扣次: backlog
-  5-6-在場人數上限-r4-r14: backlog
-  5-7-刷卡離場: backlog
-  5-8-閉館自動離場: backlog
-  5-9-即時在場人數查詢: backlog
-  5-10-查詢會員票券與入場紀錄: backlog
-  5-11-入場人數並行正確性-r8: backlog
+  epic-5: done
+  5-1-票種維護: done
+  5-2-會員票券與有效狀態判定: done
+  5-3-線上購買會員票券: done
+  5-4-櫃台售票: done
+  5-5-刷卡入場-票券驗證與扣次: done
+  5-6-在場人數上限-r4-r14: done
+  5-7-刷卡離場: done
+  5-8-閉館自動離場: done
+  5-9-即時在場人數查詢: done
+  5-10-查詢會員票券與入場紀錄: done
+  5-11-入場人數並行正確性-r8: done
   epic-5-retrospective: optional
 
-  epic-6: backlog
-  6-1-退款核心與退款紀錄: backlog
-  6-2-取消場地預約與退費: backlog
-  6-3-會員票券退費: backlog
-  6-4-場地停用時取消既有場地預約: backlog
+  epic-6: done
+  6-1-退款核心與退款紀錄: done
+  6-2-取消場地預約與退費: done
+  6-3-會員票券退費: done
+  6-4-場地停用時取消既有場地預約: done
   epic-6-retrospective: optional
 
-  epic-7: backlog
-  7-1-未到場判定與記點: backlog
-  7-2-自動停權與停權檢查: backlog
-  7-3-違規紀錄查詢與撤銷: backlog
-  7-4-個人頁與會員查詢顯示違規點數與停權: backlog
+  epic-7: done
+  7-1-未到場判定與記點: done
+  7-2-自動停權與停權檢查: done
+  7-3-違規紀錄查詢與撤銷: done
+  7-4-個人頁與會員查詢顯示違規點數與停權: done
   epic-7-retrospective: optional
 
   epic-8: backlog

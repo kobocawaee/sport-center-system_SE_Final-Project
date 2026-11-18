@@ -55,9 +55,8 @@ PUBLIC: dict[str, int] = {
     "POST /api/v1/auth/member/login": 401,
     "POST /api/v1/auth/staff/login": 401,
     "POST /api/v1/auth/logout": 204,  # 偏離 AC 白名單：只清除 cookie、可重複呼叫、不回傳資料
+    "GET /api/v1/venues/occupancy": 200,  # 即時在場人數（Story 5.9，view_occupancy 為公開功能）
 }
-# 尚未建立的公開端點（Epic 5）：路由不存在時不算錯；一旦存在就視為公開並測試
-PLANNED_PUBLIC: dict[str, int] = {"GET /api/v1/venues/occupancy": 200}
 
 # 登入即可：訪客 401，其餘 {role: 狀態碼} 相同
 LOGIN_ONLY: dict[str, tuple[int, int]] = {  # (訪客, 已登入者)
@@ -76,6 +75,50 @@ SPLIT: dict[str, dict[str, int]] = {
     },
     "GET /api/v1/notifications/me": {  # Story 2.9：只有會員（本人的通知）；不使用權限鍵
         "guest": 401, "member": 200, "member_other": 200, "front_desk": 403,
+        "coach": 403, "ops_manager": 403, "sys_admin": 403,
+    },
+    "GET /api/v1/payments": {  # Story 3.3：只要求登入，Service 層以 allows() 分流（view_all_payments 看全部、view_own_payments 限本人）
+        "guest": 401, "member": 200, "member_other": 200, "front_desk": 200,
+        "coach": 403, "ops_manager": 200, "sys_admin": 403,
+    },
+    "GET /api/v1/venues": {  # Story 4.1：只要求登入、不掛權限鍵（與 GET /payments 同類）；include_inactive=true 才需 manage_venue，
+        # 由 dependency 以 allows() 檢查（無權 403 先於參數驗證），逐角色驗證見 test_venues.py。此處不帶參數
+        "guest": 401, "member": 200, "member_other": 200, "front_desk": 200,
+        "coach": 200, "ops_manager": 200, "sys_admin": 200,
+    },
+    "GET /api/v1/ticket-types": {  # Story 5.1：status=active 任何已登入者可用；不帶參數（全部）須 manage_ticket_type，由 dependency 以 allows() 檢查
+        "guest": 401, "member": 403, "member_other": 403, "front_desk": 403,
+        "coach": 403, "ops_manager": 200, "sys_admin": 403,
+    },
+    "POST /api/v1/payments": {  # Story 3.2：只有會員；以未註冊的來源呼叫，會員通過權限檢查後得 404
+        "guest": 401, "member": 404, "member_other": 404, "front_desk": 403,
+        "coach": 403, "ops_manager": 403, "sys_admin": 403,
+    },
+    "GET /api/v1/payments/preview": {  # Story 3.2：只有會員（本人來源）；同上得 404
+        "guest": 401, "member": 404, "member_other": 404, "front_desk": 403,
+        "coach": 403, "ops_manager": 403, "sys_admin": 403,
+    },
+    "POST /api/v1/reservations/{reservation_id}/cancel": {  # Story 6.2：會員本人（reserve）或櫃台代取消（cancel_reservation_for_member）；
+        # dependency 先擋無權者 403，其餘以不存在的預約呼叫得 404（他人的預約同為 404，逐案驗證見 test_reservation_cancel.py）
+        "guest": 401, "member": 404, "member_other": 404, "front_desk": 404,
+        "coach": 403, "ops_manager": 403, "sys_admin": 403,
+    },
+    "GET /api/v1/payments/refund-preview": {  # Story 6.2：同上兩個權限鍵；帶 source_type=reservation，不存在的預約得 404
+        "guest": 401, "member": 404, "member_other": 404, "front_desk": 404,
+        "coach": 403, "ops_manager": 403, "sys_admin": 403,
+    },
+    "GET /api/v1/violations": {  # Story 7.3：會員看本人、具 revoke_violation 者依 member 查；dependency 先擋教練／系統管理員（403 先於參數驗證）。
+        # 此處不帶 member：會員得 200，員工因缺 member 得 400（逐案驗證見 test_violations.py）
+        "guest": 401, "member": 200, "member_other": 200, "front_desk": 400,
+        "coach": 403, "ops_manager": 400, "sys_admin": 403,
+    },
+    "GET /api/v1/violations/summary": {  # Story 7.4：只有會員本人（dependency 擋員工 403）；不使用權限鍵
+        "guest": 401, "member": 200, "member_other": 200, "front_desk": 403,
+        "coach": 403, "ops_manager": 403, "sys_admin": 403,
+    },
+    "POST /api/v1/payments/refund": {  # Story 6.3：會員本人（request_refund）或櫃台代辦（refund_ticket_for_member）；
+        # dependency 先擋四鍵皆無者 403，其餘以不存在的票券呼叫得 404（他人的票券同為 404，逐案驗證見 test_ticket_refund.py）
+        "guest": 401, "member": 404, "member_other": 404, "front_desk": 404,
         "coach": 403, "ops_manager": 403, "sys_admin": 403,
     },
 }
@@ -97,6 +140,29 @@ EXPECTED_ROLES: dict[str, frozenset[str]] = {
     "GET /api/v1/staff": frozenset({"sys_admin"}),  # 員工帳號管理
     "POST /api/v1/staff": frozenset({"sys_admin"}),
     "PATCH /api/v1/staff/{staff_id}": frozenset({"sys_admin"}),
+    "POST /api/v1/venues": frozenset({"sys_admin"}),  # Story 4.1：場地維護（manage_venue）
+    "PATCH /api/v1/venues/{venue_id}": frozenset({"sys_admin"}),
+    "GET /api/v1/price-rules": frozenset({"ops_manager"}),  # Story 4.3：價格規則與身分別折扣（manage_price）
+    "POST /api/v1/price-rules": frozenset({"ops_manager"}),
+    "GET /api/v1/category-discounts": frozenset({"ops_manager"}),
+    "PUT /api/v1/category-discounts": frozenset({"ops_manager"}),
+    "POST /api/v1/ticket-types": frozenset({"ops_manager"}),  # Story 5.1：票種維護（manage_ticket_type）
+    "PATCH /api/v1/ticket-types/{ticket_type_id}": frozenset({"ops_manager"}),
+    "GET /api/v1/venues/{venue_id}/slots": frozenset({"member"}),  # Story 4.4：會員查場地空檔（reserve）
+    "POST /api/v1/reservations": frozenset({"member"}),  # Story 4.5：會員預約場地（reserve）
+    "GET /api/v1/reservations/me": frozenset({"member"}),  # Story 4.10：本人場地預約紀錄（reserve）
+    "GET /api/v1/counter/checkin-candidates": frozenset({"front_desk"}),  # Story 4.9：場地點交（venue_checkin）
+    "POST /api/v1/reservations/{reservation_id}/check-in": frozenset({"front_desk"}),
+    "GET /api/v1/counter/tickets/quote": frozenset({"front_desk"}),  # Story 5.4：櫃台售票（sell_ticket）
+    "POST /api/v1/counter/tickets": frozenset({"front_desk"}),
+    "POST /api/v1/venues/{venue_id}/entry-scan": frozenset({"front_desk"}),  # Story 5.5：刷卡入場（entry_scan）
+    "POST /api/v1/venues/{venue_id}/exit-scan": frozenset({"front_desk"}),  # Story 5.7：刷卡離場（entry_scan）
+    "GET /api/v1/member-tickets/me": frozenset({"member"}),  # Story 5.10：本人票券（buy_ticket）
+    "GET /api/v1/entries/me": frozenset({"member"}),  # Story 5.10：本人入場紀錄（buy_ticket）
+    "GET /api/v1/counter/members/{member_no}/tickets": frozenset({"front_desk"}),  # Story 5.10：卡片有效票券（maintain_member）
+    "GET /api/v1/counter/members/{member_no}/reservations": frozenset({"front_desk"}),  # Story 6.2：卡片預約清單（cancel_reservation_for_member）
+    "POST /api/v1/violations/{violation_id}/revoke": frozenset({"front_desk", "ops_manager"}),  # Story 7.3：撤銷違規（revoke_violation）
+    "GET /api/v1/members/{member_id}/suspension": frozenset({"front_desk", "ops_manager"}),  # Story 7.4：會員點數與停權（revoke_violation；會員一律 403）
 }
 
 # 只在 dev tools 啟用時存在的路由（例外）：新增 /api/dev/* 路由須同步更新此集合
@@ -160,7 +226,7 @@ def openapi_keys(app) -> set[str]:
 
 
 def declared_keys() -> set[str]:
-    return set(PUBLIC) | set(PLANNED_PUBLIC) | set(LOGIN_ONLY) | set(SPLIT)
+    return set(PUBLIC) | set(LOGIN_ONLY) | set(SPLIT)
 
 
 def classification_problems(app) -> list[str]:
@@ -183,7 +249,7 @@ def classification_problems(app) -> list[str]:
             problems.append(f"{key}：已掛 require({sorted(perms)[0]!r})，不可再列入 PUBLIC／LOGIN_ONLY／SPLIT（權限鍵會自動讀出）")
         elif not perms and key not in declared:
             problems.append(f"{key}：未宣告權限（沒有 require()，也不在 PUBLIC／LOGIN_ONLY／SPLIT）。{HOW_TO_FIX}")
-        elif key in PUBLIC or key in PLANNED_PUBLIC:
+        elif key in PUBLIC:
             if f["uses_principal"]:
                 problems.append(f"{key}：列為公開，但依賴了登入身分；請改列 LOGIN_ONLY 或 SPLIT")
         elif key in LOGIN_ONLY:
@@ -192,7 +258,7 @@ def classification_problems(app) -> list[str]:
         elif key in SPLIT:
             if not f["uses_principal"]:
                 problems.append(f"{key}：列為依身分分流，但沒有依賴登入身分")
-    for key in sorted(declared - set(facts) - set(PLANNED_PUBLIC)):
+    for key in sorted(declared - set(facts)):
         problems.append(f"{key}：資料列存在但路由不存在（已改名或移除？請更新資料列）")
     return problems
 
@@ -419,15 +485,13 @@ def test_需權限鍵的端點_逐角色(env, key, role):
 # ---- 類別 1：公開 ----
 
 def _public_cases():
-    for key, status in {**PUBLIC, **PLANNED_PUBLIC}.items():
+    for key, status in PUBLIC.items():
         for role in ROLES:
             yield pytest.param(key, role, status, id=f"{key}[{role}]")
 
 
 @pytest.mark.parametrize(("key", "role", "status"), list(_public_cases()))
 def test_公開端點_所有身分狀態相同(env, key, role, status):
-    if key not in REAL_FACTS:
-        pytest.skip("尚未建立（Epic 5）：先保留白名單位置")
     method, path = _path(key)
     if key == "POST /api/v1/auth/member/login":
         kwargs = {"json": {"email": f"nobody-{role}@x.com", "password": PW}}
@@ -470,6 +534,17 @@ def test_依身分分流的端點_逐角色(env, key, role, status):
         if role == "guest":
             body["password"] = PW  # 訪客自註冊須帶密碼；代註冊不可帶
         kwargs = {"json": body}
+    elif key == "POST /api/v1/payments":
+        kwargs = {
+            "json": {"source_type": "enrollment", "target": 1, "outcome": "success"},
+            "headers": {"Idempotency-Key": "matrix-key"},
+        }
+    elif key == "GET /api/v1/payments/preview":
+        kwargs = {"params": {"source_type": "enrollment", "target": 1}}
+    elif key == "GET /api/v1/payments/refund-preview":
+        kwargs = {"params": {"source_type": "reservation", "target": 999999999}}
+    elif key == "POST /api/v1/payments/refund":
+        kwargs = {"json": {"source_type": "member_ticket", "target": 999999999}}
     res = env.client(role).request(method, path, **kwargs)
     _assert_status(res, key, role, status, "（依身分分流）")
     if status in (401, 403):
@@ -479,6 +554,18 @@ def test_依身分分流的端點_逐角色(env, key, role, status):
         code = res.json()["error"]["code"]
         assert code == "NOT_FOUND", f"{where}404 的 error.code 應為 NOT_FOUND，實際 {code}\n{HOW_TO_FIX}"
         _assert_no_secrets(res, env, where)
+
+
+@pytest.mark.parametrize("role", ROLES)
+def test_refund_preview帶member_ticket_與帶reservation的各角色預期一致(env, role):
+    """SPLIT 的 refund-preview 列只帶 source_type=reservation；Story 6.3 起同一端點也收 member_ticket，這裡補同一組預期。"""
+    status = SPLIT["GET /api/v1/payments/refund-preview"][role]
+    res = env.client(role).get("/api/v1/payments/refund-preview", params={"source_type": "member_ticket", "target": 999999999})
+    _assert_status(res, "GET /api/v1/payments/refund-preview", role, status, "（source_type=member_ticket，依身分分流）")
+    if status in (401, 403):
+        _assert_error_body_only(res, "UNAUTHENTICATED" if status == 401 else "FORBIDDEN", env, "GET /api/v1/payments/refund-preview", role)
+    if status == 404:
+        assert res.json()["error"]["code"] == "NOT_FOUND"
 
 
 def test_分流端點的角色欄位涵蓋所有身分():

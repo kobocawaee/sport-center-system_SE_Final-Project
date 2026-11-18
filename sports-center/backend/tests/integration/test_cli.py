@@ -130,3 +130,59 @@ def test_seed_registry_依序執行且冪等(clean_engine, test_database_url):
     assert order == ["extra", "extra"]
     assert _count(clean_engine, "staff") == 5
     assert seed.seed_names()[0] == "staff-and-member"
+
+
+def test_seed_demo_示範場地涵蓋三種使用方式且冪等(clean_engine, test_database_url):
+    s = _settings(test_database_url)
+    assert main(["seed-demo"], s) == 0
+    assert main(["seed-demo"], s) == 0
+    assert _count(clean_engine, "venue") == 6
+    with clean_engine.connect() as c:
+        names = {r[0] for r in c.execute(text("SELECT name FROM venue"))}
+        modes = {r[0] for r in c.execute(text("SELECT usage_mode FROM venue"))}
+        statuses = {r[0] for r in c.execute(text("SELECT status FROM venue"))}
+    assert {"羽球場A", "羽球場B"} <= names
+    assert modes == {"reservation", "entry", "course"} and statuses == {"open"}
+
+
+def test_seed_demo_示範票種三筆且冪等_改過的價格不被覆蓋(clean_engine, test_database_url):
+    s = _settings(test_database_url)
+    assert main(["seed-demo"], s) == 0
+    with clean_engine.begin() as c:
+        c.execute(text("UPDATE ticket_type SET price = 1234 WHERE name = '泳池月票'"))
+    assert main(["seed-demo"], s) == 0
+    assert _count(clean_engine, "ticket_type") == 3
+    with clean_engine.connect() as c:
+        rows = {r[0]: r[1:] for r in c.execute(text(
+            "SELECT t.name, v.name, t.kind, t.uses, t.valid_days, t.price FROM ticket_type t JOIN venue v ON v.id = t.venue_id"))}
+    assert rows["健身房單次票"] == ("健身房", "single", None, 1, 150)
+    assert rows["健身房10次卡"] == ("健身房", "punch_card", 10, 90, 1000)
+    assert rows["泳池月票"] == ("泳池", "monthly", None, 30, 1234)
+
+
+def test_seed_demo_價格規則涵蓋預約制場地且冪等(clean_engine, test_database_url):
+    s = _settings(test_database_url)
+    assert main(["seed-demo"], s) == 0
+    with clean_engine.begin() as c:  # 管理員改過的價格不被覆蓋
+        c.execute(text(
+            "UPDATE price_rule SET price = 300 "
+            "WHERE venue_id = (SELECT id FROM venue WHERE name='桌球室') AND time_type='weekday'"
+        ))
+    assert main(["seed-demo"], s) == 0
+    assert _count(clean_engine, "price_rule") == 6
+    with clean_engine.connect() as c:
+        rows = {(r[0], r[1]): r[2] for r in c.execute(text(
+            "SELECT v.name, p.time_type, p.price FROM price_rule p JOIN venue v ON v.id = p.venue_id"))}
+    assert rows[("羽球場A", "weekday")] == 200 and rows[("羽球場B", "holiday")] == 400
+    assert rows[("桌球室", "weekday")] == 300
+
+
+def test_seed_demo_不覆蓋被改過狀態的示範場地(clean_engine, test_database_url):
+    s = _settings(test_database_url)
+    assert main(["seed-demo"], s) == 0
+    with clean_engine.begin() as c:
+        c.execute(text("UPDATE venue SET status='maintenance' WHERE name='羽球場B'"))
+    assert main(["seed-demo"], s) == 0
+    with clean_engine.connect() as c:
+        assert c.execute(text("SELECT status FROM venue WHERE name='羽球場B'")).scalar_one() == "maintenance"
+    assert _count(clean_engine, "venue") == 6
