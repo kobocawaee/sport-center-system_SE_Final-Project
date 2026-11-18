@@ -46,3 +46,32 @@ export async function updateCourse(id: number, body: CourseUpdate): Promise<Cour
   if (error || !data) throw parseApiError(response.status, error);
   return data;
 }
+
+export type SessionOut = components["schemas"]["SessionOut"];
+
+export const sessionsKey = (courseId: number) => ["sessions", "list", courseId];
+
+/** 某課程的全部場次（含停課、已過去；僅 manage_course；本張不含報名人數）。 */
+export async function listSessions(courseId: number): Promise<SessionOut[]> {
+  const { data, error, response } = await api.GET("/api/v1/sessions", { params: { query: { course_id: courseId } } });
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
+}
+
+/** 排定場次；`start_at`、`end_at` 為帶 +08:00 的台北時間。 */
+export async function createSession(courseId: number, body: { start_at: string; end_at: string }): Promise<SessionOut> {
+  const { data, error, response } = await api.POST("/api/v1/courses/{course_id}/sessions", {
+    params: { path: { course_id: courseId } },
+    body,
+  });
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
+}
+
+export async function cancelSession(sessionId: number): Promise<SessionOut> {
+  const { data, error, response } = await api.POST("/api/v1/sessions/{session_id}/cancel", {
+    params: { path: { session_id: sessionId } },
+  });
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
+}

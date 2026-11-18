@@ -68,3 +68,37 @@ export function mapCourseServerError(err: ApiError): CourseErrors & { form?: Fie
   if (field) return { [field]: { message: messageForError(err), hint } };
   return { form: { message: messageForError(err), hint } };
 }
+
+// ── 場次排定（Story 8.2）──
+export type SessionValues = { date: string; start: string; end: string };
+export type SessionField = keyof SessionValues;
+export type SessionErrors = Partial<Record<SessionField, string>>;
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function validateSession(v: SessionValues): SessionErrors {
+  const e: SessionErrors = {};
+  if (!DATE_RE.test(v.date)) e.date = "請選擇日期";
+  if (!TIME_RE.test(v.start)) e.start = "請選擇開始時間";
+  if (!TIME_RE.test(v.end)) e.end = "請選擇結束時間";
+  else if (TIME_RE.test(v.start) && v.end <= v.start) e.end = "結束時間須晚於開始時間";
+  return e;
+}
+
+/** 表單的日期＋時間（台北時間）→ 後端時間字串。 */
+export const toTaipeiIso = (date: string, time: string) => `${date}T${time}:00+08:00`;
+
+/** 場次清單的時間欄：「2026/11/20 10:00–11:00」。 */
+export function sessionRangeLabel(startIso: string, endIso: string): string {
+  const end = hhmm(endIso);
+  return end ? `${sessionStartLabel(startIso)}–${end}` : sessionStartLabel(startIso);
+}
+
+/** 排定場次失敗的訊息與建議行：只有衝突有建議行（營業時間錯誤的既有建議行是「整點」，不適用於課程）。 */
+export function sessionServerError(err: ApiError): { message: string; hint: string | null } {
+  return {
+    message: messageForError(err),
+    hint: err.code === "COURSE_SCHEDULE_CONFLICT" ? suggestionForError(err.code, err.details) : null,
+  };
+}

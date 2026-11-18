@@ -122,6 +122,8 @@ describe("課程錯誤碼（Story 8.1）", () => {
     expect(errorMessage("COURSE_VENUE_NOT_CLASSROOM")).toBe("教室須為課程制場地");
     expect(errorMessage("SEAT_LIMIT_EXCEEDS_CAPACITY")).toBe("名額不可超過教室容量");
     expect(errorMessage("COURSE_SCHEDULE_CONFLICT")).toBe("場次時間衝突");
+    expect(errorMessage("SESSION_ALREADY_CANCELLED")).toBe("這個場次已停課"); // EXPERIENCE.md 第 279 行，無建議行
+    expect(suggestionForError("SESSION_ALREADY_CANCELLED")).toBeNull();
   });
   it("COURSE_SCHEDULE_CONFLICT 的建議行依 details.context 分支：course_update 與其他情況（8.2）不同", () => {
     expect(suggestionForError("COURSE_SCHEDULE_CONFLICT", { context: "course_update" })).toBe("請改選其他教練或教室，或先調整衝突的場次。");
