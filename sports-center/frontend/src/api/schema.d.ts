@@ -1181,6 +1181,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/occupancy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dashboard Occupancy
+         * @description 各開放中入場制場地的即時在場人數與容量（與 `GET /venues/occupancy` 同源）。
+         */
+        get: operations["dashboard_occupancy_api_v1_dashboard_occupancy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/utilization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dashboard Utilization
+         * @description 預約制場地使用率（計入 confirmed／in_use／completed 的預約時數 ÷ 開放時數）；入場制場地的入場人次與尖峰在場人數。
+         */
+        get: operations["dashboard_utilization_api_v1_dashboard_utilization_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/fill-rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dashboard Fill Rate
+         * @description 課程滿班率（enrolled／attended／absent 人數 ÷ 未停課場次名額合計）。
+         */
+        get: operations["dashboard_fill_rate_api_v1_dashboard_fill_rate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/revenue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dashboard Revenue
+         * @description 營收＝付款 − 退款，依場地預約、會員票券、課程報名分列並給總額。
+         */
+        get: operations["dashboard_revenue_api_v1_dashboard_revenue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/scheduler/tick": {
         parameters: {
             query?: never;
@@ -1500,6 +1580,21 @@ export interface components {
             /** Description */
             description?: string | null;
         };
+        /** CourseFill */
+        CourseFill: {
+            /** Course Id */
+            course_id: number;
+            /** Name */
+            name: string;
+            /** Session Count */
+            session_count: number;
+            /** Seat Total */
+            seat_total: number;
+            /** Filled */
+            filled: number;
+            /** Rate */
+            rate: number | null;
+        };
         /** CourseOut */
         CourseOut: {
             /** Id */
@@ -1590,6 +1685,21 @@ export interface components {
              */
             end_date: string;
         };
+        /** EntryVenueUtilization */
+        EntryVenueUtilization: {
+            /** Venue Id */
+            venue_id: number;
+            /** Name */
+            name: string;
+            /** Capacity */
+            capacity: number;
+            /** Visits */
+            visits: number;
+            /** Peak Occupancy */
+            peak_occupancy: number;
+            /** Peak Rate */
+            peak_rate: number;
+        };
         /** ErrorBody */
         ErrorBody: {
             /** Code */
@@ -1637,6 +1747,20 @@ export interface components {
             /** Capacity */
             capacity: number;
             ticket: components["schemas"]["EntryTicketOut"];
+        };
+        /** FillRateOut */
+        FillRateOut: {
+            period: components["schemas"]["PeriodOut"];
+            /** Courses */
+            courses: components["schemas"]["CourseFill"][];
+            /** Session Count */
+            session_count: number;
+            /** Seat Total */
+            seat_total: number;
+            /** Filled */
+            filled: number;
+            /** Rate */
+            rate: number | null;
         };
         /** HealthResponse */
         HealthResponse: {
@@ -1964,6 +2088,20 @@ export interface components {
             /** Capacity */
             capacity: number;
         };
+        /**
+         * OccupancyVenueOut
+         * @description 即時在場人數（與 `GET /venues/occupancy` 同源）。
+         */
+        OccupancyVenueOut: {
+            /** Venue Id */
+            venue_id: number;
+            /** Name */
+            name: string;
+            /** Current */
+            current: number;
+            /** Capacity */
+            capacity: number;
+        };
         /** PaymentItemOut */
         PaymentItemOut: {
             /** Id */
@@ -2072,6 +2210,21 @@ export interface components {
             category: string;
             /** Created At */
             created_at: string;
+        };
+        /** PeriodOut */
+        PeriodOut: {
+            /**
+             * Date From
+             * Format: date
+             */
+            date_from: string;
+            /**
+             * Date To
+             * Format: date
+             */
+            date_to: string;
+            /** Days */
+            days: number;
         };
         /** PriceRuleCreate */
         PriceRuleCreate: {
@@ -2217,6 +2370,42 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+        };
+        /** ReservationVenueUtilization */
+        ReservationVenueUtilization: {
+            /** Venue Id */
+            venue_id: number;
+            /** Name */
+            name: string;
+            /** Open Hours Per Day */
+            open_hours_per_day: number;
+            /** Open Hours */
+            open_hours: number;
+            /** Reserved Hours */
+            reserved_hours: number;
+            /** Reservation Count */
+            reservation_count: number;
+            /** Rate */
+            rate: number | null;
+        };
+        /** RevenueOut */
+        RevenueOut: {
+            period: components["schemas"]["PeriodOut"];
+            /** Rows */
+            rows: components["schemas"]["RevenueRow"][];
+            /** Total */
+            total: number;
+        };
+        /** RevenueRow */
+        RevenueRow: {
+            /** Source Type */
+            source_type: string;
+            /** Payments */
+            payments: number;
+            /** Refunds */
+            refunds: number;
+            /** Net */
+            net: number;
         };
         /** RevokeRequest */
         RevokeRequest: {
@@ -2594,6 +2783,14 @@ export interface components {
             price?: number | null;
             /** Status */
             status?: ("active" | "inactive") | null;
+        };
+        /** UtilizationOut */
+        UtilizationOut: {
+            period: components["schemas"]["PeriodOut"];
+            /** Reservation Venues */
+            reservation_venues: components["schemas"]["ReservationVenueUtilization"][];
+            /** Entry Venues */
+            entry_venues: components["schemas"]["EntryVenueUtilization"][];
         };
         /** VenueCreate */
         VenueCreate: {
@@ -6495,6 +6692,200 @@ export interface operations {
             };
             /** @description NOT_FOUND：會員編號不存在 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    dashboard_occupancy_api_v1_dashboard_occupancy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OccupancyVenueOut"][];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 view_dashboard 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    dashboard_utilization_api_v1_dashboard_utilization_get: {
+        parameters: {
+            query?: {
+                /** @description 起日（台北日期，含），預設本月月初 */
+                from?: string | null;
+                /** @description 迄日（台北日期，含），預設本月月底 */
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UtilizationOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 view_dashboard 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    dashboard_fill_rate_api_v1_dashboard_fill_rate_get: {
+        parameters: {
+            query?: {
+                /** @description 起日（台北日期，含），預設本月月初 */
+                from?: string | null;
+                /** @description 迄日（台北日期，含），預設本月月底 */
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillRateOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 view_dashboard 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    dashboard_revenue_api_v1_dashboard_revenue_get: {
+        parameters: {
+            query?: {
+                /** @description 起日（台北日期，含），預設本月月初 */
+                from?: string | null;
+                /** @description 迄日（台北日期，含），預設本月月底 */
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevenueOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 view_dashboard 權限 */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

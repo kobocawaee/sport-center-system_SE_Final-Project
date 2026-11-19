@@ -179,6 +179,10 @@ EXPECTED_ROLES: dict[str, frozenset[str]] = {
     "GET /api/v1/counter/members/{member_no}/reservations": frozenset({"front_desk"}),  # Story 6.2：卡片預約清單（cancel_reservation_for_member）
     "POST /api/v1/violations/{violation_id}/revoke": frozenset({"front_desk", "ops_manager"}),  # Story 7.3：撤銷違規（revoke_violation）
     "GET /api/v1/members/{member_id}/suspension": frozenset({"front_desk", "ops_manager"}),  # Story 7.4：會員點數與停權（revoke_violation；會員一律 403）
+    "GET /api/v1/dashboard/occupancy": frozenset({"ops_manager"}),  # Story 9.1：營運儀表板（view_dashboard）
+    "GET /api/v1/dashboard/utilization": frozenset({"ops_manager"}),
+    "GET /api/v1/dashboard/fill-rate": frozenset({"ops_manager"}),
+    "GET /api/v1/dashboard/revenue": frozenset({"ops_manager"}),
 }
 
 # 只在 dev tools 啟用時存在的路由（例外）：新增 /api/dev/* 路由須同步更新此集合

@@ -563,7 +563,7 @@
   summary: （已處理 2026-11-15）會員殼桌面 640～1000px 頁首擠壞。
   evidence: 使用者實測確認；斷點改為 lg（1024px），<1024px 用底部分頁＋「在場人數」按鈕＋Sheet，導覽加 `whitespace-nowrap`，見 spec「版面斷點」。
 - source_spec: `spec-5-9-即時在場人數查詢.md`
-  summary: 在場人數元件未放入「入場結果」面板與營運儀表板（Epic 9）；員工端落地頁（櫃台工作台）仍待整合時重新決定。
+  summary: 【營運儀表板部分已處理（Story 9.1，2026-11-20）：`DashboardPage.tsx` 重用 `OccupancySection`；營運主管落地頁改為 `/s/dashboard`】在場人數元件未放入「入場結果」面板；工作人員的員工端落地頁（櫃台工作台）仍待整合時重新決定。
   evidence: 依指示本張只做頁首與訪客首頁區塊；EXPERIENCE 的 `occupancy-chip` 清單另含入場結果與儀表板。
 - source_spec: `spec-5-9-即時在場人數查詢.md`
   summary: 首頁 `/` 的在場人數區塊對所有身分顯示（登入者的頁首已有 chip），待會員首頁 `/m` 建立後再決定 `/` 是否只給訪客。
