@@ -756,7 +756,7 @@
   summary: 已開始（`start_at <= now`）的場次不可停課（422 `SESSION_STARTED`），這是 epics 8.2 未寫的決定（避免對已上完的課退款）；停課對話對此碼用專屬文案「場次已開始，無法停課」，與會員報名用的全域文案（EXPERIENCE.md 第 270 行）不同。需要時可回頭改 epics／EXPERIENCE.md 對齊。
   evidence: `courses/service.py` `cancel_session`、`ConfirmCancelSessionDialog.tsx` `failure()`。
 - source_spec: `spec-8-3-瀏覽與報名課程.md`
-  summary: 【Story 8.10 已處理（2026-11-19）：見 `tests/concurrency/test_enrollment_concurrency.py`】報名的課程狀態競態：`prepare` 只鎖 `course_session` 列、讀課程 `status` 不上鎖，與同時發生的 `PATCH /courses`（下架）互不排隊，下架瞬間仍可能有一筆報名成功（下架本就不影響既有報名，後果輕）。8.10 並行測試若要驗證可一併決定是否鎖課程列。
+  summary: 【Story 8.10 決定維持現狀、不鎖課程列；並行測試（`tests/concurrency/test_enrollment_concurrency.py`）僅驗證不超額、不 5xx，實測未撞出競態窗口，並未驗證此競態】報名的課程狀態競態：`prepare` 只鎖 `course_session` 列、讀課程 `status` 不上鎖，與同時發生的 `PATCH /courses`（下架）互不排隊，下架瞬間仍可能有一筆報名成功（下架本就不影響既有報名，後果輕）。8.10 並行測試若要驗證可一併決定是否鎖課程列。
   evidence: `courses/payable.py` `_lock_and_check`；epics 8.3「prepare 鎖 course_session 列」。
 - source_spec: `spec-8-3-瀏覽與報名課程.md`
   summary: 同 key 並行重送的回放回應 `item_name` 可能為空字串：後到者在 `prepare` 就遇到 `ALREADY_ENROLLED`，`pay_online` 以 `REPLAYABLE_CODES` 重查回放，回放時 `_replay` 再呼叫 `prepare` 又拋錯，項目名稱留空（金額與 payment_id 正確）。前端付款成功頁會顯示「，已付 NT$ …」前面少項目名。
@@ -785,7 +785,7 @@
 
 ## Deferred from: code review of spec-8-4-額滿候補與候補截止.md (2026-11-18)
 
-- 【Story 8.10 已處理（2026-11-19）：見 `tests/concurrency/test_enrollment_concurrency.py`】候補截止 job 的 course_session 鎖序與 `join_waitlist` 併發沒有測試：`test_waitlist_cutoff_race.py` 三個測試只靠會員鎖與 `SKIP LOCKED`，把 `get_session_for_enroll(..., for_update=True)` 拿掉或換鎖序都不會失敗；`join_waitlist` 本身（兩人同時加入的順位與 `enrolled_at` 同刻排序、同人連點的 `uq_enrollment_active` 後備）也無併發測試。目前 job 只改 enrollment 狀態，影響小。補法：另開一條連線 `SELECT … FROM course_session FOR UPDATE`，斷言 `handle` 會阻塞到放鎖後才完成。（`courses/jobs.py`、`tests/concurrency/test_waitlist_cutoff_race.py`）
+- 【Story 8.10 已處理 `join_waitlist` 並行（同時加入候補的順位、同人連點），見 `tests/concurrency/test_enrollment_concurrency.py`；cutoff job 的 course_session 鎖序阻塞測試仍未做，條目保留】候補截止 job 的 course_session 鎖序與 `join_waitlist` 併發沒有測試：`test_waitlist_cutoff_race.py` 三個測試只靠會員鎖與 `SKIP LOCKED`，把 `get_session_for_enroll(..., for_update=True)` 拿掉或換鎖序都不會失敗；`join_waitlist` 本身（兩人同時加入的順位與 `enrolled_at` 同刻排序、同人連點的 `uq_enrollment_active` 後備）也無併發測試。目前 job 只改 enrollment 狀態，影響小。補法：另開一條連線 `SELECT … FROM course_session FOR UPDATE`，斷言 `handle` 會阻塞到放鎖後才完成。（`courses/jobs.py`、`tests/concurrency/test_waitlist_cutoff_race.py`）
 
 ## Deferred from: spec-8-5-取消報名.md (2026-11-19)
 
@@ -858,6 +858,11 @@
 
 ## Story 8.10 實作（2026-11-19）
 
-- 純測試 Story：新增 `backend/tests/concurrency/test_enrollment_concurrency.py`（14 個情境，含報告輸出），未改正式碼。
+- 新增 `backend/tests/concurrency/test_enrollment_concurrency.py`（17 個測試，含報告輸出）。正式碼唯一改動：`courses/repository.py` `get_course(for_update=True)` 改為先單表鎖 `course` 再讀完整列（同課程並行 PATCH 會假 404，見 spec Change Log）。
 - 「下架 vs 報名」並行測試實測 5 回合皆為 PATCH 先提交（報名 `COURSE_INACTIVE`），沒有實際撞出「下架瞬間報名成功」的窗口；該競態（報名路徑不鎖課程列）維持原決定，後果輕。
 - `payment` 帳為 append-only（觸發器擋 DELETE），並行測試每回合以新報名 id 隔離，無法清空付款列。
+- `cancel_session` 第 ③ 步（`repo.get_course(..., for_update=True)`）修正後「確實鎖到課程列」只從程式碼確認，沒有專門的阻塞測試。補法同 788 行：另開一條連線先 `SELECT … FROM course FOR UPDATE`，斷言停課會等到放鎖後才完成。（`courses/service.py` `cancel_session`、`courses/repository.py` `get_course`）
+
+## Deferred from: code review of spec-8-10-課程名額並行正確性-r8 (2026-11-19)
+
+- AC4（取消 vs 新會員報名）與「下架 vs 報名」並行測試無法證明確實撞到交錯窗口：兩者結果與誰先提交無關（下架 5 回合皆 PATCH 先提交）。要證明需以另一連線持鎖強制交錯。計時型並行測試的固有限制，非本張缺陷。

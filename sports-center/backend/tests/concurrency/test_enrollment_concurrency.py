@@ -12,7 +12,9 @@ from threading import Barrier
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session
 
+from app.modules.courses import repository as courses_repo
 from app.modules.courses import service as courses_service
 from app.modules.identity.notification_service import NotificationService
 from app.platform.auth import Principal, hash_password
@@ -33,14 +35,19 @@ ENROLL = "/api/v1/enrollments"
 OCCUPIED = "('enrolled','pending_payment','attended','absent')"
 ACTIVE = "('enrolled','waitlisted','pending_payment','attended','absent')"
 
-_report: list[tuple[str, int, int, float]] = []
+_payment_floor = [0]  # 付款帳 append-only，多回合情境清報名後舊付款列變孤兒；不變量只看此 id 之後的付款
+_report: list[tuple[str, int, int, float, str]] = []
 
 
 @pytest.fixture(scope="module", autouse=True)
 def _print_report(request):
     yield
-    lines = ["", "【R8 課程並行測試報告】", f"{'情境':<44}{'成功':>6}{'失敗':>6}{'耗時(s)':>10}"]
-    lines += [f"{name:<44}{ok:>6}{fail:>6}{secs:>10.2f}" for name, ok, fail, secs in _report]
+    lines = [
+        "", "【R8 課程並行測試報告】",
+        "欄位定義：成功＝結果符合預期的請求數（多回合情境為回合數），失敗＝不符合預期的數量；預期內的 SESSION_FULL、COURSE_INACTIVE 等算成功，結果分布見備註。",
+        f"{'情境':<44}{'成功':>6}{'失敗':>6}{'耗時(s)':>10}  備註",
+    ]
+    lines += [f"{name:<44}{ok:>6}{fail:>6}{secs:>10.2f}  {note}" for name, ok, fail, secs, note in _report]
     capman = request.config.pluginmanager.getplugin("capturemanager")
     if capman is None:
         print("\n".join(lines))
@@ -49,9 +56,9 @@ def _print_report(request):
         print("\n".join(lines))
 
 
-def record(request, name: str, ok: int, fail: int, secs: float) -> None:
-    _report.append((name, ok, fail, secs))
-    request.node.user_properties.append(("R8_" + name, f"成功={ok} 失敗={fail} 耗時={secs:.2f}s"))
+def record(request, name: str, ok: int, fail: int, secs: float, note: str = "") -> None:
+    _report.append((name, ok, fail, secs, note))
+    request.node.user_properties.append(("R8_" + name, f"成功={ok} 失敗={fail} 耗時={secs:.2f}s {note}".rstrip()))
 
 
 @pytest.fixture
@@ -68,6 +75,7 @@ def cenv(env, test_database_url):  # noqa: F811
                 text("INSERT INTO member(name,birth_date,phone,email,password_hash) VALUES (:n,'2000-01-02',:p,:e,:h)"),
                 {"n": f"m{i}", "p": f"09{i:08d}", "e": f"m{i}@x.com", "h": h},
             )
+    _payment_floor[0] = 0
     yield app, engine, ids
     app.state.engine.dispose()
 
@@ -137,6 +145,23 @@ def check_invariants(engine) -> None:
     unpaid = rows(engine, """SELECT e.id FROM enrollment e WHERE e.status IN ('enrolled','attended','absent') AND NOT EXISTS
         (SELECT 1 FROM payment p WHERE p.source_type='enrollment' AND p.source_id=e.id AND p.type='payment')""")
     assert unpaid == [], f"已報名但無付款 {unpaid}"
+    # 付款與報名一一對應：每筆付款都要有同會員的報名，且為 enrolled／attended／absent；
+    # cancelled 者只在有退款時才可有付款列；waitlisted／pending_payment 不得有付款列（失敗請求不留付款列）。
+    orphan = rows(engine, """SELECT p.id FROM payment p LEFT JOIN enrollment e ON e.id=p.source_id
+        WHERE p.id > :floor AND p.source_type='enrollment' AND p.type='payment' AND (e.id IS NULL OR e.member_id<>p.member_id OR
+        (e.status NOT IN ('enrolled','attended','absent') AND NOT (e.status='cancelled' AND EXISTS
+        (SELECT 1 FROM payment r WHERE r.source_type='enrollment' AND r.source_id=e.id AND r.type='refund'))))""", floor=_payment_floor[0])
+    assert orphan == [], f"孤兒或不一致的付款列 {orphan}"
+    orphan_refund = rows(engine, """SELECT r.id FROM payment r WHERE r.id > :floor AND r.source_type='enrollment' AND r.type='refund' AND NOT EXISTS
+        (SELECT 1 FROM payment p WHERE p.source_type='enrollment' AND p.source_id=r.source_id AND p.type='payment')""", floor=_payment_floor[0])
+    assert orphan_refund == [], f"無對應付款的退款 {orphan_refund}"
+
+
+def waitlist_positions(engine, sid) -> list[int]:
+    """場次所有 `waitlisted` 報名的候補順位（走正式的 `repo.waitlist_position`），依順位排序。"""
+    ids = [r["id"] for r in rows(engine, "SELECT id FROM enrollment WHERE session_id=:s AND status='waitlisted'", s=sid)]
+    with Session(engine) as db:
+        return sorted(courses_repo.waitlist_position(db, i) for i in ids)
 
 
 def status_of(engine, eid) -> str:
@@ -145,6 +170,7 @@ def status_of(engine, eid) -> str:
 
 def reset_session(engine) -> None:
     with engine.begin() as c:
+        _payment_floor[0] = c.execute(text("SELECT coalesce(max(id),0) FROM payment")).scalar_one()
         for t in ("notification", "violation", "suspension"):
             c.execute(text(f"DELETE FROM {t}"))
         c.execute(text("DELETE FROM enrollment"))
@@ -164,7 +190,7 @@ def test_AC1_名額2已1人_100人同時報名_恰1人成功(cenv, request):
     assert num(engine, "SELECT count(*) AS n FROM enrollment") == 2  # 失敗者無任何報名列
     assert num(engine, "SELECT count(*) AS n FROM payment WHERE type='payment'") == 2  # 種入 1 筆＋成功者 1 筆
     check_invariants(engine)
-    record(request, "AC1 名額2已1人 100人搶", 1, N - 1, secs)
+    record(request, "AC1 名額2已1人 100人搶", N, 0, secs, f"搶到 1／SESSION_FULL {N - 1}")
 
 
 def test_AC2_名額1_100人同時報名_恰1人成功(cenv, request):
@@ -177,7 +203,7 @@ def test_AC2_名額1_100人同時報名_恰1人成功(cenv, request):
     assert num(engine, "SELECT count(*) AS n FROM enrollment WHERE status='enrolled'") == 1
     assert num(engine, "SELECT count(*) AS n FROM payment") == 1
     check_invariants(engine)
-    record(request, "AC2 名額1 100人搶", 1, N - 1, secs)
+    record(request, "AC2 名額1 100人搶", N, 0, secs, f"搶到 1／SESSION_FULL {N - 1}")
 
 
 def test_AC2_重複5回_每回恰1人成功(cenv, request):
@@ -193,7 +219,7 @@ def test_AC2_重複5回_每回恰1人成功(cenv, request):
         assert cnt == {(200, None): 1, (409, "SESSION_FULL"): N - 1}, (rnd, cnt)
         check_invariants(engine)
         ok += 1
-    record(request, f"AC2 名額1 重複{ROUNDS}回", ok, ROUNDS * (N - 1), total)
+    record(request, f"AC2 名額1 重複{ROUNDS}回", ok, 0, total, f"每回 1 人搶到／SESSION_FULL {N - 1}")
 
 
 def test_AC3_同一會員10個不同key同時報名_只1筆報名1筆付款(cenv, request):
@@ -206,7 +232,7 @@ def test_AC3_同一會員10個不同key同時報名_只1筆報名1筆付款(cenv
     assert num(engine, "SELECT count(*) AS n FROM enrollment WHERE status='enrolled'") == 1
     assert num(engine, "SELECT count(*) AS n FROM payment") == 1
     check_invariants(engine)
-    record(request, "AC3 同會員10個key", 1, 9, secs)
+    record(request, "AC3 同會員10個key", 10, 0, secs, "1 成功／ALREADY_ENROLLED 9")
 
 
 def test_AC4_取消與新會員報名並行_新會員必SESSION_FULL_候補被遞補(cenv, request):
@@ -230,7 +256,7 @@ def test_AC4_取消與新會員報名並行_新會員必SESSION_FULL_候補被�
         assert num(engine, f"SELECT count(*) AS n FROM enrollment WHERE status IN {OCCUPIED}") == 2, i
         assert num(engine, "SELECT count(*) AS n FROM payment WHERE type='refund' AND source_id IN (:a,:b)", a=e1, b=_e2) == 1, i
         check_invariants(engine)
-    record(request, f"AC4 取消 vs 新會員報名 x{ROUNDS}", ROUNDS, ROUNDS, total)
+    record(request, f"AC4 取消 vs 新會員報名 x{ROUNDS}", ROUNDS, 0, total, "每回：取消成功、新會員 SESSION_FULL、候補被遞補")
 
 
 def test_N人同時加入候補_順位1到N無重複無跳號(cenv, request):
@@ -243,7 +269,7 @@ def test_N人同時加入候補_順位1到N無重複無跳號(cenv, request):
     assert sorted(r.json()["position"] for r in results) == list(range(1, N + 1))
     assert num(engine, "SELECT count(*) AS n FROM enrollment WHERE status='waitlisted'") == N
     check_invariants(engine)
-    record(request, f"{N}人同時加入候補", N, 0, secs)
+    record(request, f"{N}人同時加入候補", N, 0, secs, "順位 1..N 無重複無跳號")
 
 
 def test_同一會員連點10次加入候補_恰1筆有效報名(cenv, request):
@@ -255,7 +281,7 @@ def test_同一會員連點10次加入候補_恰1筆有效報名(cenv, request):
     assert Counter(code_of(r) for r in results) == {(200, None): 1, (409, "ALREADY_ENROLLED"): 9}
     assert num(engine, "SELECT count(*) AS n FROM enrollment WHERE status='waitlisted'") == 1
     check_invariants(engine)
-    record(request, "同會員連點10次候補", 1, 9, secs)
+    record(request, "同會員連點10次候補", 10, 0, secs, "1 成功／ALREADY_ENROLLED 9")
 
 
 def test_同一報名10個請求同時取消_恰退款一次(cenv, request):
@@ -268,13 +294,13 @@ def test_同一報名10個請求同時取消_恰退款一次(cenv, request):
     assert num(engine, "SELECT count(*) AS n FROM payment WHERE type='refund' AND source_id=:i", i=eid) == 1
     assert status_of(engine, eid) == "cancelled"
     check_invariants(engine)
-    record(request, "同報名10次取消", 1, 9, secs)
+    record(request, "同報名10次取消", 10, 0, secs, "1 成功／ENROLLMENT_NOT_CANCELLABLE 9，退款 1 筆")
 
 
 def test_取消與停課並行_無死結_每位已報名者恰退款一次(cenv, request):
     app, engine, ids, _, sid, _ = setup(cenv, seat_limit=2)
     ops = client(app, "ops_manager")
-    total = 0.0
+    total, cancel_first = 0.0, 0
     for i in range(ROUNDS):
         reset_session(engine)
         e1, e2 = fill(engine, sid, 2, f"f{i}-")
@@ -285,10 +311,11 @@ def test_取消與停課並行_無死結_每位已報名者恰退款一次(cenv,
         cancel_res, stop_res = results
         assert code_of(stop_res) == (200, None), (i, stop_res.text)
         assert code_of(cancel_res) in {(200, None), (422, "ENROLLMENT_NOT_CANCELLABLE")}, (i, cancel_res.text)
+        cancel_first += cancel_res.status_code == 200
         assert {status_of(engine, e1), status_of(engine, e2)} == {"cancelled"}, i
         assert num(engine, "SELECT count(*) AS n FROM payment WHERE type='refund' AND source_id IN (:a,:b)", a=e1, b=e2) == 2, i
         check_invariants(engine)
-    record(request, f"取消 vs 停課 x{ROUNDS}", ROUNDS, 0, total)
+    record(request, f"取消 vs 停課 x{ROUNDS}", ROUNDS, 0, total, f"取消先 {cancel_first}／停課先 {ROUNDS - cancel_first}")
 
 
 def test_點名標缺席與取消報名並行_結果自洽_無死結(cenv, request):
@@ -322,7 +349,45 @@ def test_點名標缺席與取消報名並行_結果自洽_無死結(cenv, reque
             assert violations == 0, i
         outcomes[st] += 1
         check_invariants(engine)
-    record(request, f"點名 vs 取消 x{ROUNDS}", outcomes["absent"], outcomes["cancelled"], total)
+    record(request, f"點名 vs 取消 x{ROUNDS}", ROUNDS, 0, total, f"點名先 {outcomes['absent']}／取消先 {outcomes['cancelled']}")
+
+
+def test_點名標缺席與停課並行_無死結_結果自洽(cenv, request):
+    """窗口內（開始前 20 分鐘，場次未開始）：教練標 e1 缺席、營運主管停課同時。停課一律成功（只動 enrolled／waitlisted／pending_payment）。
+    停課先：點名被拒 `SESSION_NOT_OPEN`，兩筆皆 cancelled 且各退款一次、無違規；
+    點名先：e1 維持 absent（有一筆違規、不退款），e2 被停課取消並退款一次。"""
+    app, engine, ids, c0, _, _ = setup(cenv, seat_limit=2)
+    sid = add_session(engine, c0["id"], ids["c01"], ids["韻律教室"], "'2026-11-05 10:20+08'::timestamptz")
+    ops = client(app, "ops_manager")
+    coach = Principal("staff", ids["c01"], "coach")
+    outcomes = Counter()
+    total = 0.0
+    for i in range(ROUNDS):
+        reset_session(engine)
+        e1, e2 = fill(engine, sid, 2, f"f{i}-")
+        marks = [{"enrollment_id": e1, "result": "absent"}]
+        results, secs = blast([
+            lambda: ops.post(f"{SESSIONS}/{sid}/cancel"),
+            lambda: courses_service.roll_call(app.state.engine, FixedClock(NOW), coach, sid, marks),
+        ])
+        total += secs
+        stop_res, roll = results
+        assert not isinstance(stop_res, BaseException), repr(stop_res)
+        assert not isinstance(roll, BaseException) or isinstance(roll, DomainError), repr(roll)
+        assert code_of(stop_res) == (200, None), (i, stop_res.text)
+        violations = num(engine, "SELECT count(*) AS n FROM violation WHERE revoked = false")
+        refunds = lambda e: num(engine, "SELECT count(*) AS n FROM payment WHERE type='refund' AND source_id=:i", i=e)  # noqa: E731
+        if isinstance(roll, DomainError):
+            assert roll.code == "SESSION_NOT_OPEN", (i, repr(roll))
+            assert {status_of(engine, e1), status_of(engine, e2)} == {"cancelled"}, i
+            assert (refunds(e1), refunds(e2)) == (1, 1) and violations == 0, i
+            outcomes["stop_first"] += 1
+        else:
+            assert status_of(engine, e1) == "absent" and status_of(engine, e2) == "cancelled", i
+            assert (refunds(e1), refunds(e2)) == (0, 1) and violations == 1, i
+            outcomes["roll_first"] += 1
+        check_invariants(engine)
+    record(request, f"點名 vs 停課 x{ROUNDS}", ROUNDS, 0, total, f"點名先 {outcomes['roll_first']}／停課先 {outcomes['stop_first']}")
 
 
 def test_取消與新候補加入並行_無死結_不超額(cenv, request):
@@ -342,9 +407,10 @@ def test_取消與新候補加入並行_無死結_不超額(cenv, request):
         assert [code_of(r) for r in results[1:]] == [(200, None)] * 5, (i, [r.text for r in results[1:]])
         assert status_of(engine, wait) == "pending_payment", i
         assert num(engine, "SELECT count(*) AS n FROM enrollment WHERE status='waitlisted'") == 5, i
+        assert waitlist_positions(engine, sid) == [1, 2, 3, 4, 5], i  # 順位依 (enrolled_at, id) 派生，無重複、無跳號
         assert num(engine, f"SELECT count(*) AS n FROM enrollment WHERE status IN {OCCUPIED}") == 2, i
         check_invariants(engine)
-    record(request, f"取消 vs 5人加入候補 x{ROUNDS}", ROUNDS, 0, total)
+    record(request, f"取消 vs 5人加入候補 x{ROUNDS}", ROUNDS, 0, total, "每回候補順位 1..5 無重複")
 
 
 def _coach(engine, username: str) -> int:
@@ -378,7 +444,37 @@ def test_兩個PATCH同時把不同課程改成同一教練_恰一個成功_無�
     no_errors(results)
     assert Counter(code_of(r) for r in results) == {(200, None): 1, (409, "COURSE_SCHEDULE_CONFLICT"): 1}, [r.text for r in results]
     _no_overlap(engine)
-    record(request, "兩PATCH改同一教練", 1, 1, secs)
+    record(request, "兩PATCH改同一教練（不同課程）", 2, 0, secs, "1 成功／COURSE_SCHEDULE_CONFLICT 1")
+
+
+def test_同一課程兩個PATCH同時改成不同教練_無死結_教練一致無重疊(cenv, request):
+    """課程列鎖使兩個 PATCH 排隊：預期兩者皆 200（後者覆蓋），或其中一個 409 `COURSE_SCHEDULE_CONFLICT`；
+    最終課程教練為兩者之一，且場次教練與課程一致、無時段重疊。"""
+    app, engine, ids, *_ = setup(cenv)
+    ops = client(app, "ops_manager")
+    c03 = _coach(engine, "c03")
+    x = make(ops, ids, name="X課", coach_id=ids["c01"], classroom_id=ids["韻律教室"])
+    add_session(engine, x["id"], ids["c01"], ids["韻律教室"], T1)
+    c1, c2 = client(app, "ops_manager"), client(app, "ops_manager")
+    both_ok, total = 0, 0.0
+    for i in range(ROUNDS):
+        with engine.begin() as c:
+            c.execute(text("UPDATE course SET coach_id=:c WHERE id=:x"), {"c": ids["c01"], "x": x["id"]})
+            c.execute(text("UPDATE course_session SET coach_id=:c WHERE course_id=:x"), {"c": ids["c01"], "x": x["id"]})
+        results, secs = blast([
+            lambda: c1.patch(f"/api/v1/courses/{x['id']}", json={"coach_id": ids["c02"]}),
+            lambda: c2.patch(f"/api/v1/courses/{x['id']}", json={"coach_id": c03}),
+        ])
+        total += secs
+        no_errors(results)
+        codes = [code_of(r) for r in results]
+        assert all(c in {(200, None), (409, "COURSE_SCHEDULE_CONFLICT")} for c in codes) and (200, None) in codes, (i, [r.text for r in results])
+        both_ok += codes.count((200, None)) == 2
+        final = rows(engine, "SELECT coach_id FROM course WHERE id=:x", x=x["id"])[0]["coach_id"]
+        assert final in {ids["c02"], c03}, i
+        assert rows(engine, "SELECT 1 FROM course_session WHERE course_id=:x AND coach_id<>:c", x=x["id"], c=final) == [], i
+        _no_overlap(engine)
+    record(request, f"同課程兩PATCH改不同教練 x{ROUNDS}", ROUNDS, 0, total, f"雙成功 {both_ok}／其一衝突 {ROUNDS - both_ok}")
 
 
 def test_PATCH改教練與新增場次並行_恰一個成功_無重疊(cenv, request):
@@ -399,7 +495,36 @@ def test_PATCH改教練與新增場次並行_恰一個成功_無重疊(cenv, req
         Counter({(201, None): 1, (409, "COURSE_SCHEDULE_CONFLICT"): 1}),
     ), [r.text for r in results]
     _no_overlap(engine)
-    record(request, "PATCH改教練 vs 新增場次", 1, 1, secs)
+    record(request, "PATCH改教練 vs 新增場次", 2, 0, secs, "1 成功／COURSE_SCHEDULE_CONFLICT 1")
+
+
+def test_同課程PATCH改教室與新增場次並行_都不假404_場次教室與課程一致(cenv, request):
+    """update_course 與 create_session 同鎖課程列：兩者不再因 JOIN 被濾掉而假 404。
+    時段不重疊，預期皆成功（PATCH 200、新增 201）；最終所有 open 場次教室與課程一致。"""
+    app, engine, ids, *_ = setup(cenv)
+    ops = client(app, "ops_manager")
+    x = make(ops, ids, name="X課", coach_id=ids["c01"], classroom_id=ids["韻律教室"])
+    keep = add_session(engine, x["id"], ids["c01"], ids["韻律教室"], T1)
+    c1, c2 = client(app, "ops_manager"), client(app, "ops_manager")
+    body = {"start_at": "2026-11-10T10:00:00+08:00", "end_at": "2026-11-10T11:00:00+08:00"}
+    total = 0.0
+    for i in range(ROUNDS):
+        with engine.begin() as c:
+            c.execute(text("DELETE FROM course_session WHERE course_id=:x AND id<>:k"), {"x": x["id"], "k": keep})
+            c.execute(text("UPDATE course SET classroom_id=:r WHERE id=:x"), {"r": ids["韻律教室"], "x": x["id"]})
+            c.execute(text("UPDATE course_session SET classroom_id=:r WHERE id=:k"), {"r": ids["韻律教室"], "k": keep})
+        results, secs = blast([
+            lambda: c1.patch(f"/api/v1/courses/{x['id']}", json={"classroom_id": ids["小教室"]}),
+            lambda: c2.post(f"/api/v1/courses/{x['id']}/sessions", json=body),
+        ])
+        total += secs
+        no_errors(results)
+        assert [code_of(r) for r in results] == [(200, None), (201, None)], (i, [r.text for r in results])
+        assert rows(engine, "SELECT 1 FROM course_session WHERE course_id=:x AND status='open' AND classroom_id<>:r",
+                    x=x["id"], r=ids["小教室"]) == [], i
+        assert num(engine, "SELECT count(*) AS n FROM course_session WHERE course_id=:x", x=x["id"]) == 2, i
+        _no_overlap(engine)
+    record(request, f"同課程PATCH改教室 vs 新增場次 x{ROUNDS}", ROUNDS, 0, total, "皆成功（200／201），無假 404")
 
 
 def test_課程下架與報名並行_成功或COURSE_INACTIVE_不超額(cenv, request):
@@ -420,4 +545,4 @@ def test_課程下架與報名並行_成功或COURSE_INACTIVE_不超額(cenv, re
         assert num(engine, "SELECT count(*) AS n FROM enrollment WHERE status='enrolled'") == (1 if pay_res.status_code == 200 else 0), i
         check_invariants(engine)
         outcomes[pay_res.status_code] += 1
-    record(request, f"下架 vs 報名 x{ROUNDS}", outcomes[200], outcomes[422], total)
+    record(request, f"下架 vs 報名 x{ROUNDS}", ROUNDS, 0, total, f"報名成功 {outcomes[200]}／COURSE_INACTIVE {outcomes[422]}")
