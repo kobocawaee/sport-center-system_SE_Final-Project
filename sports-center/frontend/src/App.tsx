@@ -24,6 +24,8 @@ import { can } from "./features/auth/permissions";
 import { OccupancySection } from "./features/occupancy/OccupancySection";
 import PricingPage from "./features/pricing/PricingPage";
 import CoursesPage from "./features/courses/CoursesPage";
+import CoachRosterPage from "./features/courses/CoachRosterPage";
+import CoachSchedulePage from "./features/courses/CoachSchedulePage";
 import MemberCoursesPage from "./features/courses/MemberCoursesPage";
 import TicketTypesPage from "./features/ticketTypes/TicketTypesPage";
 import CounterSalePage from "./features/tickets/CounterSalePage";
@@ -244,6 +246,22 @@ export default function App() {
           element={
             <RequireAuth permission={ROUTE_PERMISSION["/s/courses"]}>
               <CoursesPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/schedule"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/schedule"]}>
+              <CoachSchedulePage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/schedule/:sessionId"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/schedule/:sessionId"]}>
+              <CoachRosterPage />
             </RequireAuth>
           }
         />

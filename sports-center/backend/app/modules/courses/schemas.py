@@ -136,3 +136,38 @@ class WaitlistOut(BaseModel):
     session_id: int
     status: Literal["waitlisted"]
     position: int
+
+
+class CoachSessionOut(BaseModel):
+    id: int
+    course_id: int
+    course_name: str
+    classroom_id: int
+    classroom_name: str
+    session_date: date
+    start_at: TaipeiDatetime
+    end_at: TaipeiDatetime
+    status: SessionStatus
+    enrolled_count: int
+    seat_limit: int
+    waitlist_count: int
+
+
+class RosterRowOut(BaseModel):
+    enrollment_id: int
+    member_no: str
+    name: str
+    status: Literal["enrolled", "attended", "absent"]
+
+
+class RosterOut(BaseModel):
+    session_id: int
+    course_name: str
+    classroom_name: str
+    start_at: TaipeiDatetime
+    end_at: TaipeiDatetime
+    status: SessionStatus
+    enrolled_count: int
+    seat_limit: int
+    waitlist_count: int
+    members: list[RosterRowOut]

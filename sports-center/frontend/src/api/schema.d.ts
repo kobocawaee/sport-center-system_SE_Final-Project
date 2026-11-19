@@ -855,6 +855,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{session_id}/roster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Session Roster
+         * @description 場次報名名單（已報名、已出席、缺席；會員編號、姓名）與人數摘要；僅授課教練本人。
+         */
+        get: operations["session_roster_api_v1_sessions__session_id__roster_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/enrollments/{enrollment_id}/cancel": {
         parameters: {
             query?: never;
@@ -870,6 +890,26 @@ export interface paths {
          *     不需 Idempotency-Key：重複送出時狀態已是 cancelled，回 ENROLLMENT_NOT_CANCELLABLE，不會重複退款。
          */
         post: operations["cancel_enrollment_api_v1_enrollments__enrollment_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coach/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Coach Sessions
+         * @description 教練本人的課表：未停課、今天（台北）起的授課場次，附已報名、名額、候補人數。
+         */
+        get: operations["coach_sessions_api_v1_coach_sessions_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1324,6 +1364,39 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+        };
+        /** CoachSessionOut */
+        CoachSessionOut: {
+            /** Id */
+            id: number;
+            /** Course Id */
+            course_id: number;
+            /** Course Name */
+            course_name: string;
+            /** Classroom Id */
+            classroom_id: number;
+            /** Classroom Name */
+            classroom_name: string;
+            /**
+             * Session Date
+             * Format: date
+             */
+            session_date: string;
+            /** Start At */
+            start_at: string;
+            /** End At */
+            end_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "cancelled";
+            /** Enrolled Count */
+            enrolled_count: number;
+            /** Seat Limit */
+            seat_limit: number;
+            /** Waitlist Count */
+            waitlist_count: number;
         };
         /**
          * CounterReservationOut
@@ -2061,6 +2134,46 @@ export interface components {
              * @description 撤銷原因；空白或全空白回 422 REASON_REQUIRED
              */
             reason: string;
+        };
+        /** RosterOut */
+        RosterOut: {
+            /** Session Id */
+            session_id: number;
+            /** Course Name */
+            course_name: string;
+            /** Classroom Name */
+            classroom_name: string;
+            /** Start At */
+            start_at: string;
+            /** End At */
+            end_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "cancelled";
+            /** Enrolled Count */
+            enrolled_count: number;
+            /** Seat Limit */
+            seat_limit: number;
+            /** Waitlist Count */
+            waitlist_count: number;
+            /** Members */
+            members: components["schemas"]["RosterRowOut"][];
+        };
+        /** RosterRowOut */
+        RosterRowOut: {
+            /** Enrollment Id */
+            enrollment_id: number;
+            /** Member No */
+            member_no: string;
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "enrolled" | "attended" | "absent";
         };
         /**
          * SeenReservation
@@ -5336,6 +5449,64 @@ export interface operations {
             };
         };
     };
+    session_roster_api_v1_sessions__session_id__roster_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RosterOut"];
+                };
+            };
+            /** @description 請求格式錯誤（VALIDATION_ERROR） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 view_roster 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：場次不存在，或不是本人授課 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     cancel_enrollment_api_v1_enrollments__enrollment_id__cancel_post: {
         parameters: {
             query?: never;
@@ -5385,6 +5556,44 @@ export interface operations {
             };
             /** @description ENROLLMENT_NOT_CANCELLABLE（已取消、已出席、缺席；重複送出亦同）／SESSION_STARTED（場次已開始） */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    coach_sessions_api_v1_coach_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachSessionOut"][];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 view_own_schedule 權限 */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

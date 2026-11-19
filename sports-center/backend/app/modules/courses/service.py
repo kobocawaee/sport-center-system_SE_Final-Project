@@ -18,7 +18,7 @@ from app.modules.venues import public as venues
 from app.platform.auth import Principal
 from app.platform.clock import Clock, taipei_date
 from app.platform.errors import DomainError
-from app.platform.ownership import ensure_self
+from app.platform.ownership import ensure_own_session, ensure_self
 from app.platform.permissions import allows
 from app.platform.uow import UnitOfWork, open_uow
 
@@ -322,3 +322,32 @@ def cancel_session(engine: Engine, clock: Clock, principal: Principal, session_i
                 {"course_name": current["course_name"], "session_start": current["start_at"]},
             )
         return repo.get_session(uow.session, session_id)
+
+
+def list_coach_sessions(engine: Engine, clock: Clock, principal: Principal) -> list[dict]:
+    """教練本人的課表（Story 8.7）：只回 `coach_id＝本人` 的未停課、今天（台北）起的場次。"""
+    with open_uow(engine, clock) as uow:
+        return repo.list_coach_sessions(uow.session, principal.id, taipei_date(uow.now))
+
+
+def get_roster(engine: Engine, clock: Clock, principal: Principal, session_id: int) -> dict:
+    """場次報名名單（Story 8.7）：非本人授課或不存在一律 404；只回會員編號、姓名與出缺席，不含其他個資。"""
+    with open_uow(engine, clock) as uow:
+        s = repo.get_session_for_enroll(uow.session, session_id)
+        info = repo.get_session(uow.session, session_id)
+        if s is None or info is None:
+            raise DomainError("NOT_FOUND")
+        ensure_own_session(principal, info["coach_id"])
+        rows = repo.list_roster(uow.session, session_id)
+        briefs = identity.list_member_briefs(uow, [r["member_id"] for r in rows])
+        members = sorted(
+            ({"enrollment_id": r["enrollment_id"], "member_no": briefs[r["member_id"]]["member_no"],
+              "name": briefs[r["member_id"]]["name"], "status": r["status"]} for r in rows),
+            key=lambda m: m["member_no"],
+        )
+        return {
+            "session_id": session_id, "course_name": info["course_name"], "classroom_name": info["classroom_name"],
+            "start_at": info["start_at"], "end_at": info["end_at"], "status": info["status"],
+            "enrolled_count": len(members), "seat_limit": s["seat_limit"],
+            "waitlist_count": repo.count_waitlisted(uow.session, session_id), "members": members,
+        }

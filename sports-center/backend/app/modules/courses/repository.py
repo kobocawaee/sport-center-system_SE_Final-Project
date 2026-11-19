@@ -438,3 +438,34 @@ def find_sessions_to_promote(session: Session, now: datetime, cutoff_hours: int)
         {"h": cutoff_hours, "now": now},
     ).all()
     return [r[0] for r in rows]
+
+
+def list_coach_sessions(session: Session, coach_id: int, today: date) -> list[dict]:
+    """教練的課表：本人授課、open、日期不早於 today 的場次，附已報名（enrolled／attended／absent）、名額與候補人數。"""
+    rows = session.execute(
+        text(
+            "SELECT x.id, x.course_id, c.name AS course_name, x.classroom_id, v.name AS classroom_name, "
+            "x.session_date, x.start_at, x.end_at, x.status, c.seat_limit, "
+            "COALESCE(e.enrolled_count, 0) AS enrolled_count, COALESCE(e.waitlist_count, 0) AS waitlist_count "
+            "FROM course_session x JOIN course c ON c.id = x.course_id JOIN venue v ON v.id = x.classroom_id "
+            "LEFT JOIN LATERAL ("
+            "  SELECT count(*) FILTER (WHERE status IN ('enrolled','attended','absent')) AS enrolled_count, "
+            "         count(*) FILTER (WHERE status = 'waitlisted') AS waitlist_count "
+            "  FROM enrollment WHERE session_id = x.id) e ON true "
+            "WHERE x.coach_id = :coach AND x.status = 'open' AND x.session_date >= :today ORDER BY x.start_at, x.id"
+        ),
+        {"coach": coach_id, "today": today},
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def list_roster(session: Session, session_id: int) -> list[dict]:
+    """名單：已報名、已出席、缺席的報名（不含待繳費、候補、已取消）。"""
+    rows = session.execute(
+        text(
+            "SELECT id AS enrollment_id, member_id, status FROM enrollment "
+            "WHERE session_id = :s AND status IN ('enrolled','attended','absent') ORDER BY id"
+        ),
+        {"s": session_id},
+    ).mappings().all()
+    return [dict(r) for r in rows]

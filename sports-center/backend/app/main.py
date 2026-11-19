@@ -25,6 +25,7 @@ from app.modules.compliance.router import router as compliance_router
 from app.modules.courses import errors as _courses_errors  # noqa: F401  匯入即註冊錯誤碼
 from app.modules.courses.jobs import EXPIRE_PENDING_JOB, PROMOTE_SWEEP_JOB, WAITLIST_CUTOFF_JOB
 from app.modules.courses.payable import EnrollmentSource
+from app.modules.courses.router import coach_router as course_coach_router
 from app.modules.courses.router import router as courses_router
 from app.modules.courses.router import enrollments_router as course_enrollments_router
 from app.modules.courses.router import sessions_router as course_sessions_router
@@ -131,6 +132,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(courses_router, prefix="/api/v1")
     app.include_router(course_sessions_router, prefix="/api/v1")
     app.include_router(course_enrollments_router, prefix="/api/v1")
+    app.include_router(course_coach_router, prefix="/api/v1")
     app.include_router(access_router, prefix="/api/v1")
     app.include_router(counter_tickets_router, prefix="/api/v1")
     app.include_router(entry_scan_router, prefix="/api/v1")

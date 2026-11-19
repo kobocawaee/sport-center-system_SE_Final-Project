@@ -95,3 +95,25 @@ export async function joinWaitlist(sessionId: number): Promise<WaitlistOut> {
   if (error || !data) throw parseApiError(response.status, error);
   return data;
 }
+
+export type CoachSessionOut = components["schemas"]["CoachSessionOut"];
+export type RosterOut = components["schemas"]["RosterOut"];
+
+export const COACH_SESSIONS_KEY = ["coach", "sessions"];
+export const rosterKey = (sessionId: number) => ["sessions", "roster", sessionId];
+
+/** 教練本人的課表（未停課、今天起）。 */
+export async function listCoachSessions(): Promise<CoachSessionOut[]> {
+  const { data, error, response } = await api.GET("/api/v1/coach/sessions");
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
+}
+
+/** 場次報名名單與人數摘要（僅授課教練本人；他人回 404）。 */
+export async function getRoster(sessionId: number): Promise<RosterOut> {
+  const { data, error, response } = await api.GET("/api/v1/sessions/{session_id}/roster", {
+    params: { path: { session_id: sessionId } },
+  });
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
+}
