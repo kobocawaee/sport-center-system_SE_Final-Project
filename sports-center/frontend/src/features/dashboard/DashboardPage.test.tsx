@@ -92,7 +92,17 @@ describe("營運儀表板頁", () => {
     setup();
     await screen.findByTestId("revenue-total");
     expect(calls("revenue")[0]).toEqual({});
-    expect(screen.getByText("統計期間：本月（台北時間）")).toBeTruthy();
+    expect(await screen.findByText("統計期間：2026-11-01 ～ 2026-11-30")).toBeTruthy(); // 後端回傳的本月
+  });
+
+  it("只給一端：統計期間文字顯示後端回傳的日期，不自己推算「本月月初／月底」", async () => {
+    const dec = { date_from: "2026-12-10", date_to: "2026-12-31", days: 22 };
+    setup({ revenue: (q) => res(200, q.from ? { ...revenue, period: dec } : revenue) });
+    await screen.findByTestId("revenue-total");
+    fireEvent.change(screen.getByLabelText("起日"), { target: { value: "2026-12-10" } });
+    fireEvent.click(screen.getByRole("button", { name: "套用" }));
+    expect(await screen.findByText("統計期間：2026-12-10 ～ 2026-12-31")).toBeTruthy();
+    expect(screen.queryByText(/本月月/)).toBeNull();
   });
 
   it("套用期間後三個統計端點都帶 from／to；「本月」鈕清掉期間", async () => {
@@ -105,7 +115,7 @@ describe("營運儀表板頁", () => {
     expect(calls("utilization")).toContainEqual({ from: "2026-11-02", to: "2026-11-08" });
     expect(calls("fill-rate")).toContainEqual({ from: "2026-11-02", to: "2026-11-08" });
     fireEvent.click(screen.getByRole("button", { name: "本月" }));
-    expect(await screen.findByText("統計期間：本月（台北時間）")).toBeTruthy();
+    expect(await screen.findByText("統計期間：2026-11-01 ～ 2026-11-30")).toBeTruthy();
   });
 
   it("起日晚於迄日：就地提示、不送出查詢", async () => {
@@ -142,6 +152,49 @@ describe("營運儀表板頁", () => {
     const region = await screen.findByRole("region", { name: "營收" });
     await waitFor(() => expect(within(region).getByTestId("revenue-total").textContent).toBe("NT$ 0"));
     expect(within(region).getByText("此期間沒有資料")).toBeTruthy();
+  });
+
+  it("營收淨額為負（期間內退款多於付款）：照實顯示負數，不特別標示", async () => {
+    const neg = {
+      period,
+      rows: [
+        { source_type: "reservation", payments: 0, refunds: 200, net: -200 },
+        { source_type: "member_ticket", payments: 0, refunds: 0, net: 0 },
+        { source_type: "enrollment", payments: 0, refunds: 0, net: 0 },
+      ],
+      total: -200,
+    };
+    setup({ revenue: () => res(200, neg) });
+    const region = await screen.findByRole("region", { name: "營收" });
+    await waitFor(() => expect(within(region).getByTestId("revenue-total").textContent).toBe("NT$ -200"));
+    expect(within(region).getAllByText("NT$ -200")).toHaveLength(2); // 總額與場地預約列的營收
+    expect(within(region).queryByText("此期間沒有資料")).toBeNull();
+  });
+
+  it("使用率期間無資料（預約時數與入場人次皆 0）：附「此期間沒有資料」；有任一列非 0 時不顯示", async () => {
+    const zero = {
+      period,
+      reservation_venues: [{ venue_id: 1, name: "羽球場A", open_hours_per_day: 14, open_hours: 420, reserved_hours: 0, reservation_count: 0, rate: 0 }],
+      entry_venues: [{ venue_id: 2, name: "健身房", capacity: 60, visits: 0, peak_occupancy: 0, peak_rate: 0 }],
+    };
+    setup({ utilization: () => res(200, zero) });
+    const region = await screen.findByRole("region", { name: "場地使用率" });
+    expect(await within(region).findByText("此期間沒有資料")).toBeTruthy();
+    cleanup();
+    vi.resetAllMocks();
+    // 同一列表內有零有非零（預約制場地一個 0、一個有預約；入場制全 0）：不算無資料
+    const mixed = { ...zero, reservation_venues: [...zero.reservation_venues, { ...zero.reservation_venues[0], venue_id: 3, name: "羽球場B", reserved_hours: 5, rate: 5 / 420 }] };
+    setup({ utilization: () => res(200, mixed) });
+    const region2 = await screen.findByRole("region", { name: "場地使用率" });
+    await within(region2).findByText("羽球場B");
+    expect(within(region2).queryByText("此期間沒有資料")).toBeNull();
+    cleanup();
+    vi.resetAllMocks();
+    // 入場制同一列表內有零有非零（預約制全 0）：不算無資料
+    setup({ utilization: () => res(200, { ...zero, entry_venues: [zero.entry_venues[0], { ...zero.entry_venues[0], venue_id: 4, name: "游泳池", visits: 3, peak_occupancy: 2 }] }) });
+    const region3 = await screen.findByRole("region", { name: "場地使用率" });
+    await within(region3).findByText("游泳池");
+    expect(within(region3).queryByText("此期間沒有資料")).toBeNull();
   });
 
   it("單一區塊失敗：只有該區塊顯示「此區塊載入失敗」與「重試」，其他區塊照常；重試後恢復", async () => {

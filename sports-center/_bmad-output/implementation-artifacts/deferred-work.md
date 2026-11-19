@@ -866,3 +866,7 @@
 ## Deferred from: code review of spec-8-10-課程名額並行正確性-r8 (2026-11-19)
 
 - AC4（取消 vs 新會員報名）與「下架 vs 報名」並行測試無法證明確實撞到交錯窗口：兩者結果與誰先提交無關（下架 5 回合皆 PATCH 先提交）。要證明需以另一連線持鎖強制交錯。計時型並行測試的固有限制，非本張缺陷。
+
+## Deferred from: code review of spec-9-1-檢視營運儀表板.md (2026-11-20)
+
+- 營運儀表板的場地使用率（`open_time`／`close_time`）與滿班率（`seat_limit`）以「目前」的值計算：開放時間或名額改過後，歷史期間的數字會被回溯重算。spec 明定如此，且系統沒有場地／課程的異動歷史；要準確需新增異動快照或歷史表。待有異動紀錄／稽核需求（Epic 10）時一併決定。（`reporting/queries.py` `reservation_hours`、`course_fill`）

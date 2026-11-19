@@ -213,6 +213,17 @@ function RevenueSection({ period }: { period: Period }) {
   );
 }
 
+/** 統計期間文字：一律顯示後端實際採用的期間（`period`），不在前端推算預設值（只給一端時後端取該日所在月份）。
+ *  與營收區塊共用同一個 queryKey，不會多送請求；載入失敗時不顯示期間（各區塊自己會顯示失敗）。 */
+function PeriodLine({ period }: { period: Period }) {
+  const q = useQuery({ queryKey: ["dashboard", "revenue", period], queryFn: () => fetchRevenue(period), retry: false });
+  if (q.isError) return null;
+  const p = q.data?.period;
+  return (
+    <p className="m-0 text-muted-foreground">{p ? `統計期間：${p.date_from} ～ ${p.date_to}` : "統計期間：載入中…"}</p>
+  );
+}
+
 /** 營運儀表板 `/s/dashboard`（view_dashboard）：期間選擇器（預設本月）＋四區塊。各區塊獨立載入、獨立失敗。 */
 export default function DashboardPage() {
   const h1 = useRef<HTMLHeadingElement>(null);
@@ -260,9 +271,7 @@ export default function DashboardPage() {
           本月
         </Button>
       </form>
-      <p className="m-0 text-muted-foreground">
-        {period.from || period.to ? `統計期間：${period.from ?? "（本月月初）"} ～ ${period.to ?? "（本月月底）"}` : "統計期間：本月（台北時間）"}
-      </p>
+      <PeriodLine period={period} />
       {formError && (
         <p role="alert" className="m-0 text-destructive">
           {formError}

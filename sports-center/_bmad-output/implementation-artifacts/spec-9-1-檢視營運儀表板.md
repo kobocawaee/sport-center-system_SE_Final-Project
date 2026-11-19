@@ -145,3 +145,47 @@ context:
 
 **Manual checks (if no CLI):**
 - 以 `APP_ENV=demo ENABLE_DEV_TOOLS=true docker compose up` 登入營運主管（確認直接落地儀表板），於 1280px 與 390px 看儀表板：期間選擇、四區塊、無橫向溢出。
+
+## Review Findings
+
+（code review 2026-11-20；審查範圍：commit 0a8f1af 與 main 的差異，27 個檔案；四層：Blind Hunter、Edge Case Hunter、Verification Gap、Acceptance Auditor）
+
+### Decision needed
+
+- [x] [Review][Decision] （已處理：選 (1)，守門測試擴大到單表 FROM；單表讀取實測僅 `(payments/repository.py, member)` 一處、已在白名單，白名單不增項；自測案例新增「單表 FROM 他模組表→違規」「單表 FROM 自己模組表→放行」；變異驗證：在 `booking/repository.py` 暫加 `SELECT id FROM course …` 測試失敗，守門函式改回只掃 JOIN 自測失敗，皆已還原。）守門測試只掃 JOIN，掃不到「單表直接 FROM 他模組表」 — `payments/repository.py:73` 的 `SELECT member_no FROM member` 不經 JOIN，守門測試看不到。實測：除 JOIN 外，其他模組「單表讀他模組表」目前只有這一處，且 `(payments/repository.py, member)` 已在 `ALLOWED`，所以把掃描擴大到 FROM 不需新增任何白名單項目。選項：(1) 擴大到 FROM 並補一個 `test_掃描函式…` 案例；(2) 維持只掃 JOIN，在測試 docstring 寫明範圍並記為 defer；(3) 維持現狀。建議 (1)。[test_cross_module_join_guard.py:_JOIN/find_cross_module_joins]
+- [x] [Review][Decision] （已處理：選 (1)，前端「統計期間」一律顯示 API 回傳的 `period`（`date_from ～ date_to`），不自行推算；`PeriodLine` 與營收區塊共用 queryKey，不多送請求；新增「只給一端」測試，未選期間的測試也改斷言後端回傳日期；變異驗證：改回前端推算 3 個測試失敗，已還原。）只給 `from` 或只給 `to` 時，前端期間文字與後端實際期間不一致 — 後端取「所給日期所在月份」的月初／月底（`resolve_period`，`test_dashboard.py:344-345` 明確斷言），前端 `DashboardPage.tsx:264` 卻寫「（本月月初）／（本月月底）」。spec 只定義兩端皆未指定＝本月。選項：(1) 後端維持，前端改成顯示 API 回傳的實際 `period`（或文字改「該日所在月份」）；(2) 後端改成缺的一端取「本月」，同步改測試與 docstring。建議 (1)。[DashboardPage.tsx:264, reporting/service.py:resolve_period]
+
+### Patch
+
+- [x] [Review][Patch] （已套用：新增使用率空狀態測試，含「全為 0」「預約制同列表有零有非零」「入場制同列表有零有非零」三種反向案例；變異驗證：刪 `NoData`、`every→some`（預約制、入場制各一）皆失敗，已還原；首版反向案例太弱，`every→some` 存活，已補強。）場地使用率「此期間沒有資料」空狀態沒有測試 — 現有測試只有非空的使用率 fixture；刪掉 `{empty && <NoData />}` 或把 `every` 改 `some`，前端測試仍全過。補一個全為 0 的案例（預約制 `reserved_hours: 0`、入場制 `visits: 0`）斷言出現「此期間沒有資料」，再補一個有非零列時不出現的案例；需做變異驗證。[DashboardPage.test.tsx / DashboardPage.tsx:60]
+
+### Defer
+
+- [x] [Review][Defer] 使用率與滿班率用場地「目前」的 `open_time`／`close_time` 與課程「目前」的 `seat_limit` 計算，修改後歷史期間數字會被回溯重算 [reporting/queries.py:reservation_hours/course_fill] — deferred: spec 明定讀目前值，無歷史／快照資料表；要準確需新增異動歷史，超出 9.1。待有「異動紀錄／稽核」類需求（Epic 10）時一併決定。
+
+### Rejected
+
+- `peak_rate` 除以零：false — `ck_venue_capacity_positive`（capacity > 0）擋住。
+- `peak_rate` 可能超過 1：low — 需容量事後調低才會發生；長條夾在 100%、文字顯示真值，不值得加分支。
+- 營收漏掉其他 `source_type`／`type`：false — `ck_payment_source_type` 只允許三種、`ck_payment_type` 只允許 payment／refund。
+- 其他 `usage_mode` 的場地不在使用率中：false — `ck_venue_usage_mode` 只有 reservation／entry／course，course 場地不在 spec 的使用率範圍。
+- 場次狀態寫死 `open`：false — `ck_course_session_status` 只有 open／cancelled。
+- 已下架課程仍計入滿班率：low — spec 以場次狀態（未停課）定義分母，非課程狀態；改動即改指標定義。
+- 忘記離場者拉高尖峰人數：false — 5.8 閉館自動離場 job（`access/jobs.py`）會結案；`ck_entry_exit_after_entry` 擋 exit < entry。
+- 守門測試漏掉 ORM `.join()`／f-string：low — 各模組目前只用 `text()` 原生 SQL（grep 無 ORM join），測試 docstring 已寫明掃描字串字面值。
+- 守門測試對 docstring 內 SQL 誤報：low — 會明確失敗且只在 modules 內，非靜默漏掃。
+- `create_table` 比對只認雙引號：low — 現有 migration 全為雙引號，且測試有 `assert created` 防失效。
+- `OWNER` 是第二份表格歸屬：low — 已由「每張 migration 建立的表都有登記」測試約束。
+- spec `status: done` 與 sprint-status `review` 不一致：rejected — 是流程中間狀態，本次審查結束會同步，且修法是改 spec。
+- `queries.py` 註解「(b) 名詞解釋」無對應：false — (b)＝軟體需求分析文件，見 `epics.md` 第 16、2843 行。
+- 在場人數每場地一次查詢（N+1）：low／既有 — 沿用 5.9 的邏輯，場地數很少。
+- 401 時三個區塊各呼叫一次 logout、無測試：low — 作者已判定無害，logout 重複呼叫不影響結果。
+- 403／400 時重試按鈕無意義：low — 需權限在使用中被撤銷才會遇到。
+- 日期輸入超出 2000～2100 時前端只顯示通用失敗：low — 需手打超界日期，修法要加前端驗證。
+- 期間跨度過大（百年）、`payment.created_at`／`entry.entry_at` 無索引：low／未驗證 — 本專案資料量小，沒有證據顯示會慢。
+- 測試缺單日期間、閏年／28 天月份、其他壞日期的訊息斷言：low — 邏輯單純，補測試不改行為。
+- 「只有尖峰人數非零卻顯示『此期間沒有資料』」：false — 閉館自動離場使停留不跨日，尖峰 > 0 必有期間內入場，`visits` 不會是 0。
+
+### 決定的附帶事項
+
+- 營收淨額為負：照實顯示負數，格式為「NT$ -200」（`money()` 不變）；新增測試斷言總額與場地預約列都顯示 `NT$ -200` 且不出現「此期間沒有資料」；變異驗證：`money()` 改成取絕對值，該測試失敗，已還原。
