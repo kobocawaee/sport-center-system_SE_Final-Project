@@ -6,9 +6,11 @@ from fastapi import APIRouter, Depends, Path, Query, Request
 from app.modules.courses import service
 from app.modules.courses.schemas import (
     CancelEnrollmentOut,
+    CoachSessionOut,
     CourseCreate,
     CourseOut,
     CourseUpdate,
+    RosterOut,
     SessionCreate,
     SessionFilter,
     SessionOut,
@@ -202,3 +204,37 @@ def cancel_enrollment(
     """會員取消本人的報名。已報名者依「開始前 24 小時（含）」全額退款，否則取消但不退款；候補與待繳費無退款。
     不需 Idempotency-Key：重複送出時狀態已是 cancelled，回 ENROLLMENT_NOT_CANCELLABLE，不會重複退款。"""
     return service.cancel_enrollment(request.app.state.engine, request.app.state.clock, principal, enrollment_id)
+
+
+coach_router = APIRouter(prefix="/coach", tags=["courses"])
+
+
+@coach_router.get(
+    "/sessions",
+    response_model=list[CoachSessionOut],
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：無 view_own_schedule 權限"},
+    },
+)
+def coach_sessions(request: Request, principal: Principal = Depends(require("view_own_schedule"))):
+    """教練本人的課表：未停課、今天（台北）起的授課場次，附已報名、名額、候補人數。"""
+    return service.list_coach_sessions(request.app.state.engine, request.app.state.clock, principal)
+
+
+@sessions_router.get(
+    "/{session_id}/roster",
+    response_model=RosterOut,
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：無 view_roster 權限"},
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：場次不存在，或不是本人授課"},
+    },
+)
+def session_roster(
+    session_id: Annotated[int, Path(ge=1, le=2**63 - 1)],
+    request: Request,
+    principal: Principal = Depends(require("view_roster")),
+):
+    """場次報名名單（已報名、已出席、缺席；會員編號、姓名）與人數摘要；僅授課教練本人。"""
+    return service.get_roster(request.app.state.engine, request.app.state.clock, principal, session_id)

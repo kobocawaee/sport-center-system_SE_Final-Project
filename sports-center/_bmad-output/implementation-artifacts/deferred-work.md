@@ -37,7 +37,7 @@
   summary: Story 3.3 的 `GET /api/v1/payments` 需同時服務會員（`view_own_payments`）與工作人員／營運主管（`view_all_payments`），但 `require()` 一次只收一個權限鍵；須在 Story 3.3 開工前決定用 `require_any`，或只要求登入、改在 Service 層依角色分流。
   evidence: `permissions.py:68` 的 `require(permission)` 為單鍵；走查時決定本 Story 先不做 `require_any`。選 Service 層分流時要自行檢查權限並對無權者回 403，不能漏掉。
 - source_spec: `spec-1-6-認證與權限骨架.md`
-  summary: 本人檢查只涵蓋會員；FR 1.7「自己的課表、報名名單、點名」的教練本人檢查尚無輔助。
+  summary: 【Story 8.7 已處理（2026-11-19）：`platform/ownership.py` 新增 `ensure_own_session`，非本人授課或不存在一律 404，見 `test_coach_roster.py`】本人檢查只涵蓋會員；FR 1.7「自己的課表、報名名單、點名」的教練本人檢查尚無輔助。
   evidence: `ownership.py:6` 的 `ensure_self` 對員工一律回 404，教練不能用；Story 8.7 實作課程相關端點時須補教練版本人檢查（例如 `ensure_own_course`）。
 - source_spec: `spec-1-6-認證與權限骨架.md`
   summary: 「權限表只出現在 `permissions.py`」的守門測試防護力弱。
@@ -723,7 +723,7 @@
 
 - courses 缺「不 import 他模組 repository／router」的靜態檢查（spec Task 4 勾選但無檢查或人工確認紀錄）；目前只 import `identity.public`、`venues.public`。可併入日後的模組依賴檢查。
 - 缺並行測試（同課程兩個 PATCH、PATCH 對 `course_session` 寫入）；屬 Story 8.10 範圍。
-- `course.coach_id`、`course.classroom_id`、`course_session.coach_id` 無一般 FK 索引；8.2／8.7 依實際查詢再決定。
+- 【Story 8.7 決定不加索引：課表與名單查詢量小（NFR-2 規模），規格禁 migration】`course.coach_id`、`course.classroom_id`、`course_session.coach_id` 無一般 FK 索引；8.2／8.7 依實際查詢再決定。
 
 ## Deferred from: spec-8-2-課程場次排定與停課.md (2026-11-18)
 
@@ -826,3 +826,12 @@
 - source_spec: `spec-8-6-候補自動遞補與逾期處理.md`
   summary: 【給 Story 8.9】`PAYMENT_DEADLINE_PASSED` 的建議行（`errors.ts` 約 181 行）寫「請重新預約。」，課程待繳費逾期時不適用，8.9 做畫面時另寫課程文案。
   evidence: `frontend/src/shared/errors.ts`。
+
+## Story 8.7 實作（2026-11-19）
+
+- source_spec: `spec-8-7-教練課表與報名名單.md`
+  summary: 【給 Story 8.8】名單頁（`CoachRosterPage`）目前只顯示出缺席文字；8.8 要在同頁加「出席／缺席」切換（開始前 30 分鐘起）與送出 `POST /sessions/{id}/roll-call`，`RosterOut.members[].enrollment_id` 即 marks 用的 id。點名本人檢查請重用 `ensure_own_session`。
+  evidence: epics Story 8.8、EXPERIENCE.md 第 110 行。
+- source_spec: `spec-8-7-教練課表與報名名單.md`
+  summary: 【給文件 B／C／D 同步】新端點 `GET /coach/sessions`（`view_own_schedule`；只回本人授課、未停課、今天（台北）起的場次，附已報名／名額／候補人數）與 `GET /sessions/{id}/roster`（`view_roster`；非本人授課或不存在皆 404；只列 `enrolled`／`attended`／`absent`，不含 `pending_payment`；回 `member_no`、`name`、`enrollment_id`、`status`，不含電話與 email）；已報名人數＝名單列數（含已點名者）。教練登入預設落地頁改為 `/s/schedule`。
+  evidence: `courses/router.py`、`courses/service.py`、`spec-8-7-教練課表與報名名單.md`。
