@@ -875,6 +875,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{session_id}/roll-call": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Roll Call
+         * @description 教練點名：逐筆標出席或缺席；缺席同交易記違規，當日內缺席改出席則撤銷該筆違規（原因「點名更正」）。
+         */
+        post: operations["roll_call_api_v1_sessions__session_id__roll_call_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/enrollments/{enrollment_id}/cancel": {
         parameters: {
             query?: never;
@@ -2135,6 +2155,28 @@ export interface components {
              */
             reason: string;
         };
+        /** RollCallIn */
+        RollCallIn: {
+            /** Marks */
+            marks: components["schemas"]["RollCallMark"][];
+        };
+        /** RollCallMark */
+        RollCallMark: {
+            /** Enrollment Id */
+            enrollment_id: number;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "attended" | "absent";
+        };
+        /** RollCallOut */
+        RollCallOut: {
+            /** Session Id */
+            session_id: number;
+            /** Revoked Enrollment Ids */
+            revoked_enrollment_ids: number[];
+        };
         /** RosterOut */
         RosterOut: {
             /** Session Id */
@@ -2158,6 +2200,8 @@ export interface components {
             seat_limit: number;
             /** Waitlist Count */
             waitlist_count: number;
+            /** Roll Call Open */
+            roll_call_open: boolean;
             /** Members */
             members: components["schemas"]["RosterRowOut"][];
         };
@@ -5498,6 +5542,68 @@ export interface operations {
             };
             /** @description NOT_FOUND：場次不存在，或不是本人授課 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    roll_call_api_v1_sessions__session_id__roll_call_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RollCallIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RollCallOut"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 take_attendance 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：場次不存在、不是本人授課，或報名不屬於此場次 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ROLL_CALL_NOT_OPEN（開始前 30 分鐘前）／ROLL_CALL_CLOSED（開始日當天之後）／SESSION_NOT_OPEN（已停課）／ENROLLMENT_NOT_ROLLCALLABLE（報名不是已報名、出席、缺席；整筆回滾） */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -235,11 +235,14 @@ def count_waitlisted(session: Session, session_id: int) -> int:
 
 
 def has_active_enrollment(session: Session, member_id: int, session_id: int) -> bool:
+    """會員在這場次「報過名且未取消」（含已點名的 attended／absent），用於報名與加入候補前擋重複。
+
+    與 `list_active_enrollments` 用途不同：那個供停課取消、退款，不可包含已點名者。"""
     return bool(
         session.execute(
             text(
                 "SELECT 1 FROM enrollment WHERE member_id = :m AND session_id = :s "
-                "AND status IN ('enrolled','waitlisted','pending_payment')"
+                "AND status IN ('enrolled','waitlisted','pending_payment','attended','absent')"
             ),
             {"m": member_id, "s": session_id},
         ).first()
@@ -351,13 +354,15 @@ def lock_due_waitlisted(session: Session, enrollment_id: int, now: datetime, cut
 
 
 def my_active_session_ids(session: Session, member_id: int, session_ids: list[int]) -> set[int]:
-    """本人在這些場次已有有效報名（enrolled／waitlisted／pending_payment）的場次 id。"""
+    """本人在這些場次「報過名且未取消」（含已點名的 attended／absent）的場次 id，供課程清單 `already_enrolled`。
+
+    與 `list_active_enrollments` 用途不同（那個供停課取消、退款，不含已點名者）。"""
     if not session_ids:
         return set()
     rows = session.execute(
         text(
             "SELECT session_id FROM enrollment WHERE member_id = :m AND session_id = ANY(:ids) "
-            "AND status IN ('enrolled','waitlisted','pending_payment')"
+            "AND status IN ('enrolled','waitlisted','pending_payment','attended','absent')"
         ),
         {"m": member_id, "ids": session_ids},
     ).all()
@@ -469,3 +474,17 @@ def list_roster(session: Session, session_id: int) -> list[dict]:
         {"s": session_id},
     ).mappings().all()
     return [dict(r) for r in rows]
+
+
+def list_enrollments_by_ids(session: Session, ids: list[int], *, for_update: bool = False) -> list[dict]:
+    """依報名 id 取列（點名用），依 id 排序；`for_update` 鎖報名列。"""
+    lock = " FOR UPDATE" if for_update else ""
+    rows = session.execute(
+        text(f"SELECT id, member_id, session_id, status FROM enrollment WHERE id = ANY(:ids) ORDER BY id{lock}"),
+        {"ids": ids},
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def set_enrollment_status(session: Session, enrollment_id: int, status: str) -> None:
+    session.execute(text("UPDATE enrollment SET status = :st WHERE id = :id"), {"st": status, "id": enrollment_id})

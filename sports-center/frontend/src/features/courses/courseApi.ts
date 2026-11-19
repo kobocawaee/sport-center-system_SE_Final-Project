@@ -117,3 +117,18 @@ export async function getRoster(sessionId: number): Promise<RosterOut> {
   if (error || !data) throw parseApiError(response.status, error);
   return data;
 }
+
+export type RollCallOut = components["schemas"]["RollCallOut"];
+
+/** 教練點名：`marks` 只送有變動者；回應的 `revoked_enrollment_ids` 為本次因「缺席改出席」撤銷違規的報名。 */
+export async function rollCall(
+  sessionId: number,
+  marks: { enrollment_id: number; result: "attended" | "absent" }[],
+): Promise<RollCallOut> {
+  const { data, error, response } = await api.POST("/api/v1/sessions/{session_id}/roll-call", {
+    params: { path: { session_id: sessionId } },
+    body: { marks },
+  });
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
+}

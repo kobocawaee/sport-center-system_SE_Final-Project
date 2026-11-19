@@ -686,7 +686,7 @@
 ## Deferred from: code review of spec-7-3-違規紀錄查詢與撤銷.md (2026-11-17)
 
 - source_spec: `spec-7-3-違規紀錄查詢與撤銷.md`
-  summary: 【給 Story 8.8】`revoke_by_source` 的呼叫端須在鎖任何場地、課程列「之前」先鎖會員（`identity.lock_member`），否則 `_revoke` 內才鎖會員，可能與建立預約（會員 → 場地）形成死結；與 `record_violation` 的要求相同。8.8 實作時請照此順序，並考慮在 `revoke_by_source` docstring 寫明。
+  summary: 【Story 8.8 已處理（2026-11-19）：`roll_call` 先鎖會員再鎖場次，`revoke_by_source` docstring 已註明】【給 Story 8.8】`revoke_by_source` 的呼叫端須在鎖任何場地、課程列「之前」先鎖會員（`identity.lock_member`），否則 `_revoke` 內才鎖會員，可能與建立預約（會員 → 場地）形成死結；與 `record_violation` 的要求相同。8.8 實作時請照此順序，並考慮在 `revoke_by_source` docstring 寫明。
   evidence: `compliance/service.py` `_revoke`、`revoke_by_source`（內部才鎖會員）；7.2 條目「`record_violation` 內的 `lock_member` …」同一規則。
 - source_spec: `spec-7-3-違規紀錄查詢與撤銷.md`
   summary: 取消停權沒有記錄是誰取消、何時取消、因撤銷哪一筆違規（只改 `suspension.cancelled`）；日後爭議時查不出停權為何消失。專案目前沒有稽核紀錄機制，要與 6.2、6.3 留下的稽核條目（員工取消預約、票券作廢查不到操作員）、2.x 的員工端點稽核條目一起設計（新增稽核表或欄位，需 migration）。嚴重度：低（未驗證）。
@@ -830,8 +830,18 @@
 ## Story 8.7 實作（2026-11-19）
 
 - source_spec: `spec-8-7-教練課表與報名名單.md`
-  summary: 【給 Story 8.8】名單頁（`CoachRosterPage`）目前只顯示出缺席文字；8.8 要在同頁加「出席／缺席」切換（開始前 30 分鐘起）與送出 `POST /sessions/{id}/roll-call`，`RosterOut.members[].enrollment_id` 即 marks 用的 id。點名本人檢查請重用 `ensure_own_session`。
+  summary: 【Story 8.8 已處理（2026-11-19）】【給 Story 8.8】名單頁（`CoachRosterPage`）目前只顯示出缺席文字；8.8 要在同頁加「出席／缺席」切換（開始前 30 分鐘起）與送出 `POST /sessions/{id}/roll-call`，`RosterOut.members[].enrollment_id` 即 marks 用的 id。點名本人檢查請重用 `ensure_own_session`。
   evidence: epics Story 8.8、EXPERIENCE.md 第 110 行。
 - source_spec: `spec-8-7-教練課表與報名名單.md`
   summary: 【給文件 B／C／D 同步】新端點 `GET /coach/sessions`（`view_own_schedule`；只回本人授課、未停課、今天（台北）起的場次，附已報名／名額／候補人數）與 `GET /sessions/{id}/roster`（`view_roster`；非本人授課或不存在皆 404；只列 `enrolled`／`attended`／`absent`，不含 `pending_payment`；回 `member_no`、`name`、`enrollment_id`、`status`，不含電話與 email）；已報名人數＝名單列數（含已點名者）。教練登入預設落地頁改為 `/s/schedule`。
   evidence: `courses/router.py`、`courses/service.py`、`spec-8-7-教練課表與報名名單.md`。
+
+## Deferred from: Story 8.8 課程點名 (2026-11-19)
+
+- source_spec: `spec-8-8-課程點名.md`
+  summary: 【給文件 B／C／D 同步】新端點 `POST /sessions/{id}/roll-call`（`take_attendance`；body `marks: [{enrollment_id, result: attended|absent}]`，回 `session_id`、`revoked_enrollment_ids`）；新錯誤碼 `ROLL_CALL_NOT_OPEN`、`ROLL_CALL_CLOSED`、`ENROLLMENT_NOT_ROLLCALLABLE`（皆 422，窗口：開始前 30 分鐘～開始日台北 23:59:59；已停課 422 `SESSION_NOT_OPEN`；報名不屬於該場次 404；空 marks／重複 id 400）；`GET /sessions/{id}/roster` 新增 `roll_call_open`。缺席改出席撤銷違規原因「點名更正」、操作者為教練。
+- source_spec: `spec-8-8-課程點名.md`
+  summary: 【給 Story 8.10】並行測試補：點名與同會員的取消報名／停課同時發生（鎖順序 member → course_session → enrollment）。「同一報名並行標缺席只記一筆」「相反順序標同批報名不死結」已由 8.8 的 `tests/concurrency/test_roll_call_race.py` 涵蓋，不必重寫。
+- source_spec: `spec-8-8-課程點名.md`
+  summary: 【給文件 B／C／D 同步】`uq_enrollment_active` 的條件加上 `attended`、`absent`，改為 `status IN ('enrolled','waitlisted','pending_payment','attended','absent')`（migration 0020；原因：點名後狀態變為 attended／absent，舊索引不再視為已報名，會員可重複報名同一場次）。文件 C 第 141、196 行的索引描述要跟著改；`epics.md` Story 8.3 分工已同步。依規則不改 .docx。
+  evidence: `backend/migrations/versions/0020_enrollment_unique_attended_absent.py`、`spec-8-8-課程點名.md` Spec Change Log。

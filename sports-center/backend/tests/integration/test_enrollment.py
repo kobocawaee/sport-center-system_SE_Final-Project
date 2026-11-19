@@ -99,7 +99,7 @@ def test_停權中報名_422_不扣款(env):
     assert rows(engine, "SELECT * FROM enrollment") == [] and rows(engine, "SELECT * FROM payment") == []
 
 
-@pytest.mark.parametrize("status", ["enrolled", "waitlisted", "pending_payment"])
+@pytest.mark.parametrize("status", ["enrolled", "waitlisted", "pending_payment", "attended", "absent"])
 def test_已有有效報名再報名_409(env, status):
     _, engine, _, _, sid, m = setup(env)
     mem = rows(engine, "SELECT id FROM member WHERE email='m@x.com'")[0]["id"]
@@ -107,6 +107,26 @@ def test_已有有效報名再報名_409(env, status):
     res = pay(m, sid, key="K2")
     assert res.status_code == 409 and res.json()["error"]["code"] == "ALREADY_ENROLLED"
     assert rows(engine, "SELECT * FROM payment") == []
+
+
+def test_取消報名後可再報名_不被誤擋(env):
+    _, engine, _, _, sid, m = setup(env)
+    mem = rows(engine, "SELECT id FROM member WHERE email='m@x.com'")[0]["id"]
+    seed_enrollment(engine, mem, sid, "cancelled")
+    assert pay(m, sid, key="K2").status_code == 200
+    assert sorted(r["status"] for r in rows(engine, "SELECT status FROM enrollment")) == ["cancelled", "enrolled"]
+
+
+@pytest.mark.parametrize("status", ["attended", "absent"])
+def test_唯一索引納入已點名狀態_同會員同場次不能有兩筆(env, status):
+    """Story 8.8 修正：點名後（attended／absent）仍是有效報名，資料庫最終防線要擋下重複。"""
+    from sqlalchemy.exc import IntegrityError
+
+    _, engine, _, _, sid, _ = setup(env)
+    mem = rows(engine, "SELECT id FROM member WHERE email='m@x.com'")[0]["id"]
+    seed_enrollment(engine, mem, sid, status)
+    with pytest.raises(IntegrityError, match="uq_enrollment_active"):
+        seed_enrollment(engine, mem, sid, "enrolled")
 
 
 def test_取消後可再報名(env):

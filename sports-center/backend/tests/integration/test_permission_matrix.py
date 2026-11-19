@@ -162,6 +162,7 @@ EXPECTED_ROLES: dict[str, frozenset[str]] = {
     "POST /api/v1/enrollments/{enrollment_id}/cancel": frozenset({"member"}),  # Story 8.5：取消報名（enroll）
     "GET /api/v1/coach/sessions": frozenset({"coach"}),  # Story 8.7：教練課表（view_own_schedule）
     "GET /api/v1/sessions/{session_id}/roster": frozenset({"coach"}),  # Story 8.7：報名名單（view_roster）
+    "POST /api/v1/sessions/{session_id}/roll-call": frozenset({"coach"}),  # Story 8.8：課程點名（take_attendance）
     "GET /api/v1/venues/{venue_id}/slots": frozenset({"member"}),  # Story 4.4：會員查場地空檔（reserve）
     "POST /api/v1/reservations": frozenset({"member"}),  # Story 4.5：會員預約場地（reserve）
     "GET /api/v1/reservations/me": frozenset({"member"}),  # Story 4.10：本人場地預約紀錄（reserve）

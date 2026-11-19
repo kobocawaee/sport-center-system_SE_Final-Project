@@ -69,6 +69,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   ALREADY_ENROLLED: "已報名或候補",
   ENROLLMENT_NOT_CANCELLABLE: "這筆報名目前無法取消",
   ENROLLMENT_NOT_PAYABLE: "這筆報名目前無法付款",
+  ROLL_CALL_NOT_OPEN: "開始前 30 分鐘才開放點名",
+  ROLL_CALL_CLOSED: "這個場次的點名已截止",
+  ENROLLMENT_NOT_ROLLCALLABLE: "這筆報名目前無法點名，名單已重新整理",
   COURSE_INACTIVE: "這個課程或場次目前無法報名",
   SESSION_NOT_OPEN: "這個課程或場次目前無法報名",
   SESSION_STARTED: "這個課程或場次目前無法報名", // 停課對話另用專屬文案「場次已開始，無法停課」

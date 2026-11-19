@@ -17,6 +17,9 @@ register_errors(
         "SESSION_NOT_FULL": ErrorSpec(422, "這個場次還有名額"),
         "ENROLLMENT_NOT_CANCELLABLE": ErrorSpec(422, "這筆報名目前無法取消"),
         "ENROLLMENT_NOT_PAYABLE": ErrorSpec(422, "這筆報名目前無法付款"),
+        "ROLL_CALL_NOT_OPEN": ErrorSpec(422, "開始前 30 分鐘才開放點名"),
+        "ROLL_CALL_CLOSED": ErrorSpec(422, "這個場次的點名已截止"),
+        "ENROLLMENT_NOT_ROLLCALLABLE": ErrorSpec(422, "這筆報名目前無法點名"),
         "WAITLIST_CLOSED": ErrorSpec(422, "已額滿且不開放候補"),
     }
 )
