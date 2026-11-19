@@ -2,7 +2,7 @@
 title: 'Story 8.9 查詢報名紀錄'
 type: 'feature'
 created: '2026-11-19'
-status: 'in-review'
+status: 'done'
 baseline_commit: '91e2ca2f6af8ef3182b7245fe995a45c2281d1b7'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -86,3 +86,29 @@ context:
 - `docker compose exec api pytest -q` -- expected: 全綠
 - `docker compose exec web npm test` -- expected: 全綠
 - `npm run check:api`（主機 `frontend/`）-- expected: 無差異
+
+### Review Findings
+
+- [x] [Review][Patch] （原 Decision，已選 B）「已報名」徽章依狀態顯示：後端課程場次清單多回本人報名狀態（候補／待繳費／已報名），前端候補顯示「候補中」、待繳費顯示「待繳費」並連到 `/m/records?tab=courses`，只有 enrolled／attended／absent 才顯示「已報名」；需重跑 `gen:api` [MemberCoursesPage.tsx:54、courses/schemas.py、service.py:180]
+- [x] [Review][Patch] （原 Decision，已選 B）首頁待繳費「查看全部」：只有課程待繳費時帶 `?tab=courses`，否則維持預約分頁；同步更新測試 [PendingPaymentPanel.tsx:46]
+- [x] [Review][Patch] 補測試：`already_enrolled:true` 且有剩餘名額時，有「已報名」徽章、沒有「報名」連結（目前唯一的案例是額滿，改回 `!full` 也不會失敗） [MemberCoursesPage.test.tsx:104]
+- [x] [Review][Patch] `enrollment_id` 格式不合（如 `abc`）又帶有效 `target` 時被當成有效網址，應視為資料不完整；改以 `params.get("enrollment_id") !== null` 判斷 [PaymentPage.tsx:valid]
+- [x] [Review][Patch] 補測試：取消報名時回 `UNAUTHENTICATED` 會登出（spec 要求「含各錯誤碼」） [MyEnrollmentsTab.test.tsx]
+- [x] [Review][Patch] 於 `deferred-work.md` 標註 8.9 已處理的原條目（287、293、768、774、796、802、814、827 行附近仍寫待處理；spec 最後一項任務） [deferred-work.md]
+- [x] [Review][Patch] `ALREADY_ENROLLED` 建議行寫「報名分頁」，新分頁名稱是「課程報名」，與同檔 `ENROLLMENT_NOT_PAYABLE` 不一致 [errors.ts:178]
+- [x] [Review][Defer] 首頁待繳費區：課程或預約任一查詢失敗時，該來源靜默當成沒有資料，也沒有測試鎖住「另一來源仍顯示」 [PendingPaymentPanel.tsx:9-25] — deferred: 目前優雅降級、非本次造成的退化；之後補一個「課程 API 失敗、預約仍顯示」的測試
+
+#### Rejected
+
+- `cancellable` 對已停課／逾期待繳費列為 true（Edge Case Hunter）：`false`。停課時同交易已取消有效報名，不會有停課場次上的有效報名；`cancel_enrollment` 對逾期的待繳費也允許取消，前後端一致。
+- `waitlist_position` 可能為 null（Edge Case Hunter）：`false`。順位與列表用同一組 `session_id` 查詢，候補中的列必有順位。
+- 首頁與分頁各自重新取得逾期列而重複（Blind Hunter）：`false`。兩者在不同路由，不會同時掛載。
+- 取消對話送出中目標改變（Edge Case Hunter）：`false`。送出中 `onOpenChange` 被擋，無法關閉或換目標。
+- 首頁面板對無 `enroll` 者多打一次請求（三個審查者）：`false`。`reserve` 與 `enroll` 都只有會員（`permissions.py:19,21`），面板只對 `reserve` 顯示。
+- 取消對話在狀態過期後仍可再按、內容不更新（Edge Case Hunter、Blind Hunter）：`low`，只在競態下發生，修正要加狀態同步邏輯，不值得。
+- `EnrollPayAction` 與 `PayAction` 重複未泛化（Acceptance Auditor）：`low`，行為一致，重構量大於收益。
+- 待繳費列 `payment_deadline` 為 null（Edge Case Hunter）：`low`，後端待繳費必有期限，沒有可達路徑。
+- `GET /enrollments/me` 無分頁、對所有場次算順位（Blind Hunter）：`low`，單一會員的報名量小。
+- 後端／前端其他測試缺口（absent 列、金額 null、逾期 `setTimeout` 等待、`已逾期` 文字斷言）（Blind Hunter、Acceptance Auditor）：`low`，邏輯已由程式碼本身保證，補測試收益低。
+- 失敗建議行「報名仍保留…」之外的 `PaymentPage` 文案與 `idParams` 的 `target!`（Blind Hunter）：`low`，`valid` 為 false 時不會送出請求。
+- 文件同步缺口與 spec 缺 Change Log（Blind Hunter）：修正方式是改 spec，依規則不採。

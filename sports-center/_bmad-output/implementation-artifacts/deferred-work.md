@@ -284,13 +284,13 @@
   summary: Epic 4／5／8 接入 PayableSource 時須約定 `prepare` 對已付款來源的行為：`pay_online` 在 `pay` 前先呼叫 `prepare`，若來源對已付款項目的 `prepare` 拋自己的 `DomainError`，新 key 重付會看到該錯誤而非 `ALREADY_PAID`；`outcome=failure` 也只呼叫 `prepare`，對已付款來源會回 `failed`（依 `prepare` 是否擋下而定）。建議來源的 `prepare` 對已付款狀態拋 `ALREADY_PAID`，並加契約測試。
   evidence: `payments/service.py` 的 `pay_online`；3.2 審查（Blind Hunter、Edge Case Hunter）。目前只有測試用 FakeSource，尚無實際影響。
 - source_spec: `spec-3-3-付款紀錄查詢.md`
-  summary: 【Story 7.3 已處理（2026-11-17）：「違規」分頁已加入 recordTabs.ts，分頁權限暫用 reserve（無「看自己違規」的權限鍵）；剩 8.9 課程報名】「我的紀錄」（`/m/records`）其餘分頁由各 Story 加入：4.10 場地預約、5.10 票券與入場（已處理 2026-11-15）、8.9 課程報名、7.3 違規；目前只有「付款紀錄」。
+  summary: 【Story 8.9 已處理（2026-11-19）】【Story 7.3 已處理（2026-11-17）：「違規」分頁已加入 recordTabs.ts，分頁權限暫用 reserve（無「看自己違規」的權限鍵）；剩 8.9 課程報名】「我的紀錄」（`/m/records`）其餘分頁由各 Story 加入：4.10 場地預約、5.10 票券與入場（已處理 2026-11-15）、8.9 課程報名、7.3 違規；目前只有「付款紀錄」。
   evidence: 分頁登記在 `frontend/src/features/records/recordTabs.ts` 的 `RECORD_TABS`（`{value, label, permission, Component}`），依 EXPERIENCE.md 順序（場地預約／票券與入場／課程報名／付款紀錄／違規）在對應位置加一項即可，不需改 `RecordsPage`；元件自己負責載入、空狀態（文案見 EXPERIENCE.md State Patterns）與錯誤顯示。`permission` 須用 `permissions.py` 既有的鍵。
 - source_spec: `spec-3-3-付款紀錄查詢.md`
   summary: 會員殼手機底部分頁已改為 5 欄（QR 在正中央、其右為「我的紀錄」、最右為「更多」），首頁、預約兩欄因頁面尚未存在而留空；對應頁面建立時（首頁 Story、4.x 預約）須把入口補進 `MemberShell.tsx` 左側兩欄，桌面導覽列同步補「首頁」「預約場地」「課程」「購買票券」。
   evidence: EXPERIENCE.md 版面框架：首頁／預約／QR／我的紀錄／更多。左側兩欄現為 `aria-hidden` 的空 `span`，只佔位使 QR 維持置中。
 - source_spec: `spec-3-3-付款紀錄查詢.md`
-  summary: 【票券部分已處理（Story 5.10，2026-11-15）：購票 `return_to` 已改指 `/m/records?tab=tickets`；`return_to` 由各呼叫端自行帶入，`recordTabs.ts` 沒有導向邏輯，不需分流；`PaymentPage.tsx` 的 ALREADY_PAID 建議行仍屬 3.2 的檔案，未改】3.2 延後事項可部分處理：「我的紀錄」已存在，付款成功後的返回連結與 `ALREADY_PAID` 建議行「請到『我的紀錄』查看狀態」可改指 `/m/records?tab=payments`；依來源類型導向預約／票券／報名分頁仍待 4.10、5.10、8.9 加入對應分頁。
+  summary: 【Story 8.9 已處理（2026-11-19）】【票券部分已處理（Story 5.10，2026-11-15）：購票 `return_to` 已改指 `/m/records?tab=tickets`；`return_to` 由各呼叫端自行帶入，`recordTabs.ts` 沒有導向邏輯，不需分流；`PaymentPage.tsx` 的 ALREADY_PAID 建議行仍屬 3.2 的檔案，未改】3.2 延後事項可部分處理：「我的紀錄」已存在，付款成功後的返回連結與 `ALREADY_PAID` 建議行「請到『我的紀錄』查看狀態」可改指 `/m/records?tab=payments`；依來源類型導向預約／票券／報名分頁仍待 4.10、5.10、8.9 加入對應分頁。
   evidence: `PaymentPage.tsx` 目前仍是純文字；本張依規定不改 3.2 的檔案。
 - source_spec: `spec-3-3-付款紀錄查詢.md`
   summary: 付款紀錄的「來源」欄只顯示來源類型與編號（例：「會員票券 #7」），沒有項目名稱（帳本沒有名稱欄位）；Epic 4／5／8 註冊真實 PayableSource 後，可評估是否讓來源提供唯讀的顯示名稱。
@@ -765,13 +765,13 @@
   summary: 【給文件 B／C／D 同步】新資料表 `enrollment`（migration 0019，partial unique `uq_enrollment_active`）；`GET /sessions` 改為會員（剩餘名額、實付金額）與 `manage_course`（附 `enrolled_count`、`waitlist_count`、`pending_count`、`refundable_total`）分流；`POST /payments` 新增 `source_type=enrollment`（target＝場次 id）；`POST /sessions/{id}/cancel` 連動報名取消、退款與通知，已開始場次 422；新錯誤碼 `SESSION_FULL`、`ALREADY_ENROLLED`、`SESSION_ENROLLMENT_CHANGED`（409）、`COURSE_INACTIVE`、`SESSION_NOT_OPEN`、`SESSION_STARTED`（422）；新頁 `/m/courses`（`enroll`），會員導覽加「課程」。
   evidence: `spec-8-3-瀏覽與報名課程.md`。
 - source_spec: `spec-8-3-瀏覽與報名課程.md`
-  summary: 付款成功後 `return_to` 暫指 `/m/courses`（我的紀錄的報名分頁要到 8.9 才有）；8.9 建立「課程報名」分頁後改導向該分頁，並把 `waitlist_promoted`、`session_cancelled` 等通知加入 `AVAILABLE_TARGETS`。
+  summary: 【Story 8.9 已處理（2026-11-19）】付款成功後 `return_to` 暫指 `/m/courses`（我的紀錄的報名分頁要到 8.9 才有）；8.9 建立「課程報名」分頁後改導向該分頁，並把 `waitlist_promoted`、`session_cancelled` 等通知加入 `AVAILABLE_TARGETS`。
   evidence: `MemberCoursesPage.tsx` `ENROLL_RETURN_TO`。
 
 
 ## Deferred from: code review of spec-8-3-瀏覽與報名課程.md (2026-11-18)
 
-- 會員場次清單沒標示「已報名／停權」，已報名場次的報名鈕仍可按，要到付款頁才得 `ALREADY_ENROLLED`。欄位已於 8.4 加入（`already_enrolled`，`service.list_sessions`），8.9 只剩畫面（已報名徽章、報名鈕處理）。（`courses/repository.py` `list_open_sessions_for_member`）
+- 【Story 8.9 已處理（2026-11-19）：場次清單依狀態顯示徽章】會員場次清單沒標示「已報名／停權」，已報名場次的報名鈕仍可按，要到付款頁才得 `ALREADY_ENROLLED`。欄位已於 8.4 加入（`already_enrolled`，`service.list_sessions`），8.9 只剩畫面（已報名徽章、報名鈕處理）。（`courses/repository.py` `list_open_sessions_for_member`）
 - 【Story 8.5 已處理（2026-11-19）：`apply_refunded` 報名須存在且已 `cancelled`，否則 `NOT_FOUND`／`ENROLLMENT_NOT_CANCELLABLE`，`test_cancel_enrollment.py` 已補】`EnrollmentSource.apply_refunded` 只驗報名存在、不驗 `cancelled`。（`courses/payable.py`）
 
 ## Deferred from: spec-8-4-額滿候補與候補截止.md (2026-11-18)
@@ -793,13 +793,13 @@
   summary: 【Story 8.6 已處理（2026-11-19）：`cancel_enrollment` 取消 `enrolled`／`pending_payment` 後同交易 `promote_waitlist`，鎖會員改為 `lock_waitlist_members`（先讀、依 member_id 鎖、再鎖場次）；`test_promote_waitlist.py` 已補 epics 8.5 AC5、AC8】【給 Story 8.6】取消報名後的遞補本張未做（`promote_waitlist` 尚不存在）：`courses/service.py` `cancel_enrollment` 在取消 `enrolled`／`pending_payment` 後須於同一交易呼叫 `promote_waitlist`（取消 `waitlisted` 不觸發；epics 8.5 AC5「待繳費取消後觸發遞補」、AC8「取消後場次有候補且距開始 > 2 小時，候補第 1 位改為 `pending_payment`」）。同時補這兩條的測試，並確認遞補與 8.4 截止判斷一致（見上方 8.4 給 8.6 的條目）。鎖順序 member → course_session → enrollment 已在 `cancel_enrollment` 完成，遞補時會再鎖候補者會員列，須照「不在持有場次鎖時再鎖會員」的做法（先讀、依 member_id 鎖、重讀）處理。
   evidence: `courses/service.py` `cancel_enrollment` docstring；epics 8.5、8.6。
 - source_spec: `spec-8-5-取消報名.md`
-  summary: 【給 Story 8.9】取消報名的前端畫面本張未做（報名紀錄頁要到 8.9 才建立）：8.9 的課程報名分頁須提供「取消報名」鈕與確認對話（顯示可退金額：`enrolled` 且距開始 ≥ `session_cancel_refund_hours_before` 小時為全額，否則 0；候補與待繳費無退款），呼叫 `POST /enrollments/{id}/cancel`（`schema.d.ts` 已有型別）；成功後顯示退款金額、錯誤依 `code` 分支（`ENROLLMENT_NOT_CANCELLABLE`、`SESSION_STARTED`，訊息已在 `errors.ts`，`SESSION_STARTED` 的通用文案是「無法報名」，取消情境須另寫）。可退金額需由後端提供或前端以同一規則算：建議 8.9 的清單回傳 `refundable_amount`，不在前端重寫退費規則。
+  summary: 【Story 8.9 已處理（2026-11-19）】【給 Story 8.9】取消報名的前端畫面本張未做（報名紀錄頁要到 8.9 才建立）：8.9 的課程報名分頁須提供「取消報名」鈕與確認對話（顯示可退金額：`enrolled` 且距開始 ≥ `session_cancel_refund_hours_before` 小時為全額，否則 0；候補與待繳費無退款），呼叫 `POST /enrollments/{id}/cancel`（`schema.d.ts` 已有型別）；成功後顯示退款金額、錯誤依 `code` 分支（`ENROLLMENT_NOT_CANCELLABLE`、`SESSION_STARTED`，訊息已在 `errors.ts`，`SESSION_STARTED` 的通用文案是「無法報名」，取消情境須另寫）。可退金額需由後端提供或前端以同一規則算：建議 8.9 的清單回傳 `refundable_amount`，不在前端重寫退費規則。
   evidence: epics 8.5 分工「前端：查詢報名紀錄頁的『取消報名』與確認」。
 - source_spec: `spec-8-5-取消報名.md`
   summary: 【給文件 B／C／D 同步】新端點 `POST /enrollments/{enrollment_id}/cancel`（`enroll`；回 `CancelEnrollmentOut`：`id`、`status`、`refund_amount`）；新錯誤碼 `ENROLLMENT_NOT_CANCELLABLE`（422）；`domain/refund.py` 新增 `session_refund`；使用規則參數 `session_cancel_refund_hours_before`（預設 24，既有）。停權中仍可取消報名。
   evidence: `spec-8-5-取消報名.md`。
 - source_spec: `spec-8-5-取消報名.md`
-  summary: 【給 Story 8.8、8.10】`SESSION_STARTED` 在取消情境的語意是「場次已開始，無法取消報名」，`errors.ts` 現有文案為報名／停課用；8.9 做畫面時另寫取消專屬文案。8.10 並行測試補：同一報名同時兩次取消只退一次、取消與停課同時發生（鎖順序 member → course_session → enrollment）。
+  summary: 【Story 8.9 已處理（2026-11-19）】【給 Story 8.8、8.10】`SESSION_STARTED` 在取消情境的語意是「場次已開始，無法取消報名」，`errors.ts` 現有文案為報名／停課用；8.9 做畫面時另寫取消專屬文案。8.10 並行測試補：同一報名同時兩次取消只退一次、取消與停課同時發生（鎖順序 member → course_session → enrollment）。
   evidence: `courses/service.py` `cancel_enrollment`、`cancel_session`。
 
 ## Deferred from: spec-8-6-候補自動遞補與逾期處理.md (2026-11-19)
@@ -811,7 +811,7 @@
   summary: 【給文件 B／C／D 同步】`POST /payments`、`GET /payments/preview` 新增選填 `enrollment_id`（`source_type=enrollment` 時與 `target`（場次 id）二擇一，違反回 400 `VALIDATION_ERROR`）；新錯誤碼 `ENROLLMENT_NOT_PAYABLE`（422，報名不是 `pending_payment`）；`PAYMENT_DEADLINE_PASSED` 同時用於課程待繳費逾期；他人的報名 404。新排程 job `expire_pending_enrollments`（`payment_deadline <= now` → `cancelled`、通知 `promotion_expired`、不記點、同交易遞補）與 `promote_waitlist_sweep`（補掃有候補且有空位、未到截止的場次）。遞補規則：開始前 > `waitlist_cutoff_hours`，`payment_deadline = min(now + payment_deadline_hours, start_at)`，`amount_payable` 依遞補當下身分別折扣，停權中候補者改 `cancelled`（不記點、不通知）續下一位。`request_hash` 沒帶 `enrollment_id` 時維持 `{source_type}:{target}`。
   evidence: `courses/service.py` `promote_waitlist`、`lock_waitlist_members`；`courses/jobs.py`；`payments/{schemas,router,service}.py`。
 - source_spec: `spec-8-6-候補自動遞補與逾期處理.md`
-  summary: 【給 Story 8.9】本張只做後端與 `errors.ts`／`schema.d.ts`，以下前端留給 8.9：報名紀錄頁待繳費列的期限與「前往付款」、會員首頁待繳費區併入課程待繳費、`/pay` 頁接 `enrollment_id`（呼叫 `POST /payments` 與 `GET /payments/preview` 帶 `enrollment_id`，`schema.d.ts` 已有型別）、`waitlist_promoted`／`promotion_expired` 通知點擊導向我的紀錄／課程報名、`ENROLLMENT_NOT_PAYABLE` 與 `PAYMENT_DEADLINE_PASSED` 的畫面處理。剩餘時間以 `server_now` 計算，遞補通知只寫時間點。
+  summary: 【Story 8.9 已處理（2026-11-19）】【給 Story 8.9】本張只做後端與 `errors.ts`／`schema.d.ts`，以下前端留給 8.9：報名紀錄頁待繳費列的期限與「前往付款」、會員首頁待繳費區併入課程待繳費、`/pay` 頁接 `enrollment_id`（呼叫 `POST /payments` 與 `GET /payments/preview` 帶 `enrollment_id`，`schema.d.ts` 已有型別）、`waitlist_promoted`／`promotion_expired` 通知點擊導向我的紀錄／課程報名、`ENROLLMENT_NOT_PAYABLE` 與 `PAYMENT_DEADLINE_PASSED` 的畫面處理。剩餘時間以 `server_now` 計算，遞補通知只寫時間點。
   evidence: epics Story 8.6 分工「前端」、`spec-8-6-候補自動遞補與逾期處理.md` Never。
 - source_spec: `spec-8-6-候補自動遞補與逾期處理.md`
   summary: 【給 Story 8.10】`promote_waitlist` 遇到鎖前未讀到的新候補者即停止（座位留給補掃 job，最長一個 tick）；8.10 並行測試可補「取消報名與新候補加入同時發生」的鎖序與順位。逾期、補掃的並行與冪等已在 `tests/concurrency/test_promote_waitlist_race.py`。
@@ -824,7 +824,7 @@
   summary: 以 `enrollment_id` 付款（遞補後的待繳費）不檢查停權：遞補後才被停權的會員仍可付款成為 `enrolled`；需求未定（7.2 只規範停權前已「報名」維持有效），待人決定是否在 `_lock_and_check_pending` 加 `assert_not_suspended`。
   evidence: `courses/payable.py` `_lock_and_check_pending`。
 - source_spec: `spec-8-6-候補自動遞補與逾期處理.md`
-  summary: 【給 Story 8.9】`PAYMENT_DEADLINE_PASSED` 的建議行（`errors.ts` 約 181 行）寫「請重新預約。」，課程待繳費逾期時不適用，8.9 做畫面時另寫課程文案。
+  summary: 【Story 8.9 已處理（2026-11-19）】【給 Story 8.9】`PAYMENT_DEADLINE_PASSED` 的建議行（`errors.ts` 約 181 行）寫「請重新預約。」，課程待繳費逾期時不適用，8.9 做畫面時另寫課程文案。
   evidence: `frontend/src/shared/errors.ts`。
 
 ## Story 8.7 實作（2026-11-19）
@@ -851,3 +851,7 @@
 - source_spec: `spec-8-9-查詢報名紀錄.md`
   summary: 【給文件 B／C／D 同步】新端點 `GET /enrollments/me`（`enroll`；回 `MyEnrollmentOut`：`status`、`session{…}`、`waitlist_position`、`payment_deadline`／`server_now`（僅待繳費）、`refundable_amount`（僅已報名）、`cancellable`）；新頁分頁 `/m/records?tab=courses`；`/pay` 新增查詢參數 `enrollment_id`；首頁待繳費區併入課程報名。以下 deferred 條目已由 8.9 處理：取消報名前端、待繳費列與 `/pay` 接 `enrollment_id`、通知點擊導向、`PAYMENT_DEADLINE_PASSED` 課程文案、付款回跳、場次清單「已報名」徽章。
   evidence: `spec-8-9-查詢報名紀錄.md`。
+
+## Deferred from: code review of spec-8-9-查詢報名紀錄.md (2026-11-19)
+
+- 首頁待繳費區（`PendingPaymentPanel.tsx`）：課程或預約任一查詢失敗時該來源被靜默當成沒有資料。目前優雅降級，非 8.9 造成的退化；補一個「`/enrollments/me` 失敗、預約待繳費仍顯示」的測試即可鎖住。

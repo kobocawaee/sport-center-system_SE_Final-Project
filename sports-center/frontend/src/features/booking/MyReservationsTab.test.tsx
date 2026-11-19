@@ -164,6 +164,6 @@ describe("PendingPaymentPanel（首頁）", () => {
     expect(items[0].textContent).toContain("10:00–11:00");
     expect(items[1].textContent).toContain("11:00–12:00");
     expect(items[2].textContent).toContain("09:00–10:00");
-    expect(within(region).getByRole("link", { name: "查看全部（4）" }).getAttribute("href")).toBe("/m/records");
+    expect(within(region).getByRole("link", { name: "查看全部（4）" }).getAttribute("href")).toBe("/m/records?tab=reservations");
   });
 });

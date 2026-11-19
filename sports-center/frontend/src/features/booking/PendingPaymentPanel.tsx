@@ -45,7 +45,7 @@ export default function PendingPaymentPanel() {
         })}
       </ul>
       {items.length > 3 && (
-        <Link to="/m/records" className="mt-1 flex min-h-11 items-center justify-end underline">
+        <Link to={items.every((i) => i.source === "e") ? "/m/records?tab=courses" : "/m/records?tab=reservations"} className="mt-1 flex min-h-11 items-center justify-end underline">
           查看全部（{items.length}）
         </Link>
       )}

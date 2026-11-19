@@ -298,5 +298,8 @@ describe("PaymentPage：報名名額被搶（Story 8.4）", () => {
     cleanup();
     setup("/pay?source_type=reservation&enrollment_id=12");
     expect(await screen.findByText("付款資訊不完整，請從原本的頁面重新進入")).toBeTruthy();
+    cleanup();
+    setup("/pay?source_type=enrollment&enrollment_id=abc&target=7"); // 格式不合不可悄悄退回 target 路徑
+    expect(await screen.findByText("付款資訊不完整，請從原本的頁面重新進入")).toBeTruthy();
   });
 });

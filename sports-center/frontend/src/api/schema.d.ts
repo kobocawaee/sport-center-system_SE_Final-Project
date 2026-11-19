@@ -2369,6 +2369,8 @@ export interface components {
             already_enrolled?: boolean | null;
             /** Waitlist Cutoff Hours */
             waitlist_cutoff_hours?: number | null;
+            /** My Enrollment Status */
+            my_enrollment_status?: ("enrolled" | "waitlisted" | "pending_payment" | "attended" | "absent") | null;
         };
         /** SlotOut */
         SlotOut: {

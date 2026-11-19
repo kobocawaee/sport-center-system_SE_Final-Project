@@ -123,6 +123,8 @@ class SessionOut(BaseModel):
     # 本人在該場次報過名且未取消（enrolled／waitlisted／pending_payment／attended／absent）；前端據此不顯示候補區（Story 8.4 審查）
     already_enrolled: bool | None = None
     waitlist_cutoff_hours: int | None = None
+    # 本人在該場次的有效報名狀態（無則 null）；課程場次頁依此顯示徽章（Story 8.9 審查）
+    my_enrollment_status: Literal["enrolled", "waitlisted", "pending_payment", "attended", "absent"] | None = None
 
 
 EnrollmentStatus = Literal["enrolled", "waitlisted", "pending_payment", "attended", "absent", "cancelled"]

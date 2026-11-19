@@ -205,13 +205,14 @@ def test_已有有效報名者_already_enrolled為true_waitlist_open維持spec�
     seed_enrollment(engine, add_member(engine, "z@x.com"), sid, "enrolled") if status == "waitlisted" else None
     (s,) = m.get(SESSIONS).json()
     assert s["remaining_seats"] == 0 and s["waitlist_open"] is True and s["already_enrolled"] is True
+    assert s["my_enrollment_status"] == status
 
 
 def test_沒有報名者_already_enrolled為false(env):
     app, engine, *_, sid, m = setup(env)
     fill(engine, sid, 1)
     (s,) = m.get(SESSIONS).json()
-    assert s["already_enrolled"] is False
+    assert s["already_enrolled"] is False and s["my_enrollment_status"] is None
 
 
 def test_管理分支不帶會員新欄位(env):

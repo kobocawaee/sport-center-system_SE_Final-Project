@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ApiError, messageForError } from "../../shared/errors";
 import { MEMBER_SESSIONS_KEY, listOpenSessions, type SessionOut } from "./courseApi";
+import { statusLabel } from "../../shared/statusLabels";
 import { sessionRangeLabel } from "./courseRules";
 import WaitlistAction from "./WaitlistAction";
 
@@ -14,6 +15,21 @@ export const ENROLL_RETURN_TO = "/m/records?tab=courses";
 
 const money = (n: number) => `NT$ ${n.toLocaleString("zh-TW")}`;
 const asError = (e: unknown) => (e instanceof ApiError ? e : new ApiError("INTERNAL_ERROR", 0));
+
+// 課程報名狀態徽章（EXPERIENCE.md 狀態詞表）；候補一律「候補順位 N」，待繳費連到「我的紀錄／課程報名」付款
+const ENROLL_VARIANT = { enrolled: "success", pending_payment: "warning", attended: "success", absent: "danger" } as const;
+
+function EnrollStatus({ s }: { s: SessionOut }) {
+  const st = s.my_enrollment_status;
+  if (!st) return null;
+  if (st === "waitlisted") return <div><Badge variant="warning">候補順位 {s.my_waitlist_position}</Badge></div>;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Badge variant={ENROLL_VARIANT[st]}>{statusLabel("enrollment", st)}</Badge>
+      {st === "pending_payment" && <Link to={ENROLL_RETURN_TO} className="underline">前往付款</Link>}
+    </div>
+  );
+}
 
 function SeatBadge({ s }: { s: SessionOut }) {
   const left = s.remaining_seats ?? 0;
@@ -51,7 +67,7 @@ export default function MemberCoursesPage() {
                   </div>
                   <p className="m-0 text-sm text-ink-muted">{when}｜{s.classroom_name}｜教練 {s.coach_name}</p>
                   <p className="m-0"><span className="sr-only">您的價格 </span><strong>{money(s.amount_payable ?? 0)}</strong></p>
-                  {s.already_enrolled && <div><Badge variant="success">已報名</Badge></div>}
+                  <EnrollStatus s={s} />
                   {!s.already_enrolled && !full && (
                     <div>
                       <Button asChild>

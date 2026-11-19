@@ -353,20 +353,21 @@ def lock_due_waitlisted(session: Session, enrollment_id: int, now: datetime, cut
     return dict(row) if row else None
 
 
-def my_active_session_ids(session: Session, member_id: int, session_ids: list[int]) -> set[int]:
-    """本人在這些場次「報過名且未取消」（含已點名的 attended／absent）的場次 id，供課程清單 `already_enrolled`。
+def my_active_enrollment_statuses(session: Session, member_id: int, session_ids: list[int]) -> dict[int, str]:
+    """本人在這些場次「報過名且未取消」（含已點名的 attended／absent）的 {場次 id: 報名狀態}，
+    供課程清單 `already_enrolled` 與 `my_enrollment_status`（`uq_enrollment_active` 保證每場次至多一筆）。
 
     與 `list_active_enrollments` 用途不同（那個供停課取消、退款，不含已點名者）。"""
     if not session_ids:
-        return set()
+        return {}
     rows = session.execute(
         text(
-            "SELECT session_id FROM enrollment WHERE member_id = :m AND session_id = ANY(:ids) "
+            "SELECT session_id, status FROM enrollment WHERE member_id = :m AND session_id = ANY(:ids) "
             "AND status IN ('enrolled','waitlisted','pending_payment','attended','absent')"
         ),
         {"m": member_id, "ids": session_ids},
     ).all()
-    return {r[0] for r in rows}
+    return {r[0]: r[1] for r in rows}
 
 
 def list_waitlisted_member_ids(session: Session, session_id: int) -> list[int]:

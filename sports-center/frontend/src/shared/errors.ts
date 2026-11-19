@@ -175,7 +175,7 @@ export const ERROR_SUGGESTIONS: Record<string, string> = {
   DAILY_CAP_EXCEEDED: "請減少選取的時段，或改選其他使用日。",
   SUSPENDED: "停權期間仍可入場與取消既有預約；停權期滿後即可再預約與報名。",
   ENROLLMENT_NOT_PAYABLE: "請到「我的紀錄」的課程報名分頁查看目前狀態。",
-  ALREADY_ENROLLED: "請到「我的紀錄」的報名分頁查看目前狀態。",
+  ALREADY_ENROLLED: "請到「我的紀錄」的課程報名分頁查看目前狀態。",
   COURSE_INACTIVE: "請改選其他場次。",
   SESSION_NOT_OPEN: "請改選其他場次。",
   SESSION_STARTED: "請改選其他場次。",

@@ -58,9 +58,10 @@ function PaymentForm() {
   const target = parseTarget(params.get("target"));
   const returnTo = safeReturnTo(params.get("return_to"));
   const enrollmentId = parseTarget(params.get("enrollment_id")); // 遞補後的待繳費報名（Story 8.9）：與 target 二擇一
+  const hasEnrollmentParam = params.get("enrollment_id") !== null; // 有帶但格式不合（如 abc）＝資料不完整，不退回 target 路徑
   const valid =
     sourceType !== null &&
-    (enrollmentId !== null ? sourceType === "enrollment" && target === null && params.get("target") === null : target !== null);
+    (hasEnrollmentParam ? enrollmentId !== null && sourceType === "enrollment" && target === null && params.get("target") === null : target !== null);
   const idParams = enrollmentId !== null ? { enrollment_id: enrollmentId } : { target: target! };
 
   // 每次開啟頁面一個 key；同頁再按「付款成功」沿用同一個（失敗不寫列、不佔 key）

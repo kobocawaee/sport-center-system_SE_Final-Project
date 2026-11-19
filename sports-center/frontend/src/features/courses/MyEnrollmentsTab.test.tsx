@@ -131,6 +131,17 @@ describe("MyEnrollmentsTab（Story 8.9）", () => {
     await waitFor(() => expect(within(dlg).getByRole("alert").textContent).toContain("這筆報名目前無法取消"));
     expect(enrollCalls()).toBeGreaterThan(1);
   });
+
+  it("取消時 UNAUTHENTICATED：呼叫登出、不顯示錯誤", async () => {
+    mock([row(1, "enrolled", { refundable_amount: 400 })]);
+    setup(<MyEnrollmentsTab />);
+    fireEvent.click(await screen.findByRole("button", { name: /^取消報名/ }));
+    const dlg = await screen.findByRole("alertdialog");
+    vi.mocked(api.POST).mockResolvedValueOnce(res(401, undefined, { error: { code: "UNAUTHENTICATED", message: "x", details: {} } }) as never);
+    fireEvent.click(within(dlg).getByRole("button", { name: "確認取消報名" }));
+    await waitFor(() => expect(vi.mocked(api.POST).mock.calls.some((c) => c[0] === "/api/v1/auth/logout")).toBe(true));
+    expect(within(dlg).queryByRole("alert")).toBeNull();
+  });
 });
 
 describe("PendingPaymentPanel 併入課程報名（Story 8.9）", () => {
@@ -161,7 +172,14 @@ describe("PendingPaymentPanel 併入課程報名（Story 8.9）", () => {
     const region = await screen.findByRole("region", { name: /待繳費/ });
     await waitFor(() => expect(within(region).getByText("共 4 項")).toBeTruthy());
     expect(within(region).getAllByRole("listitem")).toHaveLength(3);
-    expect(within(region).getByRole("link", { name: "查看全部（4）" })).toBeTruthy();
+    expect(within(region).getByRole("link", { name: "查看全部（4）" }).getAttribute("href")).toBe("/m/records?tab=reservations");
     expect(within(region).getAllByRole("listitem")[0].textContent).toContain("課程報名");
+  });
+
+  it("全部是課程待繳費且超過 3 筆：查看全部連到課程報名分頁", async () => {
+    mock([5, 6, 7, 8].map((id, i) => pending(id, `2026-11-05T${11 + i}:00:00+08:00`)));
+    setup(<PendingPaymentPanel />);
+    const region = await screen.findByRole("region", { name: /待繳費/ });
+    expect(within(region).getByRole("link", { name: "查看全部（4）" }).getAttribute("href")).toBe("/m/records?tab=courses");
   });
 });

@@ -174,10 +174,11 @@ def list_sessions(
         cutoff = int(uow.rules.get("waitlist_cutoff_hours"))
         items = repo.list_open_sessions_for_member(uow.session, uow.now, cutoff)
         positions = repo.my_waitlist_positions(uow.session, principal.id, [r["id"] for r in items])
-        mine = repo.my_active_session_ids(uow.session, principal.id, [r["id"] for r in items])
+        mine = repo.my_active_enrollment_statuses(uow.session, principal.id, [r["id"] for r in items])
         for r in items:
             r["amount_payable"] = member_amount(uow, principal.id, r.pop("price"))
             r["already_enrolled"] = r["id"] in mine
+            r["my_enrollment_status"] = mine.get(r["id"])
             r["waitlist_open"] = r["remaining_seats"] == 0 and r["start_at"] - uow.now > timedelta(hours=cutoff)
             r["my_waitlist_position"] = positions.get(r["id"])
             r["waitlist_cutoff_hours"] = cutoff
