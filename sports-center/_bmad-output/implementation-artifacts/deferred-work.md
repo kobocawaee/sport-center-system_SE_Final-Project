@@ -722,7 +722,7 @@
 ## Deferred from: code review of spec-8-1-課程維護.md (2026-11-18)
 
 - courses 缺「不 import 他模組 repository／router」的靜態檢查（spec Task 4 勾選但無檢查或人工確認紀錄）；目前只 import `identity.public`、`venues.public`。可併入日後的模組依賴檢查。
-- 缺並行測試（同課程兩個 PATCH、PATCH 對 `course_session` 寫入）；屬 Story 8.10 範圍。
+- 【Story 8.10 已處理（2026-11-19）：見 `tests/concurrency/test_enrollment_concurrency.py`】缺並行測試（同課程兩個 PATCH、PATCH 對 `course_session` 寫入）；屬 Story 8.10 範圍。
 - 【Story 8.7 決定不加索引：課表與名單查詢量小（NFR-2 規模），規格禁 migration】`course.coach_id`、`course.classroom_id`、`course_session.coach_id` 無一般 FK 索引；8.2／8.7 依實際查詢再決定。
 
 ## Deferred from: spec-8-2-課程場次排定與停課.md (2026-11-18)
@@ -756,7 +756,7 @@
   summary: 已開始（`start_at <= now`）的場次不可停課（422 `SESSION_STARTED`），這是 epics 8.2 未寫的決定（避免對已上完的課退款）；停課對話對此碼用專屬文案「場次已開始，無法停課」，與會員報名用的全域文案（EXPERIENCE.md 第 270 行）不同。需要時可回頭改 epics／EXPERIENCE.md 對齊。
   evidence: `courses/service.py` `cancel_session`、`ConfirmCancelSessionDialog.tsx` `failure()`。
 - source_spec: `spec-8-3-瀏覽與報名課程.md`
-  summary: 報名的課程狀態競態：`prepare` 只鎖 `course_session` 列、讀課程 `status` 不上鎖，與同時發生的 `PATCH /courses`（下架）互不排隊，下架瞬間仍可能有一筆報名成功（下架本就不影響既有報名，後果輕）。8.10 並行測試若要驗證可一併決定是否鎖課程列。
+  summary: 【Story 8.10 已處理（2026-11-19）：見 `tests/concurrency/test_enrollment_concurrency.py`】報名的課程狀態競態：`prepare` 只鎖 `course_session` 列、讀課程 `status` 不上鎖，與同時發生的 `PATCH /courses`（下架）互不排隊，下架瞬間仍可能有一筆報名成功（下架本就不影響既有報名，後果輕）。8.10 並行測試若要驗證可一併決定是否鎖課程列。
   evidence: `courses/payable.py` `_lock_and_check`；epics 8.3「prepare 鎖 course_session 列」。
 - source_spec: `spec-8-3-瀏覽與報名課程.md`
   summary: 同 key 並行重送的回放回應 `item_name` 可能為空字串：後到者在 `prepare` 就遇到 `ALREADY_ENROLLED`，`pay_online` 以 `REPLAYABLE_CODES` 重查回放，回放時 `_replay` 再呼叫 `prepare` 又拋錯，項目名稱留空（金額與 payment_id 正確）。前端付款成功頁會顯示「，已付 NT$ …」前面少項目名。
@@ -785,7 +785,7 @@
 
 ## Deferred from: code review of spec-8-4-額滿候補與候補截止.md (2026-11-18)
 
-- 候補截止 job 的 course_session 鎖序與 `join_waitlist` 併發沒有測試：`test_waitlist_cutoff_race.py` 三個測試只靠會員鎖與 `SKIP LOCKED`，把 `get_session_for_enroll(..., for_update=True)` 拿掉或換鎖序都不會失敗；`join_waitlist` 本身（兩人同時加入的順位與 `enrolled_at` 同刻排序、同人連點的 `uq_enrollment_active` 後備）也無併發測試。目前 job 只改 enrollment 狀態，影響小。補法：另開一條連線 `SELECT … FROM course_session FOR UPDATE`，斷言 `handle` 會阻塞到放鎖後才完成。（`courses/jobs.py`、`tests/concurrency/test_waitlist_cutoff_race.py`）
+- 【Story 8.10 已處理（2026-11-19）：見 `tests/concurrency/test_enrollment_concurrency.py`】候補截止 job 的 course_session 鎖序與 `join_waitlist` 併發沒有測試：`test_waitlist_cutoff_race.py` 三個測試只靠會員鎖與 `SKIP LOCKED`，把 `get_session_for_enroll(..., for_update=True)` 拿掉或換鎖序都不會失敗；`join_waitlist` 本身（兩人同時加入的順位與 `enrolled_at` 同刻排序、同人連點的 `uq_enrollment_active` 後備）也無併發測試。目前 job 只改 enrollment 狀態，影響小。補法：另開一條連線 `SELECT … FROM course_session FOR UPDATE`，斷言 `handle` 會阻塞到放鎖後才完成。（`courses/jobs.py`、`tests/concurrency/test_waitlist_cutoff_race.py`）
 
 ## Deferred from: spec-8-5-取消報名.md (2026-11-19)
 
@@ -799,7 +799,7 @@
   summary: 【給文件 B／C／D 同步】新端點 `POST /enrollments/{enrollment_id}/cancel`（`enroll`；回 `CancelEnrollmentOut`：`id`、`status`、`refund_amount`）；新錯誤碼 `ENROLLMENT_NOT_CANCELLABLE`（422）；`domain/refund.py` 新增 `session_refund`；使用規則參數 `session_cancel_refund_hours_before`（預設 24，既有）。停權中仍可取消報名。
   evidence: `spec-8-5-取消報名.md`。
 - source_spec: `spec-8-5-取消報名.md`
-  summary: 【Story 8.9 已處理（2026-11-19）】【給 Story 8.8、8.10】`SESSION_STARTED` 在取消情境的語意是「場次已開始，無法取消報名」，`errors.ts` 現有文案為報名／停課用；8.9 做畫面時另寫取消專屬文案。8.10 並行測試補：同一報名同時兩次取消只退一次、取消與停課同時發生（鎖順序 member → course_session → enrollment）。
+  summary: 【Story 8.10 已處理（2026-11-19）：取消專屬文案由 8.9 完成，並行測試見 `tests/concurrency/test_enrollment_concurrency.py`】【Story 8.9 已處理（2026-11-19）】【給 Story 8.8、8.10】`SESSION_STARTED` 在取消情境的語意是「場次已開始，無法取消報名」，`errors.ts` 現有文案為報名／停課用；8.9 做畫面時另寫取消專屬文案。8.10 並行測試補：同一報名同時兩次取消只退一次、取消與停課同時發生（鎖順序 member → course_session → enrollment）。
   evidence: `courses/service.py` `cancel_enrollment`、`cancel_session`。
 
 ## Deferred from: spec-8-6-候補自動遞補與逾期處理.md (2026-11-19)
@@ -814,7 +814,7 @@
   summary: 【Story 8.9 已處理（2026-11-19）】【給 Story 8.9】本張只做後端與 `errors.ts`／`schema.d.ts`，以下前端留給 8.9：報名紀錄頁待繳費列的期限與「前往付款」、會員首頁待繳費區併入課程待繳費、`/pay` 頁接 `enrollment_id`（呼叫 `POST /payments` 與 `GET /payments/preview` 帶 `enrollment_id`，`schema.d.ts` 已有型別）、`waitlist_promoted`／`promotion_expired` 通知點擊導向我的紀錄／課程報名、`ENROLLMENT_NOT_PAYABLE` 與 `PAYMENT_DEADLINE_PASSED` 的畫面處理。剩餘時間以 `server_now` 計算，遞補通知只寫時間點。
   evidence: epics Story 8.6 分工「前端」、`spec-8-6-候補自動遞補與逾期處理.md` Never。
 - source_spec: `spec-8-6-候補自動遞補與逾期處理.md`
-  summary: 【給 Story 8.10】`promote_waitlist` 遇到鎖前未讀到的新候補者即停止（座位留給補掃 job，最長一個 tick）；8.10 並行測試可補「取消報名與新候補加入同時發生」的鎖序與順位。逾期、補掃的並行與冪等已在 `tests/concurrency/test_promote_waitlist_race.py`。
+  summary: 【Story 8.10 已處理（2026-11-19）：見 `tests/concurrency/test_enrollment_concurrency.py`】【給 Story 8.10】`promote_waitlist` 遇到鎖前未讀到的新候補者即停止（座位留給補掃 job，最長一個 tick）；8.10 並行測試可補「取消報名與新候補加入同時發生」的鎖序與順位。逾期、補掃的並行與冪等已在 `tests/concurrency/test_promote_waitlist_race.py`。
   evidence: `courses/service.py` `promote_waitlist`。
 
 
@@ -841,7 +841,7 @@
 - source_spec: `spec-8-8-課程點名.md`
   summary: 【給文件 B／C／D 同步】新端點 `POST /sessions/{id}/roll-call`（`take_attendance`；body `marks: [{enrollment_id, result: attended|absent}]`，回 `session_id`、`revoked_enrollment_ids`）；新錯誤碼 `ROLL_CALL_NOT_OPEN`、`ROLL_CALL_CLOSED`、`ENROLLMENT_NOT_ROLLCALLABLE`（皆 422，窗口：開始前 30 分鐘～開始日台北 23:59:59；已停課 422 `SESSION_NOT_OPEN`；報名不屬於該場次 404；空 marks／重複 id 400）；`GET /sessions/{id}/roster` 新增 `roll_call_open`。缺席改出席撤銷違規原因「點名更正」、操作者為教練。
 - source_spec: `spec-8-8-課程點名.md`
-  summary: 【給 Story 8.10】並行測試補：點名與同會員的取消報名／停課同時發生（鎖順序 member → course_session → enrollment）。「同一報名並行標缺席只記一筆」「相反順序標同批報名不死結」已由 8.8 的 `tests/concurrency/test_roll_call_race.py` 涵蓋，不必重寫。
+  summary: 【Story 8.10 已處理（2026-11-19）：見 `tests/concurrency/test_enrollment_concurrency.py`】【給 Story 8.10】並行測試補：點名與同會員的取消報名／停課同時發生（鎖順序 member → course_session → enrollment）。「同一報名並行標缺席只記一筆」「相反順序標同批報名不死結」已由 8.8 的 `tests/concurrency/test_roll_call_race.py` 涵蓋，不必重寫。
 - source_spec: `spec-8-8-課程點名.md`
   summary: 【給文件 B／C／D 同步】`uq_enrollment_active` 的條件加上 `attended`、`absent`，改為 `status IN ('enrolled','waitlisted','pending_payment','attended','absent')`（migration 0020；原因：點名後狀態變為 attended／absent，舊索引不再視為已報名，會員可重複報名同一場次）。文件 C 第 141、196 行的索引描述要跟著改；`epics.md` Story 8.3 分工已同步。依規則不改 .docx。
   evidence: `backend/migrations/versions/0020_enrollment_unique_attended_absent.py`、`spec-8-8-課程點名.md` Spec Change Log。
@@ -855,3 +855,9 @@
 ## Deferred from: code review of spec-8-9-查詢報名紀錄.md (2026-11-19)
 
 - 首頁待繳費區（`PendingPaymentPanel.tsx`）：課程或預約任一查詢失敗時該來源被靜默當成沒有資料。目前優雅降級，非 8.9 造成的退化；補一個「`/enrollments/me` 失敗、預約待繳費仍顯示」的測試即可鎖住。
+
+## Story 8.10 實作（2026-11-19）
+
+- 純測試 Story：新增 `backend/tests/concurrency/test_enrollment_concurrency.py`（14 個情境，含報告輸出），未改正式碼。
+- 「下架 vs 報名」並行測試實測 5 回合皆為 PATCH 先提交（報名 `COURSE_INACTIVE`），沒有實際撞出「下架瞬間報名成功」的窗口；該競態（報名路徑不鎖課程列）維持原決定，後果輕。
+- `payment` 帳為 append-only（觸發器擋 DELETE），並行測試每回合以新報名 id 隔離，無法清空付款列。
