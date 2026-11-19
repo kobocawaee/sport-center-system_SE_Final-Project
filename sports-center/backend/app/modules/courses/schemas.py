@@ -120,7 +120,7 @@ class SessionOut(BaseModel):
     # 會員分支才有：額滿且距開始超過截止小時才可候補（後端算）、本人候補順位（非候補中為 null）、截止小時數（對話文案用）
     waitlist_open: bool | None = None
     my_waitlist_position: int | None = None
-    # 本人在該場次已有有效報名（enrolled／waitlisted／pending_payment）；前端據此不顯示候補區（Story 8.4 審查）
+    # 本人在該場次報過名且未取消（enrolled／waitlisted／pending_payment／attended／absent）；前端據此不顯示候補區（Story 8.4 審查）
     already_enrolled: bool | None = None
     waitlist_cutoff_hours: int | None = None
 
@@ -160,6 +160,27 @@ class RosterRowOut(BaseModel):
     status: Literal["enrolled", "attended", "absent"]
 
 
+class RollCallMark(BaseModel):
+    enrollment_id: int = Field(ge=1, le=2**63 - 1)
+    result: Literal["attended", "absent"]
+
+
+class RollCallIn(BaseModel):
+    marks: list[RollCallMark] = Field(min_length=1, max_length=500)
+
+    @model_validator(mode="after")
+    def _no_duplicates(self):
+        ids = [m.enrollment_id for m in self.marks]
+        if len(ids) != len(set(ids)):
+            raise ValueError("同一筆報名不可重複點名")
+        return self
+
+
+class RollCallOut(BaseModel):
+    session_id: int
+    revoked_enrollment_ids: list[int]
+
+
 class RosterOut(BaseModel):
     session_id: int
     course_name: str
@@ -170,4 +191,5 @@ class RosterOut(BaseModel):
     enrolled_count: int
     seat_limit: int
     waitlist_count: int
+    roll_call_open: bool
     members: list[RosterRowOut]

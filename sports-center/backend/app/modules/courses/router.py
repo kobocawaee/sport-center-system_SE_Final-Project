@@ -10,6 +10,8 @@ from app.modules.courses.schemas import (
     CourseCreate,
     CourseOut,
     CourseUpdate,
+    RollCallIn,
+    RollCallOut,
     RosterOut,
     SessionCreate,
     SessionFilter,
@@ -238,3 +240,28 @@ def session_roster(
 ):
     """場次報名名單（已報名、已出席、缺席；會員編號、姓名）與人數摘要；僅授課教練本人。"""
     return service.get_roster(request.app.state.engine, request.app.state.clock, principal, session_id)
+
+
+@sessions_router.post(
+    "/{session_id}/roll-call",
+    response_model=RollCallOut,
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：無 take_attendance 權限"},
+        404: {"model": ErrorResponse, "description": "NOT_FOUND：場次不存在、不是本人授課，或報名不屬於此場次"},
+        422: {
+            "model": ErrorResponse,
+            "description": "ROLL_CALL_NOT_OPEN（開始前 30 分鐘前）／ROLL_CALL_CLOSED（開始日當天之後）／"
+            "SESSION_NOT_OPEN（已停課）／ENROLLMENT_NOT_ROLLCALLABLE（報名不是已報名、出席、缺席；整筆回滾）",
+        },
+    },
+)
+def roll_call(
+    session_id: Annotated[int, Path(ge=1, le=2**63 - 1)],
+    body: RollCallIn,
+    request: Request,
+    principal: Principal = Depends(require("take_attendance")),
+):
+    """教練點名：逐筆標出席或缺席；缺席同交易記違規，當日內缺席改出席則撤銷該筆違規（原因「點名更正」）。"""
+    marks = [m.model_dump() for m in body.marks]
+    return service.roll_call(request.app.state.engine, request.app.state.clock, principal, session_id, marks)

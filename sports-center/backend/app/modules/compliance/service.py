@@ -118,6 +118,7 @@ def revoke_by_source(
 ) -> int | None:
     """依來源撤銷未撤銷的違規（Story 8.8 教練點名更正用；不檢查 `revoke_violation`，`actor` 為員工 id）。
 
+    呼叫端須先 `identity.lock_member`（鎖順序 member → 場地／課程場次 → …，否則 `_revoke` 內才鎖會員可能死結）。
     找不到未撤銷的同來源違規時不報錯，回 None、不變更任何資料；成功回違規 id。撤銷邏輯與端點共用 `_revoke`。"""
     reason = reason.strip()
     if not reason:

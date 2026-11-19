@@ -134,7 +134,7 @@ def test_停權前已候補_維持有效_清單仍顯示順位(env):
     assert m.get(SESSIONS).json()[0]["my_waitlist_position"] == 1
 
 
-@pytest.mark.parametrize("status", ["enrolled", "waitlisted", "pending_payment"])
+@pytest.mark.parametrize("status", ["enrolled", "waitlisted", "pending_payment", "attended", "absent"])
 def test_重複_409_ALREADY_ENROLLED(env, status):
     _, engine, *_, sid, m = setup(env)
     fill(engine, sid)
@@ -197,7 +197,7 @@ def test_會員清單_額滿但已在截止內_waitlist_open為false(env):
     assert s["remaining_seats"] == 0 and s["waitlist_open"] is False
 
 
-@pytest.mark.parametrize("status", ["enrolled", "pending_payment", "waitlisted"])
+@pytest.mark.parametrize("status", ["enrolled", "pending_payment", "waitlisted", "attended", "absent"])
 def test_已有有效報名者_already_enrolled為true_waitlist_open維持spec定義(env, status):
     app, engine, *_, sid, m = setup(env)
     fill(engine, sid, 1)

@@ -23,6 +23,17 @@ from app.platform.permissions import allows
 from app.platform.uow import UnitOfWork, open_uow
 
 _TAIPEI = ZoneInfo("Asia/Taipei")
+_ROLL_CALL_LEAD = timedelta(minutes=30)  # 點名窗口：開始前 30 分鐘起（Story 8.8，epics 固定值）
+
+
+def _roll_call_window(start_at, now) -> str | None:
+    """回 None 表示可點名；否則 `ROLL_CALL_NOT_OPEN`／`ROLL_CALL_CLOSED`。窗口至開始日當天台北 23:59:59。"""
+    if now < start_at - _ROLL_CALL_LEAD:
+        return "ROLL_CALL_NOT_OPEN"
+    start_day = to_taipei(start_at).date()
+    if to_taipei(now).date() > start_day:
+        return "ROLL_CALL_CLOSED"
+    return None
 
 
 def _check_coach(uow: UnitOfWork, coach_id: int) -> None:
@@ -350,4 +361,51 @@ def get_roster(engine: Engine, clock: Clock, principal: Principal, session_id: i
             "start_at": info["start_at"], "end_at": info["end_at"], "status": info["status"],
             "enrolled_count": len(members), "seat_limit": s["seat_limit"],
             "waitlist_count": repo.count_waitlisted(uow.session, session_id), "members": members,
+            "roll_call_open": info["status"] == "open" and _roll_call_window(info["start_at"], uow.now) is None,
         }
+
+
+def roll_call(engine: Engine, clock: Clock, principal: Principal, session_id: int, marks: list[dict]) -> dict:
+    """教練點名（Story 8.8）。路由已擋無 `take_attendance` 者；非本人授課或不存在 404（先於其他檢查）。
+
+    鎖順序 member → course_session → enrollment：先不上鎖讀出被標報名、依 member_id 升冪鎖會員，再鎖場次並重讀、鎖報名。
+    窗口（開始前 30 分鐘～開始日台北 23:59:59）與場次狀態在鎖後判定。每筆報名須屬本場次（否則 404）且為
+    `enrolled`／`attended`／`absent`（否則 `ENROLLMENT_NOT_ROLLCALLABLE`），任一不符整筆回滾。
+    改標 `absent` 同交易 `record_violation`；`absent` 改 `attended` 呼叫 `revoke_by_source`（原因「點名更正」、操作者為本教練）；
+    與現況相同者不動。回傳本次撤銷違規的報名 id。
+    """
+    ids = [m["enrollment_id"] for m in marks]
+    with open_uow(engine, clock) as uow:
+        found = repo.get_session(uow.session, session_id)
+        if found is None:
+            raise DomainError("NOT_FOUND")
+        ensure_own_session(principal, found["coach_id"])
+        peek = repo.list_enrollments_by_ids(uow.session, ids)
+        if len(peek) != len(ids) or any(r["session_id"] != session_id for r in peek):
+            raise DomainError("NOT_FOUND")
+        for member_id in sorted({r["member_id"] for r in peek}):
+            identity.lock_member(uow, member_id)
+        s = repo.get_session_for_enroll(uow.session, session_id, for_update=True)
+        if s is None or s["status"] != "open":
+            raise DomainError("SESSION_NOT_OPEN")
+        closed = _roll_call_window(s["start_at"], uow.now)
+        if closed is not None:
+            raise DomainError(closed)
+        rows = {r["id"]: r for r in repo.list_enrollments_by_ids(uow.session, ids, for_update=True)}
+        revoked: list[int] = []
+        for m in marks:
+            r = rows[m["enrollment_id"]]
+            if r["status"] not in ("enrolled", "attended", "absent"):
+                raise DomainError("ENROLLMENT_NOT_ROLLCALLABLE", {"enrollment_status": r["status"]})
+            if r["status"] == m["result"]:
+                continue
+            repo.set_enrollment_status(uow.session, r["id"], m["result"])
+            if m["result"] == "absent":
+                compliance.record_violation(
+                    uow, r["member_id"], "enrollment", r["id"], "absent", uow.now,
+                    source_name=s["course_name"], occurred_at=s["start_at"],
+                )
+            elif r["status"] == "absent":
+                if compliance.revoke_by_source(uow, "enrollment", r["id"], principal.id, "點名更正") is not None:
+                    revoked.append(r["id"])
+        return {"session_id": session_id, "revoked_enrollment_ids": revoked}

@@ -3,6 +3,7 @@ from alembic import command
 from sqlalchemy import inspect, text
 
 from tests.conftest import alembic_config
+from tests.integration.test_courses import env  # noqa: F401  env 為 fixture
 
 pytestmark = pytest.mark.integration
 
@@ -320,4 +321,54 @@ def test_0019_enrollment_往返(migrated_engine, test_database_url):
             names = {r[0] for r in c.execute(text("SELECT indexname FROM pg_indexes WHERE tablename = 'enrollment'"))}
         assert {"uq_enrollment_active", "ix_enrollment_session_status"} <= names
     finally:
+        command.upgrade(cfg, "head")
+
+
+def _enrollment_index_statuses(engine) -> set[str]:
+    """uq_enrollment_active 的 WHERE 條件裡列出的狀態（查 pg_indexes.indexdef）。"""
+    import re
+
+    with engine.connect() as c:
+        d = c.execute(text("SELECT indexdef FROM pg_indexes WHERE indexname = 'uq_enrollment_active'")).scalar_one()
+    return set(re.findall(r"'(\w+)'::character varying", d))
+
+
+_THREE = {"enrolled", "waitlisted", "pending_payment"}
+_FIVE = _THREE | {"attended", "absent"}
+
+
+def test_0020_enrollment唯一索引納入已點名狀態_往返(migrated_engine, test_database_url):
+    """Story 8.8 修正：降到 0019 條件為三個狀態，升回 0020 為五個狀態；索引名稱不變。"""
+    cfg = alembic_config(test_database_url)
+    try:
+        assert _enrollment_index_statuses(migrated_engine) == _FIVE
+        command.downgrade(cfg, "0019")
+        assert _enrollment_index_statuses(migrated_engine) == _THREE
+        command.upgrade(cfg, "0020")
+        assert _enrollment_index_statuses(migrated_engine) == _FIVE
+    finally:
+        command.upgrade(cfg, "head")
+
+
+def test_0020_已有重複報名時中止_不刪資料_索引維持舊版(env, migrated_engine, test_database_url):
+    from tests.conftest import truncate_business_tables
+    from tests.integration.test_enrollment import add_member, rows, seed_enrollment, setup
+
+    cfg = alembic_config(test_database_url)
+    try:
+        _, engine, _, _, sid, _ = setup(env)
+        m = add_member(engine, "dup@x.com")
+        first = seed_enrollment(engine, m, sid, "attended")
+        command.downgrade(cfg, "0019")  # 舊索引不含 attended，才造得出重複（0019 的漏洞）
+        second = seed_enrollment(engine, m, sid, "attended")
+        with pytest.raises(RuntimeError, match="重複報名") as exc:
+            command.upgrade(cfg, "0020")
+        assert f"member_id={m} session_id={sid}" in str(exc.value) and str([first, second]) in str(exc.value)
+        assert [r["id"] for r in rows(engine, "SELECT id FROM enrollment ORDER BY id")] == [first, second]
+        assert {r["status"] for r in rows(engine, "SELECT status FROM enrollment")} == {"attended"}
+        assert _enrollment_index_statuses(engine) == _THREE
+        with engine.connect() as c:
+            assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0019"
+    finally:
+        truncate_business_tables(migrated_engine)
         command.upgrade(cfg, "head")
