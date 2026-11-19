@@ -46,7 +46,7 @@ export function Logo() {
       <span className="grid size-8 place-items-center rounded-md bg-brand text-sm font-bold text-white" aria-hidden="true">
         運
       </span>
-      <span>運動中心</span>
+      <span className="whitespace-nowrap">運動中心</span>
     </Link>
   );
 }
@@ -74,7 +74,8 @@ function Main({ children, className }: { children: ReactNode; className?: string
 
 const desktopLink = ({ isActive }: { isActive: boolean }) =>
   cn(
-    "flex h-16 items-center border-b-4 border-transparent px-3 text-base text-foreground no-underline",
+    // 1024～1279px 項目間距縮小，避免頁首在 1024px 被擠成兩行（Epic 8 加「課程」後）
+    "flex h-16 items-center border-b-4 border-transparent px-2 text-base text-foreground no-underline xl:px-3",
     focusRing,
     isActive && "border-member-primary font-bold",
   );
@@ -95,7 +96,7 @@ export function MemberShell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex h-16 w-full max-w-content-member items-center gap-2 px-4 sm:px-6">
           <Logo />
           {/* 在場人數：≥1024px 並列前 2 個場地＋「+N」，<1024px 只有「在場人數」按鈕 */}
-          <OccupancyChip className="ml-auto lg:ml-4" />
+          <OccupancyChip className="ml-auto whitespace-nowrap lg:ml-4" />
           {/* 桌面（≥1024px）頂部導覽列：Logo｜通知｜QR｜帳號選單 */}
           <nav aria-label="主選單" className="ml-auto hidden items-center gap-1 whitespace-nowrap lg:flex">
             {DESKTOP_LINKS.map((l) => (
@@ -109,11 +110,20 @@ export function MemberShell({ children }: { children: ReactNode }) {
             <DropdownMenu>
               <DropdownMenuTrigger
                 className={cn(
-                  "ml-2 flex min-h-11 cursor-pointer items-center gap-1 rounded-full border border-input bg-white px-4 text-base text-foreground",
+                  "ml-2 flex min-h-11 min-w-0 cursor-pointer items-center gap-1 rounded-full border border-input bg-white px-4 text-base text-foreground",
                   focusRing,
                 )}
+                title={accountLabel}
               >
-                <span>{accountLabel}</span>
+                {/* 1024～1279px 只顯示姓名（會員編號在 title 與個人頁），≥1280px 顯示「姓名（會員編號）」；過長時截斷，不把頁首撐開 */}
+                {member ? (
+                  <>
+                    <span className="max-w-32 truncate xl:hidden">{member.name}</span>
+                    <span className="hidden max-w-64 truncate xl:inline">{accountLabel}</span>
+                  </>
+                ) : (
+                  <span>{accountLabel}</span>
+                )}
                 <ChevronDown className="size-4" aria-hidden="true" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
