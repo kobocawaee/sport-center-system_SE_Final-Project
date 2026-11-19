@@ -845,3 +845,9 @@
 - source_spec: `spec-8-8-課程點名.md`
   summary: 【給文件 B／C／D 同步】`uq_enrollment_active` 的條件加上 `attended`、`absent`，改為 `status IN ('enrolled','waitlisted','pending_payment','attended','absent')`（migration 0020；原因：點名後狀態變為 attended／absent，舊索引不再視為已報名，會員可重複報名同一場次）。文件 C 第 141、196 行的索引描述要跟著改；`epics.md` Story 8.3 分工已同步。依規則不改 .docx。
   evidence: `backend/migrations/versions/0020_enrollment_unique_attended_absent.py`、`spec-8-8-課程點名.md` Spec Change Log。
+
+## Story 8.9 實作（2026-11-19）
+
+- source_spec: `spec-8-9-查詢報名紀錄.md`
+  summary: 【給文件 B／C／D 同步】新端點 `GET /enrollments/me`（`enroll`；回 `MyEnrollmentOut`：`status`、`session{…}`、`waitlist_position`、`payment_deadline`／`server_now`（僅待繳費）、`refundable_amount`（僅已報名）、`cancellable`）；新頁分頁 `/m/records?tab=courses`；`/pay` 新增查詢參數 `enrollment_id`；首頁待繳費區併入課程報名。以下 deferred 條目已由 8.9 處理：取消報名前端、待繳費列與 `/pay` 接 `enrollment_id`、通知點擊導向、`PAYMENT_DEADLINE_PASSED` 課程文案、付款回跳、場次清單「已報名」徽章。
+  evidence: `spec-8-9-查詢報名紀錄.md`。

@@ -41,7 +41,7 @@ describe("會員課程場次頁（Story 8.3）", () => {
     expect(within(list).getByText(/2026\/11\/20 10:00–11:00｜韻律教室｜教練 教練一/)).toBeTruthy();
     expect(within(list).getByText("NT$ 200")).toBeTruthy();
     const link = within(list).getByRole("link", { name: /^報名 瑜珈入門/ });
-    expect(link.getAttribute("href")).toBe("/pay?source_type=enrollment&target=7&return_to=%2Fm%2Fcourses");
+    expect(link.getAttribute("href")).toBe("/pay?source_type=enrollment&target=7&return_to=%2Fm%2Frecords%3Ftab%3Dcourses");
   });
 
   it("額滿但不開放候補：顯示額滿與 WAITLIST_CLOSED 說明，沒有報名也沒有加入候補鈕", async () => {
@@ -104,6 +104,7 @@ describe("會員課程場次頁（Story 8.3）", () => {
   it("已有有效報名者（already_enrolled）：額滿也不顯示候補區（不顯示加入鈕、也不顯示不開放候補說明）", async () => {
     setup(res(200, [session(7, 0, 400, { waitlist_open: true, already_enrolled: true })]));
     expect(await screen.findByText("額滿")).toBeTruthy();
+    expect(screen.getByText("已報名")).toBeTruthy(); // Story 8.9：已報名徽章
     expect(screen.queryByRole("button", { name: /^加入候補/ })).toBeNull();
     expect(screen.queryByText(/不開放候補/)).toBeNull();
   });

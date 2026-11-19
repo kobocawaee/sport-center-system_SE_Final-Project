@@ -6,17 +6,17 @@
  * 對應的 event_type 就會自動變成可點擊（記於 deferred-work）。
  */
 export const NOTIFICATION_TARGETS: Record<string, string> = {
-  waitlist_promoted: "/m/records/enrollments", // 我的紀錄／課程報名
-  promotion_expired: "/m/records/enrollments",
-  waitlist_cancelled: "/m/records/enrollments",
-  session_cancelled: "/m/records/enrollments",
+  waitlist_promoted: "/m/records?tab=courses", // 我的紀錄／課程報名（Story 8.9 已建立）
+  promotion_expired: "/m/records?tab=courses",
+  waitlist_cancelled: "/m/records?tab=courses",
+  session_cancelled: "/m/records?tab=courses",
   reservation_venue_closed: "/m/records?tab=reservations", // 我的紀錄／場地預約（Story 4.10 已建立）
   violation_recorded: "/m/records?tab=violations", // 我的紀錄／違規（Story 7.3 已建立）
   suspension_started: "/m/records?tab=violations",
 };
 
-/** 已經建立的目標頁。Story 8.9（課程報名）建好分頁後，在此加入路徑；4.10 的場地預約分頁已加入。 */
-export const AVAILABLE_TARGETS: ReadonlySet<string> = new Set<string>(["/m/records?tab=reservations", "/m/records?tab=violations"]);
+/** 已經建立的目標頁。場地預約（4.10）、違規（7.3）、課程報名（8.9）分頁皆已加入。 */
+export const AVAILABLE_TARGETS: ReadonlySet<string> = new Set<string>(["/m/records?tab=reservations", "/m/records?tab=violations", "/m/records?tab=courses"]);
 
 /** 可點擊時回傳目標路徑；未知 event_type 或目標頁尚未建立時回傳 null（純文字）。 */
 export function notificationLink(eventType: string, available: ReadonlySet<string> = AVAILABLE_TARGETS): string | null {

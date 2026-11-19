@@ -488,3 +488,18 @@ def list_enrollments_by_ids(session: Session, ids: list[int], *, for_update: boo
 
 def set_enrollment_status(session: Session, enrollment_id: int, status: str) -> None:
     session.execute(text("UPDATE enrollment SET status = :st WHERE id = :id"), {"st": status, "id": enrollment_id})
+
+
+def list_member_enrollments(session: Session, member_id: int) -> list[dict]:
+    """會員本人的報名（含各狀態），依場次開始時間由新到舊。"""
+    rows = session.execute(
+        text(
+            "SELECT e.id, e.status, e.amount_payable, e.payment_deadline, e.session_id, c.name AS course_name, "
+            "v.name AS classroom_name, k.name AS coach_name, x.session_date, x.start_at, x.end_at, x.status AS session_status "
+            "FROM enrollment e JOIN course_session x ON x.id = e.session_id JOIN course c ON c.id = x.course_id "
+            "JOIN staff k ON k.id = x.coach_id JOIN venue v ON v.id = x.classroom_id "
+            "WHERE e.member_id = :m ORDER BY x.start_at DESC, e.id DESC"
+        ),
+        {"m": member_id},
+    ).mappings().all()
+    return [dict(r) for r in rows]

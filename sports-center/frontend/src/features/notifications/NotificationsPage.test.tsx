@@ -62,9 +62,10 @@ describe("NotificationsPage", () => {
     setup();
     await screen.findByText(items[0].content);
     const links = screen.queryAllByRole("link");
-    expect(links).toHaveLength(1);
-    expect(links[0].textContent).toContain(items[1].content);
-    expect(links[0].getAttribute("href")).toBe("/m/records?tab=violations");
+    expect(links).toHaveLength(2); // 遞補（課程報名分頁）與違規；未知事件純文字
+    expect(links[0].getAttribute("href")).toBe("/m/records?tab=courses");
+    expect(links[1].textContent).toContain(items[1].content);
+    expect(links[1].getAttribute("href")).toBe("/m/records?tab=violations");
   });
 
   it("空清單顯示提示文字", async () => {
@@ -111,28 +112,27 @@ describe("NotificationsPage", () => {
 describe("notificationLink（事件 → 對應頁面）", () => {
   it("七種事件都有對照目標，且對照表符合 EXPERIENCE.md", () => {
     expect(NOTIFICATION_TARGETS).toEqual({
-      waitlist_promoted: "/m/records/enrollments",
-      promotion_expired: "/m/records/enrollments",
-      waitlist_cancelled: "/m/records/enrollments",
-      session_cancelled: "/m/records/enrollments",
+      waitlist_promoted: "/m/records?tab=courses",
+      promotion_expired: "/m/records?tab=courses",
+      waitlist_cancelled: "/m/records?tab=courses",
+      session_cancelled: "/m/records?tab=courses",
       reservation_venue_closed: "/m/records?tab=reservations",
       violation_recorded: "/m/records?tab=violations",
       suspension_started: "/m/records?tab=violations",
     });
   });
 
-  it("場地預約與違規分頁已建立 → reservation_venue_closed、violation_recorded、suspension_started 可點擊，其餘回 null", () => {
-    expect([...AVAILABLE_TARGETS]).toEqual(["/m/records?tab=reservations", "/m/records?tab=violations"]);
-    const clickable = new Set(["reservation_venue_closed", "violation_recorded", "suspension_started"]);
+  it("場地預約、違規、課程報名分頁已建立 → 七種事件皆可點擊（Story 8.9）", () => {
+    expect([...AVAILABLE_TARGETS]).toEqual(["/m/records?tab=reservations", "/m/records?tab=violations", "/m/records?tab=courses"]);
     for (const t of Object.keys(NOTIFICATION_TARGETS)) {
-      expect(notificationLink(t)).toBe(clickable.has(t) ? NOTIFICATION_TARGETS[t] : null);
+      expect(notificationLink(t)).toBe(NOTIFICATION_TARGETS[t]);
     }
   });
 
   it("目標頁建立後（加入 available）對應事件變為可點擊；未知事件與原型鍵仍為 null", () => {
-    const available = new Set(["/m/records/enrollments"]);
-    expect(notificationLink("waitlist_promoted", available)).toBe("/m/records/enrollments");
-    expect(notificationLink("session_cancelled", available)).toBe("/m/records/enrollments");
+    const available = new Set(["/m/records?tab=courses"]);
+    expect(notificationLink("waitlist_promoted", available)).toBe("/m/records?tab=courses");
+    expect(notificationLink("session_cancelled", available)).toBe("/m/records?tab=courses");
     expect(notificationLink("violation_recorded", available)).toBeNull();
     expect(notificationLink("unknown", available)).toBeNull();
     expect(notificationLink("toString", available)).toBeNull();

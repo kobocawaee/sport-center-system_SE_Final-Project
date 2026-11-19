@@ -54,13 +54,13 @@ export const slotText = (r: MyReservationOut) =>
   `${r.venue.name} ${mmddWeekday(r.use_date)}${r.start_at.slice(11, 16)}–${r.end_at.slice(11, 16)}`;
 
 /** 「請於 MM/DD HH:mm 前完成繳費（剩約 N 小時）」；已逾期另附小字。 */
-export function DeadlineSentence({ deadline, nowMs }: { deadline: string; nowMs: number }) {
+export function DeadlineSentence({ deadline, nowMs, what = "預約" }: { deadline: string; nowMs: number; what?: string }) {
   const rem = remainingLabel(deadline, nowMs);
   return (
     <>
       請於 <strong>{formatDeadline(deadline)}</strong> 前完成繳費（
       {rem.urgent ? <span className="rounded-full bg-danger-tint px-2 text-danger-on-tint">{rem.text}</span> : rem.text}）
-      {rem.overdue && <span className="block text-sm text-ink-muted">系統將取消這筆預約</span>}
+      {rem.overdue && <span className="block text-sm text-ink-muted">系統將取消這筆{what}</span>}
     </>
   );
 }

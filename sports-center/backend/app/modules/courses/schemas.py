@@ -125,6 +125,34 @@ class SessionOut(BaseModel):
     waitlist_cutoff_hours: int | None = None
 
 
+EnrollmentStatus = Literal["enrolled", "waitlisted", "pending_payment", "attended", "absent", "cancelled"]
+
+
+class MyEnrollmentSession(BaseModel):
+    id: int
+    course_name: str
+    classroom_name: str
+    coach_name: str
+    session_date: date
+    start_at: TaipeiDatetime
+    end_at: TaipeiDatetime
+    status: SessionStatus
+
+
+class MyEnrollmentOut(BaseModel):
+    """會員本人的報名紀錄（Story 8.9）。不適用的欄位恆存在、值為 null。"""
+
+    id: int
+    status: EnrollmentStatus
+    amount_payable: int | None
+    session: MyEnrollmentSession
+    waitlist_position: int | None  # 僅 waitlisted，即時計算
+    payment_deadline: TaipeiDatetime | None  # 僅 pending_payment
+    server_now: TaipeiDatetime | None  # 僅 pending_payment
+    refundable_amount: int | None  # 僅 enrolled：現在取消可退金額
+    cancellable: bool
+
+
 class CancelEnrollmentOut(BaseModel):
     id: int
     status: Literal["cancelled"]

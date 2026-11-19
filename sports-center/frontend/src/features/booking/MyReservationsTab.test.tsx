@@ -20,7 +20,8 @@ const pending = (id: number, hour: number, deadline: string) => row(id, "pending
 
 function mock(list: unknown[]) {
   vi.mocked(api.GET).mockImplementation((async (path: string) =>
-    path === "/api/v1/auth/me" ? res(200, { kind: "member", id: 1, role: null, permissions: ["reserve"] }) : res(200, list)) as never);
+    path === "/api/v1/auth/me" ? res(200, { kind: "member", id: 1, role: null, permissions: ["reserve"] })
+      : path === "/api/v1/enrollments/me" ? res(200, []) : res(200, list)) as never);
 }
 function setup(ui: React.ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -33,6 +34,7 @@ function mockSeq(...lists: unknown[][]) {
   let n = 0;
   vi.mocked(api.GET).mockImplementation((async (path: string) => {
     if (path === "/api/v1/auth/me") return res(200, { kind: "member", id: 1, role: null, permissions: ["reserve"] });
+    if (path === "/api/v1/enrollments/me") return res(200, []);
     return res(200, lists[Math.min(n++, lists.length - 1)]);
   }) as never);
 }
@@ -162,6 +164,6 @@ describe("PendingPaymentPanel（首頁）", () => {
     expect(items[0].textContent).toContain("10:00–11:00");
     expect(items[1].textContent).toContain("11:00–12:00");
     expect(items[2].textContent).toContain("09:00–10:00");
-    expect(within(region).getByRole("link", { name: "查看全部（4）" }).getAttribute("href")).toBe("/m/records?tab=reservations");
+    expect(within(region).getByRole("link", { name: "查看全部（4）" }).getAttribute("href")).toBe("/m/records");
   });
 });

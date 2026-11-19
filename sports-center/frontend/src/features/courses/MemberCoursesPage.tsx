@@ -9,8 +9,8 @@ import { MEMBER_SESSIONS_KEY, listOpenSessions, type SessionOut } from "./course
 import { sessionRangeLabel } from "./courseRules";
 import WaitlistAction from "./WaitlistAction";
 
-/** 付款後回到課程場次頁（報名分頁要到 Story 8.9 才有）。 */
-export const ENROLL_RETURN_TO = "/m/courses";
+/** 付款後回到「我的紀錄／課程報名」（Story 8.9）。 */
+export const ENROLL_RETURN_TO = "/m/records?tab=courses";
 
 const money = (n: number) => `NT$ ${n.toLocaleString("zh-TW")}`;
 const asError = (e: unknown) => (e instanceof ApiError ? e : new ApiError("INTERNAL_ERROR", 0));
@@ -51,7 +51,8 @@ export default function MemberCoursesPage() {
                   </div>
                   <p className="m-0 text-sm text-ink-muted">{when}｜{s.classroom_name}｜教練 {s.coach_name}</p>
                   <p className="m-0"><span className="sr-only">您的價格 </span><strong>{money(s.amount_payable ?? 0)}</strong></p>
-                  {!full && (
+                  {s.already_enrolled && <div><Badge variant="success">已報名</Badge></div>}
+                  {!s.already_enrolled && !full && (
                     <div>
                       <Button asChild>
                         <Link
@@ -63,7 +64,7 @@ export default function MemberCoursesPage() {
                       </Button>
                     </div>
                   )}
-                  {full && <WaitlistAction session={s} onJoined={() => void qc.invalidateQueries({ queryKey: MEMBER_SESSIONS_KEY })}
+                  {!s.already_enrolled && full && <WaitlistAction session={s} onJoined={() => void qc.invalidateQueries({ queryKey: MEMBER_SESSIONS_KEY })}
                     onStale={() => void qc.invalidateQueries({ queryKey: MEMBER_SESSIONS_KEY })} />}
                 </Card>
               </li>

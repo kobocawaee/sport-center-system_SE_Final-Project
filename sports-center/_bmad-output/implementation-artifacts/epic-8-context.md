@@ -45,4 +45,5 @@
 ## Cross-Story Dependencies
 
 - 8.1 的 `course`、`course_session` 資料表供 8.2 起使用；8.3 建 `enrollment`。
+- 8.9 的待繳費列沿用 Story 4.10 格式，剩餘時間用 `server_now` 計算；課程報名可由「我的紀錄」取消（可退金額由後端清單提供）。
 - 8.5 取消後呼叫 8.6 的 `promote_waitlist`；8.8 呼叫 compliance 記點與撤銷；8.9 併入首頁待繳費區與通知連結。

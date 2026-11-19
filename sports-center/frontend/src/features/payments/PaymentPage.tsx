@@ -47,7 +47,7 @@ function newKey(): string {
 /** 網址參數（來源或目標）改變就視為另一次付款：重新掛載以換新 key、清掉舊結果。 */
 export default function PaymentPage() {
   const [params] = useSearchParams();
-  return <PaymentForm key={`${params.get("source_type")}:${params.get("target")}`} />;
+  return <PaymentForm key={`${params.get("source_type")}:${params.get("target")}:${params.get("enrollment_id")}`} />;
 }
 
 /** 模擬付款頁（/pay?source_type=&target=&return_to=）：沒有真實金流，兩鈕決定結果。 */
@@ -57,7 +57,11 @@ function PaymentForm() {
   const sourceType = rawType && rawType in SOURCE_LABEL ? (rawType as SourceType) : null;
   const target = parseTarget(params.get("target"));
   const returnTo = safeReturnTo(params.get("return_to"));
-  const valid = sourceType !== null && target !== null;
+  const enrollmentId = parseTarget(params.get("enrollment_id")); // 遞補後的待繳費報名（Story 8.9）：與 target 二擇一
+  const valid =
+    sourceType !== null &&
+    (enrollmentId !== null ? sourceType === "enrollment" && target === null && params.get("target") === null : target !== null);
+  const idParams = enrollmentId !== null ? { enrollment_id: enrollmentId } : { target: target! };
 
   // 每次開啟頁面一個 key；同頁再按「付款成功」沿用同一個（失敗不寫列、不佔 key）
   const [idempotencyKey] = useState(newKey);
@@ -67,13 +71,13 @@ function PaymentForm() {
   const [error, setError] = useState<ApiError | null>(null);
 
   const preview = useQuery({
-    queryKey: ["payments", "preview", sourceType, target],
+    queryKey: ["payments", "preview", sourceType, target, enrollmentId],
     enabled: valid,
     retry: false,
     refetchOnMount: "always",
     queryFn: async (): Promise<Preview> => {
       const { data, error: err, response } = await api.GET("/api/v1/payments/preview", {
-        params: { query: { source_type: sourceType!, target: target! } },
+        params: { query: { source_type: sourceType!, ...idParams } },
       });
       if (err || !data) throw parseApiError(response.status, err);
       return data as Preview;
@@ -89,7 +93,7 @@ function PaymentForm() {
     try {
       const { data, error: err, response } = await api.POST("/api/v1/payments", {
         params: { header: { "Idempotency-Key": idempotencyKey } },
-        body: { source_type: sourceType!, target: target!, outcome: choice },
+        body: { source_type: sourceType!, ...idParams, outcome: choice },
       });
       if (err || !data) throw parseApiError(response.status, err);
       setOutcome(data as Outcome);
@@ -103,12 +107,15 @@ function PaymentForm() {
 
   // 報名時名額被搶（預覽或付款回 SESSION_FULL）：找出該場次，給同一個候補詢問，並重新載入名額
   const qc = useQueryClient();
-  const seatTaken = sourceType === "enrollment" && (error?.code === "SESSION_FULL" || preview.error instanceof ApiError && preview.error.code === "SESSION_FULL");
+  const seatTaken = sourceType === "enrollment" && enrollmentId === null && (error?.code === "SESSION_FULL" || preview.error instanceof ApiError && preview.error.code === "SESSION_FULL");
   const sessions = useQuery({ queryKey: MEMBER_SESSIONS_KEY, queryFn: listOpenSessions, enabled: seatTaken, retry: false, refetchOnMount: "always" });
   const fullSession = seatTaken ? sessions.data?.find((x) => x.id === target) : undefined;
   const waitlisted = fullSession?.my_waitlist_position != null; // 已加入候補：不再顯示額滿錯誤
   // 「您可以加入候補」建議行只在確實可候補時附上，避免與「不開放候補」說明互相矛盾
-  const hint = (e: ApiError) => (e.code === "SESSION_FULL" && !fullSession?.waitlist_open ? null : suggestionForError(e.code));
+  const hint = (e: ApiError) => {
+    if (e.code === "PAYMENT_DEADLINE_PASSED" && sourceType === "enrollment") return "名額已釋出，請回課程頁重新報名或加入候補。"; // 課程待繳費逾期（不是「重新預約」）
+    return e.code === "SESSION_FULL" && !fullSession?.waitlist_open ? null : suggestionForError(e.code);
+  };
   const item = preview.data;
   const previewError = preview.error
     ? preview.error instanceof ApiError
@@ -174,7 +181,7 @@ function PaymentForm() {
             </dl>
             {outcome?.result === "failed" && (
               <p role="alert" className="m-0 text-destructive">
-                付款未完成，沒有扣款。{FAILED_HINT[sourceType!]}
+                付款未完成，沒有扣款。{enrollmentId !== null ? "報名仍保留，請在繳費期限前再次付款。" : FAILED_HINT[sourceType!]}
               </p>
             )}
             {error && !(seatTaken && waitlisted) && (
