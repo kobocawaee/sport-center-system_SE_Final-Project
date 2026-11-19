@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ApiError, messageForError } from "../../shared/errors";
+import { statusLabel } from "../../shared/statusLabels";
 import { getRoster, rosterKey, type RosterOut } from "./courseApi";
 import { sessionRangeLabel } from "./courseRules";
 
@@ -38,6 +39,14 @@ export default function CoachRosterPage() {
       {r && (
         <>
           <p className="m-0 text-sm text-ink-muted">{sessionRangeLabel(r.start_at, r.end_at)}｜{r.classroom_name}</p>
+          {r.status === "cancelled" && (
+            <p className="m-0">
+              <span className="inline-block rounded-full bg-danger-tint px-2 py-0.5 text-xs font-bold text-danger-on-tint">
+                {statusLabel("course_session", r.status)}
+              </span>{" "}
+              此場次已停課
+            </p>
+          )}
           <p className="m-0" aria-label="人數摘要">已報名 {r.enrolled_count}／名額 {r.seat_limit}，候補 {r.waitlist_count}</p>
           {r.members.length === 0 ? (
             <p className="m-0 text-muted-foreground">目前沒有已報名的會員</p>

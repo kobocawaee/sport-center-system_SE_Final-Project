@@ -74,6 +74,32 @@ describe("教練名單頁", () => {
     expect(cells).toEqual(["M000002", "李小華", "缺席"]);
   });
 
+  it("出缺席標籤依 EXPERIENCE.md 報名狀態字典：已報名／出席／缺席", async () => {
+    vi.mocked(api.GET).mockResolvedValue(
+      res(200, roster([
+        { enrollment_id: 1, member_no: "M000001", name: "王小明", status: "enrolled" },
+        { enrollment_id: 2, member_no: "M000002", name: "李小華", status: "attended" },
+        { enrollment_id: 3, member_no: "M000003", name: "陳小美", status: "absent" },
+      ])) as never,
+    );
+    wrap("/s/schedule/7");
+    const table = await screen.findByRole("table", { name: "報名名單" });
+    const last = (i: number) => within(within(table).getAllByRole("row")[i]).getAllByRole("cell")[2].textContent;
+    expect([last(1), last(2), last(3)]).toEqual(["已報名", "出席", "缺席"]);
+  });
+
+  it("場次已停課：顯示「此場次已停課」與 danger 徽章；開課時不顯示", async () => {
+    vi.mocked(api.GET).mockResolvedValue(res(200, { ...roster([]), status: "cancelled" }) as never);
+    wrap("/s/schedule/7");
+    expect(await screen.findByText(/此場次已停課/)).toBeTruthy();
+    expect(screen.getByText("停課", { selector: "span" }).className).toContain("bg-danger-tint");
+    cleanup();
+    vi.mocked(api.GET).mockResolvedValue(res(200, roster([])) as never);
+    wrap("/s/schedule/7");
+    await screen.findByText("目前沒有已報名的會員");
+    expect(screen.queryByText(/此場次已停課/)).toBeNull();
+  });
+
   it("無人報名：顯示空狀態而不畫表格", async () => {
     vi.mocked(api.GET).mockResolvedValue(res(200, roster([])) as never);
     wrap("/s/schedule/7");

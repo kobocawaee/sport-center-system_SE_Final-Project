@@ -1,9 +1,10 @@
 """Story 8.7：教練課表（GET /coach/sessions）與報名名單（GET /sessions/{id}/roster）。"""
 import pytest
 
-from app.platform.clock import FixedClock
+from sqlalchemy import text
+
 from tests.integration.test_courses import add_session, client, env, make  # noqa: F401
-from tests.integration.test_enrollment import NOW, add_member, rows, seed_enrollment, setup
+from tests.integration.test_enrollment import add_member, rows, seed_enrollment, setup
 
 pytestmark = pytest.mark.integration
 SCHEDULE = "/api/v1/coach/sessions"
@@ -43,6 +44,16 @@ def test_課表含人數摘要(env):
     assert row["course_name"] == "瑜珈入門" and row["classroom_name"] == "韻律教室"
 
 
+def test_課表人數含出席與缺席_不含待繳費_且與名單一致(env):
+    app, engine, ids, _, sid, _ = setup(env)
+    for i, st in enumerate(["enrolled", "attended", "absent", "pending_payment", "cancelled", "waitlisted"]):
+        seed_enrollment(engine, add_member(engine, f"cnt{i}@x.com"), sid, st)
+    c = client(app, "c01")
+    (row,) = c.get(SCHEDULE).json()
+    assert (row["enrolled_count"], row["waitlist_count"]) == (3, 1)
+    assert row["enrolled_count"] == roster(c, sid).json()["enrolled_count"]
+
+
 def test_沒有場次_回空陣列(env):
     app, *_ = env
     assert client(app, "c02").get(SCHEDULE).json() == []
@@ -64,7 +75,16 @@ def test_名單只列已報名_出席_缺席_摘要正確_且不含個資(env):
     assert set(body["members"][0]) == {"enrollment_id", "member_no", "name", "status"}
     nos = rows(engine, "SELECT member_no FROM member WHERE id IN (:a,:b) ORDER BY member_no", a=a, b=b)
     assert [m["member_no"] for m in body["members"]] == [r["member_no"] for r in nos]
-    assert "0922222222" not in res.text  # 電話不外洩（測試用 add_member 的 name 即 email，故不斷言 email）
+
+def test_名單不外洩電話與email(env):
+    app, engine, ids, _, sid, _ = setup(env)
+    m = add_member(engine, "secret-mail@x.com")
+    with engine.begin() as c:  # add_member 的 name 即 email；改成不同的姓名，才能單獨斷言 email 不外洩
+        c.execute(text("UPDATE member SET name='王小明', phone='0987654321' WHERE id=:m"), {"m": m})
+    seed_enrollment(engine, m, sid, "enrolled")
+    res = roster(client(app, "c01"), sid)
+    assert res.status_code == 200 and "王小明" in res.text
+    assert "0987654321" not in res.text and "secret-mail@x.com" not in res.text
 
 
 def test_已出席與缺席也列在名單(env):

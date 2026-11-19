@@ -2,7 +2,7 @@
 title: 'Story 8.7 教練課表與報名名單'
 type: 'feature'
 created: '2026-11-19'
-status: 'in-review'
+status: 'done'
 baseline_commit: '54502e6d700f623a73e82379d17860d8966432cf'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -77,6 +77,8 @@ context:
 
 ## Spec Change Log
 
+- 2026-11-19（code review）：名單出缺席標籤依 EXPERIENCE.md 第 172 行報名狀態字典用「出席」（`attended`），而非凍結段落括號內的「已出席」；凍結段落未修改。
+
 ## Review Triage Log
 
 - 未執行三層子代理審查（本環境未獲使用者明確授權啟動子代理）；僅做自我檢查，未發現需修的問題。建議另跑 `/code-review`。
@@ -87,3 +89,22 @@ context:
 - `docker compose exec api pytest -q` -- 全綠
 - `docker compose exec web npm test` -- 全綠
 - `npm run check:api`（主機 `frontend/`，先 `git add` schema）-- 結束碼 0
+
+### Review Findings
+
+- [x] [Review][Decision] （已決：選 1，名單頁在 cancelled 時顯示「此場次已停課」＋ danger 徽章）已停課場次的名單仍可查，且名單頁不顯示場次狀態 — `get_roster` 不檢查 `status`，本人的 cancelled 場次回 200 與空名單（停課時報名多半已取消），`CoachRosterPage` 也不顯示 `r.status`，教練可能誤以為沒人報名。選項：(a) 名單頁在 `status='cancelled'` 時顯示「此場次已停課」；(b) 後端對 cancelled 場次回 404；(c) 維持現狀並補測試。（edge-case-hunter＋blind-hunter＋acceptance-auditor）[courses/service.py:327-347]
+- [x] [Review][Patch] （不改標籤，保留「出席」依 EXPERIENCE.md 第 172 行；補 attended／absent 前端測試）出席標籤與規格不符：`attended` 顯示「出席」，規格寫「已出席」；前端測試也沒涵蓋 `attended` [CoachRosterPage.tsx:698-702, CoachPages.test.tsx]
+- [x] [Review][Patch] 課表的 `enrolled_count` 缺測試：只驗 `enrolled`，未驗 `attended`／`absent` 計入、`pending_payment` 不計入，也未與名單的 `enrolled_count` 對照 [test_coach_roster.py:404-410]
+- [x] [Review][Patch] 個資外洩測試無效：`"0922222222" not in res.text` 該電話未被植入，且未檢查 email；應植入可辨識的電話與 email 並斷言不出現 [test_coach_roster.py:432]
+- [x] [Review][Patch] 未使用的 import：`FixedClock`、`NOW` [test_coach_roster.py:3-5]
+
+#### Rejected
+
+- schema.d.ts 未在 diff（blind-hunter）：false。已在 `git diff --stat`，是我排除出審查檔的（+209 行）。
+- `briefs[...]` 可能 KeyError（edge／blind／acceptance）：false。`list_member_briefs` 對查無者略過，但 `enrollment.member_id` 有 FK、會員不刪除，實務上不可達；加守衛會掩蓋資料不一致。
+- `ensure_own_session` 寫死 `"coach"` 角色（blind）：low，拒絕。`require()` 已擋權限，這是縱深防禦；規格明定教練本人檢查。
+- 課表含已下架課程（course inactive）的 open 場次（edge）：low，拒絕。規格只定義 `open` 且日期條件；已報名的場次教練仍需授課。
+- `get_roster` 兩次查場次、SQL 排序後又在 Python 重排（blind／edge）：low，拒絕。Implementation Notes 已說明，無實際危害。
+- sessionId 超過 2**63-1 得 422 而非找不到（edge）：low，拒絕。罕見，修正需加分支。
+- 課表錯誤時無重試、無上限／分頁、前端多項測試缺口、文件註記（blind／edge）：low，拒絕。NFR-2 規模、非本 Story 範圍，修正屬新增複雜度。
+- Review Triage Log 寫未跑審查（blind）：false。這次審查即補上；該處屬凍結規格範圍。
