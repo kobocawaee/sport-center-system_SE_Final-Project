@@ -4,6 +4,8 @@ export const STATUS_LABELS: Record<string, Record<string, string>> = {
   reservation: {
     pending_payment: "待繳費", confirmed: "已確認", in_use: "使用中", completed: "已完成", cancelled: "已取消", no_show: "未到場",
   },
+  // 課程報名（Story 8.9）；候補另以「候補順位 N」呈現
+  enrollment: { enrolled: "已報名", waitlisted: "候補", pending_payment: "待繳費", attended: "出席", absent: "缺席", cancelled: "已取消" },
   staff_status: { active: "啟用中", disabled: "已停用" },
   member_category: { general: "一般", senior: "長者", disabled: "身心障礙", local_resident: "在地居民" },
   venue_status: { open: "開放", maintenance: "維修中", disabled: "停用" },

@@ -10,6 +10,7 @@ from app.modules.courses.schemas import (
     CourseCreate,
     CourseOut,
     CourseUpdate,
+    MyEnrollmentOut,
     RollCallIn,
     RollCallOut,
     RosterOut,
@@ -183,6 +184,19 @@ def join_waitlist(
 
 
 enrollments_router = APIRouter(prefix="/enrollments", tags=["enrollments"])
+
+
+@enrollments_router.get(
+    "/me",
+    response_model=list[MyEnrollmentOut],
+    responses={
+        401: {"model": ErrorResponse, "description": "UNAUTHENTICATED：未登入"},
+        403: {"model": ErrorResponse, "description": "FORBIDDEN：員工（僅會員可查詢）"},
+    },
+)
+def list_my_enrollments(request: Request, principal: Principal = Depends(require("enroll"))):
+    """本人的報名紀錄，依場次開始時間由新到舊。候補附即時順位；待繳費附期限與 server_now；已報名附可退金額。"""
+    return service.list_my_enrollments(request.app.state.engine, request.app.state.clock, principal)
 
 
 @enrollments_router.post(

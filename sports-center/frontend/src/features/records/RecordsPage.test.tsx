@@ -42,7 +42,7 @@ describe("我的紀錄頁", () => {
     setup(member, res(200, { items: [], total: 0, limit: 20, offset: 0 }));
     expect(await screen.findByRole("tablist", { name: "我的紀錄分頁" })).toBeTruthy();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["付款紀錄"]);
-    expect(RECORD_TABS.map((t) => t.value)).toEqual(["reservations", "tickets", "payments", "violations"]);
+    expect(RECORD_TABS.map((t) => t.value)).toEqual(["reservations", "tickets", "courses", "payments", "violations"]);
   });
 
   it("同時有預約與付款權限：「場地預約」在前，預設開啟場地預約分頁", async () => {

@@ -271,4 +271,35 @@ describe("PaymentPage：報名名額被搶（Story 8.4）", () => {
     await waitFor(() => expect((screen.getByRole("button", { name: "付款成功" }) as HTMLButtonElement).disabled).toBe(true));
     expect((screen.getByRole("button", { name: "付款失敗" }) as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it("以 enrollment_id 付款（遞補後待繳費，Story 8.9）：預覽與付款都帶 enrollment_id；失敗建議行為「報名仍保留」", async () => {
+    vi.mocked(api.GET).mockResolvedValue(res(200, { source_type: "enrollment", item_name: "瑜珈入門", amount: 400 }) as never);
+    vi.mocked(api.POST).mockResolvedValue(res(200, { result: "failed", payment_id: null, amount: 400, item_name: "瑜珈入門" }) as never);
+    setup("/pay?source_type=enrollment&enrollment_id=12&return_to=/m/records?tab=courses");
+    expect(await screen.findByText("瑜珈入門")).toBeTruthy();
+    expect(vi.mocked(api.GET).mock.calls[0][1]).toEqual({ params: { query: { source_type: "enrollment", enrollment_id: 12 } } });
+    fireEvent.click(screen.getByRole("button", { name: "付款失敗" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("報名仍保留，請在繳費期限前再次付款。");
+    const body = (vi.mocked(api.POST).mock.calls[0][1] as { body: Record<string, unknown> }).body;
+    expect(body).toEqual({ source_type: "enrollment", enrollment_id: 12, outcome: "failure" });
+  });
+
+  it("課程待繳費逾期（PAYMENT_DEADLINE_PASSED）：建議行不是「請重新預約」", async () => {
+    vi.mocked(api.GET).mockResolvedValue(res(422, undefined, err("PAYMENT_DEADLINE_PASSED")) as never);
+    setup("/pay?source_type=enrollment&enrollment_id=12");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("名額已釋出，請回課程頁重新報名或加入候補。");
+    expect(alert.textContent).not.toContain("重新預約");
+  });
+
+  it("enrollment_id 與 target 同時出現、或非課程來源帶 enrollment_id：視為資料不完整", async () => {
+    setup("/pay?source_type=enrollment&enrollment_id=12&target=7");
+    expect(await screen.findByText("付款資訊不完整，請從原本的頁面重新進入")).toBeTruthy();
+    cleanup();
+    setup("/pay?source_type=reservation&enrollment_id=12");
+    expect(await screen.findByText("付款資訊不完整，請從原本的頁面重新進入")).toBeTruthy();
+    cleanup();
+    setup("/pay?source_type=enrollment&enrollment_id=abc&target=7"); // 格式不合不可悄悄退回 target 路徑
+    expect(await screen.findByText("付款資訊不完整，請從原本的頁面重新進入")).toBeTruthy();
+  });
 });

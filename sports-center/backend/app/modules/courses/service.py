@@ -174,10 +174,11 @@ def list_sessions(
         cutoff = int(uow.rules.get("waitlist_cutoff_hours"))
         items = repo.list_open_sessions_for_member(uow.session, uow.now, cutoff)
         positions = repo.my_waitlist_positions(uow.session, principal.id, [r["id"] for r in items])
-        mine = repo.my_active_session_ids(uow.session, principal.id, [r["id"] for r in items])
+        mine = repo.my_active_enrollment_statuses(uow.session, principal.id, [r["id"] for r in items])
         for r in items:
             r["amount_payable"] = member_amount(uow, principal.id, r.pop("price"))
             r["already_enrolled"] = r["id"] in mine
+            r["my_enrollment_status"] = mine.get(r["id"])
             r["waitlist_open"] = r["remaining_seats"] == 0 and r["start_at"] - uow.now > timedelta(hours=cutoff)
             r["my_waitlist_position"] = positions.get(r["id"])
             r["waitlist_cutoff_hours"] = cutoff
@@ -296,6 +297,35 @@ def _enrollment_counts(affected: list[dict]) -> dict:
         "waitlist_count": sum(1 for r in affected if r["status"] == "waitlisted"),
         "pending_count": sum(1 for r in affected if r["status"] == "pending_payment"),
     }
+
+
+def list_my_enrollments(engine: Engine, clock: Clock, principal: Principal) -> list[dict]:
+    """會員本人的報名紀錄（Story 8.9）。唯讀、不上鎖；候補順位為派生值，待繳費附期限與 server_now，
+    已報名附現在取消可退金額（與取消報名同一規則），可否取消由後端判定。"""
+    with open_uow(engine, clock) as uow:
+        rows = repo.list_member_enrollments(uow.session, principal.id)
+        hours = int(uow.rules.get("session_cancel_refund_hours_before"))
+        positions = repo.my_waitlist_positions(uow.session, principal.id, sorted({r["session_id"] for r in rows}))
+        out = []
+        for r in rows:
+            st, pending = r["status"], r["status"] == "pending_payment"
+            refundable = None
+            if st == "enrolled":
+                refundable = session_refund(r["amount_payable"] or 0, r["start_at"], uow.now, hours)
+            out.append({
+                "id": r["id"], "status": st, "amount_payable": r["amount_payable"],
+                "session": {
+                    "id": r["session_id"], "course_name": r["course_name"], "classroom_name": r["classroom_name"],
+                    "coach_name": r["coach_name"], "session_date": r["session_date"], "start_at": r["start_at"],
+                    "end_at": r["end_at"], "status": r["session_status"],
+                },
+                "waitlist_position": positions.get(r["session_id"]) if st == "waitlisted" else None,
+                "payment_deadline": r["payment_deadline"] if pending else None,
+                "server_now": uow.now if pending else None,
+                "refundable_amount": refundable,
+                "cancellable": st in ("enrolled", "waitlisted", "pending_payment") and r["start_at"] > uow.now,
+            })
+        return out
 
 
 def cancel_session(engine: Engine, clock: Clock, principal: Principal, session_id: int) -> dict:

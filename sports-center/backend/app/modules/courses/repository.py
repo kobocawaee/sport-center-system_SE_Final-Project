@@ -353,20 +353,21 @@ def lock_due_waitlisted(session: Session, enrollment_id: int, now: datetime, cut
     return dict(row) if row else None
 
 
-def my_active_session_ids(session: Session, member_id: int, session_ids: list[int]) -> set[int]:
-    """本人在這些場次「報過名且未取消」（含已點名的 attended／absent）的場次 id，供課程清單 `already_enrolled`。
+def my_active_enrollment_statuses(session: Session, member_id: int, session_ids: list[int]) -> dict[int, str]:
+    """本人在這些場次「報過名且未取消」（含已點名的 attended／absent）的 {場次 id: 報名狀態}，
+    供課程清單 `already_enrolled` 與 `my_enrollment_status`（`uq_enrollment_active` 保證每場次至多一筆）。
 
     與 `list_active_enrollments` 用途不同（那個供停課取消、退款，不含已點名者）。"""
     if not session_ids:
-        return set()
+        return {}
     rows = session.execute(
         text(
-            "SELECT session_id FROM enrollment WHERE member_id = :m AND session_id = ANY(:ids) "
+            "SELECT session_id, status FROM enrollment WHERE member_id = :m AND session_id = ANY(:ids) "
             "AND status IN ('enrolled','waitlisted','pending_payment','attended','absent')"
         ),
         {"m": member_id, "ids": session_ids},
     ).all()
-    return {r[0] for r in rows}
+    return {r[0]: r[1] for r in rows}
 
 
 def list_waitlisted_member_ids(session: Session, session_id: int) -> list[int]:
@@ -488,3 +489,18 @@ def list_enrollments_by_ids(session: Session, ids: list[int], *, for_update: boo
 
 def set_enrollment_status(session: Session, enrollment_id: int, status: str) -> None:
     session.execute(text("UPDATE enrollment SET status = :st WHERE id = :id"), {"st": status, "id": enrollment_id})
+
+
+def list_member_enrollments(session: Session, member_id: int) -> list[dict]:
+    """會員本人的報名（含各狀態），依場次開始時間由新到舊。"""
+    rows = session.execute(
+        text(
+            "SELECT e.id, e.status, e.amount_payable, e.payment_deadline, e.session_id, c.name AS course_name, "
+            "v.name AS classroom_name, k.name AS coach_name, x.session_date, x.start_at, x.end_at, x.status AS session_status "
+            "FROM enrollment e JOIN course_session x ON x.id = e.session_id JOIN course c ON c.id = x.course_id "
+            "JOIN staff k ON k.id = x.coach_id JOIN venue v ON v.id = x.classroom_id "
+            "WHERE e.member_id = :m ORDER BY x.start_at DESC, e.id DESC"
+        ),
+        {"m": member_id},
+    ).mappings().all()
+    return [dict(r) for r in rows]

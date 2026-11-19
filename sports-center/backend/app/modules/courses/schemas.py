@@ -123,6 +123,36 @@ class SessionOut(BaseModel):
     # 本人在該場次報過名且未取消（enrolled／waitlisted／pending_payment／attended／absent）；前端據此不顯示候補區（Story 8.4 審查）
     already_enrolled: bool | None = None
     waitlist_cutoff_hours: int | None = None
+    # 本人在該場次的有效報名狀態（無則 null）；課程場次頁依此顯示徽章（Story 8.9 審查）
+    my_enrollment_status: Literal["enrolled", "waitlisted", "pending_payment", "attended", "absent"] | None = None
+
+
+EnrollmentStatus = Literal["enrolled", "waitlisted", "pending_payment", "attended", "absent", "cancelled"]
+
+
+class MyEnrollmentSession(BaseModel):
+    id: int
+    course_name: str
+    classroom_name: str
+    coach_name: str
+    session_date: date
+    start_at: TaipeiDatetime
+    end_at: TaipeiDatetime
+    status: SessionStatus
+
+
+class MyEnrollmentOut(BaseModel):
+    """會員本人的報名紀錄（Story 8.9）。不適用的欄位恆存在、值為 null。"""
+
+    id: int
+    status: EnrollmentStatus
+    amount_payable: int | None
+    session: MyEnrollmentSession
+    waitlist_position: int | None  # 僅 waitlisted，即時計算
+    payment_deadline: TaipeiDatetime | None  # 僅 pending_payment
+    server_now: TaipeiDatetime | None  # 僅 pending_payment
+    refundable_amount: int | None  # 僅 enrolled：現在取消可退金額
+    cancellable: bool
 
 
 class CancelEnrollmentOut(BaseModel):

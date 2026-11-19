@@ -20,7 +20,8 @@ const pending = (id: number, hour: number, deadline: string) => row(id, "pending
 
 function mock(list: unknown[]) {
   vi.mocked(api.GET).mockImplementation((async (path: string) =>
-    path === "/api/v1/auth/me" ? res(200, { kind: "member", id: 1, role: null, permissions: ["reserve"] }) : res(200, list)) as never);
+    path === "/api/v1/auth/me" ? res(200, { kind: "member", id: 1, role: null, permissions: ["reserve"] })
+      : path === "/api/v1/enrollments/me" ? res(200, []) : res(200, list)) as never);
 }
 function setup(ui: React.ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -33,6 +34,7 @@ function mockSeq(...lists: unknown[][]) {
   let n = 0;
   vi.mocked(api.GET).mockImplementation((async (path: string) => {
     if (path === "/api/v1/auth/me") return res(200, { kind: "member", id: 1, role: null, permissions: ["reserve"] });
+    if (path === "/api/v1/enrollments/me") return res(200, []);
     return res(200, lists[Math.min(n++, lists.length - 1)]);
   }) as never);
 }

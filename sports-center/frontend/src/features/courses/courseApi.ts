@@ -49,6 +49,27 @@ export async function updateCourse(id: number, body: CourseUpdate): Promise<Cour
 
 export type SessionOut = components["schemas"]["SessionOut"];
 
+export type MyEnrollmentOut = components["schemas"]["MyEnrollmentOut"];
+export type CancelEnrollmentOut = components["schemas"]["CancelEnrollmentOut"];
+
+export const MY_ENROLLMENTS_KEY = ["enrollments", "me"];
+
+/** 本人的報名紀錄（由新到舊）。待繳費列附 `payment_deadline`、`server_now`；已報名列附 `refundable_amount`。 */
+export async function listMyEnrollments(): Promise<MyEnrollmentOut[]> {
+  const { data, error, response } = await api.GET("/api/v1/enrollments/me");
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
+}
+
+/** 取消本人的報名（不需 Idempotency-Key：重送時狀態已是 cancelled）。 */
+export async function cancelEnrollment(id: number): Promise<CancelEnrollmentOut> {
+  const { data, error, response } = await api.POST("/api/v1/enrollments/{enrollment_id}/cancel", {
+    params: { path: { enrollment_id: id } },
+  });
+  if (error || !data) throw parseApiError(response.status, error);
+  return data;
+}
+
 export const MEMBER_SESSIONS_KEY = ["sessions", "list", "member"];
 
 /** 會員可報名的場次（課程上架、開課、尚未開始），含剩餘名額與依身分別算的實付金額。 */

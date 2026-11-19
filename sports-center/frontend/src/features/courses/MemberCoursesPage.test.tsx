@@ -41,7 +41,7 @@ describe("會員課程場次頁（Story 8.3）", () => {
     expect(within(list).getByText(/2026\/11\/20 10:00–11:00｜韻律教室｜教練 教練一/)).toBeTruthy();
     expect(within(list).getByText("NT$ 200")).toBeTruthy();
     const link = within(list).getByRole("link", { name: /^報名 瑜珈入門/ });
-    expect(link.getAttribute("href")).toBe("/pay?source_type=enrollment&target=7&return_to=%2Fm%2Fcourses");
+    expect(link.getAttribute("href")).toBe("/pay?source_type=enrollment&target=7&return_to=%2Fm%2Frecords%3Ftab%3Dcourses");
   });
 
   it("額滿但不開放候補：顯示額滿與 WAITLIST_CLOSED 說明，沒有報名也沒有加入候補鈕", async () => {
@@ -102,10 +102,33 @@ describe("會員課程場次頁（Story 8.3）", () => {
   });
 
   it("已有有效報名者（already_enrolled）：額滿也不顯示候補區（不顯示加入鈕、也不顯示不開放候補說明）", async () => {
-    setup(res(200, [session(7, 0, 400, { waitlist_open: true, already_enrolled: true })]));
+    setup(res(200, [session(7, 0, 400, { waitlist_open: true, already_enrolled: true, my_enrollment_status: "enrolled" })]));
     expect(await screen.findByText("額滿")).toBeTruthy();
+    expect(screen.getByText("已報名")).toBeTruthy(); // Story 8.9：已報名徽章
     expect(screen.queryByRole("button", { name: /^加入候補/ })).toBeNull();
     expect(screen.queryByText(/不開放候補/)).toBeNull();
+  });
+
+  it("已報名且有剩餘名額：有「已報名」徽章，沒有「報名」連結", async () => {
+    setup(res(200, [session(7, 2, 400, { already_enrolled: true, my_enrollment_status: "enrolled" })]));
+    expect(await screen.findByText("已報名")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /^報名/ })).toBeNull();
+  });
+
+  it("徽章依報名狀態：待繳費連到課程報名分頁、候補顯示「候補順位 N」、出席／缺席用狀態字典", async () => {
+    setup(res(200, [
+      session(1, 2, 400, { already_enrolled: true, my_enrollment_status: "pending_payment" }),
+      session(2, 0, 400, { already_enrolled: true, my_enrollment_status: "waitlisted", my_waitlist_position: 3 }),
+      session(3, 2, 400, { already_enrolled: true, my_enrollment_status: "attended" }),
+      session(4, 2, 400, { already_enrolled: true, my_enrollment_status: "absent" }),
+    ]));
+    expect(await screen.findByText("待繳費")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "前往付款" }).getAttribute("href")).toBe("/m/records?tab=courses");
+    expect(screen.getByText("候補順位 3")).toBeTruthy();
+    expect(screen.getByText("出席")).toBeTruthy();
+    expect(screen.getByText("缺席")).toBeTruthy();
+    expect(screen.queryByText("已報名")).toBeNull();
+    expect(screen.queryByRole("link", { name: /^報名/ })).toBeNull();
   });
 
   it("沒有場次：顯示「目前沒有開放報名的場次」", async () => {

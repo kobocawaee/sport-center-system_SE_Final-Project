@@ -895,6 +895,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/enrollments/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Enrollments
+         * @description 本人的報名紀錄，依場次開始時間由新到舊。候補附即時順位；待繳費附期限與 server_now；已報名附可退金額。
+         */
+        get: operations["list_my_enrollments_api_v1_enrollments_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/enrollments/{enrollment_id}/cancel": {
         parameters: {
             query?: never;
@@ -1820,6 +1840,57 @@ export interface components {
             /** Email */
             email?: string | null;
         };
+        /**
+         * MyEnrollmentOut
+         * @description 會員本人的報名紀錄（Story 8.9）。不適用的欄位恆存在、值為 null。
+         */
+        MyEnrollmentOut: {
+            /** Id */
+            id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "enrolled" | "waitlisted" | "pending_payment" | "attended" | "absent" | "cancelled";
+            /** Amount Payable */
+            amount_payable: number | null;
+            session: components["schemas"]["MyEnrollmentSession"];
+            /** Waitlist Position */
+            waitlist_position: number | null;
+            /** Payment Deadline */
+            payment_deadline: string | null;
+            /** Server Now */
+            server_now: string | null;
+            /** Refundable Amount */
+            refundable_amount: number | null;
+            /** Cancellable */
+            cancellable: boolean;
+        };
+        /** MyEnrollmentSession */
+        MyEnrollmentSession: {
+            /** Id */
+            id: number;
+            /** Course Name */
+            course_name: string;
+            /** Classroom Name */
+            classroom_name: string;
+            /** Coach Name */
+            coach_name: string;
+            /**
+             * Session Date
+             * Format: date
+             */
+            session_date: string;
+            /** Start At */
+            start_at: string;
+            /** End At */
+            end_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "cancelled";
+        };
         /** MyEntryOut */
         MyEntryOut: {
             /** Id */
@@ -2298,6 +2369,8 @@ export interface components {
             already_enrolled?: boolean | null;
             /** Waitlist Cutoff Hours */
             waitlist_cutoff_hours?: number | null;
+            /** My Enrollment Status */
+            my_enrollment_status?: ("enrolled" | "waitlisted" | "pending_payment" | "attended" | "absent") | null;
         };
         /** SlotOut */
         SlotOut: {
@@ -5604,6 +5677,44 @@ export interface operations {
             };
             /** @description ROLL_CALL_NOT_OPEN（開始前 30 分鐘前）／ROLL_CALL_CLOSED（開始日當天之後）／SESSION_NOT_OPEN（已停課）／ENROLLMENT_NOT_ROLLCALLABLE（報名不是已報名、出席、缺席；整筆回滾） */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_my_enrollments_api_v1_enrollments_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyEnrollmentOut"][];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：員工（僅會員可查詢） */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

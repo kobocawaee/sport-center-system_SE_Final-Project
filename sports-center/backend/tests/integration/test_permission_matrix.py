@@ -160,6 +160,7 @@ EXPECTED_ROLES: dict[str, frozenset[str]] = {
     "POST /api/v1/sessions/{session_id}/cancel": frozenset({"ops_manager"}),  # Story 8.2：停課
     "POST /api/v1/sessions/{session_id}/waitlist": frozenset({"member"}),  # Story 8.4：加入候補（enroll）
     "POST /api/v1/enrollments/{enrollment_id}/cancel": frozenset({"member"}),  # Story 8.5：取消報名（enroll）
+    "GET /api/v1/enrollments/me": frozenset({"member"}),  # Story 8.9：本人報名紀錄（enroll）
     "GET /api/v1/coach/sessions": frozenset({"coach"}),  # Story 8.7：教練課表（view_own_schedule）
     "GET /api/v1/sessions/{session_id}/roster": frozenset({"coach"}),  # Story 8.7：報名名單（view_roster）
     "POST /api/v1/sessions/{session_id}/roll-call": frozenset({"coach"}),  # Story 8.8：課程點名（take_attendance）
