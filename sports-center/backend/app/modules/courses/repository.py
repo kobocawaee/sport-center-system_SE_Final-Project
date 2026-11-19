@@ -19,8 +19,13 @@ def list_courses(session: Session) -> list[dict]:
 
 
 def get_course(session: Session, course_id: int, *, for_update: bool = False) -> dict | None:
-    lock = " FOR UPDATE OF c" if for_update else ""
-    row = session.execute(text(f"{_SELECT} WHERE c.id = :id{lock}"), {"id": course_id}).mappings().first()
+    if for_update:
+        # 單表上鎖：帶 JOIN 的 FOR UPDATE OF c 在等鎖後，若 coach_id／classroom_id 已被別人改掉，
+        # PostgreSQL 以新版本重檢 JOIN 條件會把整列濾掉（假 404、且其實沒鎖到）。先鎖 course 列，再不加鎖讀完整列。
+        locked = session.execute(text("SELECT id FROM course WHERE id = :id FOR UPDATE"), {"id": course_id}).first()
+        if locked is None:
+            return None
+    row = session.execute(text(f"{_SELECT} WHERE c.id = :id"), {"id": course_id}).mappings().first()
     return dict(row) if row else None
 
 
