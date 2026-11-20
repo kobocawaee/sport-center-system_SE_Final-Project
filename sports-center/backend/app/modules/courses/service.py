@@ -90,10 +90,24 @@ def _conflict_details(uow: UnitOfWork, course_id: int, coach_id: int, classroom_
     }
 
 
+def _lock_schedule(uow: UnitOfWork, coach_ids: set[int], classroom_ids: set[int]) -> None:
+    """排程鎖：先鎖教練（staff、id 由小到大），再鎖教室（venue、id 由小到大）。呼叫前須已鎖課程列。
+
+    鎖順序固定 course → staff → venue。教練／教室時段的 EXCLUDE 約束會讓同教練（教室）的並行寫入互相等待而死結
+    （Story 4.5 同類），所以寫 `course_session` 前先讓相關請求在這裡排隊；
+    改教練／教室要「舊＋新」都鎖，否則兩門課互換教練時雙方鎖的是不同列、不排隊，仍會互等對方的舊場次。
+    """
+    for coach_id in sorted(coach_ids):
+        identity.lock_staff(uow, coach_id)
+    for classroom_id in sorted(classroom_ids):
+        venues.get_venue(uow, classroom_id, for_update=True)
+
+
 def update_course(engine: Engine, clock: Clock, course_id: int, data: CourseUpdate) -> dict:
     """先鎖課程列，再以合併後的值檢查；改教練或教室時同交易同步未來 open 場次，衝突整筆拒絕。
 
     教練、教室只在「有改」時才檢查（避免教練日後停用，改價格也被擋）；名額在名額或教室有改時檢查。
+    有改教練或教室時，鎖完課程列後先鎖舊＋新教練、舊＋新教室（`_lock_schedule`），再做檢查與同步。
     """
     changes = {f: getattr(data, f) for f in data.model_fields_set}
     with open_uow(engine, clock) as uow:
@@ -101,6 +115,12 @@ def update_course(engine: Engine, clock: Clock, course_id: int, data: CourseUpda
         if current is None:
             raise DomainError("NOT_FOUND")
         after = {**current, **changes}
+        if after["coach_id"] != current["coach_id"] or after["classroom_id"] != current["classroom_id"]:
+            _lock_schedule(
+                uow,
+                {current["coach_id"], after["coach_id"]},
+                {current["classroom_id"], after["classroom_id"]},
+            )
         if "coach_id" in changes:
             _check_coach(uow, after["coach_id"])
         if "classroom_id" in changes:
@@ -138,7 +158,7 @@ def _overlap_details(uow: UnitOfWork, coach_id: int, classroom_id: int, start_at
 
 
 def create_session(engine: Engine, clock: Clock, course_id: int, data: SessionCreate) -> dict:
-    """先鎖課程列（與 PATCH /courses 同序），檢查營業時間與是否已過去，再寫入；EXCLUDE 違反轉 409。"""
+    """先鎖課程列（與 PATCH /courses 同序），再鎖該課程目前的教練與教室，檢查營業時間與是否已過去，再寫入；EXCLUDE 違反轉 409。"""
     start, end = to_taipei(data.start_at), to_taipei(data.end_at)
     if end <= start:  # schema 驗證在一方無時區時會略過比較，換算成台北時間後再擋一次
         raise DomainError("VALIDATION_ERROR", {"fields": [{"field": "end_at", "reason": "結束時間須晚於開始時間"}]})
@@ -146,6 +166,7 @@ def create_session(engine: Engine, clock: Clock, course_id: int, data: SessionCr
         course = repo.get_course(uow.session, course_id, for_update=True)
         if course is None:
             raise DomainError("NOT_FOUND")
+        _lock_schedule(uow, {course["coach_id"]}, {course["classroom_id"]})  # 與 PATCH 同序：course → staff → venue
         room = venues.get_venue(uow, course["classroom_id"])
         within_venue_hours(start, end, room["open_time"], room["close_time"])
         if start <= uow.now:

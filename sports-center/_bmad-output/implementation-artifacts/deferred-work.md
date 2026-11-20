@@ -708,7 +708,7 @@
   evidence: `venues/service.py` 的場地更新不查詢 `course`；`courses/service.py` 只在新增與修改課程時檢查 `usage_mode` 與 `capacity`（僅在有改教練／教室／名額時）。
 - source_spec: `spec-8-1-課程維護.md`
   summary: 課程維護的並行競態：`PATCH /courses` 只鎖課程列，不鎖教室列；與同時發生的場地容量縮小（venues PATCH）互不排隊，可能讓名額大於新容量。窄窗口、僅營運主管與系統管理員同時操作才會發生。
-  evidence: `courses/service.py` `update_course`；場地鎖順序為 member → venue → 其他列，課程維護沒有會員，若要補鎖須在鎖課程前先鎖教室並跑並行測試。
+  evidence: `courses/service.py` `update_course`；場地鎖順序為 member → venue → 其他列，課程維護沒有會員，若要補鎖須在鎖課程前先鎖教室並跑並行測試。【「有改教室」的情況已於 2026-11-20 在 story-9.1 分支處理：改教室時鎖舊＋新教室列，見下方 8.1 並行死結條目；只改名額、不改教室時仍未鎖教室列。】
 - source_spec: `spec-8-1-課程維護.md`
   summary: 【給 Story 8.2、8.3】`course_session` 表本張只建結構、沒有寫入程式。8.2 寫入場次時要自行填 `session_date`（台北日期，DB CHECK 要求與 `start_at` 一致）、鎖課程列（與 8.1 的 `PATCH /courses` 同序，避免改教練與排場次互相等待 EXCLUDE）；停課時 EXCLUDE 只對 `status='open'` 生效。8.3 的報名端要檢查 `course.status='active'`（8.1 AC7 的「報名被拒」部分）並補測試。8.2 的 `COURSE_SCHEDULE_CONFLICT` 不帶 `details.context`（前端依此顯示 EXPERIENCE 原建議行）。
   evidence: `migrations/versions/0018_course.py`；`frontend/src/shared/errors.ts` `suggestionForError`。
@@ -870,3 +870,12 @@
 ## Deferred from: code review of spec-9-1-檢視營運儀表板.md (2026-11-20)
 
 - 營運儀表板的場地使用率（`open_time`／`close_time`）與滿班率（`seat_limit`）以「目前」的值計算：開放時間或名額改過後，歷史期間的數字會被回溯重算。spec 明定如此，且系統沒有場地／課程的異動歷史；要準確需新增異動快照或歷史表。待有異動紀錄／稽核需求（Epic 10）時一併決定。（`reporting/queries.py` `reservation_hours`、`course_fill`）
+
+## Deferred from: Story 8.1 並行死結修正（2026-11-20，在 story-9.1 分支修正）
+
+- source_spec: `spec-8-1-課程維護.md`
+  summary: 【Story 8.1 的問題，已於 2026-11-20 在 story-9.1 分支修正；spec-8-1 未改】`PATCH /courses/{id}` 只鎖課程列（spec-8-1 第 27 行），兩個請求把不同課程改成同一教練同一時段，約 45% 在 `sync_future_sessions` 的 UPDATE 因教練時段 EXCLUDE 約束互等而死結（`DeadlockDetected`，500，不是 EXCLUDE 違反所以沒轉成 409）；兩門課互換教練（乙→丙、丙→乙）時只鎖「新」教練仍會死結。新增場次（`POST /courses/{id}/sessions`）同樣只鎖課程列，與 PATCH 有同類風險。8.1 review 曾以「需並行才會出現」駁回相近問題。
+  修法：比照 Story 4.5，`courses/service.py` 的 `_lock_schedule` 在鎖完課程列後先鎖教練（`identity.lock_staff`，id 由小到大）、再鎖教室（`venues.get_venue(for_update=True)`，id 由小到大）；PATCH 有改教練或教室時鎖「舊＋新」，POST 場次鎖課程目前的教練與教室。鎖順序固定 course → staff → venue；其他流程（場地 PATCH 的 member → venue、員工 PATCH、停課的 course → session、報名點名的 member → session → enrollment）都不會在持有 venue／staff 鎖後再取 course，沒有反向。
+  evidence: `tests/concurrency/test_enrollment_concurrency.py`：原「兩個PATCH同時把不同課程改成同一教練」、新增「兩門課同時互換教練」（拿掉鎖 10/10 回死結、只鎖新教練 10/10 回死結）、「排程鎖」6 個參數化案例（決定性：另一交易持 staff／venue 列鎖時 POST／PATCH 必須等待；拿掉鎖或只鎖新教練時失敗）。POST 與 PATCH 同時搶同一教練時段的時序競態在本機 200 回合都沒撞到死結（POST 太快先提交），所以 POST 的鎖只由決定性的「排程鎖」測試證明。
+  residual: 鎖用 `FOR UPDATE`，會讓同一教練／教室的外鍵寫入（例如另一個請求新增該教練的課程）排隊到交易結束；課程維護流量低，視為可接受。
+

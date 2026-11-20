@@ -447,6 +447,35 @@ def test_兩個PATCH同時把不同課程改成同一教練_恰一個成功_無�
     record(request, "兩PATCH改同一教練（不同課程）", 2, 0, secs, "1 成功／COURSE_SCHEDULE_CONFLICT 1")
 
 
+def test_兩門課同時互換教練_兩邊都被擋成COURSE_SCHEDULE_CONFLICT_無500_場次不變(cenv, request):
+    """課程1 乙→丙、課程2 丙→乙，同一時段：不論先後都會撞到對方的舊場次，序列化後兩者皆 409。
+    只鎖「新」教練時雙方鎖的是不同列、不排隊，寫入時互等對方的舊場次而死結（500）；須鎖舊＋新教練。"""
+    app, engine, ids, *_ = setup(cenv)
+    ops = client(app, "ops_manager")
+    c03 = _coach(engine, "c03")
+    x = make(ops, ids, name="X課", coach_id=ids["c01"], classroom_id=ids["韻律教室"])
+    y = make(ops, ids, name="Y課", coach_id=c03, classroom_id=ids["小教室"])
+    sx = add_session(engine, x["id"], ids["c01"], ids["韻律教室"], T1)
+    sy = add_session(engine, y["id"], c03, ids["小教室"], T1)
+    c1, c2 = client(app, "ops_manager"), client(app, "ops_manager")
+    total = 0.0
+    for i in range(ROUNDS):
+        results, secs = blast([
+            lambda: c1.patch(f"/api/v1/courses/{x['id']}", json={"coach_id": c03}),
+            lambda: c2.patch(f"/api/v1/courses/{y['id']}", json={"coach_id": ids["c01"]}),
+        ])
+        total += secs
+        no_errors(results)
+        assert [code_of(r) for r in results] == [(409, "COURSE_SCHEDULE_CONFLICT")] * 2, (i, [r.text for r in results])
+        assert courses_session_coaches(engine, sx, sy) == (ids["c01"], c03), i
+        _no_overlap(engine)
+    record(request, f"兩門課互換教練 x{ROUNDS}", ROUNDS, 0, total, "每回兩者皆 COURSE_SCHEDULE_CONFLICT，無死結")
+
+
+def courses_session_coaches(engine, *session_ids) -> tuple:
+    return tuple(rows(engine, "SELECT coach_id FROM course_session WHERE id=:i", i=i)[0]["coach_id"] for i in session_ids)
+
+
 def test_同一課程兩個PATCH同時改成不同教練_無死結_教練一致無重疊(cenv, request):
     """課程列鎖使兩個 PATCH 排隊：預期兩者皆 200（後者覆蓋），或其中一個 409 `COURSE_SCHEDULE_CONFLICT`；
     最終課程教練為兩者之一，且場次教練與課程一致、無時段重疊。"""
@@ -496,6 +525,41 @@ def test_PATCH改教練與新增場次並行_恰一個成功_無重疊(cenv, req
     ), [r.text for r in results]
     _no_overlap(engine)
     record(request, "PATCH改教練 vs 新增場次", 2, 0, secs, "1 成功／COURSE_SCHEDULE_CONFLICT 1")
+
+
+@pytest.mark.parametrize("op, table, which", [
+    ("post", "staff", "目前教練"), ("post", "venue", "目前教室"),
+    ("patch_coach", "staff", "舊教練"), ("patch_coach", "staff", "新教練"),
+    ("patch_room", "venue", "舊教室"), ("patch_room", "venue", "新教室"),
+])
+def test_排程鎖_新增場次與改教練教室必須先鎖相關教練教室列(cenv, op, table, which):
+    """決定性驗證（不靠時序）：另一交易持有該 staff／venue 列的 FOR NO KEY UPDATE（不擋外鍵檢查的 KEY SHARE，只擋同樣要 FOR UPDATE 的人）時，請求必須被擋住，放鎖後才完成。
+    PATCH 要鎖「舊＋新」，只鎖新的話兩門課互換教練不會排隊；POST 要鎖課程目前的教練與教室。"""
+    app, engine, ids, *_ = setup(cenv)
+    ops = client(app, "ops_manager")
+    x = make(ops, ids, name="X課", coach_id=ids["c01"], classroom_id=ids["韻律教室"])
+    add_session(engine, x["id"], ids["c01"], ids["韻律教室"], T1)
+    target = {
+        ("post", "目前教練"): ids["c01"], ("post", "目前教室"): ids["韻律教室"],
+        ("patch_coach", "舊教練"): ids["c01"], ("patch_coach", "新教練"): ids["c02"],
+        ("patch_room", "舊教室"): ids["韻律教室"], ("patch_room", "新教室"): ids["小教室"],
+    }[(op, which)]
+    c = client(app, "ops_manager")
+    call = {
+        "post": lambda: c.post(f"/api/v1/courses/{x['id']}/sessions",
+                               json={"start_at": "2026-11-10T10:00:00+08:00", "end_at": "2026-11-10T11:00:00+08:00"}),
+        "patch_coach": lambda: c.patch(f"/api/v1/courses/{x['id']}", json={"coach_id": ids["c02"]}),
+        "patch_room": lambda: c.patch(f"/api/v1/courses/{x['id']}", json={"classroom_id": ids["小教室"]}),
+    }[op]
+    with engine.connect() as holder, ThreadPoolExecutor(1) as pool:
+        holder.execute(text(f"SELECT id FROM {table} WHERE id = :i FOR NO KEY UPDATE"), {"i": target})
+        fut = pool.submit(call)
+        time.sleep(0.8)
+        blocked = not fut.done()
+        holder.rollback()
+        res = fut.result(timeout=15)
+    assert blocked, f"{op} 沒有等待{which}的列鎖（應先鎖 course → staff → venue）"
+    assert res.status_code in (200, 201), res.text
 
 
 def test_同課程PATCH改教室與新增場次並行_都不假404_場次教室與課程一致(cenv, request):
