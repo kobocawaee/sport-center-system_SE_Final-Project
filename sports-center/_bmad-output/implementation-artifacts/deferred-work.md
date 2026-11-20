@@ -620,7 +620,7 @@
   summary: 票券退費金額四捨五入為 0 時（票價低、次數多或手續費高），`request_refund` 不寫退款列、直接作廢票券，因此沒有 `staff_id` 或時間可查是誰作廢的；NFR-9 只要求退款列記 `staff_id`。專案目前沒有稽核紀錄機制，待稽核機制成形（Epic 7 稽核範圍）後補。（嚴重度：中） 另見 Story 7.3 條目「取消停權沒有記錄是誰取消」（同屬稽核機制，建議一起設計）。
   evidence: `access/payable.request_refund` 在 `amount <= 0` 時只呼叫 `apply_refunded(uow, source_id, 0)`；`member_ticket` 無取消者欄位。
 - source_spec: `spec-6-3-會員票券退費.md`
-  summary: 【給 Epic 9 規則參數維護】Epic 9 提供規則參數編輯端點時，編輯 `punch_card_fee_rate` 必須檢查值介於 0 到 1（含），否則填錯會讓 `punch_card_refund` 拋 `ValueError`，所有計次卡的退費試算與退費都回 500。目前只能直接改資料庫，預設 0.10。
+  summary: 【Story 9.2 已處理（2026-11-20）：`PUT /rule-parameters/{key}` 檢查 `punch_card_fee_rate` 介於 0～1（含），見 `rules/ranges.py`、`test_rule_parameters.py`】【給 Epic 9 規則參數維護】Epic 9 提供規則參數編輯端點時，編輯 `punch_card_fee_rate` 必須檢查值介於 0 到 1（含），否則填錯會讓 `punch_card_refund` 拋 `ValueError`，所有計次卡的退費試算與退費都回 500。目前只能直接改資料庫，預設 0.10。
   evidence: `domain/refund.punch_card_refund` 在 `fee_rate` 不在 0..1 時拋 `ValueError`；`access/payable._refund_quote` 讀 `uow.rules.get("punch_card_fee_rate")` 後直接傳入，無範圍檢查；目前無編輯端點。
 
 ## Deferred from: code review of spec-6-4-場地停用時取消既有場地預約.md (2026-11-16)
@@ -653,7 +653,7 @@
   summary: 【Story 7.3 已處理（2026-11-17）：suspension 新增 trigger_violation_id，點數與觸發集合以違規 id 判斷；同一次排程多筆違規不再少算，見 test_violations.py::test_D1_*】【給 Story 7.3】同一次排程 tick 內多筆違規少算點數的實際情境（上方「點數用 created_at…已知例外」條目補充）：同一會員有多筆未到場在同一次排程 tick 處理時（例如 api 停機後重啟、筆電休眠後恢復、用開發時鐘一次快轉多天），違規的 created_at 會與停權相同，停權後的點數會少算。示範與測試時這種情況不少見，不是罕見情況。建議 7.3 處理撤銷與取消停權時一併評估：在 `suspension` 存觸發的違規 id（需新增 migration），點數改以違規 id 為基準。（嚴重度：中）
   evidence: `compliance/repository.py` `count_points`；`booking/no_show_job.handle` 每筆違規共用該次 tick 的 `now`。
 - source_spec: `spec-7-2-自動停權與停權檢查.md`
-  summary: 【給 Epic 9 規則參數維護】編輯 `suspension_days` 須為 ≥ 1 的整數、`suspension_threshold` 須為 ≥ 1 的整數；否則 `_evaluate_suspension` 會算出結束日早於開始日（等於沒停權），或 0 點門檻使每次記點都停權，非數字則讓 `record_violation` 整筆回滾。與 6.3 留下的 `punch_card_fee_rate` 範圍檢查放在同一處實作（見 `spec-6-3-會員票券退費.md` 條目，互相引用）。目前只能直接改資料庫。
+  summary: 【Story 9.2 已處理（2026-11-20）：`suspension_days`（1～3650）、`suspension_threshold`（1～1000）皆為整數範圍檢查，非數字回 400，見 `rules/ranges.py`】【給 Epic 9 規則參數維護】編輯 `suspension_days` 須為 ≥ 1 的整數、`suspension_threshold` 須為 ≥ 1 的整數；否則 `_evaluate_suspension` 會算出結束日早於開始日（等於沒停權），或 0 點門檻使每次記點都停權，非數字則讓 `record_violation` 整筆回滾。與 6.3 留下的 `punch_card_fee_rate` 範圍檢查放在同一處實作（見 `spec-6-3-會員票券退費.md` 條目，互相引用）。目前只能直接改資料庫。
   evidence: `compliance/service.py` `_evaluate_suspension` 以 `int(uow.rules.get(...))` 直接使用，無範圍檢查；目前無規則編輯端點。
 - source_spec: `spec-7-2-自動停權與停權檢查.md`
   summary: 【Story 7.3 已處理（2026-11-17）：find_active_suspension 與 count_points、取消停權都以 trigger_violation_id 排序；重疊停權測試見 test_violations.py::test_重疊停權_*】【給 Story 7.3】「目前是否停權中」（`find_active_suspension`，取結束日最晚）與「點數基準」（`count_points`，取最晚 `created_at`）在停權重疊或 7.3 取消部分停權時可能不一致；7.3 實作取消停權時，兩處要用同一個排序規則核對，並補重疊停權的測試。
@@ -879,3 +879,7 @@
   evidence: `tests/concurrency/test_enrollment_concurrency.py`：原「兩個PATCH同時把不同課程改成同一教練」、新增「兩門課同時互換教練」（拿掉鎖 10/10 回死結、只鎖新教練 10/10 回死結）、「排程鎖」6 個參數化案例（決定性：另一交易持 staff／venue 列鎖時 POST／PATCH 必須等待；拿掉鎖或只鎖新教練時失敗）。POST 與 PATCH 同時搶同一教練時段的時序競態在本機 200 回合都沒撞到死結（POST 太快先提交），所以 POST 的鎖只由決定性的「排程鎖」測試證明。
   residual: 鎖用 `FOR UPDATE`，會讓同一教練／教室的外鍵寫入（例如另一個請求新增該教練的課程）排隊到交易結束；課程維護流量低，視為可接受。
 
+
+## Deferred from: code review of spec-9-2-規則參數設定 (2026-11-20)
+
+- 規則參數允許範圍的邊界值（`punch_card_fee_rate` 0／1、`suspension_days` 3650、`waitlist_cutoff_hours` 720、`checkin_window_minutes` 1440、`suspension_threshold` 1）沒有跑過消費端流程（票券退費、停權、候補遞補、點交）的整合測試。以程式閱讀判斷不會溢位，補參數化測試即可確認。

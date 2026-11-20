@@ -24,6 +24,7 @@ export const ROUTE_PERMISSION = {
   "/s/schedule": "view_own_schedule",
   "/s/schedule/:sessionId": "view_roster",
   "/s/dashboard": "view_dashboard",
+  "/s/rule-params": "manage_rule_params",
 } as const;
 
 /**

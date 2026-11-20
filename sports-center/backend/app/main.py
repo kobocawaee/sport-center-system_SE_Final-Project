@@ -36,6 +36,8 @@ from app.modules.payments import errors as _payments_errors  # noqa: F401  匯�
 from app.modules.payments.router import router as payments_router
 from app.modules.payments.source import register_source_if_absent
 from app.modules.reporting.router import router as dashboard_router
+from app.modules.rules import errors as _rules_errors  # noqa: F401  匯入即註冊錯誤碼
+from app.modules.rules.router import router as rules_router
 from app.modules.venues.router import router as venues_router
 from app.platform.notify import register_notifier
 from app.platform.auth import auth_router
@@ -142,6 +144,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(counter_members_tickets_router, prefix="/api/v1")
     app.include_router(counter_reservations_router, prefix="/api/v1")
     app.include_router(dashboard_router, prefix="/api/v1")
+    app.include_router(rules_router, prefix="/api/v1")
     # 三層機制之一：dev tools 未啟用時不註冊，請求得到 404
     if settings.dev_tools_enabled:
         app.include_router(dev_router)

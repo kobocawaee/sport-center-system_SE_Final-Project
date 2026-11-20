@@ -23,6 +23,7 @@ import PendingPaymentPanel from "./features/booking/PendingPaymentPanel";
 import { can } from "./features/auth/permissions";
 import { OccupancySection } from "./features/occupancy/OccupancySection";
 import PricingPage from "./features/pricing/PricingPage";
+import RuleParamsPage from "./features/ruleParams/RuleParamsPage";
 import DashboardPage from "./features/dashboard/DashboardPage";
 import CoursesPage from "./features/courses/CoursesPage";
 import CoachRosterPage from "./features/courses/CoachRosterPage";
@@ -159,6 +160,14 @@ export default function App() {
           element={
             <RequireAuth permission={ROUTE_PERMISSION["/s/dashboard"]}>
               <DashboardPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/s/rule-params"
+          element={
+            <RequireAuth permission={ROUTE_PERMISSION["/s/rule-params"]}>
+              <RuleParamsPage />
             </RequireAuth>
           }
         />

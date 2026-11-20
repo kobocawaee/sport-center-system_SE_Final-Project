@@ -37,7 +37,7 @@ OWNER: dict[str, str] = {
     "category_discount": "identity", "notification": "identity",
     "violation": "compliance", "suspension": "compliance",
     "course": "courses", "course_session": "courses", "enrollment": "courses",
-    "rule_parameter": "platform", "login_throttle": "platform",
+    "rule_parameter": "rules", "rule_parameter_log": "rules", "login_throttle": "platform",
 }
 
 # 現有的跨模組讀取：(模組內檔案, 被讀取的他模組表)。由實際掃描產生（2026-11-19；D1 擴大後 2026-11-20 重掃，無增項）；identity 沒有跨模組讀取。

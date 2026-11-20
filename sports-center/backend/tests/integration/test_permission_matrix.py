@@ -183,6 +183,8 @@ EXPECTED_ROLES: dict[str, frozenset[str]] = {
     "GET /api/v1/dashboard/utilization": frozenset({"ops_manager"}),
     "GET /api/v1/dashboard/fill-rate": frozenset({"ops_manager"}),
     "GET /api/v1/dashboard/revenue": frozenset({"ops_manager"}),
+    "GET /api/v1/rule-parameters": frozenset({"ops_manager"}),  # Story 9.2：規則參數（manage_rule_params）
+    "PUT /api/v1/rule-parameters/{key}": frozenset({"ops_manager"}),
 }
 
 # 只在 dev tools 啟用時存在的路由（例外）：新增 /api/dev/* 路由須同步更新此集合
