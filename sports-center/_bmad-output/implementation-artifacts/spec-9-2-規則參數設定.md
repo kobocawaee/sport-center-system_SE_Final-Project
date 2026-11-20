@@ -138,6 +138,15 @@ context:
 
 **上限：** 採人工決定 A；上限表在 Boundaries，範圍由後端單一來源回傳 `min`／`max`／`integer`。
 
+**生效方式標註（code review 決定 D1，偏離 EXPERIENCE Flow 5 文案）：** EXPERIENCE Flow 5 的提示「已儲存，只影響之後建立的交易」只對三個參數成立。實際查程式：`payment_deadline_hours`、`reservation_window_days`、`reservation_daily_cap_hours` 在建立交易時使用，是 `new_only`；其餘七個在執行當下才讀，是 `immediate`，既有預約與報名也適用——`checkin_window_minutes`（點交與未到場判定，`booking/service.py`、`no_show_job.py`）、`punch_card_fee_rate`（`access/payable.py`）、`suspension_threshold`／`suspension_days`（記點，`compliance/service.py`）、`reservation_cancel_refund_days_before`（`booking/payable.py`）、`session_cancel_refund_hours_before`（`courses/service.py`）、`waitlist_cutoff_hours`（遞補與 job）。因此單一來源 `rules/ranges.py` 的每個參數帶 `effect`，GET／PUT 回傳；畫面在說明下方顯示生效方式，儲存成功提示依 `effect` 顯示，頁首總述改為「每個參數的生效方式不同…」。`new_only` 的說明為「只影響之後建立的交易，既有預約與報名不受影響」，提示為「已儲存，只影響之後建立的交易」。`immediate` 的說明與提示（「已儲存，」＋說明）依參數分別寫，因為各參數影響的對象不同：
+- `checkin_window_minutes`、`reservation_cancel_refund_days_before`、`session_cancel_refund_hours_before`、`waitlist_cutoff_hours`：「立即生效，既有預約／報名也適用」
+- `punch_card_fee_rate`：「立即生效，已購買的票券退費也適用」
+- `suspension_threshold`、`suspension_days`：「立即生效，之後的違規記點判定使用新值」
+
+這些文字的單一來源是 `frontend/src/features/ruleParams/ruleParamsApi.ts`（`effectText`、`savedText`），`RuleParamsPage.test.tsx` 對 7 個 `immediate` 參數與 3 個 `new_only` 參數逐一斷言。`tests/unit/test_rule_param_ranges.py` 對 10 個參數逐一斷言。若日後某個參數的消費端改成建立時快照，要同步改 `effect`。
+
+**參數組合不加限制（code review 決定 D2）：** 參數之間的組合（例如場地預約全額退費期限大於預約窗口，使新預約一建立就已過全額退費截止）不會造成錯誤，只會讓某些規則不成立，屬營運判斷，不加限制。
+
 ## Verification
 
 **Commands:**
@@ -148,3 +157,27 @@ context:
 
 **Manual checks (if no CLI):**
 - `APP_ENV=demo ENABLE_DEV_TOOLS=true docker compose up`，營運主管進「規則參數」：每日預約上限 2→3 顯示「已儲存，只影響之後建立的交易」；填 0 欄位標紅；於 1280px 與 390px 無橫向溢出。
+
+### Review Findings
+
+（code review 2026-11-20；4 層審查＋人工查核 6 個重點）
+
+- [x] [Review][Decision] （已處理：選 1，並擴大為 10 個參數逐一標註 `effect`，見 Design Notes）退費期限、候補截止在「執行當下」才讀取，改值會追溯影響既有預約／報名，與畫面文案「只影響之後建立的交易」不符 — `booking/payable.py:44`（`reservation_cancel_refund_days_before`）、`courses/service.py:306,328`（`session_cancel_refund_hours_before`）、`courses/jobs.py:16,28` 與 `courses/service.py:195,216,252`（`waitlist_cutoff_hours`）都是取消／遞補／排程當下讀目前值。例：已付款預約的退費期限由 3 天改成 7 天，該預約取消時就改用 7 天；候補截止調高，既有候補會被 job 取消並通知。選項：(a) 只改文案，把畫面與 API 說明改成準確描述（繳費期限、預約窗口、每日上限確實只影響新交易，退費期限／候補截止則是即時生效）；(b) 在交易建立時快照該值（要加欄位與 migration，影響 Epic 4／8）；(c) 維持現狀並接受。
+- [x] [Review][Decision] （已處理：選 3，不加限制，記於 Design Notes）參數之間的關係沒有檢查：「場地預約全額退費期限（天）」大於「預約窗口（天）」時，新預約一建立就已過全額退費截止，「全額退費」永遠不成立（`reservation_refund` 以 `use_date − days` 為截止）。同理「課程全額退費期限（小時）」大於可報名的提前量時也一樣。候補截止與繳費期限的組合不會出錯（`min(now+繳費期限, start_at)`），只是行為改變。選項：(a) 後端加關係限制（要定義規則與錯誤碼）；(b) 只在畫面提示；(c) 不處理。你說明不要自行加限制，所以只列決策。
+- [x] [Review][Patch] （已修正並做變異驗證）`punch_card_fee_rate` 傳 JSON `-0.0` 會存成字串 `"-0"` 並寫一筆 log — `rules/ranges.py` `normalize`；`float("-0")` 回傳 `-0.0`。修法：結果為 0 時回 `"0"`；並補測試。
+- [x] [Review][Patch] （已修正並做變異驗證）前端 `parseInput` 接受 `0x10`、`1e2`、`0b11`，會送出與畫面文字不同的數字 — `frontend/src/features/ruleParams/ruleParamsApi.ts`。修法：只接受十進位文字（正則）；並補測試。
+- [x] [Review][Patch] （已修正並做變異驗證）`errors.ts` 的 `OUT_OF_WINDOW` 訊息寫死「第 14 天」，預約窗口可調後會誤導 — `frontend/src/shared/errors.ts:41`。修法：改成不含天數的文字（後端 booking 的訊息已是「使用日不在可預約的範圍內」）；先確認是否有畫面直接顯示它。
+- [x] [Review][Patch] （已修正並做變異驗證）測試補強：(1) 超過 4300 位的整數（Python JSON 位數上限）回 400、(2) `-0.0` 不寫 `-0`、(3) `test_非數字回400_訊息不含輸入值` 的 `"7" not in res.text` 太弱、(4) 前端「儲存成功後欄位以伺服器值重置」沒有斷言。
+- [x] [Review][Defer] 允許範圍的邊界值（手續費 0／1、停權 3650、候補 720、點交 1440 等）沒有跑過消費端流程的整合測試 — deferred: 上限是人工決定 A；只需參數化測試，風險限邊界值。以我讀的程式看，`date + 3650 天`、`make_interval(hours=>720)`、費率 0／1 都不會溢位。
+
+**Rejected（附理由）**
+- 資料庫的 `param_value` 被手動改成非數字 → GET／PUT 回 500（Blind、Edge）：該欄位只由 migration 種子與本 PUT 寫入，PUT 只寫 `normalize` 後的數字；所有消費端本來就 `int()`／`Decimal()` 它。這不是並行問題，只有人工改庫才會發生，不值得加防呆。
+- `float` 誤差（0.15000000000000002）：實測 `float(Decimal("0.15"))` 為 `0.15`；資料庫存字串，轉換只發生在輸出，輸入以 `Decimal(repr(raw))` 處理。
+- 儲存後多一次 `lock_one`：同一交易內已持鎖，只多一次查詢，不會 500 或資料錯誤。
+- 另一位主管同時改同一參數，畫面欄位被重置：key 只含該列自己的 `updated_at`，自己存別列不會重置；只有同一參數被別人改過才換成伺服器新值，不會寫錯資料也不會 500。
+- 400 `VALIDATION_ERROR` 的欄位文字不是「數值超出允許範圍」：UI 只送有限數字，這個 400 在畫面上走不到。
+- migration downgrade 順序與 spec 字面不同：實際順序（DROP TRIGGER → drop_table → DROP FUNCTION）可正確執行，函式被 trigger 引用所以在 trigger 之後才能 drop；DROP TABLE 本身也會帶走 trigger。TRUNCATE 不觸發 row trigger，`conftest` 用 `TRUNCATE … CASCADE` 清表。
+- AC 7「遞補後待繳費報名」沒測：`payment_deadline` 在遞補時寫入欄位，之後沒有程式重算，改規則參數碰不到。
+- spec `status: done` 與 sprint-status 不一致、deferred-work 用行號：只改文件，且修法是改 spec。
+- 403 中途失效導向、焦點、空清單、dirty 指示、log 沒有讀取 API（NFR-9 已 defer）、`old<>new` CHECK、`changed_by` FK、RANGES 與種子漂移測試：沒有實際會發生的壞結果，或屬已同意的範圍；GET 已有「列出 10 個參數」測試。
+- 「390／1280px 沒在瀏覽器測」：你已人工實測。

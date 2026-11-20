@@ -47,3 +47,31 @@ def test_上限採人工決定A():
 
 def test_NaN與無限大被拒():
     assert normalize("suspension_days", D("NaN")) is None and normalize("suspension_days", D("Infinity")) is None
+
+
+def test_負零存成0():
+    assert normalize("punch_card_fee_rate", D("-0.0")) == "0" and normalize("punch_card_fee_rate", D("-0")) == "0"
+
+
+# 生效方式（Story 9.2 審查決定 D1）：依各消費端實際讀取時機逐一核對
+EFFECT_EXPECTED = {
+    "reservation_window_days": "new_only",  # booking/service.py：建立預約時檢查
+    "reservation_daily_cap_hours": "new_only",  # 建立預約時檢查
+    "payment_deadline_hours": "new_only",  # 建立／遞補當下算好存在資料列
+    "checkin_window_minutes": "immediate",  # 點交與未到場判定當下才讀
+    "punch_card_fee_rate": "immediate",  # 退費當下讀（access/payable.py）
+    "suspension_threshold": "immediate",  # 記點當下讀（compliance/service.py）
+    "suspension_days": "immediate",
+    "reservation_cancel_refund_days_before": "immediate",  # 取消當下讀（booking/payable.py）
+    "session_cancel_refund_hours_before": "immediate",  # 取消當下讀（courses/service.py）
+    "waitlist_cutoff_hours": "immediate",  # 遞補與 job 當下讀
+}
+
+
+@pytest.mark.parametrize("key,effect", sorted(EFFECT_EXPECTED.items()))
+def test_每個參數的生效方式標註(key, effect):
+    assert RANGES[key].effect == effect
+
+
+def test_生效方式表涵蓋所有參數():
+    assert set(EFFECT_EXPECTED) == set(RANGES)

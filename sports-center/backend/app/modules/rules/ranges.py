@@ -5,6 +5,10 @@
 """
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Literal
+
+# 生效方式：new_only＝只影響之後建立的交易；immediate＝執行當下才讀，既有預約／報名也適用（Story 9.2 審查決定 D1）
+Effect = Literal["new_only", "immediate"]
 
 
 @dataclass(frozen=True)
@@ -12,23 +16,24 @@ class Range:
     min: Decimal
     max: Decimal
     integer: bool
+    effect: Effect
 
 
-def _int(upper: int) -> Range:
-    return Range(Decimal(1), Decimal(upper), True)
+def _int(upper: int, effect: Effect) -> Range:
+    return Range(Decimal(1), Decimal(upper), True, effect)
 
 
 RANGES: dict[str, Range] = {
-    "reservation_window_days": _int(365),
-    "reservation_daily_cap_hours": _int(24),
-    "payment_deadline_hours": _int(720),
-    "checkin_window_minutes": _int(1440),
-    "punch_card_fee_rate": Range(Decimal(0), Decimal(1), False),
-    "suspension_threshold": _int(1000),
-    "suspension_days": _int(3650),
-    "reservation_cancel_refund_days_before": _int(365),
-    "session_cancel_refund_hours_before": _int(720),
-    "waitlist_cutoff_hours": _int(720),
+    "reservation_window_days": _int(365, "new_only"),
+    "reservation_daily_cap_hours": _int(24, "new_only"),
+    "payment_deadline_hours": _int(720, "new_only"),
+    "checkin_window_minutes": _int(1440, "immediate"),
+    "punch_card_fee_rate": Range(Decimal(0), Decimal(1), False, "immediate"),
+    "suspension_threshold": _int(1000, "immediate"),
+    "suspension_days": _int(3650, "immediate"),
+    "reservation_cancel_refund_days_before": _int(365, "immediate"),
+    "session_cancel_refund_hours_before": _int(720, "immediate"),
+    "waitlist_cutoff_hours": _int(720, "immediate"),
 }
 
 
@@ -41,5 +46,6 @@ def normalize(key: str, value: Decimal) -> str | None:
         if value != value.to_integral_value():
             return None
         return str(int(value))
-    text = format(value.normalize(), "f")
-    return text
+    if value.is_zero():
+        return "0"  # -0.0 也存 "0"，不留 "-0"
+    return format(value.normalize(), "f")

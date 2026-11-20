@@ -879,3 +879,7 @@
   evidence: `tests/concurrency/test_enrollment_concurrency.py`：原「兩個PATCH同時把不同課程改成同一教練」、新增「兩門課同時互換教練」（拿掉鎖 10/10 回死結、只鎖新教練 10/10 回死結）、「排程鎖」6 個參數化案例（決定性：另一交易持 staff／venue 列鎖時 POST／PATCH 必須等待；拿掉鎖或只鎖新教練時失敗）。POST 與 PATCH 同時搶同一教練時段的時序競態在本機 200 回合都沒撞到死結（POST 太快先提交），所以 POST 的鎖只由決定性的「排程鎖」測試證明。
   residual: 鎖用 `FOR UPDATE`，會讓同一教練／教室的外鍵寫入（例如另一個請求新增該教練的課程）排隊到交易結束；課程維護流量低，視為可接受。
 
+
+## Deferred from: code review of spec-9-2-規則參數設定 (2026-11-20)
+
+- 規則參數允許範圍的邊界值（`punch_card_fee_rate` 0／1、`suspension_days` 3650、`waitlist_cutoff_hours` 720、`checkin_window_minutes` 1440、`suspension_threshold` 1）沒有跑過消費端流程（票券退費、停權、候補遞補、點交）的整合測試。以程式閱讀判斷不會溢位，補參數化測試即可確認。

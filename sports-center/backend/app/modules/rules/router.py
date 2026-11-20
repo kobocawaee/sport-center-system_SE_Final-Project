@@ -18,7 +18,7 @@ _ERRORS = {
 
 @router.get("", response_model=list[RuleParameterOut], responses=_ERRORS)
 def list_rule_parameters(request: Request, _: Principal = Depends(require("manage_rule_params"))):
-    """可調規則參數清單，含說明與允許範圍。"""
+    """可調規則參數清單，含說明、允許範圍與生效方式。"""
     return service.list_parameters(request.app.state.engine, request.app.state.clock)
 
 
@@ -35,5 +35,5 @@ def list_rule_parameters(request: Request, _: Principal = Depends(require("manag
 def update_rule_parameter(
     key: str, body: RuleParameterIn, request: Request, principal: Annotated[Principal, Depends(require("manage_rule_params"))]
 ):
-    """修改規則參數；只影響之後建立的交易。寫入與異動紀錄同一交易。"""
+    """修改規則參數；生效方式見回傳的 `effect`（只影響之後建立的交易，或立即生效）。寫入與異動紀錄同一交易。"""
     return service.update_parameter(request.app.state.engine, request.app.state.clock, key, body.value, principal.id)

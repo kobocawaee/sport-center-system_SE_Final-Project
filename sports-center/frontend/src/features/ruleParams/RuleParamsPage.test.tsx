@@ -7,13 +7,19 @@ import { api } from "../../api/client";
 import { AuthProvider } from "../auth/AuthProvider";
 import type { Me } from "../auth/permissions";
 import RuleParamsPage from "./RuleParamsPage";
-import { parseInput, rangeText } from "./ruleParamsApi";
+import { effectText, parseInput, rangeText, savedText } from "./ruleParamsApi";
+
+const NEW_ONLY_SAVED = "已儲存，只影響之後建立的交易";
+const IMMEDIATE_SAVED = "已儲存，立即生效，已購買的票券退費也適用"; // punch_card_fee_rate
 
 vi.mock("../../api/client", () => ({ api: { GET: vi.fn(), POST: vi.fn(), PUT: vi.fn() } }));
 
 const ops: Me = { kind: "staff", id: 3, role: "ops_manager", permissions: ["manage_rule_params"] };
-const param = (key: string, value: number, max: number, integer: boolean, description = "說明文字") => ({
-  key, value, value_type: integer ? "int" : "decimal", description, min: integer ? 1 : 0, max, integer,
+const param = (
+  key: string, value: number, max: number, integer: boolean, description = "說明文字",
+  effect: "new_only" | "immediate" = integer ? "new_only" : "immediate",
+) => ({
+  key, value, value_type: integer ? "int" : "decimal", description, min: integer ? 1 : 0, max, integer, effect,
   updated_at: "2026-11-05T10:00:00+08:00",
 });
 const PARAMS = [
@@ -60,6 +66,37 @@ describe("RuleParamsPage", () => {
     expect(document.title).toBe("規則參數｜運動中心");
   });
 
+  it("每個參數下方顯示生效方式；頁首總述不誤導", async () => {
+    setup();
+    const f = await form("修改每日預約上限");
+    expect(within(f).getByText("生效方式：只影響之後建立的交易，既有預約與報名不受影響")).toBeTruthy();
+    const g = await form("修改計次卡退費手續費比例");
+    expect(within(g).getByText("生效方式：立即生效，已購買的票券退費也適用")).toBeTruthy();
+    expect(screen.queryByText("修改後只影響之後建立的交易，既有預約與報名不受影響。")).toBeNull();
+    expect(screen.getByText(/每個參數的生效方式不同/)).toBeTruthy();
+  });
+
+  it("立即生效的參數：儲存成功提示立即生效", async () => {
+    setup();
+    vi.mocked(api.PUT).mockResolvedValue(res(200, param("punch_card_fee_rate", 0.2, 1, false)) as never);
+    const g = await form("修改計次卡退費手續費比例");
+    fireEvent.change(within(g).getByLabelText("計次卡退費手續費比例"), { target: { value: "0.2" } });
+    fireEvent.click(within(g).getByRole("button", { name: "儲存" }));
+    expect(await screen.findByText(IMMEDIATE_SAVED)).toBeTruthy();
+    expect(screen.queryByText(NEW_ONLY_SAVED)).toBeNull();
+  });
+
+  it("儲存成功後欄位以伺服器值重置（輸入 3.0 → 顯示伺服器回的 3）", async () => {
+    setup();
+    vi.mocked(api.PUT).mockResolvedValue(res(200, param("reservation_daily_cap_hours", 3, 24, true)) as never);
+    const f = await form("修改每日預約上限");
+    const input = within(f).getByLabelText("每日預約上限") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "3.0" } });
+    fireEvent.click(within(f).getByRole("button", { name: "儲存" }));
+    await screen.findByText(NEW_ONLY_SAVED);
+    await waitFor(() => expect((within(f).getByLabelText("每日預約上限") as HTMLInputElement).value).toBe("3"));
+  });
+
   it("儲存成功：送出數字並提示「已儲存，只影響之後建立的交易」", async () => {
     setup();
     vi.mocked(api.PUT).mockResolvedValue(res(200, param("reservation_daily_cap_hours", 3, 24, true)) as never);
@@ -71,7 +108,7 @@ describe("RuleParamsPage", () => {
         params: { path: { key: "reservation_daily_cap_hours" } }, body: { value: 3 },
       }),
     );
-    expect(await screen.findByText("已儲存，只影響之後建立的交易")).toBeTruthy();
+    expect(await screen.findByText(NEW_ONLY_SAVED)).toBeTruthy();
   });
 
   it("超出範圍：欄位標紅並顯示「數值超出允許範圍」，輸入值保留", async () => {
@@ -84,7 +121,7 @@ describe("RuleParamsPage", () => {
     expect((await within(f).findByRole("alert")).textContent).toBe("數值超出允許範圍");
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(input.value).toBe("0");
-    expect(screen.queryByText("已儲存，只影響之後建立的交易")).toBeNull();
+    expect(screen.queryByText(NEW_ONLY_SAVED)).toBeNull();
   });
 
   it("不是數字：不送出，欄位標紅", async () => {
@@ -111,7 +148,7 @@ describe("RuleParamsPage", () => {
 
     vi.mocked(api.PUT).mockResolvedValueOnce(res(200, param("reservation_daily_cap_hours", 3, 24, true)) as never);
     fireEvent.click(within(f).getByRole("button", { name: "儲存" }));
-    expect(await screen.findByText("已儲存，只影響之後建立的交易")).toBeTruthy();
+    expect(await screen.findByText(NEW_ONLY_SAVED)).toBeTruthy();
     expect(api.PUT).toHaveBeenCalledTimes(2);
   });
 
@@ -126,6 +163,25 @@ describe("RuleParamsPage", () => {
 });
 
 describe("ruleParamsApi", () => {
+  const COMMON = "立即生效，既有預約／報名也適用";
+  const SUSPEND = "立即生效，之後的違規記點判定使用新值";
+  const IMMEDIATE_EXPECTED: Record<string, string> = {
+    checkin_window_minutes: COMMON,
+    reservation_cancel_refund_days_before: COMMON,
+    session_cancel_refund_hours_before: COMMON,
+    waitlist_cutoff_hours: COMMON,
+    punch_card_fee_rate: "立即生效，已購買的票券退費也適用",
+    suspension_threshold: SUSPEND,
+    suspension_days: SUSPEND,
+  };
+  it.each(Object.entries(IMMEDIATE_EXPECTED))("立即生效參數 %s 的說明與儲存提示", (key, text) => {
+    expect(effectText({ key, effect: "immediate" })).toBe(text);
+    expect(savedText({ key, effect: "immediate" })).toBe(`已儲存，${text}`);
+  });
+  it.each(["reservation_window_days", "reservation_daily_cap_hours", "payment_deadline_hours"])("只影響新交易參數 %s", (key) => {
+    expect(effectText({ key, effect: "new_only" })).toBe("只影響之後建立的交易，既有預約與報名不受影響");
+    expect(savedText({ key, effect: "new_only" })).toBe("已儲存，只影響之後建立的交易");
+  });
   it("rangeText", () => {
     expect(rangeText({ min: 1, max: 365, integer: true })).toBe("1～365 的整數");
     expect(rangeText({ min: 0, max: 1, integer: false })).toBe("0～1 之間（含）");
@@ -135,5 +191,9 @@ describe("ruleParamsApi", () => {
     expect(parseInput("")).toBeNull();
     expect(parseInput("abc")).toBeNull();
     expect(parseInput("Infinity")).toBeNull();
+    expect(parseInput("-3")).toBe(-3);
+  });
+  it("parseInput：不收十六進位、二進位、科學記號", () => {
+    for (const t of ["0x10", "0b11", "1e2", "1E-1", "+5", "1,5", "5 6"]) expect(parseInput(t), t).toBeNull();
   });
 });

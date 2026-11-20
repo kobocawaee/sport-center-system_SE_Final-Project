@@ -1270,7 +1270,7 @@ export interface paths {
         };
         /**
          * List Rule Parameters
-         * @description 可調規則參數清單，含說明與允許範圍。
+         * @description 可調規則參數清單，含說明、允許範圍與生效方式。
          */
         get: operations["list_rule_parameters_api_v1_rule_parameters_get"];
         put?: never;
@@ -1291,7 +1291,7 @@ export interface paths {
         get?: never;
         /**
          * Update Rule Parameter
-         * @description 修改規則參數；只影響之後建立的交易。寫入與異動紀錄同一交易。
+         * @description 修改規則參數；生效方式見回傳的 `effect`（只影響之後建立的交易，或立即生效）。寫入與異動紀錄同一交易。
          */
         put: operations["update_rule_parameter_api_v1_rule_parameters__key__put"];
         post?: never;
@@ -2543,6 +2543,11 @@ export interface components {
             max: number;
             /** Integer */
             integer: boolean;
+            /**
+             * Effect
+             * @enum {string}
+             */
+            effect: "new_only" | "immediate";
             /** Updated At */
             updated_at: string;
         };

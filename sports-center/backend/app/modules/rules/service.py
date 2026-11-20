@@ -20,6 +20,7 @@ def _out(row: dict) -> dict:
         "min": float(r.min),
         "max": float(r.max),
         "integer": r.integer,
+        "effect": r.effect,
         "updated_at": row["updated_at"],
     }
 

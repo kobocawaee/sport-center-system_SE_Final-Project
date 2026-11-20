@@ -142,12 +142,17 @@ def test_上限值本身可存_加一被拒(env):
 
 
 # ---- 400／404 ----
-@pytest.mark.parametrize("body", [{"value": "7"}, {"value": None}, {"value": True}, {}, {"value": 7, "x": 1}, {"value": [7]}])
+MARK = "91357"  # 不會出現在回應其他位置的標記，用來確認錯誤訊息不回顯輸入值
+
+
+@pytest.mark.parametrize(
+    "body", [{"value": MARK}, {"value": None}, {"value": True}, {}, {"value": 7, "x": MARK}, {"value": [int(MARK)]}]
+)
 def test_非數字回400_訊息不含輸入值(env, body):
     app, engine = env
     res = client(app, "ops_manager").put(f"{BASE}/reservation_window_days", json=body)
     assert res.status_code == 400 and code(res) == "VALIDATION_ERROR"
-    assert "7" not in res.text.replace("400", "")
+    assert MARK not in res.text
     assert value(engine, "reservation_window_days") == "14"
 
 
@@ -163,6 +168,21 @@ def test_超長整數不回500(env):
     raw = '{"value": 1' + "0" * 400 + "}"
     res = client(app, "ops_manager").put(f"{BASE}/suspension_days", content=raw, headers=JSON)
     assert res.status_code in (400, 422)
+
+
+def test_超過4300位的整數是壞JSON回400(env):
+    app, engine = env
+    raw = '{"value": 1' + "0" * 5000 + "}"  # 超過 Python 整數字串轉換上限
+    res = client(app, "ops_manager").put(f"{BASE}/suspension_days", content=raw, headers=JSON)
+    assert res.status_code == 400  # 平台層對 Python 解析失敗回 HTTP_ERROR（非 JSONDecodeError），狀態碼仍是 400，不是 500
+    assert value(engine, "suspension_days") == "30" and logs(engine) == []
+
+
+def test_負零不存成負0(env):
+    app, engine = env
+    res = client(app, "ops_manager").put(f"{BASE}/punch_card_fee_rate", content='{"value": -0.0}', headers=JSON)
+    assert res.status_code == 200 and value(engine, "punch_card_fee_rate") == "0"
+    assert [l["new_value"] for l in logs(engine)] == ["0"]
 
 
 def test_不存在的key回404(env):
@@ -193,6 +213,16 @@ def test_GET列出10個參數含範圍與說明(env):
     assert fee["description"]
     cap = rows["reservation_daily_cap_hours"]
     assert (cap["min"], cap["max"], cap["integer"], cap["value"]) == (1, 24, True, 2)
+
+
+def test_GET與PUT回傳生效方式(env):
+    app, _ = env
+    rows = {r["key"]: r for r in client(app, "ops_manager").get(BASE).json()}
+    new_only = {"reservation_window_days", "reservation_daily_cap_hours", "payment_deadline_hours"}
+    for k in ALL_KEYS:
+        assert rows[k]["effect"] == ("new_only" if k in new_only else "immediate"), k
+    res = put(app, "checkin_window_minutes", 20)
+    assert res.status_code == 200 and res.json()["effect"] == "immediate"
 
 
 # ---- AC 4：log ----

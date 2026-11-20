@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt
 
@@ -13,6 +13,7 @@ class RuleParameterOut(BaseModel):
     min: float
     max: float
     integer: bool
+    effect: Literal["new_only", "immediate"]  # 生效方式：只影響之後建立的交易／立即生效（既有預約與報名也適用）
     updated_at: TaipeiDatetime
 
 

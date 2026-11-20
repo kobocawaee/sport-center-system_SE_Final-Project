@@ -19,6 +19,26 @@ export const PARAM_LABELS: Record<string, { name: string; unit: string }> = {
   waitlist_cutoff_hours: { name: "候補截止", unit: "小時" },
 };
 
+const NEW_ONLY_TEXT = "只影響之後建立的交易，既有預約與報名不受影響";
+const IMMEDIATE_TEXT = "立即生效，既有預約／報名也適用";
+
+/** 「立即生效」參數的專屬說明（依消費端實際影響的對象分別寫）；未列出者用 IMMEDIATE_TEXT。 */
+const IMMEDIATE_TEXT_BY_KEY: Record<string, string> = {
+  punch_card_fee_rate: "立即生效，已購買的票券退費也適用",
+  suspension_threshold: "立即生效，之後的違規記點判定使用新值",
+  suspension_days: "立即生效，之後的違規記點判定使用新值",
+};
+
+/** 生效方式文字：`effect` 取自後端（單一來源在 backend rules/ranges.py），立即生效者再依參數別寫。 */
+export function effectText(p: Pick<RuleParameter, "key" | "effect">): string {
+  return p.effect === "new_only" ? NEW_ONLY_TEXT : (IMMEDIATE_TEXT_BY_KEY[p.key] ?? IMMEDIATE_TEXT);
+}
+
+/** 儲存成功提示：「已儲存，」＋生效方式（新交易者只留短句）。 */
+export function savedText(p: Pick<RuleParameter, "key" | "effect">): string {
+  return p.effect === "new_only" ? "已儲存，只影響之後建立的交易" : `已儲存，${effectText(p)}`;
+}
+
 export async function listRuleParameters(): Promise<RuleParameter[]> {
   const { data, error, response } = await api.GET("/api/v1/rule-parameters");
   if (error || !data) throw parseApiError(response.status, error);
@@ -36,10 +56,10 @@ export function rangeText(p: Pick<RuleParameter, "min" | "max" | "integer">): st
   return p.integer ? `${p.min}～${p.max} 的整數` : `${p.min}～${p.max} 之間（含）`;
 }
 
-/** 輸入文字轉數字；空白或不是有限數字回 null（不送出）。 */
+/** 輸入文字轉數字；只接受十進位（不收 0x10、1e2 這類會變成別的數字的寫法），不是有限數字回 null（不送出）。 */
 export function parseInput(text: string): number | null {
   const t = text.trim();
-  if (t === "") return null;
+  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(t)) return null;
   const n = Number(t);
   return Number.isFinite(n) ? n : null;
 }

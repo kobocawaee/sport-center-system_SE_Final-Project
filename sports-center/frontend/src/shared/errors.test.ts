@@ -72,7 +72,7 @@ describe("計價相關錯誤", () => {
   });
 
   it("OUT_OF_WINDOW 有中文訊息", () => {
-    expect(errorMessage("OUT_OF_WINDOW")).toBe("僅開放今天至第 14 天的使用日");
+    expect(errorMessage("OUT_OF_WINDOW")).toBe("超出可預約的日期範圍");
   });
 
   it("NO_PRICE_RULE 有中文訊息", () => {

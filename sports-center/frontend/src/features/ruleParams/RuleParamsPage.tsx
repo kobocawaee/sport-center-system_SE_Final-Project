@@ -7,10 +7,9 @@ import { Toast, ToastDescription, ToastProvider, ToastViewport } from "@/compone
 import { ApiError, messageForError } from "../../shared/errors";
 import { useAuth } from "../auth/AuthProvider";
 import {
-  PARAM_LABELS, RULE_PARAMS_KEY, listRuleParameters, parseInput, rangeText, saveRuleParameter, type RuleParameter,
+  PARAM_LABELS, RULE_PARAMS_KEY, effectText, savedText, listRuleParameters, parseInput, rangeText, saveRuleParameter, type RuleParameter,
 } from "./ruleParamsApi";
 
-export const SAVED_TEXT = "已儲存，只影響之後建立的交易";
 export const NETWORK_FAILED = "連線失敗，請稍後再試";
 
 type Props = { param: RuleParameter; onSaved: (p: RuleParameter) => void; onUnauthenticated: () => void };
@@ -54,6 +53,7 @@ function ParamRow({ param, onSaved, onUnauthenticated }: Props) {
       <form onSubmit={submit} aria-label={`修改${label.name}`} noValidate className="flex flex-col gap-2">
         <Label htmlFor={inputId} className="text-base font-bold">{label.name}</Label>
         <p className="m-0 text-sm text-muted-foreground">{param.description}</p>
+        <p className="m-0 text-sm font-medium">生效方式：{effectText(param)}</p>
         <p id={hintId} className="m-0 text-sm">允許範圍：{rangeText(param)}{label.unit && `（單位：${label.unit}）`}</p>
         <div className="flex flex-wrap items-center gap-2">
           <Input
@@ -79,7 +79,7 @@ function ParamRow({ param, onSaved, onUnauthenticated }: Props) {
   );
 }
 
-/** 營運主管的規則參數頁 `/s/rule-params`：每個參數顯示說明與允許範圍，儲存後只影響之後建立的交易。 */
+/** 營運主管的規則參數頁 `/s/rule-params`：每個參數顯示說明與允許範圍，每個參數會標示是只影響之後建立的交易，或立即生效。 */
 export default function RuleParamsPage() {
   const qc = useQueryClient();
   const { logout } = useAuth();
@@ -98,16 +98,16 @@ export default function RuleParamsPage() {
     if (unauthenticated) void logout();
   }, [unauthenticated, logout]);
 
-  const onSaved = () => {
+  const onSaved = (saved: RuleParameter) => {
     void qc.invalidateQueries({ queryKey: RULE_PARAMS_KEY });
-    setToast({ id: ++seq.current, text: SAVED_TEXT });
+    setToast({ id: ++seq.current, text: savedText(saved) });
   };
   const onUnauthenticated = () => void logout().catch(() => undefined);
 
   return (
     <div>
       <h1 ref={h1Ref} tabIndex={-1} className="mb-4 mt-0 text-xl font-bold outline-none">規則參數</h1>
-      <p className="m-0 mb-4 text-sm text-muted-foreground">修改後只影響之後建立的交易，既有預約與報名不受影響。</p>
+      <p className="m-0 mb-4 text-sm text-muted-foreground">每個參數的生效方式不同：有的只影響之後建立的交易，有的立即生效、既有預約與報名也適用，請見各參數下方的說明。</p>
       {query.isLoading && <p>載入中…</p>}
       {query.error && !unauthenticated && (
         <div role="alert" className="mb-3">
