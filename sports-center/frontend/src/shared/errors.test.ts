@@ -59,6 +59,12 @@ describe("Story 2.4 員工帳號錯誤碼", () => {
   });
 });
 
+describe("規則參數錯誤", () => {
+  it("RULE_PARAMETER_OUT_OF_RANGE 有中文訊息且不含輸入值", () => {
+    expect(errorMessage("RULE_PARAMETER_OUT_OF_RANGE")).toBe("數值超出允許範圍");
+  });
+});
+
 describe("計價相關錯誤", () => {
   it("PRICE_RULE_EXISTS、PAST_EFFECTIVE_DATE 有中文訊息", () => {
     expect(errorMessage("PRICE_RULE_EXISTS")).toBe("同場地、同時段類型、同生效日已有價格規則");

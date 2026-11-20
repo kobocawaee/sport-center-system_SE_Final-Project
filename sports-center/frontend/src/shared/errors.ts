@@ -37,6 +37,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   ALREADY_PAID: "這筆已經付款完成，不需重複付款",
   NO_PRICE_RULE: "此場地尚未設定價格",
   PRICE_RULE_EXISTS: "同場地、同時段類型、同生效日已有價格規則",
+  RULE_PARAMETER_OUT_OF_RANGE: "數值超出允許範圍",
   OUT_OF_WINDOW: "僅開放今天至第 14 天的使用日",
   PAST_EFFECTIVE_DATE: "生效日不可早於今天",
   RESERVATION_OVERLAP: "時段已被預約",

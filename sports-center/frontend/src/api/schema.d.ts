@@ -1261,6 +1261,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rule-parameters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Rule Parameters
+         * @description 可調規則參數清單，含說明與允許範圍。
+         */
+        get: operations["list_rule_parameters_api_v1_rule_parameters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule-parameters/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Rule Parameter
+         * @description 修改規則參數；只影響之後建立的交易。寫入與異動紀錄同一交易。
+         */
+        put: operations["update_rule_parameter_api_v1_rule_parameters__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/scheduler/tick": {
         parameters: {
             query?: never;
@@ -2478,6 +2518,33 @@ export interface components {
              * @enum {string}
              */
             status: "enrolled" | "attended" | "absent";
+        };
+        /**
+         * RuleParameterIn
+         * @description `value` 只收 JSON 數字（字串、null、布林、NaN／Infinity 皆為 400）；範圍由 Service 檢查（422）。
+         */
+        RuleParameterIn: {
+            /** Value */
+            value: number;
+        };
+        /** RuleParameterOut */
+        RuleParameterOut: {
+            /** Key */
+            key: string;
+            /** Value */
+            value: number;
+            /** Value Type */
+            value_type: string;
+            /** Description */
+            description: string;
+            /** Min */
+            min: number;
+            /** Max */
+            max: number;
+            /** Integer */
+            integer: boolean;
+            /** Updated At */
+            updated_at: string;
         };
         /**
          * SeenReservation
@@ -6886,6 +6953,115 @@ export interface operations {
             };
             /** @description FORBIDDEN：無 view_dashboard 權限 */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_rule_parameters_api_v1_rule_parameters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleParameterOut"][];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_rule_params 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_rule_parameter_api_v1_rule_parameters__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleParameterIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleParameterOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR：value 不是數字 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED：未登入 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN：無 manage_rule_params 權限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND：參數不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RULE_PARAMETER_OUT_OF_RANGE：超出允許範圍 */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
