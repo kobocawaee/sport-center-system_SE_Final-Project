@@ -12,7 +12,7 @@
 
 - 已安裝 Docker Desktop，且在 `sports-center/` 資料夾（有 `docker-compose.yml` 的那層）操作。
 - Chrome、Edge 皆為最新穩定版；記下版本號（檢核表要填）。
-- 本檔隨附一份有效的示範 PDF：`docs/demo/sample-certificate.pdf`（結構完整，Chrome、Edge 皆能開啟；請勿拿殘缺檔上傳）。
+- 示範用 PDF 在 `backend/tests/e2e/fixtures/sample-certificate.pdf`（e2e 測試上傳的也是這份，並有測試檢查它的結構；請勿拿殘缺檔上傳）。
 
 ### 0-2. 為什麼要乾淨資料
 
@@ -37,6 +37,15 @@ docker compose exec api python -m app.cli seed-demo
 （bash／Git Bash 把第 2 行換成 `export APP_ENV=demo ENABLE_DEV_TOOLS=true`。）
 
 兩個 CLI 指令成功會印出「已建立管理員：admin」與「示範資料已就緒」。`seed-demo` 可重複執行，再跑一次不會重複新增。
+
+**展示完還原**：上面把 api 切成 `APP_ENV=demo`、開了 dev 工具；不還原的話，api 容器會一直是 demo 模式，在容器內跑後端測試會有 12 個失敗（見交接說明第五節「其他」）。展示完請清掉環境變數並重建 api，回到一般模式：
+
+```powershell
+Remove-Item Env:APP_ENV, Env:ENABLE_DEV_TOOLS -ErrorAction SilentlyContinue
+docker compose up -d api
+```
+
+（bash／Git Bash：`unset APP_ENV ENABLE_DEV_TOOLS`，再執行 `docker compose up -d api`。）資料庫仍是剛才展示用的那個 volume，要保留或再次清空都由你決定。
 
 ### 0-4. 方式二：不刪資料，改用另一個資料庫 `sports_demo`
 
@@ -111,7 +120,7 @@ docker compose exec api python -m app.cli seed-demo
 | 1 | 訪客 | 首頁按「註冊」，填姓名「王淑芬」、生日 `1957-03-15`、電話 `0912345678`、Email `shufen@example.com`、密碼 `Abc12345`，送出 | 註冊成功 |
 | 2 | 淑芬 | 登入頁「會員」分頁登入 | 進入會員首頁 |
 | 3 | 淑芬 | 「預約場地」→ 羽球場A → 使用日選 **11/06** | 平日 18:00 格顯示 **NT$ 200**（身分別尚未核准，仍是一般價） |
-| 4 | 淑芬 | 「個人頁」→「身分別與申請」：選「長者」，上傳 `docs/demo/sample-certificate.pdf`，按「送出申請」 | 狀態顯示「審核中」，計價仍用一般價；記下個人頁的會員編號 |
+| 4 | 淑芬 | 「個人頁」→「身分別與申請」：選「長者」，上傳 `backend/tests/e2e/fixtures/sample-certificate.pdf`，按「送出申請」 | 狀態顯示「審核中」，計價仍用一般價；記下個人頁的會員編號 |
 | 5 | 淑芬 | 登出 | — |
 | 6 | 櫃台人員 | 員工分頁以 `demo_front_desk` 登入 →「身分別審核」：找到淑芬那列，可點開證明文件（PDF 於新分頁能開），按「通過」→ 對話按「確認通過」 | 顯示已通過；淑芬身分別為「長者」 |
 | 7 | 櫃台人員 | 登出 | — |
@@ -145,7 +154,7 @@ docker compose exec api python -m app.cli seed-demo
 
 按面板的 **「重設為真實時間」**，確認面板時間回到現實時間。**不重設的話，下一個人（或下一次展示）看到的時間會是錯的**，預約窗口、繳費期限都會異常。
 
-使用方式二（0-4）的人另外還原環境變數與 api 容器（見 0-4「展示完還原」）。
+展示完也要還原環境變數與 api 容器（方式一見 0-3、方式二見 0-4，各自的「展示完還原」），否則 api 會一直停在 demo 模式。
 
 ---
 

@@ -1,5 +1,9 @@
-"""產生結構完整、能被 PDF 檢視器開啟的最小 PDF（含正確的 xref 偏移），供證明文件上傳使用。"""
+"""最小 PDF 的產生器與結構檢查（含正確的 xref 偏移），供證明文件相關測試使用。"""
 import re
+from pathlib import Path
+
+# 提交進 repo 的示範證明文件（docs/demo/flow-a.md 步驟 4 也上傳這份）；e2e 直接讀它，不現做
+SAMPLE_PDF = Path(__file__).resolve().parent / "fixtures" / "sample-certificate.pdf"
 
 
 def make_valid_pdf(text: str = "Demo certificate") -> bytes:

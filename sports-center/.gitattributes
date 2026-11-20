@@ -1,0 +1,2 @@
+# PDF 是位元組精確的二進位檔（xref 偏移），不可被換行轉換改動（core.autocrlf=true 的 Windows 環境會把 LF 變 CRLF）
+*.pdf binary

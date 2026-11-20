@@ -57,18 +57,23 @@ class E2E:
 @pytest.fixture
 def e2e(migrated_engine, test_database_url, tmp_path):
     truncate_business_tables(migrated_engine)
-    settings = Settings(app_env="test", database_url=test_database_url, storage_root=tmp_path)
-    for argv in (
-        ["create-admin", "--username", "e2e_admin", "--name", "e2e 管理員", "--password", "Admin1234"],
-        ["seed-demo"],
-    ):
-        assert cli_main(argv, settings) == 0
-    app = create_app(settings)
-    app.state.clock = OffsetClock(FixedClock(datetime(2026, 11, 5, 10, 0, tzinfo=TAIPEI)))  # 基準固定，不隨真實時間流動
-    env = E2E(app)
-    env.set_clock(NOW)
+    env = None
     try:
+        # 前置（create-admin、seed-demo 會真的 commit）也要在 try 內：中途失敗時 teardown 才會清表
+        settings = Settings(app_env="test", database_url=test_database_url, storage_root=tmp_path)
+        for argv in (
+            ["create-admin", "--username", "e2e_admin", "--name", "e2e 管理員", "--password", "Admin1234"],
+            ["seed-demo"],
+        ):
+            assert cli_main(argv, settings) == 0
+        app = create_app(settings)
+        app.state.clock = OffsetClock(FixedClock(datetime(2026, 11, 5, 10, 0, tzinfo=TAIPEI)))  # 基準固定，不隨真實時間流動
+        env = E2E(app)
+        env.set_clock(NOW)
         yield env
     finally:
-        env.reset_clock()  # 測試結束重設時鐘
-        truncate_business_tables(migrated_engine)
+        try:
+            if env is not None:
+                env.reset_clock()  # 測試結束重設時鐘
+        finally:
+            truncate_business_tables(migrated_engine)  # 重設失敗也要清表

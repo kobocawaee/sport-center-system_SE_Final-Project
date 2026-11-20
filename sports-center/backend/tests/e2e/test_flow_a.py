@@ -2,7 +2,7 @@
 import pytest
 
 from tests.e2e.conftest import DEMO_PASSWORD
-from tests.e2e.pdf import is_structurally_valid_pdf, make_valid_pdf
+from tests.e2e.pdf import SAMPLE_PDF, is_structurally_valid_pdf
 
 pytestmark = pytest.mark.e2e
 
@@ -33,8 +33,8 @@ def _pay(client, reservation_id: int, outcome: str, key: str):
 
 
 def test_流程A主線_註冊到點交(e2e):
-    # AC1：訪客註冊 → 會員登入 → 申請長者（有效 PDF）→ 工作人員核准 → 查空檔
-    pdf = make_valid_pdf("Senior certificate")
+    # AC1：訪客註冊 → 會員登入 → 申請長者（上傳提交的示範 PDF）→ 工作人員核准 → 查空檔
+    pdf = SAMPLE_PDF.read_bytes()  # 與 flow-a.md 步驟 4 上傳的是同一份提交檔
     assert is_structurally_valid_pdf(pdf)
     res = e2e.client().post(
         "/api/v1/members",
