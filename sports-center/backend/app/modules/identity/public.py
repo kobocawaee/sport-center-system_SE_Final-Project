@@ -68,6 +68,12 @@ def get_staff_brief(uow: UnitOfWork, staff_id: int) -> dict | None:
     return {"id": staff["id"], "name": staff["name"], "role": staff["role"], "status": staff["status"]}
 
 
+def lock_staff(uow: UnitOfWork, staff_id: int) -> bool:
+    """鎖定員工列（單表 FOR UPDATE，直到交易結束）；查無回 False。供課程排程（教練時段 EXCLUDE）讓同教練的請求排隊；
+    一次鎖多位時須依 id 由小到大（課程鎖順序 course → staff → venue）。"""
+    return staff_repository.get_staff(uow.session, staff_id, for_update=True) is not None
+
+
 def list_active_coaches(uow: UnitOfWork) -> list[dict]:
     """啟用中教練 `[{id, name}]`，依 id 排序（Story 8.1）。"""
     return staff_repository.list_active_coaches(uow.session)

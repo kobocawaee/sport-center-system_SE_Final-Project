@@ -13,7 +13,7 @@ const navLink =
   "hover:bg-sidebar-active hover:text-sidebar-active-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring";
 
 /**
- * 員工殼（EXPERIENCE.md）：左側欄＋頂部細列。只放已存在的功能：會員查詢（maintain_member）、場地點交（venue_checkin）、刷卡入場／離場（entry_scan）、櫃台售票（sell_ticket）、付款查詢（view_all_payments）、違規撤銷（revoke_violation）、場地維護（manage_venue）、價格設定（manage_price）、員工帳號（manage_staff）、改密碼、登出；
+ * 員工殼（EXPERIENCE.md）：左側欄＋頂部細列。只放已存在的功能：會員查詢（maintain_member）、場地點交（venue_checkin）、刷卡入場／離場（entry_scan）、櫃台售票（sell_ticket）、營運儀表板（view_dashboard）、付款查詢（view_all_payments）、違規撤銷（revoke_violation）、場地維護（manage_venue）、價格設定（manage_price）、員工帳號（manage_staff）、改密碼、登出；
  * 尚未建立的頁面不放連結。員工頁路由前綴一律 `/s/`。
  */
 export function StaffShell({ children }: { children: ReactNode }) {
@@ -53,6 +53,13 @@ export function StaffShell({ children }: { children: ReactNode }) {
         </div>
         <nav aria-label="主選單">
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            <Can permission="view_dashboard">
+              <li>
+                <NavLink to="/s/dashboard" className={({ isActive }) => cn(navLink, isActive && "bg-sidebar-active font-bold text-sidebar-active-foreground underline")}>
+                  營運儀表板
+                </NavLink>
+              </li>
+            </Can>
             <Can permission="maintain_member">
               <li>
                 <NavLink to="/s/members" className={({ isActive }) => cn(navLink, isActive && "bg-sidebar-active font-bold text-sidebar-active-foreground underline")}>

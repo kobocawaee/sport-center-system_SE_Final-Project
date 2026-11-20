@@ -105,13 +105,18 @@ def occupancy(uow: UnitOfWork, venue_id: int) -> int:
     return repo.count_open_entries(uow.session, venue_id)
 
 
+def occupancy_items(uow: UnitOfWork) -> list[dict]:
+    """開放中的入場制場地（依 id）的即時在場人數，`current` 逐場地現算，不快取；供公開查詢與營運儀表板共用。"""
+    return [
+        {"venue_id": v["id"], "name": v["name"], "current": occupancy(uow, v["id"]), "capacity": v["capacity"]}
+        for v in venues.list_open_entry_venues(uow)
+    ]
+
+
 def list_occupancy(engine: Engine, clock: Clock) -> list[dict]:
     """公開的即時在場人數：開放中的入場制場地（依 id），`current` 逐場地現算，不快取（Story 5.9）。"""
     with open_uow(engine, clock) as uow:
-        return [
-            {"venue_id": v["id"], "name": v["name"], "current": occupancy(uow, v["id"]), "capacity": v["capacity"]}
-            for v in venues.list_open_entry_venues(uow)
-        ]
+        return occupancy_items(uow)
 
 
 def _check_capacity(uow: UnitOfWork, venue: dict) -> None:
