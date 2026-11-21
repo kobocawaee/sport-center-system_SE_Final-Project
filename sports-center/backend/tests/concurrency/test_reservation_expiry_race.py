@@ -9,7 +9,7 @@ from app.platform.clock import FixedClock
 from app.platform.scheduler import run_due_jobs
 from tests.integration.test_reservations import at, client, env, seed_reservation  # noqa: F401
 
-pytestmark = pytest.mark.concurrency
+pytestmark = [pytest.mark.concurrency, pytest.mark.rule("R16")]
 PAY = "/api/v1/payments"
 ROUNDS = 8
 

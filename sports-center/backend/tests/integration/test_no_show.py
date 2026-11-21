@@ -45,6 +45,7 @@ def _confirmed(engine, hour=19, email="m@x.com", status="confirmed"):
     seed_reservation(engine, email, "羽球場A", DAY, hour, status=status)
 
 
+@pytest.mark.rule("R7")
 def test_AC1_截止當秒仍可點交_下一秒判定未到場(env):
     app, engine = env
     register_notifier(NotificationService())
@@ -107,6 +108,7 @@ def _uow(engine, now):
     return session, UnitOfWork(session, now)
 
 
+@pytest.mark.rule("R7")
 def test_AC4_同來源未撤銷違規_不重複記點也不重複通知(env):
     app, engine = env
     register_notifier(NotificationService())
@@ -204,6 +206,7 @@ def test_多筆逐筆交易_第二筆例外不影響其他(env):
     assert _status(engine) == ["no_show", "confirmed", "no_show"] and len(violations(engine)) == 2
 
 
+@pytest.mark.rule("R7")
 def test_記點達門檻會停權_且停權中再記點不新增停權列(env):
     """7.1 的停權判定占位已由 7.2 實作（細節見 test_suspension.py）；這裡只確認 job 路徑同樣會走到。"""
     app, engine = env
@@ -224,6 +227,7 @@ def test_job已註冊於registry():
     assert [j.name for j in registry.jobs()].count("mark_no_show") == 1
 
 
+@pytest.mark.rule("R7")
 def test_累計點數_第二點與撤銷後不計(env):
     """`total_points` 為該會員未撤銷筆數（含本次）：第 2 點顯示 2；撤銷一筆後再記，是 2 而不是 3。"""
     app, engine = env

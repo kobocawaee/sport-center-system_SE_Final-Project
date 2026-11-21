@@ -68,6 +68,7 @@ def set_param(engine, key, value):
         c.execute(text("UPDATE rule_parameter SET param_value=:v WHERE param_key=:k"), {"v": value, "k": key})
 
 
+@pytest.mark.rule("R7")
 def test_AC1_第三點建立停權_起訖日與通知_點數歸零(env):
     app, engine = env
     m = mid(engine, "m@x.com")
@@ -83,6 +84,7 @@ def test_AC1_第三點建立停權_起訖日與通知_點數歸零(env):
     assert pts(engine, m) == 0  # 停權後點數歸零
 
 
+@pytest.mark.rule("R7")
 def test_D1_觸發停權的那一筆不算在停權後的點數裡(env):
     """用 created_at「大於」而非 start_date／「大於等於」：停權一開始就是 0 點，之後的第一筆才是 1 點。"""
     app, engine = env
@@ -133,6 +135,7 @@ def test_D3_通知_total_points_觸發停權那則仍是3_接著發suspension_st
     assert "累計 1 點" in notes(engine, "violation_recorded")[-1]["content"]
 
 
+@pytest.mark.rule("R7")
 def test_AC2_停權中預約_422_SUSPENDED_含結束日_無新列(env):
     app, engine = env
     suspend(engine, mid(engine, "m@x.com"))
@@ -165,6 +168,7 @@ def test_AC3_停權中仍可取消既有預約(env):
         assert c.execute(text("SELECT status FROM reservation")).scalar_one() == "cancelled"
 
 
+@pytest.mark.rule("R7")
 def test_AC4_停權中再記點_違規與通知照常_不延長不新增(env):
     app, engine = env
     m = mid(engine, "m@x.com")
@@ -178,6 +182,7 @@ def test_AC4_停權中再記點_違規與通知照常_不延長不新增(env):
     assert len(notes(engine, "violation_recorded")) == 6 and len(notes(engine, "suspension_started")) == 1
 
 
+@pytest.mark.rule("R7")
 def test_AC5_結束日當天仍停權_隔天自動解除_再達門檻開新停權(env):
     app, engine = env
     m = mid(engine, "m@x.com")
@@ -204,6 +209,7 @@ def test_AC6_停權前已確認的預約維持有效(env):
         assert c.execute(text("SELECT status FROM reservation WHERE id=:i"), {"i": rid}).scalar_one() == "confirmed"
 
 
+@pytest.mark.rule("R7")
 def test_AC7_門檻改為2點即停權_程式不改(env):
     app, engine = env
     m = mid(engine, "m@x.com")
@@ -217,6 +223,7 @@ def test_AC7_門檻改為2點即停權_程式不改(env):
         set_param(engine, "suspension_threshold", "3")
 
 
+@pytest.mark.rule("R7")
 def test_停權天數來自規則參數_不寫死(env):
     app, engine = env
     m = mid(engine, "m@x.com")
@@ -241,6 +248,7 @@ def test_停權日期以台北日期計(env):
 
 # ---- D4：停權中仍可執行 ----
 
+@pytest.mark.rule("R7")
 def test_D4_停權中仍可點交停權前已確認的預約(env):
     app, engine = env
     m = mid(engine, "m@x.com")

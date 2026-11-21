@@ -30,6 +30,7 @@ def member_id(engine, email="m@x.com"):
     return rows(engine, "SELECT id FROM member WHERE email=:e", e=email)[0]["id"]
 
 
+@pytest.mark.rule("R5")
 def test_額滿加入候補_順位1_無付款(env):
     app, engine, _, _, sid, m = setup(env)
     fill(engine, sid)
@@ -78,6 +79,7 @@ def test_尚有名額_422_SESSION_NOT_FULL_無列(env):
 @pytest.mark.parametrize(
     "delta,ok", [(timedelta(hours=2, minutes=1), True), (timedelta(hours=2), False), (timedelta(hours=1), False)]
 )
+@pytest.mark.rule("R5")
 def test_截止邊界_2h01m成功_剛好2h與以內_WAITLIST_CLOSED(env, delta, ok):
     app, engine, *_, sid, _ = setup(env)
     fill(engine, sid)
@@ -91,6 +93,7 @@ def test_截止邊界_2h01m成功_剛好2h與以內_WAITLIST_CLOSED(env, delta, 
         assert rows(engine, "SELECT * FROM enrollment WHERE status='waitlisted'") == []
 
 
+@pytest.mark.rule("R5")
 def test_截止小時為3_邊界隨參數改變(env):
     app, engine, *_, sid, _ = setup(env)
     fill(engine, sid)
@@ -116,6 +119,7 @@ def _suspend(engine, mem):
         )
 
 
+@pytest.mark.rule("R7")
 def test_停權中加入候補_422_SUSPENDED(env):
     _, engine, *_, sid, m = setup(env)
     fill(engine, sid)
@@ -241,6 +245,7 @@ def _notes(engine):
     return rows(engine, "SELECT member_id, content FROM notification WHERE event_type='waitlist_cancelled' ORDER BY id")
 
 
+@pytest.mark.rule("R5")
 def test_job_截止前1秒不動_截止當秒全部取消_通知無退款無違規(env):
     app, engine, *_, sid, _ = setup(env)
     register_notifier(NotificationService())

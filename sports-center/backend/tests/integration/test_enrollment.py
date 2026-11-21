@@ -69,12 +69,28 @@ def test_報名成功_enrolled_金額400_付款一列(env):
     assert (p["amount"], p["source_type"], p["source_id"], p["type"]) == (400, "enrollment", e["id"], "payment")
 
 
+@pytest.mark.rule("R11")
 def test_長者實付200(env):
     app, engine, _, _, sid, _ = setup(env)
     add_member(engine, "old@x.com", "senior")
     res = pay(login(app, "old@x.com"), sid)
     assert res.status_code == 200 and res.json()["amount"] == 200
     assert rows(engine, "SELECT amount_payable FROM enrollment")[0]["amount_payable"] == 200
+
+
+@pytest.mark.parametrize(
+    "category,expected",
+    [("general", 400), ("senior", 200), ("disabled", 200), ("local_resident", 320)],
+    ids=["一般", "長者", "身障", "在地居民"],
+)
+@pytest.mark.rule("R11")
+def test_四種身分別_報名實付(env, category, expected):
+    # Story 10.4：R11 身分別折扣適用於報名（課程價格 400）
+    app, engine, _, _, sid, _ = setup(env)
+    add_member(engine, "cat@x.com", category)
+    res = pay(login(app, "cat@x.com"), sid)
+    assert res.status_code == 200 and res.json()["amount"] == expected, res.text
+    assert rows(engine, "SELECT amount_payable FROM enrollment")[0]["amount_payable"] == expected
 
 
 def test_付款失敗_無報名無付款(env):
@@ -84,6 +100,7 @@ def test_付款失敗_無報名無付款(env):
     assert rows(engine, "SELECT * FROM enrollment") == [] and rows(engine, "SELECT * FROM payment") == []
 
 
+@pytest.mark.rule("R7")
 def test_停權中報名_422_不扣款(env):
     _, engine, _, _, sid, m = setup(env)
     with engine.begin() as c:
@@ -273,6 +290,7 @@ def test_會員場次清單_只列可報名_含剩餘名額與實付金額(env):
     assert s["classroom_name"] == "韻律教室" and s["enrolled_count"] is None and s["refundable_total"] is None
 
 
+@pytest.mark.rule("R11")
 def test_會員場次清單_長者金額折扣(env):
     app, engine, *_ = setup(env)
     add_member(engine, "old@x.com", "senior")

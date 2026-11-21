@@ -13,7 +13,7 @@ from tests.integration.test_entry_scan import NOW, base, give, jump, rows, scan
 from tests.integration.test_ticket_types import env  # noqa: F401  (env 為 fixture)
 from tests.integration.test_venue_capacity import new_member
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.rule("R15")]
 TZ = ZoneInfo("Asia/Taipei")
 
 
@@ -75,6 +75,7 @@ def test_閉館前不動_閉館當下全部補登_人數歸零(env):
     assert open_count(engine, ids["健身房"]) == 0
 
 
+@pytest.mark.rule("R3")
 def test_計次卡依時數加扣_不足扣到0不追繳(env):
     app, engine, ids, no, fd = base(env)
     a = add_entry(engine, ids, "健身房", 1, at(5, 19), left=5)

@@ -25,7 +25,7 @@ from tests.integration.test_courses import client, env  # noqa: F401
 from tests.integration.test_enrollment import NOW, add_member, rows, setup
 from tests.integration.test_promote_waitlist import fill, notes, seed, st, waiters
 
-pytestmark = pytest.mark.concurrency
+pytestmark = [pytest.mark.concurrency, pytest.mark.rule("R5")]
 ROUNDS = 6
 
 

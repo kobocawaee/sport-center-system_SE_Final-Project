@@ -52,6 +52,7 @@ def test_窗口_當日23_59_59仍可_隔日0點截止(env):
     assert r.status_code == 422 and r.json()["error"]["code"] == "ROLL_CALL_CLOSED"
 
 
+@pytest.mark.rule("R7")
 def test_標缺席_記違規並通知(env):
     app, engine, ids, sid, m, e = one(env)
     at(app, 10, 0)
@@ -186,6 +187,7 @@ def test_缺席改出席_違規已被人工撤銷_不進revoked_ids(env):
     assert v["revoke_reason"] == "申訴成立"  # 仍是員工撤銷的那一筆，沒被改寫
 
 
+@pytest.mark.rule("R7")
 def test_缺席改出席_撤銷達門檻的違規_停權依規則取消(env):
     app, engine, ids, sid, m, e = one(env)
     rec(engine, m, 100, minutes(0))  # 先有 2 點（時間早於點名），本次缺席成為第 3 點 → 停權

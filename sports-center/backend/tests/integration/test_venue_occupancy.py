@@ -34,6 +34,7 @@ def test_預約制與非開放的入場制場地不出現(env):
     assert client(app, "guest").get(URL).json() == []
 
 
+@pytest.mark.rule("R4")
 def test_入場後立即加一_離場後立即減一(env):
     app, engine, ids, no, fd = base(env)
     give(engine, ids, kind="monthly", remaining=None)
@@ -50,6 +51,7 @@ def test_入場後立即加一_離場後立即減一(env):
     assert current() == 0
 
 
+@pytest.mark.rule("R15")
 def test_閉館自動離場後歸零(env):
     app, engine, ids, no, fd = base(env)
     for i in range(2):

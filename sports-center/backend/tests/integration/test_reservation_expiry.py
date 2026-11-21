@@ -8,7 +8,7 @@ from tests.integration.test_reservations import (  # noqa: F401  env 為 fixture
     at, book, client, env, mid, seed_reservation, vid,
 )
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.rule("R16")]
 DAY = "2026-11-06"
 
 

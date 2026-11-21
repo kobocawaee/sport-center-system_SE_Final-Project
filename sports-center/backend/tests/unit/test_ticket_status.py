@@ -14,16 +14,20 @@ def t(status="active", remaining=3, end=END):
     return {"status": status, "remaining_uses": remaining, "end_date": end}
 
 
+@pytest.mark.rule("R12")
+@pytest.mark.rule("R3")
 def test_到期日當天仍有效_隔天失效():
     assert effective_status(t(), date(2026, 12, 4)) == "active"
     assert effective_status(t(), date(2026, 12, 5)) == "expired"
 
 
+@pytest.mark.rule("R3")
 def test_剩0次且未過期為次數用完():
     assert effective_status(t(remaining=0), date(2026, 12, 3)) == "exhausted"
     assert effective_status(t(remaining=0), END) == "exhausted"
 
 
+@pytest.mark.rule("R12")
 def test_月票以到期日判定():
     assert effective_status(t(remaining=None), date(2026, 12, 4)) == "active"
     assert effective_status(t(remaining=None), date(2026, 12, 5)) == "expired"
@@ -35,6 +39,7 @@ def test_已退費一律為已退費(remaining, today):
     assert effective_status(t(status="refunded", remaining=remaining), today) == "refunded"
 
 
+@pytest.mark.rule("R3")
 def test_過期且剩0次為已過期():
     assert effective_status(t(remaining=0), date(2026, 12, 5)) == "expired"
 

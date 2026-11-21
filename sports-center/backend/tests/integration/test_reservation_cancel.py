@@ -13,7 +13,7 @@ from app.platform.clock import FixedClock
 from app.platform.settings import Settings
 from tests.conftest import truncate_business_tables
 
-pytestmark = [pytest.mark.integration, pytest.mark.R6]
+pytestmark = [pytest.mark.integration, pytest.mark.rule("R6")]
 TZ = ZoneInfo("Asia/Taipei")
 PW = "Abc12345"
 USE = "2026-11-07"  # 使用日（星期六）
@@ -388,6 +388,7 @@ def test_員工代取消待繳費_staff_cancelled_無退款(env):
 
 
 @pytest.mark.parametrize("who", ["a@x.com", "front_desk"])
+@pytest.mark.rule("R16")
 def test_已過繳費期限的待繳費_取消回422_狀態不變_等於期限即逾期(env, who):
     app, engine = env
     rid = seed(engine, status="pending_payment", paid=False, deadline=at(USE, 10))

@@ -12,21 +12,25 @@ TZ = ZoneInfo("Asia/Taipei")
 CREATED = datetime(2026, 11, 5, 10, 0, tzinfo=TZ)
 
 
+@pytest.mark.rule("R16")
 def test_剛好24小時_期限為開始時間():
     start = CREATED + timedelta(hours=24)
     assert payment_deadline(CREATED, start) == start
 
 
+@pytest.mark.rule("R16")
 def test_開始時間晚1分鐘_期限為建立後24小時():
     start = CREATED + timedelta(hours=24, minutes=1)
     assert payment_deadline(CREATED, start) == CREATED + timedelta(hours=24)
 
 
+@pytest.mark.rule("R16")
 def test_開始時間早1分鐘_期限為開始時間():
     start = CREATED + timedelta(hours=23, minutes=59)
     assert payment_deadline(CREATED, start) == start
 
 
+@pytest.mark.rule("R16")
 def test_期限小時數可由規則參數調整():
     assert payment_deadline(CREATED, CREATED + timedelta(days=3), 2) == CREATED + timedelta(hours=2)
 
@@ -51,6 +55,7 @@ def test_to_taipei_無時區視為台北_UTC會換算():
     assert to_taipei(datetime(2026, 11, 6, 16, 0, tzinfo=ZoneInfo("UTC"))).date().isoformat() == "2026-11-07"
 
 
+@pytest.mark.rule("R9")
 def test_時段檢查通過_回傳結束時間與使用日():
     end, use_date = _check(datetime(2026, 11, 6, 10, tzinfo=TZ), hours=2)
     assert end == datetime(2026, 11, 6, 12, tzinfo=TZ) and use_date.isoformat() == "2026-11-06"
@@ -64,6 +69,7 @@ def test_時段檢查通過_回傳結束時間與使用日():
     (datetime(2026, 11, 25, 10, tzinfo=TZ), 1, "OUT_OF_WINDOW"),
     (datetime(2026, 11, 5, 10, tzinfo=TZ), 1, "SLOT_IN_PAST"),  # 開始時間 ＝ 現在
 ])
+@pytest.mark.rule("R9")
 def test_時段檢查_各錯誤碼(start, hours, expected):
     assert _code(start, hours=hours) == expected
 
@@ -80,6 +86,7 @@ def test_時段檢查順序_多項違規時先檢查者決定錯誤():
     (1, 1, 2, True), (1, 2, 2, False), (2, 1, 2, False),
     (2, 1, 3, True),  # 規則參數改為 3
 ])
+@pytest.mark.rule("R10")
 def test_R10每日上限_合計不得超過上限(booked, requested, cap, ok):
     from datetime import date
     if ok:
@@ -109,3 +116,14 @@ def test_兩段檢查_format先於timing_且與組合函式一致():
     with pytest.raises(DomainError) as e:
         check_slot_timing(CREATED, TODAY, TODAY, 14, CREATED)  # 開始時間 ≤ 現在
     assert e.value.code == "SLOT_IN_PAST"
+
+
+# Story 10.4：R9 預約窗口第 0、14、15 天（CREATED 為 2026-11-05 10:00，視窗 14 天）
+@pytest.mark.parametrize("day,ok", [(5, True), (19, True), (20, False)], ids=["第0天", "第14天", "第15天"])
+@pytest.mark.rule("R9")
+def test_預約窗口_第0_14_15天(day, ok):
+    start = datetime(2026, 11, day, 14, tzinfo=TZ)
+    if ok:
+        _check(start)
+        return
+    assert _code(start) == "OUT_OF_WINDOW"

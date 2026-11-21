@@ -18,7 +18,7 @@ from tests.integration.test_courses import client, env  # noqa: F401
 from tests.integration.test_enrollment import add_member, rows, seed_enrollment, setup
 from tests.integration.test_waitlist import START_AT
 
-pytestmark = pytest.mark.concurrency
+pytestmark = [pytest.mark.concurrency, pytest.mark.rule("R5")]
 ROUNDS = 8
 NOW = START_AT.replace(hour=8)  # 開始前 2 小時，剛好截止
 

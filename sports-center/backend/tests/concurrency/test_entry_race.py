@@ -28,7 +28,7 @@ from app.platform.scheduler import JobRegistry, run_due_jobs
 from app.platform.settings import Settings
 from tests.conftest import truncate_business_tables
 
-pytestmark = [pytest.mark.concurrency, pytest.mark.R8, pytest.mark.R4]
+pytestmark = [pytest.mark.concurrency, pytest.mark.rule("R8"), pytest.mark.rule("R4")]
 TZ = ZoneInfo("Asia/Taipei")
 NOW = datetime(2026, 11, 5, 10, 0, tzinfo=TZ)
 CLOSING = datetime(2026, 11, 5, 22, 0, tzinfo=TZ)
@@ -305,6 +305,7 @@ def test_容量60在場59_50人入場加1人離場_任何時刻不超額(world, 
 # ---- AC4：兩場地各自判斷容量（R14） ----
 
 
+@pytest.mark.rule("R14")
 def test_健身房與泳池各差1人_各100人同時搶_各恰1人成功(world, request):
     world.make_racers(venues=(GYM, POOL))
     world.make_fillers(GYM, 59)

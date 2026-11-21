@@ -10,7 +10,7 @@ from tests.integration.test_auto_exit import add_entry, at, entry_of, uses_of
 from tests.integration.test_entry_scan import base
 from tests.integration.test_ticket_types import env  # noqa: F401  (env 為 fixture)
 
-pytestmark = pytest.mark.concurrency
+pytestmark = [pytest.mark.concurrency, pytest.mark.rule("R15")]
 ROUNDS = 8
 
 

@@ -58,6 +58,7 @@ def test_長者買計次卡_建票屬於該會員_帳本記經手員工(env):
 @pytest.mark.parametrize("category,price,expected", [
     ("general", 1000, 1000), ("senior", 1000, 500), ("disabled", 1000, 500), ("local_resident", 999, 799),
 ])
+@pytest.mark.rule("R11")
 def test_quote_櫃台與線上實付三者一致(env, category, price, expected):
     app, engine, ids, tt, no, fd = _setup(env, price=price)
     _set_category(engine, category)

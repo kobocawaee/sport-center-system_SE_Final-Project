@@ -25,7 +25,7 @@ from app.platform.errors import DomainError
 from app.platform.uow import open_uow
 from tests.conftest import truncate_business_tables
 
-pytestmark = [pytest.mark.concurrency, pytest.mark.R8, pytest.mark.R6]
+pytestmark = [pytest.mark.concurrency, pytest.mark.rule("R8"), pytest.mark.rule("R6")]
 NOW = datetime(2026, 11, 16, 10, 0, tzinfo=ZoneInfo("Asia/Taipei"))
 PAID = 500
 N = 20

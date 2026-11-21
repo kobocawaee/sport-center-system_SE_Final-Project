@@ -15,7 +15,7 @@ from app.platform.notify import register_notifier
 from app.platform.settings import Settings
 from tests.conftest import truncate_business_tables
 
-pytestmark = [pytest.mark.integration, pytest.mark.R6]
+pytestmark = [pytest.mark.integration, pytest.mark.rule("R6")]
 TZ = ZoneInfo("Asia/Taipei")
 PW = "Abc12345"
 NOW = datetime(2026, 11, 5, 10, 0, tzinfo=TZ)
