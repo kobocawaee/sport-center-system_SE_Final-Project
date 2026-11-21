@@ -69,7 +69,7 @@ def test_seed_demo_兩次筆數不變(clean_engine, test_database_url):
     assert main(["seed-demo"], s) == 0
     assert main(["seed-demo"], s) == 0
     assert _count(clean_engine, "staff") == 4
-    assert _count(clean_engine, "member") == 1
+    assert _count(clean_engine, "member") == 2  # 示範會員＋示範長者
     with clean_engine.connect() as c:
         roles = {r[0] for r in c.execute(text("SELECT role FROM staff"))}
     assert roles == {"front_desk", "coach", "ops_manager", "sys_admin"}
@@ -80,7 +80,7 @@ def test_seed_demo_略過已存在的帳號(clean_engine, test_database_url):
     assert main(["create-admin", "--username", "demo_admin", "--name", "X", "--password", "Admin1234"], s) == 0
     assert main(["seed-demo"], s) == 0
     assert _count(clean_engine, "staff") == 4
-    assert _count(clean_engine, "member") == 1
+    assert _count(clean_engine, "member") == 2  # 示範會員＋示範長者
 
 
 def test_seed_demo_production_拒絕(clean_engine, test_database_url, capsys):
@@ -186,3 +186,253 @@ def test_seed_demo_不覆蓋被改過狀態的示範場地(clean_engine, test_da
     with clean_engine.connect() as c:
         assert c.execute(text("SELECT status FROM venue WHERE name='羽球場B'")).scalar_one() == "maintenance"
     assert _count(clean_engine, "venue") == 6
+
+
+def test_seed_demo_長者示範會員(clean_engine, test_database_url):
+    from app.platform.auth import verify_password
+
+    s = _settings(test_database_url)
+    assert main(["seed-demo"], s) == 0
+    with clean_engine.connect() as c:
+        c.execute(text("UPDATE member SET name = '改過的名字' WHERE email='demo.member@example.com'"))
+        c.commit()
+    assert main(["seed-demo"], s) == 0  # 再跑不重複、不改既有資料
+    with clean_engine.connect() as c:
+        senior = c.execute(text("SELECT category, password_hash FROM member WHERE email='demo.senior@example.com'")).one()
+        assert c.execute(text("SELECT name FROM member WHERE email='demo.member@example.com'")).scalar_one() == "改過的名字"
+    assert senior.category == "senior" and verify_password("Demo1234", senior.password_hash)
+    assert _count(clean_engine, "member") == 2
+
+
+# ---- seed-full-gym（Story 10.2）----
+
+from datetime import datetime  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
+
+from app.platform.clock import FixedClock  # noqa: E402
+
+_TAIPEI = ZoneInfo("Asia/Taipei")
+
+
+def _at(hour, minute=0):
+    return FixedClock(datetime(2026, 11, 5, hour, minute, tzinfo=_TAIPEI))
+
+
+def _inside(engine):
+    with engine.connect() as c:
+        return c.execute(
+            text("SELECT count(*) FROM entry e JOIN venue v ON v.id = e.venue_id WHERE v.name='健身房' AND e.exit_at IS NULL")
+        ).scalar_one()
+
+
+@pytest.fixture
+def seeded(clean_engine, test_database_url):
+    s = _settings(test_database_url)
+    assert main(["seed-demo"], s) == 0
+    return s
+
+
+def test_seed_full_gym_補到59人並重跑不超過(seeded, clean_engine, capsys):
+    assert main(["seed-full-gym"], seeded, _at(10)) == 0
+    assert _inside(clean_engine) == 59
+    assert "展示專用" in capsys.readouterr().out
+    before = (_count(clean_engine, "member"), _count(clean_engine, "member_ticket"), _count(clean_engine, "entry"))
+    assert main(["seed-full-gym"], seeded, _at(10, 30)) == 0
+    assert _inside(clean_engine) == 59
+    assert before == (_count(clean_engine, "member"), _count(clean_engine, "member_ticket"), _count(clean_engine, "entry"))
+    assert _count(clean_engine, "payment") == 0  # 展示專用：沒有付款紀錄
+
+
+def test_seed_full_gym_每人有效票券與入場紀錄(seeded, clean_engine):
+    assert main(["seed-full-gym"], seeded, _at(10)) == 0
+    with clean_engine.connect() as c:
+        rows = c.execute(
+            text(
+                "SELECT n.entry_at, mt.kind, mt.total_uses, mt.remaining_uses, mt.start_date, mt.end_date, mt.amount_payable "
+                "FROM entry n JOIN member_ticket mt ON mt.id = n.member_ticket_id WHERE n.exit_at IS NULL"
+            )
+        ).all()
+        distinct_members = c.execute(text("SELECT count(DISTINCT member_id) FROM entry")).scalar_one()
+    assert len(rows) == 59 and distinct_members == 59
+    for r in rows:
+        assert r.entry_at == datetime(2026, 11, 5, 10, 0, tzinfo=_TAIPEI)
+        assert (r.kind, r.total_uses, r.remaining_uses, r.amount_payable) == ("punch_card", 10, 9, 1000)
+        assert (r.end_date - r.start_date).days == 89  # 到期日＝開始日＋90−1
+
+
+def test_seed_full_gym_已有部分人在場只補差額(seeded, clean_engine):
+    assert main(["seed-full-gym"], seeded, _at(10)) == 0
+    with clean_engine.begin() as c:  # 測試前置：讓其中 10 人離場，模擬「部分在場」
+        c.execute(text("UPDATE entry SET exit_at = entry_at + interval '10 minutes' WHERE id IN (SELECT id FROM entry ORDER BY id LIMIT 10)"))
+    assert _inside(clean_engine) == 49
+    assert main(["seed-full-gym"], seeded, _at(11)) == 0
+    assert _inside(clean_engine) == 59
+    assert _count(clean_engine, "member") == 1 + 1 + 59  # 補差額時重用已離場的示範會員，不另建人
+    assert _count(clean_engine, "member_ticket") == 59  # 重用既有有效票，不另開新票
+
+
+def test_seed_full_gym_部分在場時略過已在場的人(seeded, clean_engine):
+    assert main(["seed-full-gym"], seeded, _at(10)) == 0
+    with clean_engine.begin() as c:  # 讓 gym30～59 離場，gym01～29 仍在場（迴圈一開始就會遇到已在場的人）
+        c.execute(
+            text(
+                "UPDATE entry SET exit_at = entry_at + interval '5 minutes' WHERE member_id IN "
+                "(SELECT id FROM member WHERE email LIKE 'demo.gym%' AND email >= 'demo.gym30')"
+            )
+        )
+    assert _inside(clean_engine) == 29
+    assert main(["seed-full-gym"], seeded, _at(11)) == 0
+    assert _inside(clean_engine) == 59
+    with clean_engine.connect() as c:
+        dup = c.execute(
+            text("SELECT count(*) FROM (SELECT member_id FROM entry WHERE exit_at IS NULL GROUP BY member_id HAVING count(*) > 1) x")
+        ).scalar_one()
+    assert dup == 0
+
+
+def test_seed_full_gym_非示範健身會員在場也算入人數(seeded, clean_engine):
+    with clean_engine.begin() as c:  # 前置：demo.member 已在場（算進 59）
+        mid = c.execute(text("SELECT id FROM member WHERE email='demo.member@example.com'")).scalar_one()
+        tid = c.execute(
+            text(
+                "INSERT INTO member_ticket (member_id, ticket_type_id, venue_id, kind, total_uses, remaining_uses, start_date, end_date, status, amount_payable, created_at) "
+                "SELECT :m, t.id, t.venue_id, 'single', 1, 0, DATE '2026-11-05', DATE '2026-11-05', 'active', 150, now() FROM ticket_type t WHERE t.name='健身房單次票' RETURNING id"
+            ),
+            {"m": mid},
+        ).scalar_one()
+        c.execute(
+            text("INSERT INTO entry (member_id, member_ticket_id, venue_id, entry_at) SELECT :m, :t, id, now() FROM venue WHERE name='健身房'"),
+            {"m": mid, "t": tid},
+        )
+    assert main(["seed-full-gym"], seeded, _at(10)) == 0
+    assert _inside(clean_engine) == 59  # 只補 58 人，不是 59
+
+
+def test_seed_full_gym_場地不是開放狀態不寫入(seeded, clean_engine, capsys):
+    with clean_engine.begin() as c:
+        c.execute(text("UPDATE venue SET status='maintenance' WHERE name='健身房'"))
+    assert main(["seed-full-gym"], seeded, _at(10)) == 1
+    assert "開放時間" in capsys.readouterr().err
+    assert _count(clean_engine, "entry") == 0
+
+
+def test_seed_full_gym_超過59人不寫入(seeded, clean_engine, capsys):
+    assert main(["seed-full-gym"], seeded, _at(10)) == 0
+    with clean_engine.begin() as c:  # 測試前置：多一位在場（以現有示範會員補票補入場）
+        mid = c.execute(text("SELECT id FROM member WHERE email='demo.member@example.com'")).scalar_one()
+        tid = c.execute(
+            text(
+                "INSERT INTO member_ticket (member_id, ticket_type_id, venue_id, kind, total_uses, remaining_uses, start_date, end_date, status, amount_payable, created_at) "
+                "SELECT :m, t.id, t.venue_id, 'single', 1, 0, DATE '2026-11-05', DATE '2026-11-05', 'active', 150, now() FROM ticket_type t WHERE t.name='健身房單次票' RETURNING id"
+            ),
+            {"m": mid},
+        ).scalar_one()
+        c.execute(
+            text("INSERT INTO entry (member_id, member_ticket_id, venue_id, entry_at) SELECT :m, :t, id, now() FROM venue WHERE name='健身房'"),
+            {"m": mid, "t": tid},
+        )
+    assert _inside(clean_engine) == 60
+    capsys.readouterr()
+    assert main(["seed-full-gym"], seeded, _at(10)) == 0
+    assert _inside(clean_engine) == 60
+    assert "不需補人" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("hour,minute", [(5, 59), (22, 0), (23, 30)])
+def test_seed_full_gym_不在開放時間回錯誤且不寫入(seeded, clean_engine, capsys, hour, minute):
+    members = _count(clean_engine, "member")
+    assert main(["seed-full-gym"], seeded, _at(hour, minute)) == 1
+    assert "開放時間" in capsys.readouterr().err
+    assert _count(clean_engine, "member") == members
+    assert _count(clean_engine, "entry") == 0 and _count(clean_engine, "member_ticket") == 0
+
+
+def test_seed_full_gym_開放時間邊界06_00可執行(seeded, clean_engine):
+    assert main(["seed-full-gym"], seeded, _at(6, 0)) == 0
+    assert _inside(clean_engine) == 59
+
+
+def test_seed_full_gym_沒有健身房回錯誤且不寫入(clean_engine, test_database_url, capsys):
+    assert main(["seed-full-gym"], _settings(test_database_url), _at(10)) == 1
+    assert "seed-demo" in capsys.readouterr().err
+    assert _count(clean_engine, "member") == 0
+
+
+def test_seed_full_gym_production_拒絕(clean_engine, test_database_url, capsys):
+    assert main(["seed-full-gym"], _settings(test_database_url, env="production"), _at(10)) == 1
+    assert "production" in capsys.readouterr().err
+    assert _count(clean_engine, "member") == 0
+
+
+def test_seed_full_gym_連不上api回明確錯誤(seeded, clean_engine, capsys):
+    assert main(["seed-full-gym", "--api-url", "http://127.0.0.1:1"], seeded) == 1
+    assert "連不上 api" in capsys.readouterr().err
+    assert _inside(clean_engine) == 0
+
+
+def _serve(status, body):
+    """起一個只回固定內容的本機 HTTP 伺服器，模擬 api 的 /api/dev/clock。"""
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body.encode())
+
+        def log_message(self, *a):
+            pass
+
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def test_seed_full_gym_從api讀dev時鐘(seeded, clean_engine):
+    srv = _serve(200, '{"now": "2026-11-05T10:00:00+08:00"}')
+    try:
+        assert main(["seed-full-gym", "--api-url", f"http://127.0.0.1:{srv.server_port}"], seeded) == 0
+    finally:
+        srv.shutdown()
+        srv.server_close()  # 釋放 socket
+    with clean_engine.connect() as c:
+        assert c.execute(text("SELECT DISTINCT entry_at FROM entry")).scalar_one() == datetime(2026, 11, 5, 10, 0, tzinfo=_TAIPEI)
+
+
+def test_seed_full_gym_dev時鐘早於開放時間時不寫入(seeded, clean_engine, capsys):
+    srv = _serve(200, '{"now": "2026-11-05T05:00:00+08:00"}')
+    try:
+        assert main(["seed-full-gym", "--api-url", f"http://127.0.0.1:{srv.server_port}"], seeded) == 1
+    finally:
+        srv.shutdown()
+        srv.server_close()  # 釋放 socket
+    assert "開放時間" in capsys.readouterr().err and _count(clean_engine, "entry") == 0
+
+
+def test_seed_full_gym_api回404時改用系統時間(seeded, clean_engine, monkeypatch):
+    import sys
+
+    monkeypatch.setattr(sys.modules["app.cli.main"], "SystemClock", lambda: _at(10))  # 系統時間以固定值代替，避免依賴現在幾點
+    srv = _serve(404, "{}")
+    try:
+        assert main(["seed-full-gym", "--api-url", f"http://127.0.0.1:{srv.server_port}"], seeded) == 0
+    finally:
+        srv.shutdown()
+        srv.server_close()  # 釋放 socket
+    assert _inside(clean_engine) == 59
+
+@pytest.mark.parametrize("status", [500, 403])
+def test_seed_full_gym_api回非404錯誤時明確失敗不改用系統時間(seeded, clean_engine, capsys, monkeypatch, status):
+    import sys
+
+    monkeypatch.setattr(sys.modules["app.cli.main"], "SystemClock", lambda: _at(10))  # 若誤退回系統時間，會成功寫入 59 人
+    srv = _serve(status, "{}")
+    try:
+        assert main(["seed-full-gym", "--api-url", f"http://127.0.0.1:{srv.server_port}"], seeded) == 1
+    finally:
+        srv.shutdown()
+        srv.server_close()  # 釋放 socket
+    assert "讀取 api 時鐘失敗" in capsys.readouterr().err
+    assert _count(clean_engine, "entry") == 0
