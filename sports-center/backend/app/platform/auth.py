@@ -7,7 +7,6 @@ import base64
 import hashlib
 import hmac
 import json
-from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Literal
@@ -17,7 +16,6 @@ from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import Column, BigInteger, DateTime, MetaData, String, Table, Text, select
-from sqlalchemy.orm import Session
 
 from app.platform import login_throttle
 from app.platform.errors import DomainError, ErrorResponse
@@ -130,13 +128,17 @@ def clear_session_cookie(response: Response) -> None:
 
 # ---- 依賴 ----
 
-def get_session(request: Request) -> Iterator[Session]:
-    """唯讀用的請求 session（此骨架只查詢；寫入交易由 Story 1.7 的 uow 負責）。"""
-    with Session(request.app.state.engine) as session:
-        yield session
+def _read_first(engine, stmt):
+    """短暫連線：查完立刻還回連線池，不佔到請求結束。
+
+    （Story 10.4）原本用 yield 依賴的 Session，連線要到回應結束才釋放，而業務端的 open_uow 還要再借一條，
+    每個已登入請求同時佔 2 條；並發一多就互相等待到連線池逾時（500）。寫入交易仍由 uow 負責。
+    """
+    with engine.connect() as conn:
+        return conn.execute(stmt).first()
 
 
-def current_principal(request: Request, session: Session = Depends(get_session)) -> Principal | None:
+def current_principal(request: Request) -> Principal | None:
     """每請求重查 DB：帳號不存在，或員工 status != active，視為未登入（None）。"""
     token = request.cookies.get(COOKIE_NAME)
     if not token:
@@ -151,13 +153,14 @@ def current_principal(request: Request, session: Session = Depends(get_session))
     kind, ident, issued = parsed
     principal: Principal | None = None
     if kind == "member":
-        row = session.execute(select(member_t.c.password_changed_at).where(member_t.c.id == ident)).first()
+        row = _read_first(request.app.state.engine, select(member_t.c.password_changed_at).where(member_t.c.id == ident))
         if row and not token_revoked(issued, row.password_changed_at):
             principal = Principal("member", ident)
     else:
-        row = session.execute(
-            select(staff_t.c.role, staff_t.c.status, staff_t.c.password_changed_at).where(staff_t.c.id == ident)
-        ).first()
+        row = _read_first(
+            request.app.state.engine,
+            select(staff_t.c.role, staff_t.c.status, staff_t.c.password_changed_at).where(staff_t.c.id == ident),
+        )
         if row and row.status == "active" and not token_revoked(issued, row.password_changed_at):
             principal = Principal("staff", ident, row.role)
     if principal:
@@ -215,11 +218,11 @@ _LOGIN_ERRORS = {
 
 
 @auth_router.post("/member/login", response_model=MeResponse, responses=_LOGIN_ERRORS)
-def member_login(body: MemberLogin, request: Request, response: Response, session: Session = Depends(get_session)):
+def member_login(body: MemberLogin, request: Request, response: Response):
     engine, clock = request.app.state.engine, request.app.state.clock
     email = body.email.strip().lower()  # 註冊時已轉小寫（Story 2.1）
     login_throttle.begin_attempt(engine, clock, "member", email)  # 先預占計數；鎖定中直接 429
-    row = session.execute(select(member_t.c.id, member_t.c.password_hash).where(member_t.c.email == email)).first()
+    row = _read_first(engine, select(member_t.c.id, member_t.c.password_hash).where(member_t.c.email == email))
     ok = verify_password(body.password, row.password_hash if row else _DUMMY_HASH)
     if not row or not ok:
         raise DomainError("INVALID_CREDENTIALS")
@@ -232,16 +235,17 @@ def member_login(body: MemberLogin, request: Request, response: Response, sessio
     response_model=MeResponse,
     responses={**_LOGIN_ERRORS, 403: {"model": ErrorResponse, "description": "ACCOUNT_DISABLED：帳號已停用"}},
 )
-def staff_login(body: StaffLogin, request: Request, response: Response, session: Session = Depends(get_session)):
+def staff_login(body: StaffLogin, request: Request, response: Response):
     engine, clock = request.app.state.engine, request.app.state.clock
     try:
         username = normalize_username(body.username)  # 與建立帳號同一規則（含轉小寫）
     except ValueError:
         username = body.username.strip().lower()  # 格式不合者必查無此帳號，仍走一般的 401 與限速流程
     login_throttle.begin_attempt(engine, clock, "staff", username)  # 先預占計數；鎖定中直接 429
-    row = session.execute(
-        select(staff_t.c.id, staff_t.c.role, staff_t.c.status, staff_t.c.password_hash).where(staff_t.c.username == username)
-    ).first()
+    row = _read_first(
+        engine,
+        select(staff_t.c.id, staff_t.c.role, staff_t.c.status, staff_t.c.password_hash).where(staff_t.c.username == username),
+    )
     ok = verify_password(body.password, row.password_hash if row else _DUMMY_HASH)
     if not row or not ok:
         raise DomainError("INVALID_CREDENTIALS")
