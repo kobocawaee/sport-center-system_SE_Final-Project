@@ -883,3 +883,7 @@
 ## Deferred from: code review of spec-9-2-規則參數設定 (2026-11-20)
 
 - 規則參數允許範圍的邊界值（`punch_card_fee_rate` 0／1、`suspension_days` 3650、`waitlist_cutoff_hours` 720、`checkin_window_minutes` 1440、`suspension_threshold` 1）沒有跑過消費端流程（票券退費、停權、候補遞補、點交）的整合測試。以程式閱讀判斷不會溢位，補參數化測試即可確認。
+
+## Deferred from: code review of spec-10-1-流程a驗收 (2026-11-21)
+
+- `test_e2e_no_direct_sql` 只擋 SQL 文字與 sqlalchemy insert／update 匯入，不擋 ORM `session.add/merge`、`.execute(`、拼接字串。目前 e2e 檔沒有 session，正則是啟發式；10.2／10.3 新增 e2e 時再評估改成「e2e 目錄禁止匯入 sqlalchemy」。
