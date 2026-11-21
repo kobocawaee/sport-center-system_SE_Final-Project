@@ -121,7 +121,7 @@ def test_流程C_候補_取消遞補_缺席停權_撤銷_計次卡退費(e2e):
     assert res.status_code == 201, res.text
     assert res.json()["ticket"]["remaining_uses"] == 9
 
-    # AC4：14:30 撤銷「造成停權」的第 3 筆（S1 點名缺席產生者）；先撤銷前兩筆停權不動——只有第 3 筆才取消停權
+    # AC4：14:30 撤銷「造成停權」的第 3 筆（S1 點名缺席產生者）。7.3 規則：撤銷觸發集合內任一筆都會取消停權（較早一筆見下一個測試）
     e2e.set_clock("2026-11-07T14:30:00+08:00")
     desk = e2e.staff("demo_front_desk")
     items = sorted(desk.get("/api/v1/violations", params={"member": d_no}).json()["items"], key=lambda v: v["id"])

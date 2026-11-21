@@ -96,6 +96,37 @@ def test_e2e_沒有直接寫入資料庫():
     assert find_violations(E2E_DIR) == []
 
 
+def seed_bypass(source: str, seed_name: str) -> list[str]:
+    """回傳沒有呼叫 `e2e.<seed_name>()` 的測試函式名（前置資料必須經 CLI，不可在測試裡自己湊）。"""
+    hits = []
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("test_"):
+            called = any(
+                isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == seed_name
+                and isinstance(n.func.value, ast.Name) and n.func.value.id == "e2e"
+                for n in ast.walk(node)
+            )
+            if not called:
+                hits.append(node.name)
+    return hits
+
+
+def test_e2e_流程C每個測試都經_seed_flow_c_前置():
+    """Story 10.3（AC6）：`seed_flow_c` 不被繞過——test_flow_c.py 的每個測試函式都呼叫 `e2e.seed_flow_c()`。"""
+    source = (E2E_DIR / "test_flow_c.py").read_text(encoding="utf-8")
+    assert "def test_" in source
+    assert seed_bypass(source, "seed_flow_c") == []
+
+
+def test_seed_bypass_自測():
+    ok = "def test_a(e2e):\n    e2e.seed_flow_c()\n"
+    assert seed_bypass(ok, "seed_flow_c") == []
+    assert seed_bypass("def test_a(e2e):\n    pass\n", "seed_flow_c") == ["test_a"]
+    assert seed_bypass("def test_a(e2e):\n    other.seed_flow_c()\n", "seed_flow_c") == ["test_a"]  # 不是 e2e 的呼叫
+    assert seed_bypass(ok + "def test_b(e2e):\n    e2e.tick()\n", "seed_flow_c") == ["test_b"]
+
+
+
 def test_e2e_三條流程都在掃描範圍內(tmp_path):
     """Story 10.3（AC6）：流程 A、B、C 的測試檔都在被掃描的目錄裡；在其中任一檔加入寫庫寫法都會被抓到。"""
     names = {p.name for p in E2E_DIR.glob("test_flow_*.py")}

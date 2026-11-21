@@ -91,7 +91,13 @@ def seed_flow_c(uow: UnitOfWork) -> str:
     if classroom is None or coach_id is None or ticket_type is None:
         raise CliError("找不到瑜伽教室、示範教練或「健身房10次卡」；請先執行 seed-demo")
     if s.execute(text("SELECT 1 FROM course WHERE name = :n"), {"n": COURSE_NAME}).first():
-        return f"流程 C 的展示資料已存在（課程「{COURSE_NAME}」），不重複建立"
+        # 課程在、示範會員 A 卻不在：不是本 seed 建的（手動建過同名課程，或資料被清過一半），不能當成已就緒
+        if s.execute(text("SELECT 1 FROM member WHERE email = :e"), {"e": MEMBERS["A"][0]}).first() is None:
+            raise CliError(
+                f"已有同名課程「{COURSE_NAME}」，但示範資料不完整（找不到 {MEMBERS['A'][0]}）；"
+                "請改用乾淨資料庫（flow-a.md 0-3 或 0-4）後再執行 seed-demo 與 seed-flow-c"
+            )
+        return f"流程 C 的展示資料已就緒（課程「{COURSE_NAME}」已存在），不重複建立"
 
     # 付款來源在 api 啟動時註冊；CLI 是另一個行程，需自行註冊（已註冊則保留）
     register_source_if_absent("member_ticket", MemberTicketSource())

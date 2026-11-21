@@ -513,7 +513,8 @@ def test_seed_flow_c_重複執行不變(seeded, clean_engine, capsys):
     before = [_count(clean_engine, t) for t in tables]
     capsys.readouterr()
     assert main(["seed-flow-c"], seeded, _flow_c_at(5, 10, 30)) == 0
-    assert "已存在" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "已就緒" in out and "已存在" in out
     assert before == [_count(clean_engine, t) for t in tables]
 
 
@@ -565,3 +566,17 @@ def test_seed_flow_c_不改既有示範資料(seeded, clean_engine):
     with clean_engine.connect() as c:
         members_after = c.execute(text("SELECT email FROM member ORDER BY email")).scalars().all()
     assert set(members_before) <= set(members_after) and len(members_after) == len(members_before) + 4
+
+
+def test_seed_flow_c_已有同名課程但示範會員不存在_回錯誤且不寫入(seeded, clean_engine, capsys):
+    with clean_engine.begin() as c:  # 模擬手動建過同名課程（沒有 seed-flow-c 的會員）
+        c.execute(text(
+            "INSERT INTO course (name, coach_id, classroom_id, seat_limit, price, status, created_at) "
+            "SELECT '晨間瑜伽', (SELECT id FROM staff WHERE username = 'demo_coach'), "
+            "(SELECT id FROM venue WHERE name = '瑜伽教室'), 2, 500, 'active', now()"
+        ))
+    before = {t: _count(clean_engine, t) for t in ("member", "course", "course_session", "payment", "violation")}
+    assert main(["seed-flow-c"], seeded, _flow_c_at()) == 1
+    err = capsys.readouterr().err
+    assert "同名課程" in err and "乾淨資料庫" in err
+    assert before == {t: _count(clean_engine, t) for t in before}

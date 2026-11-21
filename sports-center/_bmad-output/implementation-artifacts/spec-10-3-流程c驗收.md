@@ -3,7 +3,7 @@ title: 'Story 10.3 流程 C 驗收（報名 → 候補 → 取消遞補 → 缺�
 type: 'feature'
 created: '2026-11-21'
 baseline_commit: 'a2ea27b30ba881dd18d33f4fab4e8fdbb680c41a'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -25,7 +25,7 @@ context:
 - **`seed-flow-c`**（獨立 CLI，不放進 seed-demo）：依 api 的 dev 時鐘建立；台北日期不是 2026-11-05 時拒絕（exit 1、stderr、不寫入）；可重複執行（以 email、課程名為自然鍵）；production 拒絕；e2e 前置可呼叫，步驟只經 HTTP 與 dev 時鐘。
 - **付款紀錄一律經 `payments.pay`（唯一寫入點）產生，不直接 INSERT `payment`**。有付款紀錄：S1 的 2 位 enrolled（A、D，各 500）、D 的 10 次卡（1000）、E 的 10 次卡（1000）。沒有付款紀錄：D 過去兩場的 `absent` 報名（歷史資料，不參與退款）、候補者 C（流程中才付款）。spec、腳本、CLI 成功訊息都要寫明。
 - **會員 D** 在 seed 時：S1 `enrolled`、已有 2 點未撤銷違規（`record_violation`，來源為過去兩場 `absent` 報名）、無停權、持有有效 10 次卡（AC3 刷卡入場仍可）。
-- **AC4 撤銷第 3 筆**（S1 點名缺席產生者）：依 7.3，只有撤銷「造成目前停權」的違規才取消停權；撤銷前兩筆停權不動。腳本與測試都要撤銷第 3 筆，並在腳本說明原因。
+- **AC4 撤銷第 3 筆**（S1 點名缺席產生者）：依 7.3（`_revoke`），撤銷「計入該次停權門檻的任一筆」（本流程是 3 筆：兩筆舊違規＋點名缺席那筆）都會取消停權；撤銷停權之後才記的違規、或已撤銷過的，停權不動。腳本與測試都撤銷第 3 筆（它是造成這次停權的那一筆，申訴情境最自然，避免撤到不相干的舊紀錄），並在腳本說明原因；另以第二個測試固定「撤銷較早一筆同樣取消停權」。
 - **數字**：S1 名額 2、價格 500；取消全額退款（`session_cancel_refund_hours_before`＝24）；停權門檻 3 點、30 天（結束日＝2026-12-06）；計次卡 10 次 NT$ 1,000、剩 5 次、手續費 10% → 退款 NT$ 450；候補截止 2 小時；繳費期限 24 小時。
 - **時間軸（dev 時鐘，台北）**：
   1. 2026-11-05 10:00 執行 `seed-flow-c`；C 報名得 `SESSION_FULL` → 加入候補，順位 1（AC1）。
@@ -88,7 +88,7 @@ context:
 1. Given `seed-flow-c`、NOW=2026-11-05 10:00、S1 名額 2 已有 A、D 兩位 `enrolled`，when 會員 C 報名得 409 `SESSION_FULL` 後加入候補，then C 為 `waitlisted`、順位 1、C 沒有任何付款紀錄
 2. Given A 在 2026-11-06 10:00 取消（距開始 28 小時 > 24），when 取消成功，then A 退款 500（`GET /payments` 有 refund 列），C 變 `pending_payment` 並收到 `waitlist_promoted` 通知，C 付款成功後為 `enrolled`
 3. Given 教練於 S1 當天 14:10 點名、D 已有 2 點，when 將 D 標缺席，then D 為 3 點、停權至 2026-12-06、收到 `suspension_started` 通知；預約場地 422 `SUSPENDED`；櫃台刷卡入場成功
-4. Given 工作人員撤銷 D 的第 3 筆違規（點名缺席產生者），when 撤銷成功，then 停權取消、點數 2，D 可再預約；（另斷言撤銷前兩筆時停權不動）
+4. Given 工作人員撤銷 D 的第 3 筆違規（點名缺席產生者），when 撤銷成功，then 停權取消、點數 2，D 可再預約；（另斷言撤銷觸發集合內較早一筆同樣取消停權）
 5. Given E 持有 10 次計次卡（剩 5 次，有付款紀錄 1000），when 申請退費，then 試算與實退皆 450、票券 `refunded`、退款列金額 450
 6. Given 整個測試，when 掃描 `tests/e2e/`，then 沒有直接 `INSERT/UPDATE` SQL（沿用並擴充守門測試，不另寫一份）
 
@@ -101,6 +101,8 @@ context:
 - 變異驗證：e2e 匯入 sqlalchemy、剩餘次數 6、日期檢查關閉、不記舊違規、D 不買卡，共 5 個變異皆被測試擋下（皆已還原）。
 
 ## Spec Change Log
+
+- 2026-11-21（code review，人同意修改凍結區）：Boundaries「AC4 撤銷第 3 筆」與 AC4 括號原寫「撤銷前兩筆停權不動」，與 7.3 `_revoke` 實際規則不符（撤銷落在該次停權觸發集合內的任一筆都會取消停權）。改為實際規則，並說明腳本選第 3 筆的原因；AC4 括號改為「另斷言撤銷觸發集合內較早一筆同樣取消停權」。
 
 ## Review Triage Log
 
@@ -118,3 +120,33 @@ context:
 **Commands:**
 - `docker compose exec api pytest -q` -- expected: 全部通過（跑前確認無其他測試在跑、api 非 demo 模式）
 - `docker compose exec web npm test` -- expected: 全部通過
+
+### Review Findings
+
+- [x] [Review][Decision] 【已處理：人選 (b)，課程存在但 demo.flowc.a 不存在時拋 CliError、不寫入；新增整合測試並做變異驗證（移除檢查 → 測試失敗）；flow-c.md 0-3 寫明此錯誤的意思】手動建過同名課程「晨間瑜伽」時 `seed-flow-c` 靜默回「已存在」（exit 0），但 A／C／D／E 與付款、違規都不會建立，示範資料是空的 — 冪等只以課程名為自然鍵（`flow_c.py:93`）。可選：(a) 不處理（flow-a 的乾淨資料前提已排除）；(b) 課程存在但 `demo.flowc.a@example.com` 不存在時改拋 `CliError`。建議 (a)。
+- [x] [Review][Patch] 【已處理：凍結區與 AC4 改為實際規則，Spec Change Log 已補】spec 凍結區（Boundaries「AC4 撤銷第 3 筆」）與 AC4 括號寫「撤銷前兩筆停權不動」，與 7.3 `_revoke` 實際規則不符；改成實際規則並說明選第 3 筆的原因，Spec Change Log 補一筆（人已同意修改凍結區）[spec:28, spec:91]
+- [x] [Review][Patch] 【已處理：註解改為實際規則】e2e 註解「先撤銷前兩筆停權不動——只有第 3 筆才取消停權」不實（測試只撤銷第 3 筆，第二個測試證明撤銷較早一筆同樣取消停權）[backend/tests/e2e/test_flow_c.py:501]
+- [x] [Review][Patch] 【已處理：步驟 16、20、25、29 改為前端實際文字】flow-c.md 畫面用語與前端不符：步驟 20 被拒訊息實際是「您目前被停權至 2026/12/06，期間無法預約與報名」（結束日在同一句）；步驟 25 列表按鈕文字是「撤銷」（「撤銷違規」只是 aria-label 與對話標題）；步驟 29 退費對話文字是「退費後可退回 NT$ 450」；步驟 16 沒有「點名成功」提示，只有「出席 1、缺席 1」摘要 [docs/demo/flow-c.md:116-129,133,148,157]
+- [x] [Review][Patch] 【已處理：0-4 改步驟 13、0-5 改步驟 7–8】flow-c.md 步驟編號交叉引用錯誤：0-4 表「遞補後在步驟 8 才付款」應為步驟 13；0-5 表 A「步驟 5 取消」應為步驟 7–8 [docs/demo/flow-c.md:76,83]
+- [x] [Review][Patch] 【已處理：新增 test_e2e_流程C每個測試都經_seed_flow_c_前置 與自測；變異驗證（第二個測試移除 seed_flow_c 呼叫 → 守門失敗）】守門測試沒有斷言「`seed_flow_c` 不被繞過」（Tasks 第 4 項）：目前只驗掃描範圍與 sqlalchemy 匯入；補「test_flow_c.py 每個測試函式都經 `e2e.seed_flow_c()` 前置」的斷言，並做變異驗證 [backend/tests/unit/test_e2e_no_direct_sql.py]
+- [x] [Review][Patch] 【已處理：改為「已就緒（課程「晨間瑜伽」已存在）」，flow-c.md 同步；變異驗證（改回「已存在」→ 重複執行測試失敗）】重複執行的訊息印「已存在」，與凍結區 I/O 矩陣「印『已就緒』」不一致；改成「流程 C 的展示資料已就緒（課程「晨間瑜伽」已存在），不重複建立」，同步 flow-c.md:65 [backend/app/cli/flow_c.py:94]
+
+#### Rejected（review 2026-11-21）
+
+- CLI 全域註冊 `register_source_if_absent`／`register_notifier` 會洩漏到其他測試：不成立。`tests/conftest.py` 的 autouse `_restore_noop_notifier` 每個測試前後還原通知器；來源用 `setdefault`，與 `create_app()` 已全域註冊的是同一組真實來源，需要「未註冊」的測試（`test_payment_ledger.py:117,224`）自行 `unregister_source`；正式環境 CLI 是短命行程。e2e 內重註冊的是 app 已在用的同一個類別。
+- 部分建立後重跑只印「已存在」：不會發生。整個 seed 在單一 `open_uow` 交易內，任何一步失敗全部回滾，只有人手動改資料才會出現半套狀態。
+- 課程改名後重跑會再建一套：實際會在 `payments.pay` 因固定冪等鍵 `(member_id, key)` 唯一索引衝突而中止，整筆回滾、沒有寫入（只有 traceback 不好看）。需要有人先改掉示範課程名，不是展示流程會走到的路；加守護要多一段分支，不值得。
+- E 的 `UPDATE member_ticket … WHERE member_id` 沒限定票：E 是這支 seed 專屬帳號（`demo.flowc.e`），只有一張票；會有第二張票的重跑情境，在更早的 `pay` 冪等鍵衝突就已中止，走不到這行。
+- 日期檢查排在「已存在」檢查之前，隔天重跑會報日期錯誤：符合凍結區 I/O 矩陣「日期不對 → 不寫入、exit 1」，錯誤訊息已說明要把時鐘設回 11-05，不改任何資料。
+- 過去兩場報名的 `enrolled_at`＝11-05、晚於場次開始：只是歷史展示資料，沒有任何規則或畫面讀取 `enrolled_at` 排序這兩筆；改它要多算一個時間，不值得。
+- 過去場次狀態為 `open`、tick 會誤處理：e2e 在 11-07 14:10 執行 tick 後全部通過；會員清單與教練課表都不含已開始／過去的場次（`list_coach_sessions` 只回今天起）。
+- 測試用 `max(id)`、`start_at > '2026-11-06'`、`amount_payable IS NULL` 脆弱：乾淨資料庫下只有這組資料，各條件的邊界離實際時間都隔一天以上，結果固定。
+- `_s1`、`coach/sessions` 解構成單一場次可能因其他場次失敗：每個測試前後清表，只有 seed-demo（沒有課程）與本 seed，不會有其他場次；過去場次已被課表排除。
+- AC3 寫「D 為 3 點」但 e2e 斷言 `violation_points == 0`：已知的 7.2 設計；3 筆違規在 AC4 以 `[False, False, False]` 斷言，通知也斷言 `violation_recorded` 3 則。修正方式是改 spec 本文，不另處理。
+- flow-c.md「撤銷停權之後才記的違規、停權不動」沒有測試：與程式相符（`_revoke` 的 `previous_trigger_id < id <= trigger_violation_id`），且 7.3 的 `test_AC6_停權之後才記的違規被撤銷_停權不取消` 已覆蓋。
+- 檢核表缺步驟 6、12、19、21、23、27（只調時鐘）：這些步驟沒有可判定的預期畫面，漏做會在後續步驟失敗；19 本來就是可略過；加列只會重複。
+- 檢核表 Chrome／Edge 兩份完全重複會漂移：spec 要求兩份各自空白檢核，內容相同是預期。
+- 日期檢查缺 11-05 00:00／23:59 的接受案例：被拒案例已涵蓋 11-04 23:59、11-06 00:00 兩個邊界；接受案例由主流程 10:00 與重跑 10:30 涵蓋，邊界由 `taipei_date` 單元測試保證。
+- 單一長 e2e 測試診斷差：比照 flow A／B 的寫法，每步都有帶 `res.text` 的斷言訊息。
+- 未登記新發現到 deferred-work、前綴【已處理】破壞 8.1 條目格式：沿用 10.2 對 10.1 條目的同一做法。
+- 缺席報名名單未斷言 C 出席：AC 不要求；roll-call 回 200，D 的結果已斷言。
