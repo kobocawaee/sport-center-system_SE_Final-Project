@@ -886,4 +886,4 @@
 
 ## Deferred from: code review of spec-10-1-流程a驗收 (2026-11-21)
 
-- 【Story 10.2 已處理（2026-11-21）：評估後可行，守門改為以 AST 禁止 `tests/e2e/` 匯入 `sqlalchemy`、`psycopg`／`psycopg2`／`asyncpg`／`sqlite3`、`app.platform.db`／`uow` 與動態匯入，並保留 SQL 文字掃描；變異驗證 13 個皆被擋下。10.3 新增 e2e 時自動受同一份守門管轄】`test_e2e_no_direct_sql` 只擋 SQL 文字與 sqlalchemy insert／update 匯入，不擋 ORM `session.add/merge`、`.execute(`、拼接字串。目前 e2e 檔沒有 session，正則是啟發式；10.2／10.3 新增 e2e 時再評估改成「e2e 目錄禁止匯入 sqlalchemy」。
+- 【Story 10.2 已處理（2026-11-21）：評估後可行，守門改為以 AST 禁止 `tests/e2e/` 匯入 `sqlalchemy`、`psycopg`／`psycopg2`／`asyncpg`／`sqlite3`、`app.platform.db`／`uow` 與動態匯入，並保留 SQL 文字掃描；變異驗證 13 個皆被擋下。10.3 新增 e2e 時自動受同一份守門管轄。code review 後補強：另禁 `importlib`（含別名）、`exec`／`eval`／`compile`、任何 `*repository` 模組，並禁 e2e 測試函式要 `migrated_engine` 等資料庫 fixture、讀 `.engine`（conftest 只豁免後兩項）；9 種規則變異皆被自測擋下。仍屬啟發式：以字串拼接屬性名等刻意寫法擋不住】`test_e2e_no_direct_sql` 只擋 SQL 文字與 sqlalchemy insert／update 匯入，不擋 ORM `session.add/merge`、`.execute(`、拼接字串。目前 e2e 檔沒有 session，正則是啟發式；10.2／10.3 新增 e2e 時再評估改成「e2e 目錄禁止匯入 sqlalchemy」。

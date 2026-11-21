@@ -1,5 +1,6 @@
 """Story 10.2 流程 B 驗收：購買計次卡 → 刷卡入場 → 刷卡離場（只經 HTTP 與 dev 時鐘；59 人在場以 seed-full-gym 前置）。"""
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -8,6 +9,7 @@ from tests.e2e.conftest import DEMO_PASSWORD
 pytestmark = pytest.mark.e2e
 
 TODAY = date(2026, 11, 5)
+CLOSING = datetime(2026, 11, 5, 22, 0, tzinfo=ZoneInfo("Asia/Taipei"))  # 閉館補離場的 exit_at
 EMAIL = "daming@example.com"
 PW = "Abc12345"
 SENIOR = "demo.senior@example.com"
@@ -116,3 +118,19 @@ def test_流程B_買票入場離場_滿場_閉館自動離場_櫃台售票(e2e):
     e2e.set_clock("2026-11-05T22:00:00+08:00")
     assert e2e.tick()["skipped"] is False
     assert _occupancy(public) == (0, 60)
+    # 閉館補離場的扣次（Story 5.8 規則）：未離場者依實際停留時數扣次，次數不足扣到 0、不追繳
+    # 大明 10:30 入場 → 22:00 補離場，計費 12 小時，要扣 11 次但只剩 8 次 → 剩餘 0
+    ming = e2e.member(EMAIL, PW)
+    t = ming.get("/api/v1/member-tickets/me").json()[0]
+    assert (t["remaining_uses"], t["effective_status"]) == (0, "exhausted")
+    exits = [datetime.fromisoformat(e["exit_at"]) for e in ming.get("/api/v1/entries/me").json()]
+    assert len(exits) == 2 and CLOSING in exits  # 10:20 手動離場、22:00 補離場
+    # seed 會員（demo.gym01）剩 9 次，要扣 11 次 → 剩餘 0，離場時間為閉館時間而不是 tick 的當下
+    gym01 = e2e.member("demo.gym01@example.com", DEMO_PASSWORD)
+    t = gym01.get("/api/v1/member-tickets/me").json()[0]
+    assert (t["remaining_uses"], t["effective_status"]) == (0, "exhausted")
+    assert [datetime.fromisoformat(e["exit_at"]) for e in gym01.get("/api/v1/entries/me").json()] == [CLOSING]
+    # 示範長者沒入過場，票券不受影響
+    senior = e2e.member(SENIOR, DEMO_PASSWORD)  # 時鐘跳到 22:00，先前的登入已過期，重新登入
+    assert senior.get("/api/v1/member-tickets/me").json()[0]["remaining_uses"] == 10
+    assert senior.get("/api/v1/entries/me").json() == []

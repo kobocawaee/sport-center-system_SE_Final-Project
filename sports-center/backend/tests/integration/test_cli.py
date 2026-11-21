@@ -396,6 +396,7 @@ def test_seed_full_gym_從api讀dev時鐘(seeded, clean_engine):
         assert main(["seed-full-gym", "--api-url", f"http://127.0.0.1:{srv.server_port}"], seeded) == 0
     finally:
         srv.shutdown()
+        srv.server_close()  # 釋放 socket
     with clean_engine.connect() as c:
         assert c.execute(text("SELECT DISTINCT entry_at FROM entry")).scalar_one() == datetime(2026, 11, 5, 10, 0, tzinfo=_TAIPEI)
 
@@ -406,6 +407,7 @@ def test_seed_full_gym_dev時鐘早於開放時間時不寫入(seeded, clean_eng
         assert main(["seed-full-gym", "--api-url", f"http://127.0.0.1:{srv.server_port}"], seeded) == 1
     finally:
         srv.shutdown()
+        srv.server_close()  # 釋放 socket
     assert "開放時間" in capsys.readouterr().err and _count(clean_engine, "entry") == 0
 
 
@@ -418,4 +420,19 @@ def test_seed_full_gym_api回404時改用系統時間(seeded, clean_engine, monk
         assert main(["seed-full-gym", "--api-url", f"http://127.0.0.1:{srv.server_port}"], seeded) == 0
     finally:
         srv.shutdown()
+        srv.server_close()  # 釋放 socket
     assert _inside(clean_engine) == 59
+
+@pytest.mark.parametrize("status", [500, 403])
+def test_seed_full_gym_api回非404錯誤時明確失敗不改用系統時間(seeded, clean_engine, capsys, monkeypatch, status):
+    import sys
+
+    monkeypatch.setattr(sys.modules["app.cli.main"], "SystemClock", lambda: _at(10))  # 若誤退回系統時間，會成功寫入 59 人
+    srv = _serve(status, "{}")
+    try:
+        assert main(["seed-full-gym", "--api-url", f"http://127.0.0.1:{srv.server_port}"], seeded) == 1
+    finally:
+        srv.shutdown()
+        srv.server_close()  # 釋放 socket
+    assert "讀取 api 時鐘失敗" in capsys.readouterr().err
+    assert _count(clean_engine, "entry") == 0

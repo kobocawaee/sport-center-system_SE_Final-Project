@@ -3,7 +3,7 @@ title: 'Story 10.2 流程 B 驗收（購買計次卡 → 刷卡入場 → 刷卡
 type: 'feature'
 created: '2026-11-21'
 baseline_commit: '47edba46442af75eee96ffbc9a389171806a5328'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -107,3 +107,34 @@ context:
 **Commands:**
 - `docker compose exec api pytest -q` -- expected: 全部通過（跑前確認無其他測試在跑、api 非 demo 模式）
 - `docker compose exec web npm test` -- expected: 全部通過
+
+### Review Findings
+
+（code review 2026-11-21，baseline 47edba4，4 個 reviewer：Blind／Edge／Verification Gap／Acceptance）
+
+- [x] [Review][Patch] flow-b.md 日期格式與畫面不符：步驟 5 的啟用日、到期日（`MyTicketsTab` 用 `dateText` 轉成斜線）與兩份檢核表第 5 列改為 `2026/11/05`、`2027/02/02`；**步驟 7 不能改**，入場成功面板（`EntryPage.tsx:176`）直接印 `t.end_date`，畫面是 `2027-02-02`（連字號）。建議在步驟 7 註明兩處格式不同 [docs/demo/flow-b.md:62,64,163,189]
+- [x] [Review][Patch] 閉館補離場的扣次寫成明確預期並補斷言：`settle_exit` 扣 `min(計費時數−1, 剩餘)`，`exit_at` 取入場日 22:00。腳本：大明 10:30 入場 → 計費 12 小時 → 剩 8 次全扣 → 剩餘 0；seed 會員剩 9 次 → 剩餘 0；示範長者沒入場 → 仍 10。移除「不列入通過判定」，腳本補一步登入查看，檢核表補一列；`test_flow_b.py` 在 tick 後斷言：大明與 `demo.gym01` 的 `exit_at` 為 22:00、剩餘 0、示範長者仍 10 [docs/demo/flow-b.md:119、tests/e2e/test_flow_b.py:115-118]
+- [x] [Review][Patch] e2e 守門漏洞（已實測未擋）：`from importlib import import_module as im`、`importlib.util`、`getattr(importlib, …)`、`exec`／`eval`；以及 `from app.modules.*.repository import …` 搭配直接要 `migrated_engine` fixture 或 `e2e.app.state.engine`（不需匯入 sqlalchemy、也不含 SQL 文字就能寫入）。建議：禁止匯入 `importlib`、禁止模組路徑最後一段為 `repository`／`staff_repository`、`BANNED_CALLS` 加 `exec`／`eval`／`compile`、禁止測試函式參數名稱 `migrated_engine`／`test_database_url`／`engine` 與 `.state.engine` 屬性；補自測，做變異驗證；同步更正 deferred-work 對「已處理」的描述（字串拼接屬啟發式，無法全擋，要寫明）[tests/unit/test_e2e_no_direct_sql.py:26-56]
+- [x] [Review][Patch] `_api_clock` 非 404 的 HTTP 錯誤（500、403）沒有測試；把整個 `HTTPError` 分支改成回傳 `SystemClock()`，現有測試仍全過。補 `_serve(500)` 測試，斷言退出碼 1、stderr 含「讀取 api 時鐘失敗」、未寫入；做變異驗證 [backend/app/cli/main.py:44-47、tests/integration/test_cli.py]
+- [x] [Review][Patch] 檢核表缺 1280px／390px 版面列：deferred-work 寫明「瀏覽器版面確認仍待人工（flow-b.md 檢核表）」，但兩份檢核表沒有這一列（入場成功「目前 N／M」、`VENUE_FULL` 紅色面板、首頁 59／60）。補列 [docs/demo/flow-b.md:159-172,185-198]
+- [x] [Review][Patch] 「長者 0.5 折」用語錯誤：專案畫面為「0.50（5 折）」，0.5 折是 0.05 倍；改「5 折」 [docs/demo/flow-b.md:5]
+- [x] [Review][Patch] seed 時間窗寫法：程式 `is_open` 在 22:00 整為不開放（測試有 (22,0) 案例），文件寫「06:00–22:00 內」；改「06:00（含）～22:00（不含）」 [docs/demo/flow-b.md:86,105]
+- [x] [Review][Patch] 測試用 mock server 只 `shutdown()` 沒 `server_close()`，socket 沒釋放 [tests/integration/test_cli.py `_serve`]
+
+#### Rejected
+
+- seed 重用既有票時不扣次：只在「重跑時示範會員已離場又被補回」才發生，標準展示流程（跑一次）不會遇到；`effective_status='active'` 已排除用完與過期，不會把 0 次票補進場；資料只是剩餘數比新票多 1，無法造成錯誤營收或容量（沒有付款、不影響在場數）；修法要加分支。
+- 場地容量被改到 59 以下、場地維修中訊息仍說「不在開放時間」：demo 容量固定 60，維修狀態不在展示流程；修法要加分支與參數。
+- 狀態／開放時間在上鎖前讀取（TOCTOU）：只有人在毫秒間改場地狀態才會發生；即使發生，寫入的入場紀錄合法、人數仍在鎖內計算，不會超過容量，結果等同「場地維修時本來就可能存在的在場紀錄」。
+- seed 與真實刷卡入場並行會超過容量：不會。入場走 `get_venue(for_update=True)` 鎖同一把 venue 列後才算人數，seed 也鎖同一列再 `count(*)`，兩者排隊；離場與閉館 job 不鎖 venue，只會讓人數變少，所以最壞是少於 59，不會超過。兩個 seed 同時跑也因鎖在逐人建立之前而序列化。
+- `_api_clock` 的 `{"now": null}`／無時區／`file://`／非 api 的 404／預設埠：api 自己的端點固定回帶時區的字串；`--api-url` 由操作者自己給；容器內 api 在 8000（已實際呼叫成功）；全部是大聲失敗或不可達。
+- 電話可能與 `0911000000` 撞號：`member.phone` 沒有唯一限制（migrations 無任何 phone unique），且號碼不同（0911000001、0922xxxxxx）。
+- 「步驟 14 缺登出」：步驟 13 結尾已寫「登出」，Blind Hunter 讀漏。
+- `DEFAULT_API_URL` 定義在 `_parser()` 之後：函式內於呼叫時才取值，不會出錯。
+- 「營運儀表板查不到」未驗證：`reporting/queries.py:77` 的營收來自 `payment` 表，seed 不寫 payment。
+- 守門允許 `app.cli.main`、`tests.conftest`：spec 明訂前置可經 CLI，屬設計。
+- `.import_module` 同名方法誤判：大聲失敗、改寫即可。
+- 守門比 spec 嚴格（禁 psycopg、uow）：不是缺陷。
+- 完整測試未重跑、live api 路徑未實測：已由人工重跑 2288 個全過、並實際呼叫 `/api/dev/clock` 成功。
+- Chrome／Edge 兩份檢核表重複、PowerShell／cmd 指令相同：spec 與人工要求兩份、兩種 shell。
+- tick `skipped` 假設、deferred-work 備註寫在 summary：不影響行為／風格問題。
