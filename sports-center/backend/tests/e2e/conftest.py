@@ -41,6 +41,10 @@ class E2E:
         """前置：以目前 dev 時鐘把健身房補到 59 人在場（等同 `seed-full-gym`；時鐘直接取 app 的 dev 時鐘）。"""
         assert cli_main(["seed-full-gym"], self.settings, self.app.state.clock) == 0
 
+    def seed_flow_c(self) -> None:
+        """前置：以目前 dev 時鐘（須為 2026-11-05）建立流程 C 的展示資料（等同 `seed-flow-c`）。"""
+        assert cli_main(["seed-flow-c"], self.settings, self.app.state.clock) == 0
+
     def tick(self) -> dict:
         res = self.client().post("/api/dev/scheduler/tick")
         assert res.status_code == 200, res.text

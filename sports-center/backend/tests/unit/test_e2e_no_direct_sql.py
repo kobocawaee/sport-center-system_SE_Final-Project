@@ -96,6 +96,16 @@ def test_e2e_沒有直接寫入資料庫():
     assert find_violations(E2E_DIR) == []
 
 
+def test_e2e_三條流程都在掃描範圍內(tmp_path):
+    """Story 10.3（AC6）：流程 A、B、C 的測試檔都在被掃描的目錄裡；在其中任一檔加入寫庫寫法都會被抓到。"""
+    names = {p.name for p in E2E_DIR.glob("test_flow_*.py")}
+    assert {"test_flow_a.py", "test_flow_b.py", "test_flow_c.py"} <= names
+    for name in ("test_flow_a.py", "test_flow_b.py", "test_flow_c.py"):
+        (tmp_path / name).write_text("from sqlalchemy import text", encoding="utf-8")
+        assert find_violations(tmp_path) == [f"{name}: 匯入 sqlalchemy"]
+        (tmp_path / name).unlink()
+
+
 SQL_VIOLATIONS = [
     'conn.execute(text("INSERT INTO member (name) VALUES (1)"))',
     'conn.execute(text("insert   into member"))',

@@ -436,3 +436,132 @@ def test_seed_full_gym_api回非404錯誤時明確失敗不改用系統時間(se
         srv.server_close()  # 釋放 socket
     assert "讀取 api 時鐘失敗" in capsys.readouterr().err
     assert _count(clean_engine, "entry") == 0
+
+
+# ---- seed-flow-c（Story 10.3）----
+
+def _flow_c_at(day=5, hour=10, minute=0):
+    return FixedClock(datetime(2026, 11, day, hour, minute, tzinfo=_TAIPEI))
+
+
+def _rows(engine, sql):
+    with engine.connect() as c:
+        return c.execute(text(sql)).all()
+
+
+def test_seed_flow_c_建立課程_報名_付款_違規(seeded, clean_engine, capsys):
+    assert main(["seed-flow-c"], seeded, _flow_c_at()) == 0
+    out = capsys.readouterr().out
+    assert "沒有入場紀錄" in out and "付款紀錄" in out
+    s1 = _rows(clean_engine, "SELECT id, start_at, status FROM course_session ORDER BY start_at")
+    assert len(s1) == 3 and s1[2].start_at == datetime(2026, 11, 7, 14, 0, tzinfo=_TAIPEI)
+    course = _rows(clean_engine, "SELECT name, seat_limit, price, status FROM course")
+    assert [tuple(r) for r in course] == [("晨間瑜伽", 2, 500, "active")]
+    # S1：A、D enrolled 且有付款 500；C 沒有報名也沒付款
+    enrolled = _rows(
+        clean_engine,
+        "SELECT m.email, e.status, e.amount_payable FROM enrollment e JOIN member m ON m.id = e.member_id "
+        "WHERE e.session_id = (SELECT max(id) FROM course_session WHERE start_at > '2026-11-06') ORDER BY m.email",
+    )
+    assert [tuple(r) for r in enrolled] == [
+        ("demo.flowc.a@example.com", "enrolled", 500), ("demo.flowc.d@example.com", "enrolled", 500),
+    ]
+    pays = _rows(
+        clean_engine,
+        "SELECT m.email, p.source_type, p.amount, p.type, p.method FROM payment p JOIN member m ON m.id = p.member_id "
+        "ORDER BY m.email, p.source_type",
+    )
+    assert [tuple(r) for r in pays] == [
+        ("demo.flowc.a@example.com", "enrollment", 500, "payment", "online_sim"),
+        ("demo.flowc.d@example.com", "enrollment", 500, "payment", "online_sim"),
+        ("demo.flowc.d@example.com", "member_ticket", 1000, "payment", "online_sim"),
+        ("demo.flowc.e@example.com", "member_ticket", 1000, "payment", "online_sim"),
+    ]
+    assert _rows(clean_engine, "SELECT 1 FROM member m JOIN payment p ON p.member_id = m.id WHERE m.email = 'demo.flowc.c@example.com'") == []
+    # D：過去兩場 absent（無付款）→ 2 點未撤銷、無停權；兩筆都有站內通知
+    past = _rows(clean_engine, "SELECT status, amount_payable FROM enrollment WHERE amount_payable IS NULL")
+    assert [tuple(r) for r in past] == [("absent", None), ("absent", None)]
+    assert _count(clean_engine, "violation") == 2 and _count(clean_engine, "suspension") == 0
+    assert _rows(clean_engine, "SELECT 1 FROM violation WHERE revoked_at IS NOT NULL") == []
+    notes = _rows(
+        clean_engine,
+        "SELECT n.event_type FROM notification n JOIN member m ON m.id = n.member_id WHERE m.email = 'demo.flowc.d@example.com'",
+    )
+    assert [r[0] for r in notes] == ["violation_recorded", "violation_recorded"]
+
+
+def test_seed_flow_c_E的計次卡剩5次且無入場紀錄(seeded, clean_engine):
+    assert main(["seed-flow-c"], seeded, _flow_c_at()) == 0
+    rows = _rows(
+        clean_engine,
+        "SELECT mt.total_uses, mt.remaining_uses, mt.amount_payable, mt.status FROM member_ticket mt "
+        "JOIN member m ON m.id = mt.member_id WHERE m.email = 'demo.flowc.e@example.com'",
+    )
+    assert [tuple(r) for r in rows] == [(10, 5, 1000, "active")]
+    assert _count(clean_engine, "entry") == 0
+    # D 的卡未被動過（剩 10 次，可入場）
+    d = _rows(
+        clean_engine,
+        "SELECT mt.remaining_uses FROM member_ticket mt JOIN member m ON m.id = mt.member_id WHERE m.email = 'demo.flowc.d@example.com'",
+    )
+    assert [tuple(r) for r in d] == [(10,)]
+
+
+def test_seed_flow_c_重複執行不變(seeded, clean_engine, capsys):
+    assert main(["seed-flow-c"], seeded, _flow_c_at()) == 0
+    tables = ("member", "course", "course_session", "enrollment", "payment", "member_ticket", "violation", "notification")
+    before = [_count(clean_engine, t) for t in tables]
+    capsys.readouterr()
+    assert main(["seed-flow-c"], seeded, _flow_c_at(5, 10, 30)) == 0
+    assert "已存在" in capsys.readouterr().out
+    assert before == [_count(clean_engine, t) for t in tables]
+
+
+@pytest.mark.parametrize("clock", [_flow_c_at(4, 23, 59), _flow_c_at(6, 0, 0), _flow_c_at(7, 10)])
+def test_seed_flow_c_日期不對回錯誤且不寫入(seeded, clean_engine, capsys, clock):
+    before = _count(clean_engine, "member")
+    assert main(["seed-flow-c"], seeded, clock) == 1
+    assert "2026-11-05" in capsys.readouterr().err
+    assert _count(clean_engine, "member") == before and _count(clean_engine, "course") == 0
+    assert _count(clean_engine, "payment") == 0
+
+
+def test_seed_flow_c_沒有示範資料回錯誤且不寫入(clean_engine, test_database_url, capsys):
+    assert main(["seed-flow-c"], _settings(test_database_url), _flow_c_at()) == 1
+    assert "seed-demo" in capsys.readouterr().err
+    assert _count(clean_engine, "member") == 0 and _count(clean_engine, "course") == 0
+
+
+def test_seed_flow_c_production_拒絕(seeded, clean_engine, capsys):
+    before = _count(clean_engine, "member")
+    assert main(["seed-flow-c"], _settings(seeded.database_url, env="production"), _flow_c_at()) == 1
+    assert "production" in capsys.readouterr().err
+    assert _count(clean_engine, "member") == before and _count(clean_engine, "course") == 0
+
+
+def test_seed_flow_c_連不上api回明確錯誤(seeded, clean_engine, capsys):
+    assert main(["seed-flow-c", "--api-url", "http://127.0.0.1:1"], seeded) == 1
+    assert "連不上 api" in capsys.readouterr().err
+    assert _count(clean_engine, "course") == 0
+
+
+def test_seed_flow_c_從api讀dev時鐘(seeded, clean_engine):
+    srv = _serve(200, '{"now": "2026-11-05T10:00:00+08:00"}')
+    try:
+        assert main(["seed-flow-c", "--api-url", f"http://127.0.0.1:{srv.server_port}"], seeded) == 0
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert _count(clean_engine, "course") == 1
+
+
+def test_seed_flow_c_不改既有示範資料(seeded, clean_engine):
+    tables = ("staff", "venue", "ticket_type", "price_rule")
+    before = [_count(clean_engine, t) for t in tables]
+    with clean_engine.connect() as c:
+        members_before = c.execute(text("SELECT email FROM member ORDER BY email")).scalars().all()
+    assert main(["seed-flow-c"], seeded, _flow_c_at()) == 0
+    assert before == [_count(clean_engine, t) for t in tables]
+    with clean_engine.connect() as c:
+        members_after = c.execute(text("SELECT email FROM member ORDER BY email")).scalars().all()
+    assert set(members_before) <= set(members_after) and len(members_after) == len(members_before) + 4

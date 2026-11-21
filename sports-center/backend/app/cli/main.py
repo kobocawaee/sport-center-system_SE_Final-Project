@@ -8,6 +8,7 @@ from datetime import datetime
 
 from app.cli.admin import DEFAULT_PHONE, create_admin
 from app.cli.errors import CliError
+from app.cli.flow_c import seed_flow_c
 from app.cli.gym import seed_full_gym
 from app.cli.seed import run_seeds
 from app.platform.clock import Clock, FixedClock, SystemClock
@@ -29,6 +30,10 @@ def _parser() -> argparse.ArgumentParser:
         "seed-full-gym", help="依目前 dev 時鐘把健身房在場人數補到 59 人（展示專用；冪等；production 拒絕）"
     )
     g.add_argument("--api-url", default=DEFAULT_API_URL, help="讀取 dev 時鐘的 api 位址")
+    f = sub.add_parser(
+        "seed-flow-c", help="依目前 dev 時鐘建立流程 C 的展示資料（須在 2026-11-05；展示專用；冪等；production 拒絕）"
+    )
+    f.add_argument("--api-url", default=DEFAULT_API_URL, help="讀取 dev 時鐘的 api 位址")
     return p
 
 
@@ -52,14 +57,14 @@ def _api_clock(api_url: str) -> Clock:
 
 
 def main(argv: list[str] | None = None, settings: Settings | None = None, clock: Clock | None = None) -> int:
-    """`clock` 僅供測試注入（seed-full-gym 的時間來源）；省略則讀 api 的 dev 時鐘。"""
+    """`clock` 僅供測試注入（seed-full-gym、seed-flow-c 的時間來源）；省略則讀 api 的 dev 時鐘。"""
     args = _parser().parse_args(argv)
     settings = settings or Settings()
     try:
-        if args.command in ("seed-demo", "seed-full-gym") and settings.app_env == "production":
+        if args.command in ("seed-demo", "seed-full-gym", "seed-flow-c") and settings.app_env == "production":
             raise CliError(f"production 環境拒絕執行 {args.command}；請改用 dev／demo 環境")
         use_clock: Clock = SystemClock()
-        if args.command == "seed-full-gym":
+        if args.command in ("seed-full-gym", "seed-flow-c"):
             use_clock = clock or _api_clock(args.api_url)
         engine = make_engine(settings.database_url)
         try:
@@ -70,6 +75,8 @@ def main(argv: list[str] | None = None, settings: Settings | None = None, clock:
                     message = f"已建立管理員：{args.username}"
                 elif args.command == "seed-full-gym":
                     message = seed_full_gym(uow)
+                elif args.command == "seed-flow-c":
+                    message = seed_flow_c(uow)
                 else:
                     run_seeds(uow)
                     message = "示範資料已就緒"

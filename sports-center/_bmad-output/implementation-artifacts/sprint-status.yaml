@@ -128,6 +128,6 @@ development_status:
   epic-10: in-progress
   10-1-流程-a-驗收-註冊-身分別-預約-付款-點交: done
   10-2-流程-b-驗收-購買計次卡-刷卡入場-刷卡離場: done
-  10-3-流程-c-驗收-報名-候補-取消遞補-缺席停權-退費: backlog
+  10-3-流程-c-驗收-報名-候補-取消遞補-缺席停權-退費: review
   10-4-r-規則覆蓋對照表-跨瀏覽器與效能驗收: backlog
   epic-10-retrospective: optional
