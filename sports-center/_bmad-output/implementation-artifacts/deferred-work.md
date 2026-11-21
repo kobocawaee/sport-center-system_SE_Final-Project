@@ -518,7 +518,7 @@
   summary: `EntryScanOut` 追加 `occupancy`（入場後人數）與 `capacity` 兩欄；5.5 的 spec 原寫「不回在場人數」，此為 5.6 的預定變更。5.9 的公開在場人數端點是另一支，不共用此回應。
   evidence: 結果面板「目前 N／M」需要入場後人數；在鎖住 venue 列的交易內、插入 entry 之後現算，與容量判斷同一份資料。
 - source_spec: `spec-5-6-在場人數上限-r4-r14.md`
-  summary: 沒有瀏覽器手動確認：入場成功面板「目前 N／M」與 `VENUE_FULL` 紅色面板在 1280px、390px 的版面，只有 jsdom 元件測試；也沒有 59 人 seed（Epic 10），手動展示滿場要自行建資料。
+  summary: 【59 人 seed 部分 Story 10.2 已處理（2026-11-21）：新增獨立 CLI `seed-full-gym`（`app/cli/gym.py`），流程見 `docs/demo/flow-b.md`；瀏覽器版面確認仍待人工（flow-b.md 檢核表）】沒有瀏覽器手動確認：入場成功面板「目前 N／M」與 `VENUE_FULL` 紅色面板在 1280px、390px 的版面，只有 jsdom 元件測試；也沒有 59 人 seed（Epic 10），手動展示滿場要自行建資料。
   evidence: 同 Story 5.5 的手動確認條目。
 
 ## Deferred from: code review of spec-5-6-在場人數上限-r4-r14.md (2026-11-15)
@@ -886,4 +886,4 @@
 
 ## Deferred from: code review of spec-10-1-流程a驗收 (2026-11-21)
 
-- `test_e2e_no_direct_sql` 只擋 SQL 文字與 sqlalchemy insert／update 匯入，不擋 ORM `session.add/merge`、`.execute(`、拼接字串。目前 e2e 檔沒有 session，正則是啟發式；10.2／10.3 新增 e2e 時再評估改成「e2e 目錄禁止匯入 sqlalchemy」。
+- 【Story 10.2 已處理（2026-11-21）：評估後可行，守門改為以 AST 禁止 `tests/e2e/` 匯入 `sqlalchemy`、`psycopg`／`psycopg2`／`asyncpg`／`sqlite3`、`app.platform.db`／`uow` 與動態匯入，並保留 SQL 文字掃描；變異驗證 13 個皆被擋下。10.3 新增 e2e 時自動受同一份守門管轄】`test_e2e_no_direct_sql` 只擋 SQL 文字與 sqlalchemy insert／update 匯入，不擋 ORM `session.add/merge`、`.execute(`、拼接字串。目前 e2e 檔沒有 session，正則是啟發式；10.2／10.3 新增 e2e 時再評估改成「e2e 目錄禁止匯入 sqlalchemy」。

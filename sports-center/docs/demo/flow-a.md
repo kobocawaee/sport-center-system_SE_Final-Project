@@ -34,7 +34,17 @@ docker compose exec api python -m app.cli create-admin --username admin --name �
 docker compose exec api python -m app.cli seed-demo
 ```
 
-（bash／Git Bash 把第 2 行換成 `export APP_ENV=demo ENABLE_DEV_TOOLS=true`。）
+```cmd
+:: 在 sports-center\ 資料夾，cmd（命令提示字元）
+docker compose down -v
+set APP_ENV=demo
+set ENABLE_DEV_TOOLS=true
+docker compose up -d --build
+docker compose exec api python -m app.cli create-admin --username admin --name 管理員 --password Admin1234
+docker compose exec api python -m app.cli seed-demo
+```
+
+（cmd 的 `set` 不要加引號與等號兩側空白：`set APP_ENV=demo`。bash／Git Bash 把設定環境變數那行換成 `export APP_ENV=demo ENABLE_DEV_TOOLS=true`。）
 
 兩個 CLI 指令成功會印出「已建立管理員：admin」與「示範資料已就緒」。`seed-demo` 可重複執行，再跑一次不會重複新增。
 
@@ -42,6 +52,12 @@ docker compose exec api python -m app.cli seed-demo
 
 ```powershell
 Remove-Item Env:APP_ENV, Env:ENABLE_DEV_TOOLS -ErrorAction SilentlyContinue
+docker compose up -d api
+```
+
+```cmd
+set APP_ENV=
+set ENABLE_DEV_TOOLS=
 docker compose up -d api
 ```
 
@@ -66,6 +82,20 @@ docker compose exec api python -m app.cli create-admin --username admin --name �
 docker compose exec api python -m app.cli seed-demo
 ```
 
+```cmd
+:: cmd（命令提示字元）寫法；步驟 1 的 CREATE DATABASE 與上面完全相同，已建好就不用再跑
+docker compose exec db psql -U sports -d postgres -c "CREATE DATABASE sports_demo;"
+set DATABASE_URL=postgresql+psycopg://sports:sports_dev_pw@db:5432/sports_demo
+set APP_ENV=demo
+set ENABLE_DEV_TOOLS=true
+docker compose up -d api
+docker compose up -d web
+docker compose exec api python -m app.cli create-admin --username admin --name 管理員 --password Admin1234
+docker compose exec api python -m app.cli seed-demo
+```
+
+> 每段 seed 指令（`create-admin`、`seed-demo`）跑完都要先看到成功訊息（「已建立管理員：admin」「示範資料已就緒」）再往下；沒跑成功時畫面會是空的。
+
 - **重跑下一輪**：`sports_demo` 裡有上一輪的資料。要乾淨就得把它刪掉重建：
   > ⚠️ `DROP DATABASE sports_demo;` 只會刪掉 demo 資料庫，不影響 `sports_dev`；但 demo 資料庫內的資料同樣無法復原。
   > ```powershell
@@ -77,6 +107,13 @@ docker compose exec api python -m app.cli seed-demo
 - **展示完還原**：清掉環境變數再重建 api，就回到 `sports_dev`：
   ```powershell
   Remove-Item Env:DATABASE_URL, Env:APP_ENV, Env:ENABLE_DEV_TOOLS
+  docker compose up -d api
+  ```
+  cmd：
+  ```cmd
+  set DATABASE_URL=
+  set APP_ENV=
+  set ENABLE_DEV_TOOLS=
   docker compose up -d api
   ```
 

@@ -166,3 +166,22 @@ def _seed_demo_ticket_types(uow: UnitOfWork) -> None:
             ),
             {"n": name, "v": venue_name, "k": kind, "u": uses, "d": valid_days, "p": price, "now": uow.now},
         )
+
+
+# 示範長者會員（Story 10.2）：流程 B 的櫃台售票變體（長者折扣、現場付款）用；身分別直接為 senior，不走申請流程
+DEMO_SENIOR_EMAIL = "demo.senior@example.com"
+
+
+@register_seed("demo-senior-member")
+def _seed_demo_senior_member(uow: UnitOfWork) -> None:
+    """示範長者會員：以 email 判斷是否已存在（冪等），只新增、不改動既有會員。"""
+    s = uow.session
+    if s.execute(text("SELECT 1 FROM member WHERE email = :e"), {"e": DEMO_SENIOR_EMAIL}).first():
+        return
+    s.execute(
+        text(
+            "INSERT INTO member (name, birth_date, phone, email, password_hash, category) "
+            "VALUES ('示範長者', DATE '1955-05-20', '0911000001', :e, :h, 'senior')"
+        ),
+        {"e": DEMO_SENIOR_EMAIL, "h": hash_password(DEMO_PASSWORD)},
+    )

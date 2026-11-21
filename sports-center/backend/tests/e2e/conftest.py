@@ -22,8 +22,9 @@ DEMO_PASSWORD = "Demo1234"
 class E2E:
     """包住 app 與 dev 時鐘操作；每個身分各用一個 TestClient（各自的 cookie）。"""
 
-    def __init__(self, app):
+    def __init__(self, app, settings):
         self.app = app
+        self.settings = settings
 
     def client(self) -> TestClient:
         return TestClient(self.app)
@@ -35,6 +36,10 @@ class E2E:
 
     def reset_clock(self) -> None:
         assert self.client().post("/api/dev/clock", json={"action": "reset"}).status_code == 200
+
+    def seed_full_gym(self) -> None:
+        """前置：以目前 dev 時鐘把健身房補到 59 人在場（等同 `seed-full-gym`；時鐘直接取 app 的 dev 時鐘）。"""
+        assert cli_main(["seed-full-gym"], self.settings, self.app.state.clock) == 0
 
     def tick(self) -> dict:
         res = self.client().post("/api/dev/scheduler/tick")
@@ -68,7 +73,7 @@ def e2e(migrated_engine, test_database_url, tmp_path):
             assert cli_main(argv, settings) == 0
         app = create_app(settings)
         app.state.clock = OffsetClock(FixedClock(datetime(2026, 11, 5, 10, 0, tzinfo=TAIPEI)))  # 基準固定，不隨真實時間流動
-        env = E2E(app)
+        env = E2E(app, settings)
         env.set_clock(NOW)
         yield env
     finally:
