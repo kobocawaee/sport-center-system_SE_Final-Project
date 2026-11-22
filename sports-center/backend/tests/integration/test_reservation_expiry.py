@@ -8,7 +8,7 @@ from tests.integration.test_reservations import (  # noqa: F401  env 為 fixture
     at, book, client, env, mid, seed_reservation, vid,
 )
 
-pytestmark = [pytest.mark.integration, pytest.mark.rule("R16")]
+pytestmark = pytest.mark.integration
 DAY = "2026-11-06"
 
 
@@ -30,6 +30,7 @@ def _pending(engine, hour=14, deadline_hour=10, email="m@x.com", venue="羽球�
     seed_reservation(engine, email, venue, DAY, hour, status="pending_payment", deadline=at(DAY, deadline_hour))
 
 
+@pytest.mark.rule("R16")
 def test_期限前不取消_期限當下與之後取消_且冪等(env):
     app, engine = env
     _pending(engine)
@@ -42,6 +43,7 @@ def test_期限前不取消_期限當下與之後取消_且冪等(env):
     assert _status(engine)[0][1:] == ("cancelled", "payment_timeout")
 
 
+@pytest.mark.rule("R16")
 def test_取消後他人可預約同時段(env):
     app, engine = env
     _pending(engine, hour=14, deadline_hour=10)
@@ -50,6 +52,7 @@ def test_取消後他人可預約同時段(env):
     assert res.status_code == 201, res.text
 
 
+@pytest.mark.rule("R16")
 def test_已確認與使用中不受影響(env):
     app, engine = env
     seed_reservation(engine, "m@x.com", "羽球場A", DAY, 12, status="confirmed")  # 12 點才開始，不會被未到場 job（Story 7.1）處理

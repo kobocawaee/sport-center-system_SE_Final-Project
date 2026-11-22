@@ -25,7 +25,7 @@
 | R3 | 計次卡與月票 | 27 | 13 | 14 | 0 |
 | R4 | 即時人數上限 | 17 | 0 | 8 | 9 |
 | R5 | 課程候補遞補 | 27 | 0 | 17 | 10 |
-| R6 | 取消退費 | 56 | 7 | 43 | 6 |
+| R6 | 取消退費 | 29 | 7 | 16 | 6 |
 | R7 | 違規停權 | 29 | 0 | 20 | 9 |
 | R8 | 名額限制（並行） | 42 | 0 | 0 | 42 |
 | R9 | 預約窗口 | 6 | 3 | 3 | 0 |
@@ -34,8 +34,8 @@
 | R12 | 月票使用 | 5 | 2 | 3 | 0 |
 | R13 | 單次票與月票退費 | 12 | 8 | 4 | 0 |
 | R14 | 人數上限適用場地 | 2 | 0 | 1 | 1 |
-| R15 | 閉館自動離場 | 18 | 0 | 17 | 1 |
-| R16 | 繳費期限 | 19 | 4 | 13 | 2 |
+| R15 | 閉館自動離場 | 13 | 0 | 12 | 1 |
+| R16 | 繳費期限 | 14 | 4 | 8 | 2 |
 
 **本次為補齊邊界案例新增的測試**（皆只補測試、未改業務程式，並做過變異驗證）：R9 第 0／14／15 天（單元與 API 各一）、R2／R11 四種身分別（場地計價、場地預約、課程報名）、R1 資料庫層重疊 1 分鐘（業務層只收整點，1 分鐘重疊只能在資料庫的 EXCLUDE 約束層驗證）。
 
@@ -57,7 +57,7 @@
 | 課程名額（8.10） | 名額 2 已 1 人，100 人搶 | 搶到 1／`SESSION_FULL` 99 | 無超額 | 付款只有 1 筆 |
 | 課程名額（8.10） | 同會員 10 個 key 同時報名 | 1 筆報名、1 筆付款 | 無重複報名 | 只扣 1 次 |
 
-**限制：** 這三份並行測試都把測試用的資料庫連線池調到 100 以上（`pool_size=100, max_overflow=100`，或 N 的 2～4 倍），**沒有使用正式的連線池設定，所以沒有測到正式設定下的連線池問題**；該問題是本次負載測試才發現的（見第 4 節）。
+**限制：所有既有的 R8 並行測試都把測試用的資料庫連線池調大**（`pool_size=100, max_overflow=100`，或 N 的 2～4 倍），**沒有使用正式的連線池設定，所以沒有測到正式設定下的連線池問題**。涉及的檔案（`backend/tests/concurrency/`）：`test_reservation_race.py`、`test_entry_race.py`、`test_enrollment_concurrency.py`（本節重跑的三份），以及 `test_payment_refund_race.py`、`test_reservation_cancel_race.py`、`test_ticket_refund_race.py`、`test_venue_closure_race.py`；該問題是本次負載測試才發現的（見第 4 節）。
 
 ## 4. 負載測試（NFR-2）
 
@@ -120,14 +120,14 @@ p50 30.5 秒、p95 31.0 秒、最大 31.1 秒（連線池逾時 30 秒）。api 
 
 | 範圍 | 指令 | 結果 |
 |---|---|---|
-| 後端全部 | `docker compose exec api pytest -q`（api 為 dev 模式、無其他測試同時執行） | **2380 個通過、0 失敗**（986 秒）；期間沒有 `too many clients`、`QueuePool` 等連線相關錯誤 |
+| 後端全部 | `docker compose exec api pytest -q`（api 為 dev 模式、無其他測試同時執行） | **2383 個通過、0 失敗**（873 秒；code review 修正後重跑）；期間沒有 `too many clients`、`QueuePool` 等連線相關錯誤 |
 | 前端全部 | `docker compose exec web npm test` | **618 個通過**（55 個檔案） |
 
 過程中的紀錄（如實）：
 - 連線池修正後第一輪完整後端測試 2379 通過、1 失敗：`test_staff_last_admin_race.py` 三位 admin 互相停用（修正後請求變快，回 401 而非 422，見 4-1，已調整判準）。
 - 之後一輪 2379 通過、1 失敗：新增的 `test_connection_pool.py` 登入測試的「20 秒內完成」斷言（60 個 argon2 驗證同時搶 CPU，耗時曾達 29.8 秒，所有請求皆為 200）；已改為只依狀態碼判定，單獨重跑通過，並重做變異驗證（還原修正前的 `auth.py` 仍失敗）。
 - 資料庫連線數（`pg_stat_activity`，每 30 秒取樣，第一輪完整測試）：峰值 117（上限 300），結束後回到 2；43 個測試檔建立 app，只有 13 處 `dispose()`，建議之後統一釋放（已記入 deferred-work）。
-- 新增並通過的測試：`test_rule_coverage_script.py`（16）、`test_load_test_guard.py`（17）、`test_connection_pool.py`（2）、補強邊界案例的 6 個測試。
+- 新增並通過的測試：`test_rule_coverage_script.py`（16）、`test_load_test_guard.py`（20，含「不在 api 容器內一律拒絕」）、`test_connection_pool.py`（2）、補強邊界案例的 6 個測試。
 
 ## 7. 已知問題與待辦
 

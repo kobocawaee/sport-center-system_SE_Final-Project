@@ -3,7 +3,7 @@
 偏離 epics 之處：epics 寫「以 hey」，本專案改用 Python＋httpx（不新增工具）。
 
 【安全】絕不能打在開發資料庫。腳本啟動時檢查：APP_ENV 必須是 demo、DATABASE_URL 的資料庫名必須是 sports_demo、
-目標網址必須是本機；任一不符直接結束（結束碼 2），不送任何請求。因此要在 api 容器內執行（容器有這兩個環境變數）：
+目標網址必須是本機，且必須在 api 容器內執行（環境變數只描述執行腳本的程序，在主機上不能代表 api 連的資料庫）；任一不符直接結束（結束碼 2），不送任何請求：
     docker compose exec -T api python tools/load_test.py
 準備與還原指令見 docs/test/load-test.md。
 
@@ -25,6 +25,7 @@ import statistics
 import sys
 import time
 from datetime import date, timedelta
+from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
@@ -38,8 +39,19 @@ ACTIONS = ("查空檔", "預約", "購票", "入場", "報名")
 RESERVABLE = ("羽球場A", "羽球場B", "桌球室")
 
 
+def in_api_container() -> bool:
+    """是否在 api 容器內執行：容器有 /.dockerenv，且本檔在容器掛載的 /srv/backend/ 底下。"""
+    return Path("/.dockerenv").exists() and Path(__file__).resolve().is_relative_to("/srv/backend")
+
+
 def guard(base_url: str) -> str | None:
-    """回傳不通過的原因；通過回 None。"""
+    """回傳不通過的原因；通過回 None。
+
+    環境變數只描述「執行這支腳本的程序」，在主機上執行時它與 api 實際連的資料庫沒有關係
+    （例如 PowerShell 殘留 demo 設定、api 卻連著 sports_dev），所以必須在 api 容器內執行。
+    """
+    if not in_api_container():
+        return "必須在 api 容器內執行：docker compose exec -T api python tools/load_test.py（不可在主機直接執行）"
     if os.environ.get("APP_ENV") != "demo":
         return f"APP_ENV 必須是 demo（目前是 {os.environ.get('APP_ENV')!r}）；請依 docs/test/load-test.md 以 demo 模式啟動 api"
     db = urlparse(os.environ.get("DATABASE_URL", "")).path.lstrip("/")
@@ -107,7 +119,11 @@ async def prepare(base: str, users: int, tag: str):
             raise SystemExit(f"員工 {username} 登入失敗（要先 create-admin 與 seed-demo）：{r.status_code} {r.text}")
         return c
 
-    await new_client().post("/api/dev/clock", json={"action": "set", "at": NOW})
+    clock_client = new_client()
+    r = await clock_client.post("/api/dev/clock", json={"action": "set", "at": NOW})
+    await clock_client.aclose()
+    if r.status_code != 200:
+        raise SystemExit(f"設定 dev 時鐘失敗（api 要以 APP_ENV=demo、ENABLE_DEV_TOOLS=true 啟動）：{r.status_code} {r.text}")
     ops, desk = await staff_login("demo_ops"), await staff_login("demo_front_desk")
     venues = {v["name"]: v["id"] for v in (await ops.get(f"{API}/venues")).json()}
     for need in (*RESERVABLE, "健身房", "瑜伽教室"):
@@ -136,7 +152,7 @@ async def prepare(base: str, users: int, tag: str):
             raise SystemExit(f"建立場次失敗：{r.status_code} {r.text}")
         sessions.append(r.json()["id"])
 
-    sem = asyncio.Semaphore(8)  # 準備階段別把 api 壓垮：資料庫連線池只有 15 條（5＋溢出 10），超過會等 30 秒後回 500；量測階段才全部同時
+    sem = asyncio.Semaphore(8)  # 準備階段別把 api 壓垮：連線池雖已是 20＋30，註冊與登入的 argon2 很吃 CPU，一次全開會讓 api 排隊；量測階段才全部同時
 
     async def make_member(i: int):
         async with sem:

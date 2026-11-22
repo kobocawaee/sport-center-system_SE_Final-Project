@@ -12,7 +12,7 @@
 | R3 | 計次卡與月票 | 單元測試：到期日當天、剩 0 次 | 27 | 13 | 14 | 0 | ✅ |
 | R4 | 即時人數上限 | 整合＋壓力測試 | 17 | 0 | 8 | 9 | ✅ |
 | R5 | 課程候補遞補 | 整合測試＋決策表測試 | 27 | 0 | 17 | 10 | ✅ |
-| R6 | 取消退費 | 單元測試：邊界值 | 56 | 7 | 43 | 6 | ✅ |
+| R6 | 取消退費 | 單元測試：邊界值 | 29 | 7 | 16 | 6 | ✅ |
 | R7 | 違規停權 | 決策表測試 | 29 | 0 | 20 | 9 | ✅ |
 | R8 | 名額限制（並行） | 壓力測試 | 42 | 0 | 0 | 42 | ✅ |
 | R9 | 預約窗口 | 單元測試：第 0、14、15 天 | 6 | 3 | 3 | 0 | ✅ |
@@ -21,10 +21,10 @@
 | R12 | 月票使用 | 單元測試：到期日當天與隔天 | 5 | 2 | 3 | 0 | ✅ |
 | R13 | 單次票與月票退費 | 單元測試：決策表 | 12 | 8 | 4 | 0 | ✅ |
 | R14 | 人數上限適用場地 | 整合測試 | 2 | 0 | 1 | 1 | ✅ |
-| R15 | 閉館自動離場 | 整合測試：模擬時鐘 | 18 | 0 | 17 | 1 | ✅ |
-| R16 | 繳費期限 | 單元測試：期限前後 1 分鐘 | 19 | 4 | 13 | 2 | ✅ |
+| R15 | 閉館自動離場 | 整合測試：模擬時鐘 | 13 | 0 | 12 | 1 | ✅ |
+| R16 | 繳費期限 | 單元測試：期限前後 1 分鐘 | 14 | 4 | 8 | 2 | ✅ |
 
-規則覆蓋：16／16；標記過的測試共 276 個（全部測試 1234 個，其餘為非規則測試）。
+規則覆蓋：16／16；標記過的測試共 240 個（全部測試 1237 個，其餘為非規則測試）。
 
 ## 2. 邊界案例核對（(b)「測試方式」欄）
 
@@ -46,7 +46,7 @@
 | R5 | 時間邊界：保留 24 小時且不晚於開課、逾期由下一位遞補 | `test_promote_waitlist.py::test_期限不晚於場次開始_距開始20小時_deadline為開始時間`、`test_promote_waitlist.py::test_期限邊界_剛好等於期限即逾期`、`test_promote_waitlist.py::test_job_逾期前1秒不動_期限當秒取消_通知_無記點_同交易遞補下一位` |
 | R6 | 場地預約：前 1 天全退、當天不退 | `test_reservation_refund.py::test_前一天235959全額`、`test_reservation_refund.py::test_使用日當天000000不退`、`test_reservation_cancel.py::test_使用日前一天結束前取消_全額退款_時段釋出`、`test_reservation_cancel.py::test_使用日當天零點取消_成功但不退款` |
 | R6 | 課程：剛好 24 小時全退、差 1 秒不退 | `test_session_refund.py::test_課程退款界線`、`test_cancel_enrollment.py::test_剛好24小時_全額退款`、`test_cancel_enrollment.py::test_差1秒_取消成功但無退款` |
-| R7 | 累計 2 點不停權（第 3 點才停權） | `test_suspension.py::test_AC1_第三點建立停權_起訖日與通知_點數歸零`、`test_no_show.py::test_累計點數_第二點與撤銷後不計` |
+| R7 | 累計 2 點不停權（第 3 點才停權） | `test_suspension.py::test_AC1_第三點建立停權_起訖日與通知_點數歸零` |
 | R7 | 累計 3 點停權 30 天 | `test_suspension.py::test_AC1_第三點建立停權_起訖日與通知_點數歸零` |
 | R7 | 停權中再記點（違規照記、不延長不新增停權） | `test_suspension.py::test_AC4_停權中再記點_違規與通知照常_不延長不新增`、`test_no_show.py::test_記點達門檻會停權_且停權中再記點不新增停權列` |
 | R7 | 停權期滿後（結束日當天仍停權、隔天解除、再達門檻開新停權） | `test_suspension.py::test_AC5_結束日當天仍停權_隔天自動解除_再達門檻開新停權` |
@@ -183,7 +183,7 @@
 - [integration] `tests/integration/test_waitlist.py::test_截止邊界_2h01m成功_剛好2h與以內_WAITLIST_CLOSED`
 - [integration] `tests/integration/test_waitlist.py::test_額滿加入候補_順位1_無付款`
 
-### R6 取消退費（56）
+### R6 取消退費（29）
 
 - [concurrency] `tests/concurrency/test_payment_refund_race.py::test_同來源多執行緒各退剩餘全額_恰一個成功`（另標 R8）
 - [concurrency] `tests/concurrency/test_payment_refund_race.py::test_同來源多筆部分退款_合計不超過付款`（另標 R8）
@@ -194,46 +194,19 @@
 - [integration] `tests/integration/test_cancel_enrollment.py::test_剛好24小時_全額退款`
 - [integration] `tests/integration/test_cancel_enrollment.py::test_參數改48小時_界線隨之改變`
 - [integration] `tests/integration/test_cancel_enrollment.py::test_差1秒_取消成功但無退款`
-- [integration] `tests/integration/test_reservation_cancel.py::test_不可取消的狀態`
 - [integration] `tests/integration/test_reservation_cancel.py::test_使用日前一天結束前取消_全額退款_時段釋出`
 - [integration] `tests/integration/test_reservation_cancel.py::test_使用日當天零點取消_成功但不退款`
-- [integration] `tests/integration/test_reservation_cancel.py::test_停權不影響取消_沒有停權檢查`
 - [integration] `tests/integration/test_reservation_cancel.py::test_員工代取消_staff_cancelled_退款列記員工`
 - [integration] `tests/integration/test_reservation_cancel.py::test_員工代取消待繳費_staff_cancelled_無退款`
-- [integration] `tests/integration/test_reservation_cancel.py::test_已過繳費期限的待繳費_取消回422_狀態不變_等於期限即逾期`（另標 R16）
-- [integration] `tests/integration/test_reservation_cancel.py::test_已過繳費期限的待繳費_我的預約cancellable為false`
-- [integration] `tests/integration/test_reservation_cancel.py::test_已過繳費期限的待繳費_試算回422`
-- [integration] `tests/integration/test_reservation_cancel.py::test_已達開始時間_422_狀態不變`
 - [integration] `tests/integration/test_reservation_cancel.py::test_待繳費取消_無退款_無付款變動_時段立即釋出`
-- [integration] `tests/integration/test_reservation_cancel.py::test_我的預約_每筆帶cancellable_與櫃台同一判斷`
-- [integration] `tests/integration/test_reservation_cancel.py::test_櫃台清單_只回未來與進行中_cancellable由後端算`
-- [integration] `tests/integration/test_reservation_cancel.py::test_櫃台清單_已確認但已開始者cancellable為false`
-- [integration] `tests/integration/test_reservation_cancel.py::test_櫃台清單_權限與查無會員`
-- [integration] `tests/integration/test_reservation_cancel.py::test_試算_他人的預約一律404_不洩漏狀態`
-- [integration] `tests/integration/test_reservation_cancel.py::test_試算_來源類型只接受reservation與member_ticket_其他400_無權者仍先403`
 - [integration] `tests/integration/test_reservation_cancel.py::test_試算_前一天全額_當天0_待繳費0_且不寫入`
-- [integration] `tests/integration/test_reservation_cancel.py::test_試算_已無法取消者拋取消的錯誤碼`
-- [integration] `tests/integration/test_reservation_cancel.py::test_試算_權限`
-- [integration] `tests/integration/test_reservation_cancel.py::test_越權_他人404_其他員工403_訪客401`
 - [integration] `tests/integration/test_reservation_cancel.py::test_退款失敗_整筆回滾_預約維持已確認`
 - [integration] `tests/integration/test_reservation_cancel.py::test_退費期限天數來自規則參數_不寫死`
 - [integration] `tests/integration/test_reservation_cancel.py::test_重複送出_第二次422_只有一筆退款`
-- [integration] `tests/integration/test_venue_closure.py::test_AC10_同一會員兩筆受影響預約_收到兩則通知`
-- [integration] `tests/integration/test_venue_closure.py::test_AC1_未確認_409列出五筆_場地與預約不變`
 - [integration] `tests/integration/test_venue_closure.py::test_AC2_確認後五筆取消_三筆全額退款_五位會員各一則通知_無違規`
-- [integration] `tests/integration/test_venue_closure.py::test_AC2_通知內容用更新後的場地名稱`
 - [integration] `tests/integration/test_venue_closure.py::test_AC3_當天不足一天的已確認預約_仍全額退款`
-- [integration] `tests/integration/test_venue_closure.py::test_AC4_已完成_已取消_使用中_已開始_已逾期待繳費_不受影響`
 - [integration] `tests/integration/test_venue_closure.py::test_AC5_退款失敗_整筆回滾`
-- [integration] `tests/integration/test_venue_closure.py::test_AC5_通知失敗_整筆回滾`
-- [integration] `tests/integration/test_venue_closure.py::test_AC6_沒有未來預約_直接成功`
-- [integration] `tests/integration/test_venue_closure.py::test_AC7_非系統管理員一律被拒`
-- [integration] `tests/integration/test_venue_closure.py::test_AC8_維修中場地_查空檔與建立預約被拒`
 - [integration] `tests/integration/test_venue_closure.py::test_AC9_待繳費在確認前被付款_409_重新確認後才取消並退款`
-- [integration] `tests/integration/test_venue_closure.py::test_AC9_清單少一筆或多一筆_409新清單_不取消不退款`
-- [integration] `tests/integration/test_venue_closure.py::test_AC9_第二步沒鎖到的會員出現_409新清單_不取消`
-- [integration] `tests/integration/test_venue_closure.py::test_只帶confirm_沒有任何場地欄位_400`
-- [integration] `tests/integration/test_venue_closure.py::test_改名稱或改回開放_不經取消流程`
 - [unit] `tests/unit/test_reservation_refund.py::test_使用日當天000000不退`
 - [unit] `tests/unit/test_reservation_refund.py::test_兩天前期限_前兩天以前全額_前一天起不退`
 - [unit] `tests/unit/test_reservation_refund.py::test_前一天235959全額`
@@ -383,40 +356,30 @@
 - [concurrency] `tests/concurrency/test_entry_race.py::test_健身房與泳池各差1人_各100人同時搶_各恰1人成功`（另標 R4、R8）
 - [integration] `tests/integration/test_venue_capacity.py::test_R14_各場地依自己的容量_健身房滿不影響泳池`
 
-### R15 閉館自動離場（18）
+### R15 閉館自動離場（13）
 
 - [concurrency] `tests/concurrency/test_auto_exit_race.py::test_兩連線同時處理同一筆_只處理一次只扣一次`
 - [integration] `tests/integration/test_auto_exit.py::test_closing_at_入場日台北日期加閉館時間`
-- [integration] `tests/integration/test_auto_exit.py::test_main註冊的是真實job_不是空殼`
 - [integration] `tests/integration/test_auto_exit.py::test_兩場地各依自己的閉館時間`
 - [integration] `tests/integration/test_auto_exit.py::test_冪等_再跑一次無變化`
 - [integration] `tests/integration/test_auto_exit.py::test_台北清晨入場_預篩依台北日期_閉館前不處理_閉館後補登`
-- [integration] `tests/integration/test_auto_exit.py::test_單次票與月票`
 - [integration] `tests/integration/test_auto_exit.py::test_已手動離場的不變`
 - [integration] `tests/integration/test_auto_exit.py::test_維修中或停用的場地一樣補登離場`
 - [integration] `tests/integration/test_auto_exit.py::test_計次卡依時數加扣_不足扣到0不追繳`（另標 R3）
-- [integration] `tests/integration/test_auto_exit.py::test_逐筆交易_一筆失敗不影響其他`
-- [integration] `tests/integration/test_auto_exit.py::test_鎖內重查_entry被他人鎖住_SKIP_LOCKED直接返回`
-- [integration] `tests/integration/test_auto_exit.py::test_鎖內重查_閉館時間未到或已離場_handle直接返回`
 - [integration] `tests/integration/test_auto_exit.py::test_閉館前不動_閉館當下全部補登_人數歸零`
 - [integration] `tests/integration/test_auto_exit.py::test_閉館後次日再入場不被ALREADY_INSIDE擋住`
 - [integration] `tests/integration/test_auto_exit.py::test_閉館時間早於入場時間_exit_at取entry_at_計1小時`
 - [integration] `tests/integration/test_auto_exit.py::test_隔天補跑_exit_at仍為入場日閉館時間`
 - [integration] `tests/integration/test_venue_occupancy.py::test_閉館自動離場後歸零`
 
-### R16 繳費期限（19）
+### R16 繳費期限（14）
 
 - [concurrency] `tests/concurrency/test_reservation_expiry_race.py::test_job與付款並行_不會取消卻有帳`
 - [concurrency] `tests/concurrency/test_reservation_race.py::test_付款_逾時job_他人預約_三方競爭_狀態自洽`（另標 R8）
-- [integration] `tests/integration/test_reservation_cancel.py::test_已過繳費期限的待繳費_取消回422_狀態不變_等於期限即逾期`（另標 R6）
-- [integration] `tests/integration/test_reservation_expiry.py::test_不呼叫compliance`
-- [integration] `tests/integration/test_reservation_expiry.py::test_取消後不產生付款帳本`
+- [integration] `tests/integration/test_reservation_cancel.py::test_已過繳費期限的待繳費_取消回422_狀態不變_等於期限即逾期`
 - [integration] `tests/integration/test_reservation_expiry.py::test_取消後他人可預約同時段`
 - [integration] `tests/integration/test_reservation_expiry.py::test_已確認與使用中不受影響`
-- [integration] `tests/integration/test_reservation_expiry.py::test_惰性取消後續失敗_整個交易回滾_舊待繳費不被取消`
 - [integration] `tests/integration/test_reservation_expiry.py::test_期限前不取消_期限當下與之後取消_且冪等`
-- [integration] `tests/integration/test_reservation_expiry.py::test_逐筆交易_第二筆例外不影響其他`
-- [integration] `tests/integration/test_reservation_expiry.py::test_逾時取消後違規筆數為0`
 - [integration] `tests/integration/test_reservation_payment.py::test_剛好到期視為逾期`
 - [integration] `tests/integration/test_reservations.py::test_假日預約_期限24小時_假日價`
 - [integration] `tests/integration/test_reservations.py::test_平日預約_期限取較早者`

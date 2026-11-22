@@ -3,7 +3,7 @@ title: 'Story 10.4 R 規則覆蓋對照表、跨瀏覽器與效能驗收'
 type: 'feature'
 created: '2026-11-22'
 baseline_commit: '30f6153660b32c8ce43f360f09d86134e92feead'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -95,6 +95,19 @@ context:
 ## Spec Change Log
 
 ## Review Triage Log
+
+### Review Findings（2026-11-22 code review，baseline 30f6153）
+
+- [x] [Review][Patch] F1 負載測試守門只檢查執行腳本程序的環境變數，在主機執行時無法代表 api 實際連的資料庫：`load_test.py` 新增 `in_api_container()`（`/.dockerenv` 存在且本檔在 `/srv/backend/` 底下），不在容器內一律拒絕（結束碼 2）並提示用 `docker compose exec` 執行；docs/test/load-test.md 同步；補 3 個守門測試，變異驗證（拿掉容器檢查）2 個失敗 [backend/tools/load_test.py、backend/tests/unit/test_load_test_guard.py]
+- [x] [Review][Patch] F2 `prepare()` 的 dev 時鐘設定未檢查回應且 client 未關閉；連線池註解仍寫 5＋10：改為檢查狀態碼並關閉 client，註解更正 [backend/tools/load_test.py]
+- [x] [Review][Patch] F3 R7「累計 2 點不停權」對到沒有斷言「無停權」的測試：改對應 `test_suspension::test_AC1_第三點…`（斷言 `suspensions == []`），重新產生 rule-coverage.md [backend/tools/rule_boundaries.py]
+- [x] [Review][Patch] F4 模組層級 `pytestmark` 讓整份檔案都算同一規則（R6 56 個含權限、清單等無關測試）：`test_reservation_cancel.py`、`test_venue_closure.py`、`test_reservation_expiry.py`、`test_auto_exit.py` 改為只在真正測到規則的函式標記；R6 29、R15 13、R16 14；R1～R16 仍各至少 1 個、邊界缺口 0 [backend/tests/integration/]
+- [x] [Review][Patch] F5 test-report 只寫「三份」R8 並行測試調大連線池：改為「所有既有 R8 並行測試」並列出 7 個檔名 [docs/test/test-report.md]
+- [x] [Review][Defer] F6 連線池 20＋30 是每個 worker 的上限；多 worker 部署需重算：已補入 deferred-work.md
+- [x] [Review][Dismiss] F7 邊界對照只以函式名稱比對、不含檔案：目前沒有跨檔同名測試，人決定不處理
+- [x] [Review][Reject] 身分檢查與業務交易用不同連線：舊版 `get_session` 的 Session 與 `open_uow` 本來就是兩條連線，不是新行為
+- [x] [Review][Reject] 身分檢查後、業務交易前員工被停用仍會完成該請求：舊版同樣有此時間窗，修正沒有放大它；三位 admin 測試的判準已獲同意
+- [x] [Review][Reject] `test_connection_pool.py` 斷言用到 `pool._max_overflow` 私有屬性：沒有它就無法確認用的是正式設定；SQLAlchemy 升級壞掉時測試會直接失敗而非靜默放行
 
 ## Design Notes
 

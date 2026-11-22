@@ -22,6 +22,12 @@ def lt():
     return m
 
 
+@pytest.fixture(autouse=True)
+def _in_container(lt, monkeypatch):
+    """預設視為在 api 容器內，讓各測試只檢驗它要檢驗的那一條；不在容器的情況另有測試。"""
+    monkeypatch.setattr(lt, "in_api_container", lambda: True)
+
+
 def _env(monkeypatch, app_env, url):
     for k, v in (("APP_ENV", app_env), ("DATABASE_URL", url)):
         if v is None:
@@ -57,6 +63,39 @@ def test_沒有DATABASE_URL_拒絕(lt, monkeypatch):
 def test_目標不是本機_拒絕(lt, monkeypatch, url):
     _env(monkeypatch, "demo", DEMO_URL)
     assert "本機" in lt.guard(url)
+
+
+def test_不在api容器內_即使環境變數全對也拒絕(lt, monkeypatch):
+    """主機上殘留 demo 環境變數、api 卻連著 sports_dev 的情況：環境變數不能代表 api 連的資料庫。"""
+    _env(monkeypatch, "demo", DEMO_URL)
+    monkeypatch.setattr(lt, "in_api_container", lambda: False)
+    why = lt.guard("http://localhost:8000")
+    assert "api 容器" in why and "docker compose exec" in why
+
+
+def test_容器判斷_沒有dockerenv就不算在容器內(lt, monkeypatch):
+    class FakePath:
+        def __init__(self, exists):
+            self._exists = exists
+
+        def exists(self):
+            return self._exists
+
+    monkeypatch.undo()  # 還原 autouse 的 in_api_container 取代
+    monkeypatch.setattr(lt, "Path", lambda p: FakePath(False) if p == "/.dockerenv" else Path(p))
+    assert lt.in_api_container() is False
+
+
+def test_main不在容器內_結束碼2_不執行任何請求(lt, monkeypatch, capsys):
+    _env(monkeypatch, "demo", DEMO_URL)
+    monkeypatch.setattr(lt, "in_api_container", lambda: False)
+
+    def boom(*a, **k):
+        raise AssertionError("守門失敗時不得進入請求流程")
+
+    monkeypatch.setattr(lt.asyncio, "run", boom)
+    assert lt.main([]) == 2
+    assert "docker compose exec" in capsys.readouterr().err
 
 
 def test_main守門失敗_結束碼2_不執行任何請求(lt, monkeypatch, capsys):

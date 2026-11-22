@@ -15,7 +15,7 @@ from app.platform.notify import register_notifier
 from app.platform.settings import Settings
 from tests.conftest import truncate_business_tables
 
-pytestmark = [pytest.mark.integration, pytest.mark.rule("R6")]
+pytestmark = pytest.mark.integration
 TZ = ZoneInfo("Asia/Taipei")
 PW = "Abc12345"
 NOW = datetime(2026, 11, 5, 10, 0, tzinfo=TZ)
@@ -187,6 +187,7 @@ def test_只帶confirm_沒有任何場地欄位_400(env):
 # ---- AC2、AC10 ----
 
 @pytest.mark.parametrize("target,word", [("maintenance", "維修中"), ("disabled", "停用")])
+@pytest.mark.rule("R6")
 def test_AC2_確認後五筆取消_三筆全額退款_五位會員各一則通知_無違規(env, target, word):
     app, engine = env
     ids = five(engine)
@@ -231,6 +232,7 @@ def test_AC10_同一會員兩筆受影響預約_收到兩則通知(env):
 
 # ---- AC3 ----
 
+@pytest.mark.rule("R6")
 def test_AC3_當天不足一天的已確認預約_仍全額退款(env):
     app, engine = env
     rid = seed(engine, EMAILS[0], day="2026-11-05", hour=14)  # 今天 14:00，距開始 4 小時
@@ -261,6 +263,7 @@ def test_AC4_已完成_已取消_使用中_已開始_已逾期待繳費_不受�
 
 # ---- AC5 ----
 
+@pytest.mark.rule("R6")
 def test_AC5_退款失敗_整筆回滾(env):
     app, engine = env
     ids = five(engine)[:4]
@@ -348,6 +351,7 @@ def test_AC9_清單少一筆或多一筆_409新清單_不取消不退款(env):
         assert_untouched(engine, ids, ["pending_payment"] * 2 + ["confirmed"] * 3)
 
 
+@pytest.mark.rule("R6")
 def test_AC9_待繳費在確認前被付款_409_重新確認後才取消並退款(env):
     app, engine = env
     ids = five(engine)

@@ -10,7 +10,8 @@
 腳本會註冊 300 位會員、建立課程場次、預約、購票、扣款，**資料量大且不會自動清掉**。所以：
 
 - 只能在**清空重建的 `sports_demo`** 上跑（做法同 [flow-a.md 0-4](../demo/flow-a.md#0-開始前的準備)）；`sports_dev` 完全不動。
-- 腳本自己會擋：`APP_ENV` 不是 `demo`、`DATABASE_URL` 的資料庫不是 `sports_demo`、目標不是本機，任一不符就**直接結束（結束碼 2）、不送任何請求**。這道守門有單元測試（`backend/tests/unit/test_load_test_guard.py`）。
+- 腳本自己會擋：**不在 api 容器內執行**、`APP_ENV` 不是 `demo`、`DATABASE_URL` 的資料庫不是 `sports_demo`、目標不是本機，任一不符就**直接結束（結束碼 2）、不送任何請求**。
+- **一定要用 `docker compose exec -T api python tools/load_test.py` 執行，不可在主機直接跑**：環境變數只描述執行腳本的程序，在主機上（例如 PowerShell 還留著步驟 1 設的 `APP_ENV`、`DATABASE_URL`）無法代表 api 實際連的資料庫，所以腳本偵測到不在容器內就拒絕。這道守門有單元測試（`backend/tests/unit/test_load_test_guard.py`）。
 - 每次重跑都要重建 `sports_demo`（腳本會建立同名課程與時段，重跑會撞課表）。
 
 ## 1. 準備：清空重建 `sports_demo`
