@@ -20,6 +20,7 @@ const NOT_CONTIGUOUS = "一次只能預約連續時段，請先送出這段，�
 const ONLY_ENDS = "只能從兩端取消已選格，以維持連續";
 const NO_OPEN = "這一天沒有開放的時段";
 const ALL_BOOKED = "這一天的時段都已被預約";
+const ALL_ENDED = "今天的時段都已結束"; // 下方固定接「請改選其他使用日」
 const EXTRA_DISABLED_DAYS = 5; // 窗口外仍畫出幾顆停用的日期鈕（EXPERIENCE.md：窗口外為停用態）
 
 const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
@@ -184,10 +185,15 @@ export default function VenueBookingPage() {
 
   const noVenues = venuesQ.isSuccess && types.length === 0;
   const anyAvailable = slotQs.some((q) => q.data?.slots.some((s) => s.status === "available"));
-  const anyBooked = slotQs.some((q) => q.data?.slots.some((s) => s.status === "booked"));
+  // 「未來的已預約格」以該回應的 server_now 判斷（不用瀏覽器時間）；已過去的已預約格不算，才不會把整天已結束講成「都被預約」
+  const anyFutureBooked = slotQs.some((q) => {
+    const d = q.data;
+    return d ? d.slots.some((s) => s.status === "booked" && new Date(s.start_at).getTime() > new Date(d.server_now).getTime()) : false;
+  });
+  const anyEnded = slotQs.some((q) => q.data?.slots.some((s) => s.status === "ended"));
   const loaded = !pending && slotQs.length > 0 && !otherError && !windowError;
   const empty = noVenues || (loaded && !anyAvailable);
-  const emptyText = !noVenues && anyBooked ? ALL_BOOKED : NO_OPEN;
+  const emptyText = noVenues ? NO_OPEN : anyFutureBooked ? ALL_BOOKED : anyEnded ? ALL_ENDED : NO_OPEN;
 
   const selVenue = effSel ? typeVenues.find((v) => v.id === effSel.venueId) : undefined;
   const selData = effSel ? slotsOf(effSel.venueId) : undefined;

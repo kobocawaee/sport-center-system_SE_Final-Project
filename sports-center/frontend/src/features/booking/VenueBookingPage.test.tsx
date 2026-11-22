@@ -285,6 +285,37 @@ describe("VenueBookingPage", () => {
     expect(screen.queryByRole("grid")).toBeNull();
   });
 
+  it("空狀態：有未來的已預約格（其餘已結束）→ 仍是「這一天的時段都已被預約」", async () => {
+    // server_now 10:00：8–10 點已結束、11–21 點被預約（開始時間晚於 server_now）
+    // 瀏覽器時間刻意晚於 server_now（23:00）：若誤用瀏覽器時間，已預約格會全變成「過去」而顯示已結束文案
+    setup({
+      browserNow: "2026-11-05T23:00:00+08:00",
+      slots: (id, date) => res(200, slotsBody(id === 1 ? A : B, date, (h) => (h < 8 || h >= 22 ? "closed" : h <= 10 ? "ended" : "booked"))),
+    });
+    expect(await screen.findByText("這一天的時段都已被預約")).toBeTruthy();
+    expect(screen.queryByText("今天的時段都已結束")).toBeNull();
+  });
+
+  it("空狀態：沒有可預約格、已預約的只在過去、其餘已結束 → 「今天的時段都已結束」＋「請改選其他使用日」", async () => {
+    // 8、9 點是過去的已預約（仍顯示已預約），10–21 點已結束；沒有未來的已預約格
+    // 瀏覽器時間刻意早於 server_now（08:30）：若誤用瀏覽器時間，9 點的已預約格會變成「未來」而顯示已被預約文案
+    setup({
+      browserNow: "2026-11-05T08:30:00+08:00",
+      slots: (id, date) => res(200, slotsBody(id === 1 ? A : B, date, (h) => (h < 8 || h >= 22 ? "closed" : h <= 9 ? "booked" : "ended"))),
+    });
+    expect(await screen.findByText("今天的時段都已結束")).toBeTruthy();
+    expect(screen.getByText("請改選其他使用日")).toBeTruthy();
+    expect(screen.queryByText("這一天的時段都已被預約")).toBeNull();
+    expect(screen.queryByText("這一天沒有開放的時段")).toBeNull();
+    expect(screen.queryByRole("grid")).toBeNull();
+  });
+
+  it("空狀態：只有已結束格、沒有已預約格 → 「今天的時段都已結束」", async () => {
+    setup({ slots: (id, date) => res(200, slotsBody(id === 1 ? A : B, date, (h) => (h < 8 || h >= 22 ? "closed" : "ended"))) });
+    expect(await screen.findByText("今天的時段都已結束")).toBeTruthy();
+    expect(screen.queryByText("這一天沒有開放的時段")).toBeNull();
+  });
+
   it("空狀態：沒有已預約格也沒有可預約格 → 「這一天沒有開放的時段」", async () => {
     setup({ slots: (id, date) => res(200, slotsBody(id === 1 ? A : B, date, () => "closed")) });
     expect(await screen.findByText("這一天沒有開放的時段")).toBeTruthy();

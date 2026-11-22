@@ -73,6 +73,32 @@ describe("訪客首頁", () => {
     expect(screen.getByRole("link", { name: "立即註冊" }).getAttribute("href")).toBe("/register");
   });
 
+  it("場館卡不是連結：訪客主區沒有任何指向 /m/ 的連結，場館卡內也沒有連結", async () => {
+    mock(null);
+    renderHome();
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.getByRole("main").querySelector('a[href^="/m/"]')).toBeNull();
+    const venueSection = screen.getByRole("heading", { name: "場館設施" }).closest("section")!;
+    expect(venueSection.querySelector("a")).toBeNull();
+  });
+
+  it("身分確認前不顯示訪客首頁；確認為會員後也沒有訪客內容", async () => {
+    let release!: (v: unknown) => void;
+    const pending = new Promise((r) => (release = r));
+    vi.mocked(api.GET).mockImplementation((async (path: string) => {
+      if (path === "/api/v1/auth/me") return pending;
+      if (path === "/api/v1/venues/occupancy") return res(200, venues);
+      return res(404);
+    }) as never);
+    const { container } = renderHome();
+    await Promise.resolve();
+    expect(container.textContent).not.toContain("免費註冊會員");
+    expect(screen.queryByRole("heading", { level: 1, name: /在家附近運動/ })).toBeNull();
+    release(res(200, memberWith(ALL)));
+    await screen.findByRole("heading", { name: "場館設施" });
+    expect(container.textContent).not.toContain("免費註冊會員");
+  });
+
   it("畫面上沒有「後端狀態」「API」「資料庫」，也不呼叫 health", async () => {
     mock(null);
     const { container } = renderHome();
