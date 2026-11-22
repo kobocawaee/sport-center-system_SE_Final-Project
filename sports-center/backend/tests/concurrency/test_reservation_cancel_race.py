@@ -26,7 +26,7 @@ from app.platform.clock import FixedClock
 from app.platform.errors import DomainError
 from tests.conftest import truncate_business_tables
 
-pytestmark = [pytest.mark.concurrency, pytest.mark.R8, pytest.mark.R6]
+pytestmark = [pytest.mark.concurrency, pytest.mark.rule("R8"), pytest.mark.rule("R6")]
 TZ = ZoneInfo("Asia/Taipei")
 NOW = datetime(2026, 11, 5, 10, 0, tzinfo=TZ)  # 使用日 11/10 前，全額退款期限內
 N = 10

@@ -20,7 +20,7 @@ from app.platform.clock import FixedClock
 from app.platform.notify import register_notifier
 from tests.integration.test_reservations import at, client, env, seed_reservation  # noqa: F401
 
-pytestmark = pytest.mark.concurrency
+pytestmark = [pytest.mark.concurrency, pytest.mark.rule("R7")]
 ROUNDS = 8
 
 

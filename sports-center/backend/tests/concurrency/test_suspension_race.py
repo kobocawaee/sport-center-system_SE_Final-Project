@@ -20,7 +20,7 @@ from tests.concurrency.test_no_show_race import _holding, _spawn
 from tests.integration.test_reservations import NOW, env, mid  # noqa: F401  env 為 fixture
 from datetime import timedelta
 
-pytestmark = pytest.mark.concurrency
+pytestmark = [pytest.mark.concurrency, pytest.mark.rule("R7")]
 ROUNDS = 8
 
 

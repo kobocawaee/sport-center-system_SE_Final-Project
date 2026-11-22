@@ -887,3 +887,13 @@
 ## Deferred from: code review of spec-10-1-流程a驗收 (2026-11-21)
 
 - 【Story 10.2 已處理（2026-11-21）：評估後可行，守門改為以 AST 禁止 `tests/e2e/` 匯入 `sqlalchemy`、`psycopg`／`psycopg2`／`asyncpg`／`sqlite3`、`app.platform.db`／`uow` 與動態匯入，並保留 SQL 文字掃描；變異驗證 13 個皆被擋下。10.3 新增 e2e 時自動受同一份守門管轄。code review 後補強：另禁 `importlib`（含別名）、`exec`／`eval`／`compile`、任何 `*repository` 模組，並禁 e2e 測試函式要 `migrated_engine` 等資料庫 fixture、讀 `.engine`（conftest 只豁免後兩項）；9 種規則變異皆被自測擋下。仍屬啟發式：以字串拼接屬性名等刻意寫法擋不住】`test_e2e_no_direct_sql` 只擋 SQL 文字與 sqlalchemy insert／update 匯入，不擋 ORM `session.add/merge`、`.execute(`、拼接字串。目前 e2e 檔沒有 session，正則是啟發式；10.2／10.3 新增 e2e 時再評估改成「e2e 目錄禁止匯入 sqlalchemy」。（Story 10.3：`test_flow_c.py` 受同一份守門管轄，守門測試新增「三條流程檔都在掃描範圍」，沿用不另寫一份。）
+
+## Deferred from: Story 10.4 規則覆蓋、負載測試（2026-11-22）
+
+- 【已修正，見 Story 10.4 獨立 commit】每個已登入請求同時佔 2 條資料庫連線（`get_session` 的 yield 依賴＋`open_uow`），登入還在 argon2 驗證期間佔著連線；超過約 7 個並發請求即互相等待、30 秒後回 500。修正：`auth.py` 改用短暫連線 `_read_first`，`db.py` 明確設連線池 20＋30，並補 `tests/integration/test_connection_pool.py`。既有 R8 並行測試都把連線池調到 100 以上，所以沒有測到正式設定下的連線池問題。
+- 300 人同時操作時 95% 回應時間約 7.0 秒（修正後、單一 worker、開發模式 `--reload`、與測試腳本同機）；epics 與 NFR-2 沒有訂出具體秒數門檻，是否可接受由人判斷。瓶頸可能在單一 worker＋argon2 雜湊（登入、註冊）與連線池排隊；要改善需評估多 worker（但 dev 路由要求單 worker）或調整，不在 Story 10.4 範圍。
+- 負載測試中 1 個請求回 `RemoteProtocolError`（連線被對方關閉，api 日誌沒有 ERROR）；可能是單一 worker 在 300 個同時連線下的 keep-alive 競爭，僅出現一次，未重現。
+- 既有 43 個測試檔呼叫 `create_app`，只有 13 處 `dispose()`；全套後端測試期間資料庫連線數取樣峰值 117（上限 300）、結束後回到 2，沒有 `too many clients`。連線池常駐由 5 改為 20 後若再增加並行測試，可能逼近上限，建議測試 fixture 統一在結束時 `app.state.engine.dispose()`。
+- `tests/concurrency/test_reservation_race.py` 檔頭仍寫「每個請求最多同時占 2 條連線（get_session 驗證＋open_uow）」，修正後已不成立；該檔的連線池仍是 200 條，不影響結果，之後順手更新註解即可。
+- 規則對照表：R1「重疊 1 分鐘」業務層只收整點（`INVALID_SLOT`），1 分鐘重疊只能在資料庫層驗證（`test_資料庫層_重疊1分鐘被擋_頭尾相接不擋`）。
+- 連線池 20＋30 是**每個 worker**的上限（合計 50）；目前 api 為單 worker（dev 路由要求），資料庫 `max_connections=300` 才「遠低於上限」。日後改多 worker 部署時，要以「worker 數 × 50（加排程 job）」重算，超過 300 就要調降連線池或調高 `max_connections`。

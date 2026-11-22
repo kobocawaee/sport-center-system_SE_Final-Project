@@ -34,6 +34,8 @@ def member_id(engine) -> int:
         return c.execute(text("SELECT id FROM member LIMIT 1")).scalar_one()
 
 
+@pytest.mark.rule("R12")
+@pytest.mark.rule("R3")
 def test_SQL函式與Python有效狀態逐列一致(env):
     app, engine, ids = env
     tt = make(client(app, "ops_manager"), ids)

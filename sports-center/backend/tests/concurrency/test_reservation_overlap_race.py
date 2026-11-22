@@ -20,6 +20,7 @@ ROUNDS = 8  # 每輪用不同使用日（11/06 起），窗口內 14 天
 TZ = ZoneInfo("Asia/Taipei")
 
 
+@pytest.mark.rule("R1")
 def test_並行預約同一時段恰一筆成功(migrated_engine, test_database_url):
     truncate_business_tables(migrated_engine)
     try:
@@ -61,6 +62,7 @@ def test_並行預約同一時段恰一筆成功(migrated_engine, test_database_
         truncate_business_tables(migrated_engine)
 
 
+@pytest.mark.rule("R10")
 def test_R10_同會員並行預約不同場地_合計不超過上限(migrated_engine, test_database_url):
     """Story 4.6：同一會員同時預約兩個不同羽球場各 2 小時、同使用日，鎖定 member 列後統計，恰一筆成功。"""
     truncate_business_tables(migrated_engine)

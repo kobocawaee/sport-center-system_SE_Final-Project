@@ -90,6 +90,7 @@ def job(result, name):
 # ---- 取消後遞補 ----
 
 
+@pytest.mark.rule("R5")
 def test_取消enrolled後遞補第1位_期限與通知_第2位順位前移(env):
     app, engine, *_, sid, m = setup(env)
     register_notifier(NotificationService())
@@ -108,6 +109,7 @@ def test_取消enrolled後遞補第1位_期限與通知_第2位順位前移(env)
     assert login(app, "b@x.com").get(SESSIONS).json()[0]["my_waitlist_position"] == 1
 
 
+@pytest.mark.rule("R5")
 def test_取消pending_payment也遞補_取消waitlisted不遞補(env):
     app, engine, *_, sid, m = setup(env)
     register_notifier(NotificationService())
@@ -123,6 +125,7 @@ def test_取消pending_payment也遞補_取消waitlisted不遞補(env):
     assert st(engine, ec) == "waitlisted"
 
 
+@pytest.mark.rule("R5")
 def test_有空位時取消waitlisted_不觸發遞補(env):
     """審查補強：場次有 1 個空位、2 位候補（直接寫入的狀態），取消候補者 b 不得遞補 a 或 c。"""
     app, engine, *_, sid, _ = setup(env)
@@ -138,6 +141,7 @@ def test_有空位時取消waitlisted_不觸發遞補(env):
 @pytest.mark.parametrize(
     "delta,promoted", [(timedelta(hours=2, minutes=1), True), (timedelta(hours=2), False), (timedelta(hours=1), False)]
 )
+@pytest.mark.rule("R5")
 def test_遞補邊界_2h01m遞補_剛好2h不遞補(env, delta, promoted):
     app, engine, *_, sid, _ = setup(env)
     register_notifier(NotificationService())
@@ -150,6 +154,7 @@ def test_遞補邊界_2h01m遞補_剛好2h不遞補(env, delta, promoted):
     assert len(notes(engine, "waitlist_promoted")) == (1 if promoted else 0)
 
 
+@pytest.mark.rule("R5")
 def test_期限不晚於場次開始_距開始20小時_deadline為開始時間(env):
     app, engine, *_, sid, _ = setup(env)
     register_notifier(NotificationService())
@@ -160,6 +165,7 @@ def test_期限不晚於場次開始_距開始20小時_deadline為開始時間(e
     assert enr(engine, ea)["payment_deadline"] == START_AT
 
 
+@pytest.mark.rule("R5")
 def test_期限為now加繳費小時_參數可調(env):
     app, engine, *_, sid, _ = setup(env)
     register_notifier(NotificationService())
@@ -175,6 +181,7 @@ def test_期限為now加繳費小時_參數可調(env):
             c.execute(text("UPDATE rule_parameter SET param_value='24' WHERE param_key='payment_deadline_hours'"))
 
 
+@pytest.mark.rule("R11")
 def test_遞補金額依遞補當下身分別折扣(env):
     app, engine, *_, sid, _ = setup(env)
     register_notifier(NotificationService())
@@ -194,6 +201,7 @@ def _suspend(engine, mem):
         )
 
 
+@pytest.mark.rule("R5")
 def test_停權者輪到_cancelled不記點不通知_下一位遞補(env):
     app, engine, *_, sid, _ = setup(env)
     register_notifier(NotificationService())
@@ -207,6 +215,7 @@ def test_停權者輪到_cancelled不記點不通知_下一位遞補(env):
     assert len(rows(engine, "SELECT * FROM violation")) == violations
 
 
+@pytest.mark.rule("R5")
 def test_兩空位三候補_順位1_2遞補_3仍候補_不重複遞補(env):
     app, engine, *_, sid, _ = setup(env)
     register_notifier(NotificationService())
@@ -230,6 +239,7 @@ def test_promote_遇到未鎖的候補者即停止(env):
     assert st(engine, ea) == "waitlisted" and st(engine, eb) == "waitlisted"
 
 
+@pytest.mark.rule("R5")
 def test_場次已停課或已開始_不遞補(env):
     app, engine, *_, sid, _ = setup(env)
     register_notifier(NotificationService())
@@ -290,6 +300,7 @@ def test_不存在的enrollment_id_404(env):
 
 
 @pytest.mark.parametrize("delta,ok", [(timedelta(seconds=-1), True), (timedelta(0), False), (timedelta(seconds=1), False)])
+@pytest.mark.rule("R5")
 def test_期限邊界_剛好等於期限即逾期(env, delta, ok):
     app, engine, *_, sid, _ = setup(env)
     deadline = NOW + timedelta(hours=3)
@@ -359,6 +370,7 @@ EXPIRE = "expire_pending_enrollments"
 SWEEP = "promote_waitlist_sweep"
 
 
+@pytest.mark.rule("R5")
 def test_job_逾期前1秒不動_期限當秒取消_通知_無記點_同交易遞補下一位(env):
     app, engine, *_, sid, _ = setup(env)
     register_notifier(NotificationService())
@@ -379,6 +391,7 @@ def test_job_逾期前1秒不動_期限當秒取消_通知_無記點_同交易�
     assert len(rows(engine, "SELECT * FROM payment")) == 1  # 只有 fill 的那筆；逾期取消不退款也不新增
 
 
+@pytest.mark.rule("R5")
 def test_job_逾期時距開始不足2小時_名額保持釋出_不遞補(env):
     app, engine, *_, sid, _ = setup(env)
     register_notifier(NotificationService())

@@ -99,6 +99,7 @@ def by_hour(body):
     return {int(s["start_at"][11:13]): s for s in body["slots"]}
 
 
+@pytest.mark.rule("R9")
 def test_窗口邊界(env):
     app, engine = env
     c = client(app, "m@x.com")
@@ -157,6 +158,7 @@ def test_過去的已預約格仍顯示booked(env):
     assert by_hour(slots(app, engine, "羽球場A", "2026-11-05").json())[9]["status"] == "booked"
 
 
+@pytest.mark.rule("R16")
 def test_待繳費逾期視為available_未逾期仍booked(env):
     app, engine = env
     reserve(engine, "o@x.com", "羽球場A", "2026-11-06", 15, status="pending_payment", deadline=NOW - timedelta(minutes=1))
@@ -167,12 +169,14 @@ def test_待繳費逾期視為available_未逾期仍booked(env):
 
 
 @pytest.mark.parametrize("status", ["in_use", "completed", "confirmed"])
+@pytest.mark.rule("R1")
 def test_使用中與已完成仍占時段(env, status):
     app, engine = env
     reserve(engine, "o@x.com", "羽球場A", "2026-11-06", 15, status=status)
     assert by_hour(slots(app, engine, "羽球場A", "2026-11-06").json())[15]["status"] == "booked"
 
 
+@pytest.mark.rule("R1")
 def test_多小時預約涵蓋的每個整點都是booked(env):
     app, engine = env
     reserve(engine, "o@x.com", "羽球場A", "2026-11-06", 15, hours=2)  # 15:00–17:00
@@ -181,6 +185,7 @@ def test_多小時預約涵蓋的每個整點都是booked(env):
     assert s[15]["amount"] is None and s[16]["amount"] is None
 
 
+@pytest.mark.rule("R1")
 def test_已取消與未出席不占時段(env):
     app, engine = env
     reserve(engine, "o@x.com", "羽球場A", "2026-11-06", 15, status="cancelled", reason="member_cancelled")
@@ -189,6 +194,8 @@ def test_已取消與未出席不占時段(env):
     assert s[15]["status"] == "available" and s[16]["status"] == "available"
 
 
+@pytest.mark.rule("R11")
+@pytest.mark.rule("R2")
 def test_身分別金額(env):
     app, engine = env
     # 11-05 週四（平日）、11-07 週六（假日）
@@ -210,6 +217,7 @@ def test_無價格規則該場地全格closed_他場地不受影響(env):
     assert a[12]["status"] == "available"
 
 
+@pytest.mark.rule("R10")
 def test_booked_hours依會員使用日同類型合計(env):
     app, engine = env
     reserve(engine, "m@x.com", "羽球場A", "2026-11-06", 15, status="pending_payment", deadline=NOW + timedelta(minutes=30))
@@ -268,6 +276,7 @@ def test_場地清單依類型查詢不含維修中場地(env):
 
 
 # ---- reservation 表約束 ----
+@pytest.mark.rule("R1")
 def test_EXCLUDE擋下同場地重疊的占時段預約(env):
     _, engine = env
     reserve(engine, "m@x.com", "羽球場A", "2026-11-06", 15)
@@ -278,6 +287,7 @@ def test_EXCLUDE擋下同場地重疊的占時段預約(env):
     reserve(engine, "o@x.com", "羽球場B", "2026-11-06", 15)  # 他場地不衝突
 
 
+@pytest.mark.rule("R1")
 def test_已取消的預約不占EXCLUDE(env):
     _, engine = env
     reserve(engine, "m@x.com", "羽球場A", "2026-11-06", 15, status="cancelled", reason="payment_timeout")

@@ -22,7 +22,7 @@ from app.platform.scheduler import run_due_jobs
 from app.platform.settings import Settings
 from tests.conftest import truncate_business_tables
 
-pytestmark = [pytest.mark.concurrency, pytest.mark.R8]
+pytestmark = [pytest.mark.concurrency, pytest.mark.rule("R8")]
 TZ = ZoneInfo("Asia/Taipei")
 NOW = datetime(2026, 11, 5, 10, 0, tzinfo=TZ)
 PW = "Abc12345"
@@ -125,6 +125,7 @@ def emails(lo: int, hi: int) -> list[str]:
     return [f"m{i}@x.com" for i in range(lo, hi)]
 
 
+@pytest.mark.rule("R1")
 def test_100人搶同一時段_恰一人成功(env, request):
     app, engine = env
     (venue,) = add_venues(engine, ["羽球場A"])
@@ -139,6 +140,7 @@ def test_100人搶同一時段_恰一人成功(env, request):
     record(request, "100人搶同一時段", 1, N - 1, secs)
 
 
+@pytest.mark.rule("R1")
 def test_部分重疊_恰一人成功(env, request):
     app, engine = env
     (venue,) = add_venues(engine, ["羽球場A"])
@@ -152,6 +154,7 @@ def test_部分重疊_恰一人成功(env, request):
     record(request, "50人19-21 vs 50人20-22", 1, N - 1, secs)
 
 
+@pytest.mark.rule("R1")
 def test_相鄰時段_每時段恰一人成功(env, request):
     app, engine = env
     (venue,) = add_venues(engine, ["羽球場A"])
@@ -185,6 +188,7 @@ def test_重複20回_每回恰一人成功(env, request):
     record(request, "情境1 重複20回", 20, 20 * (N - 1), total)
 
 
+@pytest.mark.rule("R16")
 def test_付款_逾時job_他人預約_三方競爭_狀態自洽(env, request):
     app, engine = env
     (venue,) = add_venues(engine, ["羽球場A"])
@@ -247,6 +251,7 @@ def test_付款_逾時job_他人預約_三方競爭_狀態自洽(env, request):
     record(request, "付款/逾時job/他人預約 三方", outcomes["confirmed"], outcomes["cancelled"], time.perf_counter() - start)
 
 
+@pytest.mark.rule("R10")
 def test_R10_同會員100個不同場地_恰2個成功(env, request):
     app, engine = env
     venues = add_venues(engine, [f"羽球場{i:03d}" for i in range(N)])

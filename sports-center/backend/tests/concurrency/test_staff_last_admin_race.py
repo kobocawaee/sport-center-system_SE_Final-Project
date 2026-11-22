@@ -87,7 +87,13 @@ def test_三位admin同時互相停用_至少留一位(migrated_engine, test_dat
             lambda: clients["a2"].patch(f"{URL}/{ids['a3']}", json={"status": "disabled"}),
             lambda: clients["a3"].patch(f"{URL}/{ids['a1']}", json={"status": "disabled"}),
         ])
-        assert sorted(r.status_code for r in results) == [200, 200, 422]
+        # 兩位成功、一位失敗。失敗的一位：若在通過身分檢查前就已被別人停用則為 401；
+        # 通過身分檢查才輸在最後一位管理員檢查則為 422 LAST_ADMIN（兩者視請求先後而定，與兩位 admin 的測試同一判準）。
+        codes = sorted(r.status_code for r in results)
+        assert codes in ([200, 200, 401], [200, 200, 422]), codes
+        for r in results:
+            if r.status_code == 422:
+                assert r.json()["error"]["code"] == "LAST_ADMIN"
         assert _active_admins(migrated_engine) == 1
     finally:
         truncate_business_tables(migrated_engine)

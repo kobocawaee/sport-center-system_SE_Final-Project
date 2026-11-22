@@ -20,7 +20,7 @@ from app.platform.notify import register_notifier
 from tests.integration.test_courses import env  # noqa: F401  env 為 fixture
 from tests.integration.test_enrollment import add_member, rows, seed_enrollment, setup
 
-pytestmark = pytest.mark.concurrency
+pytestmark = [pytest.mark.concurrency, pytest.mark.rule("R7")]
 ROUNDS = 6
 START = "'2026-11-08 10:00+08'::timestamptz"
 NOW = datetime(2026, 11, 8, 10, 0, tzinfo=ZoneInfo("Asia/Taipei"))

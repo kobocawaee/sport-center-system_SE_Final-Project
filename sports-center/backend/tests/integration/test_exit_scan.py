@@ -26,6 +26,7 @@ def enter_then_exit_at(env, minutes, *, kind="punch_card", remaining_uses=6):
 
 
 @pytest.mark.parametrize("minutes, hours, left", [(40, 1, 5), (60, 1, 5), (61, 2, 4), (150, 3, 3)])
+@pytest.mark.rule("R3")
 def test_計費邊界_時數與剩餘次數(env, minutes, hours, left):
     res, engine = enter_then_exit_at(env, minutes)  # 剩 6，入場後 5
     assert res.status_code == 200, res.text
@@ -44,6 +45,7 @@ def test_離場成功_回應內容與人數減一(env):
     assert (j["venue_name"], j["occupancy"]) == ("健身房", 0) and j["capacity"] == 10
 
 
+@pytest.mark.rule("R3")
 def test_次數不足_扣到0_回報還差小時(env):
     res, engine = enter_then_exit_at(env, 150, remaining_uses=2)  # 入場後剩 1，需再扣 2
     j = res.json()
@@ -52,6 +54,7 @@ def test_次數不足_扣到0_回報還差小時(env):
     assert remaining(engine) == [0]
 
 
+@pytest.mark.rule("R3")
 def test_離場加扣用入場時的那張票_不重選(env):
     app, engine, ids, no, fd = base(env)
     give(engine, ids, remaining=6)  # 較早建立，入場時選用這張
@@ -65,12 +68,14 @@ def test_離場加扣用入場時的那張票_不重選(env):
     assert remaining(engine) == [3, 9]
 
 
+@pytest.mark.rule("R3")
 def test_單次票_入場後已0_回報還差小時(env):
     res, engine = enter_then_exit_at(env, 150, kind="single", remaining_uses=1)
     j = res.json()
     assert (j["deducted"], j["shortfall_hours"], j["ticket"]["remaining_uses"]) == (0, 2, 0)
 
 
+@pytest.mark.rule("R12")
 def test_月票_不扣次_不顯示差額(env):
     res, engine = enter_then_exit_at(env, 150, kind="monthly", remaining_uses=None)
     j = res.json()
@@ -78,6 +83,7 @@ def test_月票_不扣次_不顯示差額(env):
     assert remaining(engine) == [None]
 
 
+@pytest.mark.rule("R3")
 def test_提早離場不退次數(env):
     app, engine, ids, no, fd = base(env)
     give(engine, ids, remaining=3)
@@ -97,6 +103,7 @@ def test_離場後重新入場_建立第二筆entry(env):
     assert remaining(engine) == [1]
 
 
+@pytest.mark.rule("R4")
 def test_離場釋出名額_另一位可入場(env):
     app, engine, ids, no, fd = base(env)
     set_capacity(engine, ids, "健身房", 2)

@@ -18,5 +18,6 @@ START = datetime(2026, 11, 8, 10, 0, tzinfo=ZoneInfo("Asia/Taipei"))
     (timedelta(hours=30), 48, 0),
     (timedelta(hours=48), 48, 400),
 ])
+@pytest.mark.rule("R6")
 def test_課程退款界線(before, hours, expected):
     assert session_refund(400, START, START - before, hours) == expected

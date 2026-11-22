@@ -181,6 +181,7 @@ def test_AC8_營運主管可以撤銷(env):
 
 # ---- AC5、AC6：取消停權 ----
 
+@pytest.mark.rule("R7")
 def test_AC5_撤銷觸發集合內任一筆_停權取消_點數回到停權前的計算(env):
     app, engine = env
     m = mid(engine, "m@x.com")
@@ -196,6 +197,7 @@ def test_AC5_撤銷觸發集合內任一筆_停權取消_點數回到停權前�
         assert pts(engine, m) == 2, "停權前的計算：其餘 2 筆未撤銷違規"
 
 
+@pytest.mark.rule("R7")
 def test_AC6_停權之後才記的違規被撤銷_停權不取消(env):
     app, engine = env
     m = mid(engine, "m@x.com")

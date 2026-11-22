@@ -90,6 +90,7 @@ def code(res):
 # ---- AC1～AC3：金額 ----
 
 
+@pytest.mark.rule("R3")
 def test_AC1_計次卡付款1000_總10_剩5_退450_票券refunded(env):
     app, engine, ids, no, fd = base(env)
     t = ticket(engine, ids)
@@ -116,12 +117,14 @@ def test_AC1_試算與退費同一金額_且回計算方式欄位_不寫資料(e
     assert post(m, t).json()["refund_amount"] == j["refundable_amount"]
 
 
+@pytest.mark.rule("R3")
 def test_AC2_付款999_總7_剩3_退385(env):
     app, engine, ids, no, fd = base(env)
     t = ticket(engine, ids, total=7, remaining=3, paid=999)
     assert post(client(app, "member"), t).json()["refund_amount"] == 385
 
 
+@pytest.mark.rule("R3")
 def test_手續費比例取自規則參數_不寫死(env):
     app, engine, ids, no, fd = base(env)
     t = ticket(engine, ids)
@@ -138,6 +141,7 @@ def test_手續費比例取自規則參數_不寫死(env):
 
 
 @pytest.mark.parametrize("kind", ["single", "monthly"])
+@pytest.mark.rule("R13")
 def test_AC3_未入場的單次票或月票_全額退(env, kind):
     app, engine, ids, no, fd = base(env)
     t = ticket(engine, ids, kind=kind, paid=300)
@@ -161,6 +165,7 @@ def test_金額為0_不寫退款列_票券作廢(env):
 # ---- AC4、AC5、AC11：不可退 ----
 
 
+@pytest.mark.rule("R13")
 def test_AC4_已入場過的月票_TICKET_USED_NOT_REFUNDABLE(env):
     app, engine, ids, no, fd = base(env)
     t = ticket(engine, ids, kind="monthly")
@@ -171,6 +176,7 @@ def test_AC4_已入場過的月票_TICKET_USED_NOT_REFUNDABLE(env):
     assert refunds(engine, t) == [] and status_of(engine, t) == "active"
 
 
+@pytest.mark.rule("R13")
 def test_AC5_已過期_次數用完含已入場單次票_已退費_TICKET_NOT_REFUNDABLE(env):
     app, engine, ids, no, fd = base(env)
     expired = ticket(engine, ids, end=date(2026, 11, 4))
@@ -205,6 +211,7 @@ def test_AC11_在場中的單次票_TICKET_NOT_REFUNDABLE(env):
     assert refunds(engine, t) == [] and status_of(engine, t) == "active"
 
 
+@pytest.mark.rule("R13")
 def test_AC11_在場中的月票_TICKET_USED_NOT_REFUNDABLE(env):
     app, engine, ids, no, fd = base(env)
     t = ticket(engine, ids, kind="monthly")
@@ -215,6 +222,7 @@ def test_AC11_在場中的月票_TICKET_USED_NOT_REFUNDABLE(env):
     assert refunds(engine, t) == []
 
 
+@pytest.mark.rule("R3")
 def test_計次卡入場並離場後_可退_依離場後剩餘次數(env):
     app, engine, ids, no, fd = base(env)
     t = ticket(engine, ids, remaining=4)

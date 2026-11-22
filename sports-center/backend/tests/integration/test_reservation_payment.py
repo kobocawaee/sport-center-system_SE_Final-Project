@@ -43,6 +43,7 @@ def test_期限前付款成功_確認並寫帳本(env):
     assert status == "confirmed" and [tuple(p) for p in pays] == [(400, "reservation", r["id"])]
 
 
+@pytest.mark.rule("R16")
 def test_剛好到期視為逾期(env):
     app, engine = env
     r = _create(app, engine, hours=2)

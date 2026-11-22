@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from app.main import create_app
 from app.platform.auth import hash_password
@@ -110,6 +111,7 @@ def code(res):
     return res.json()["error"]["code"]
 
 
+@pytest.mark.rule("R16")
 def test_平日預約_期限取較早者(env):
     app, engine = env
     res = book(app, engine, hours=2)
@@ -120,6 +122,7 @@ def test_平日預約_期限取較早者(env):
     assert b["venue"]["name"] == "羽球場A" and rows(engine) == 1
 
 
+@pytest.mark.rule("R16")
 def test_假日預約_期限24小時_假日價(env):
     app, engine = env
     res = book(app, engine, day="2026-11-07", hour=10)
@@ -127,6 +130,7 @@ def test_假日預約_期限24小時_假日價(env):
     assert res.json()["amount_payable"] == 400 and res.json()["payment_deadline"].startswith("2026-11-06T10:00")
 
 
+@pytest.mark.rule("R2")
 def test_長者折扣(env):
     app, engine = env
     res = book(app, engine, who="s@x.com", hours=1)
@@ -148,6 +152,7 @@ def test_長者折扣(env):
         ({"day": "2026-11-04", "hour": 14}, "OUT_OF_WINDOW"),  # 同時窗口外與已過去 → 序位較前者
     ],
 )
+@pytest.mark.rule("R9")
 def test_規則違反_回對應錯誤且無新列(env, kw, expected):
     app, engine = env
     res = book(app, engine, **kw)
@@ -189,6 +194,7 @@ def test_無價格規則_回422且不取消逾期待繳費(env):
         assert c.execute(text("SELECT status FROM reservation")).scalar_one() == "pending_payment"  # 回滾，舊列未被取消
 
 
+@pytest.mark.rule("R2")
 def test_折扣取建立當天_未來生效的折扣不套用(env):
     app, engine = env
     with engine.begin() as c:
@@ -214,6 +220,7 @@ def test_跨出開放時間帶開放時間(env):
 
 
 @pytest.mark.parametrize("status", ["pending_payment", "confirmed", "in_use", "completed"])
+@pytest.mark.rule("R1")
 def test_重疊回409(env, status):
     app, engine = env
     seed_reservation(engine, "o@x.com", "羽球場A", "2026-11-05", 19, status=status,
@@ -225,6 +232,7 @@ def test_重疊回409(env, status):
     assert res.status_code == 422 and code(res) == "INVALID_SLOT"
 
 
+@pytest.mark.rule("R1")
 def test_頭尾相接與已取消可預約(env):
     app, engine = env
     seed_reservation(engine, "o@x.com", "羽球場A", "2026-11-05", 19)
@@ -301,6 +309,7 @@ def add_venue(engine, name, vtype="羽球場"):
 
 
 @pytest.mark.parametrize("hours,status", [(1, 201), (2, 201), (3, 422)])
+@pytest.mark.rule("R10")
 def test_R10_一次預約1_2_3小時(env, hours, status):
     app, engine = env
     res = book(app, engine, day=D, hour=10, hours=hours)
@@ -311,6 +320,7 @@ def test_R10_一次預約1_2_3小時(env, hours, status):
             "use_date": D, "venue_type": "羽球場", "booked_hours": 0, "requested_hours": 3, "cap_hours": 2}
 
 
+@pytest.mark.rule("R10")
 def test_R10_已有1小時_再1小時成功_再2小時失敗(env):
     app, engine = env
     seed_reservation(engine, "m@x.com", "羽球場A", D, 8)
@@ -321,6 +331,7 @@ def test_R10_已有1小時_再1小時成功_再2小時失敗(env):
 @pytest.mark.parametrize("statuses", [
     ("pending_payment", "confirmed"), ("in_use", "confirmed"), ("completed", "confirmed"),
 ])
+@pytest.mark.rule("R10")
 def test_R10_各占用狀態都計入(env, statuses):
     app, engine = env
     for i, st in enumerate(statuses):
@@ -331,6 +342,7 @@ def test_R10_各占用狀態都計入(env, statuses):
     assert res.json()["error"]["details"]["booked_hours"] == 2
 
 
+@pytest.mark.rule("R10")
 def test_R10_不同類型_不同使用日_分別計算(env):
     app, engine = env
     add_venue(engine, "桌球室", "桌球室")
@@ -339,6 +351,7 @@ def test_R10_不同類型_不同使用日_分別計算(env):
     assert book(app, engine, day="2026-11-07", hour=10).status_code == 201
 
 
+@pytest.mark.rule("R10")
 def test_R10_同類型不同場地合計(env):
     app, engine = env
     add_venue(engine, "羽球場C", "羽球場")
@@ -346,6 +359,7 @@ def test_R10_同類型不同場地合計(env):
     assert code(book(app, engine, venue="羽球場C", day=D, hour=12)) == "DAILY_CAP_EXCEEDED"
 
 
+@pytest.mark.rule("R10")
 def test_R10_已取消與逾期待繳費不計入(env):
     app, engine = env
     seed_reservation(engine, "m@x.com", "羽球場A", D, 8, status="cancelled", reason="member_cancelled")
@@ -353,12 +367,14 @@ def test_R10_已取消與逾期待繳費不計入(env):
     assert book(app, engine, day=D, hour=12, hours=2).status_code == 201
 
 
+@pytest.mark.rule("R10")
 def test_R10_他人的預約不計入(env):
     app, engine = env
     seed_reservation(engine, "o@x.com", "羽球場A", D, 8, hours=2)
     assert book(app, engine, day=D, hour=12, hours=2).status_code == 201
 
 
+@pytest.mark.rule("R10")
 def test_R10_規則參數上限改為3_第3小時成功(env):
     app, engine = env
     def set_cap(v):
@@ -370,3 +386,53 @@ def test_R10_規則參數上限改為3_第3小時成功(env):
         assert book(app, engine, day=D, hour=12).status_code == 201
     finally:
         set_cap("2")  # rule_parameter 不會被 truncate，必須還原
+
+
+# ---- Story 10.4：補強 R1／R2／R9 邊界 ----
+@pytest.mark.parametrize(
+    "category,expected",
+    [("general", 200), ("senior", 100), ("disabled", 100), ("local_resident", 160)],
+    ids=["一般", "長者", "身障", "在地居民"],
+)
+@pytest.mark.rule("R11")
+@pytest.mark.rule("R2")
+def test_四種身分別_場地預約實付(env, category, expected):
+    app, engine = env
+    with engine.begin() as c:
+        c.execute(text("UPDATE member SET category=:c WHERE email='m@x.com'"), {"c": category})
+    res = book(app, engine, day="2026-11-06", hour=14)
+    assert res.status_code == 201 and res.json()["amount_payable"] == expected, res.text
+
+
+@pytest.mark.parametrize(
+    "day,status",
+    [("2026-11-05", 201), ("2026-11-19", 201), ("2026-11-20", 422)],
+    ids=["第0天", "第14天", "第15天"],
+)
+@pytest.mark.rule("R9")
+def test_預約窗口_第0_14_15天_建立預約(env, day, status):
+    app, engine = env
+    res = book(app, engine, day=day, hour=14)
+    assert res.status_code == status, res.text
+    if status == 422:
+        assert code(res) == "OUT_OF_WINDOW" and rows(engine) == 0
+
+
+def _insert_span(engine, email, start, end):
+    with engine.begin() as c:
+        c.execute(
+            text("INSERT INTO reservation(member_id,venue_id,use_date,start_at,end_at,status,amount_payable,created_at) "
+                 "VALUES (:m,:v,'2026-11-06',:s,:e,'confirmed',200,now())"),
+            {"m": mid(engine, email), "v": vid(engine, "羽球場A"), "s": start, "e": end},
+        )
+
+
+@pytest.mark.rule("R1")
+def test_資料庫層_重疊1分鐘被擋_頭尾相接不擋(env):
+    # 業務上只收整點，資料庫的 EXCLUDE 約束仍要在 1 分鐘重疊時擋下（最後防線）
+    _, engine = env
+    _insert_span(engine, "m@x.com", at("2026-11-06", 15), at("2026-11-06", 16))
+    with pytest.raises(IntegrityError) as e:
+        _insert_span(engine, "o@x.com", at("2026-11-06", 15, 59), at("2026-11-06", 16, 59))
+    assert "ex_reservation_no_overlap" in str(e.value)
+    _insert_span(engine, "o@x.com", at("2026-11-06", 16), at("2026-11-06", 17))  # 頭尾相接

@@ -45,6 +45,7 @@ def refunds(engine):
     return rows(engine, "SELECT source_id, amount, member_id FROM payment WHERE type='refund'")
 
 
+@pytest.mark.rule("R6")
 def test_剛好24小時_全額退款(env):
     app, engine, *_, sid, m = setup(env)
     app.state.clock = FixedClock(START_AT - timedelta(hours=24))
@@ -57,6 +58,7 @@ def test_剛好24小時_全額退款(env):
     assert [(r["source_id"], r["amount"], r["member_id"]) for r in refunds(engine)] == [(eid, 400, me(engine))]
 
 
+@pytest.mark.rule("R6")
 def test_差1秒_取消成功但無退款(env):
     app, engine, *_, sid, m = setup(env)
     app.state.clock = FixedClock(START_AT - timedelta(hours=24) + timedelta(seconds=1))
@@ -79,6 +81,7 @@ def test_已報名但應付金額為0或NULL_取消成功_不退款(env, amount)
     assert status_of(engine, eid) == "cancelled" and refunds(engine) == []
 
 
+@pytest.mark.rule("R6")
 def test_參數改48小時_界線隨之改變(env):
     app, engine, *_, sid, m = setup(env)
     with engine.begin() as c:
@@ -104,6 +107,7 @@ def test_場次已開始_422_狀態不變(env, delta):
     assert status_of(engine, eid) == "enrolled" and refunds(engine) == []
 
 
+@pytest.mark.rule("R5")
 def test_候補中取消_無退款_其餘順位前移(env):
     app, engine, *_, sid, m = setup(env)
     other = add_member(engine, "o@x.com")

@@ -56,6 +56,7 @@ def occupancy(app, engine, ids, venue):
         return access.occupancy(uow, ids[venue])
 
 
+@pytest.mark.rule("R4")
 def test_差一人時最後一位成功_回報入場後人數與容量(env):
     app, engine, ids, no, fd = base(env)
     set_capacity(engine, ids, "健身房", 3)
@@ -67,6 +68,7 @@ def test_差一人時最後一位成功_回報入場後人數與容量(env):
     assert occupancy(app, engine, ids, "健身房") == 3
 
 
+@pytest.mark.rule("R4")
 def test_已滿_VENUE_FULL_details_不扣次_不建entry(env):
     app, engine, ids, no, fd = base(env)
     set_capacity(engine, ids, "健身房", 3)
@@ -79,6 +81,7 @@ def test_已滿_VENUE_FULL_details_不扣次_不建entry(env):
     assert len(rows(engine, "SELECT * FROM entry")) == 3
 
 
+@pytest.mark.rule("R14")
 def test_R14_各場地依自己的容量_健身房滿不影響泳池(env):
     app, engine, ids, no, fd = base(env)
     set_capacity(engine, ids, "健身房", 2)
@@ -95,6 +98,7 @@ def test_R14_各場地依自己的容量_健身房滿不影響泳池(env):
     assert (res.status_code, res.json()["error"]["details"]) == (409, {"current": 3, "capacity": 3})
 
 
+@pytest.mark.rule("R4")
 def test_容量改大後可再入場_不寫死容量(env):
     app, engine, ids, no, fd = base(env)
     set_capacity(engine, ids, "健身房", 2)
@@ -105,6 +109,7 @@ def test_容量改大後可再入場_不寫死容量(env):
     assert scan(fd, ids["健身房"], no).status_code == 201
 
 
+@pytest.mark.rule("R4")
 def test_容量被調低到少於在場人數_仍拒絕且details照實回報(env):
     app, engine, ids, no, fd = base(env)
     set_capacity(engine, ids, "健身房", 3)
@@ -118,6 +123,7 @@ def test_容量被調低到少於在場人數_仍拒絕且details照實回報(en
     assert len(rows(engine, "SELECT * FROM entry")) == 3
 
 
+@pytest.mark.rule("R4")
 def test_有人離場就釋出名額_occupancy只算未離場(env):
     app, engine, ids, no, fd = base(env)
     set_capacity(engine, ids, "健身房", 2)
@@ -155,6 +161,7 @@ def test_開放時間外先回VENUE_CLOSED_不看容量(env):
     assert (res.status_code, res.json()["error"]["code"]) == (422, "VENUE_CLOSED")
 
 
+@pytest.mark.rule("R4")
 def test_滿場拒絕後釋出名額即可入場(env):
     """VENUE_FULL 整筆回滾，venue 列鎖隨交易釋放；之後有人離場即可入場。"""
     app, engine, ids, no, fd = base(env)

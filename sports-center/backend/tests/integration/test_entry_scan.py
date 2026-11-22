@@ -62,6 +62,7 @@ def remaining(engine):
     return [r["remaining_uses"] for r in rows(engine, "SELECT remaining_uses FROM member_ticket ORDER BY id")]
 
 
+@pytest.mark.rule("R3")
 def test_計次卡入場_建entry並扣次(env):
     app, engine, ids, no, fd = base(env)
     tid = give(engine, ids, remaining=3)
@@ -75,6 +76,7 @@ def test_計次卡入場_建entry並扣次(env):
     assert remaining(engine) == [2]
 
 
+@pytest.mark.rule("R3")
 def test_到期日隔天被拒_TICKET_EXPIRED(env):
     app, engine, ids, no, fd = base(env)
     give(engine, ids, remaining=3, end=date(2026, 11, 5))
@@ -86,6 +88,7 @@ def test_到期日隔天被拒_TICKET_EXPIRED(env):
     assert len(rows(engine, "SELECT * FROM entry")) == 1
 
 
+@pytest.mark.rule("R3")
 def test_最後一次入場後用完_再刷TICKET_EXHAUSTED(env):
     app, engine, ids, no, fd = base(env)
     give(engine, ids, remaining=1)
@@ -95,6 +98,7 @@ def test_最後一次入場後用完_再刷TICKET_EXHAUSTED(env):
     assert (res.status_code, res.json()["error"]["code"]) == (422, "TICKET_EXHAUSTED")
 
 
+@pytest.mark.rule("R12")
 def test_月票入場三次_remaining_uses維持NULL(env):
     app, engine, ids, no, fd = base(env)
     give(engine, ids, kind="monthly", remaining=None)
@@ -241,6 +245,7 @@ def test_非櫃台身分一律被拒(env, who):
     assert rows(engine, "SELECT * FROM entry") == [] and remaining(engine) == [3]
 
 
+@pytest.mark.rule("R7")
 def test_停權中仍可刷卡入場_R7_Story7_2(env):
     """R7：停權只限制預約與報名；刷卡入場不檢查停權。"""
     app, engine, ids, no, fd = base(env)

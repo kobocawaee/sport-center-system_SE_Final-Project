@@ -63,6 +63,7 @@ def open_count(engine, venue_id):
     return rows(engine, f"SELECT count(*) AS n FROM entry WHERE venue_id={venue_id} AND exit_at IS NULL")[0]["n"]
 
 
+@pytest.mark.rule("R15")
 def test_閉館前不動_閉館當下全部補登_人數歸零(env):
     app, engine, ids, no, fd = base(env)
     eids = [add_entry(engine, ids, "健身房", i, at(5, h, m)) for i, (h, m) in enumerate([(19, 0), (20, 0), (21, 30)])]
@@ -75,6 +76,8 @@ def test_閉館前不動_閉館當下全部補登_人數歸零(env):
     assert open_count(engine, ids["健身房"]) == 0
 
 
+@pytest.mark.rule("R3")
+@pytest.mark.rule("R15")
 def test_計次卡依時數加扣_不足扣到0不追繳(env):
     app, engine, ids, no, fd = base(env)
     a = add_entry(engine, ids, "健身房", 1, at(5, 19), left=5)
@@ -93,6 +96,7 @@ def test_單次票與月票(env):
     assert (uses_of(engine, s), uses_of(engine, m)) == (0, None)
 
 
+@pytest.mark.rule("R15")
 def test_隔天補跑_exit_at仍為入場日閉館時間(env):
     app, engine, ids, no, fd = base(env)
     e = add_entry(engine, ids, "健身房", 1, at(5, 19), left=5)
@@ -101,6 +105,7 @@ def test_隔天補跑_exit_at仍為入場日閉館時間(env):
     assert uses_of(engine, e) == 3
 
 
+@pytest.mark.rule("R15")
 def test_已手動離場的不變(env):
     app, engine, ids, no, fd = base(env)
     e = add_entry(engine, ids, "健身房", 1, at(5, 19), left=5)
@@ -110,6 +115,7 @@ def test_已手動離場的不變(env):
     assert entry_of(engine, e)["exit_at"] == at(5, 21) and uses_of(engine, e) == 5
 
 
+@pytest.mark.rule("R15")
 def test_冪等_再跑一次無變化(env):
     app, engine, ids, no, fd = base(env)
     e = add_entry(engine, ids, "健身房", 1, at(5, 19), left=5)
@@ -119,6 +125,7 @@ def test_冪等_再跑一次無變化(env):
     assert entry_of(engine, e)["exit_at"] == at(5, 22) and uses_of(engine, e) == 3
 
 
+@pytest.mark.rule("R15")
 def test_兩場地各依自己的閉館時間(env):
     app, engine, ids, no, fd = base(env)
     with engine.begin() as c:
@@ -130,6 +137,7 @@ def test_兩場地各依自己的閉館時間(env):
     assert entry_of(engine, p)["exit_at"] == at(5, 21)
 
 
+@pytest.mark.rule("R15")
 def test_閉館時間早於入場時間_exit_at取entry_at_計1小時(env):
     app, engine, ids, no, fd = base(env)
     e = add_entry(engine, ids, "健身房", 1, at(5, 21, 30), left=5)
@@ -139,6 +147,7 @@ def test_閉館時間早於入場時間_exit_at取entry_at_計1小時(env):
     assert entry_of(engine, e)["exit_at"] == at(5, 21, 30) and uses_of(engine, e) == 5
 
 
+@pytest.mark.rule("R15")
 def test_閉館後次日再入場不被ALREADY_INSIDE擋住(env):
     app, engine, ids, no, fd = base(env, now=at(5, 19))  # 19:00 入場，閉館計費 3 小時
     give(engine, ids, remaining=6, end=date(2026, 11, 6))  # 入場後剩 5，閉館加扣 2 後剩 3，次日仍可入場
@@ -196,6 +205,7 @@ def test_鎖內重查_entry被他人鎖住_SKIP_LOCKED直接返回(env):
 
 
 @pytest.mark.parametrize("status", ["maintenance", "disabled"])
+@pytest.mark.rule("R15")
 def test_維修中或停用的場地一樣補登離場(env, status):
     app, engine, ids, no, fd = base(env)
     e = add_entry(engine, ids, "健身房", 1, at(5, 19), left=5)
@@ -206,6 +216,7 @@ def test_維修中或停用的場地一樣補登離場(env, status):
     assert entry_of(engine, e)["exit_at"] == at(5, 22) and uses_of(engine, e) == 3
 
 
+@pytest.mark.rule("R15")
 def test_台北清晨入場_預篩依台北日期_閉館前不處理_閉館後補登(env):
     app, engine, ids, no, fd = base(env)
     # 台北 11-05 07:00 ＝ UTC 11-04 23:00：若以 UTC（或 session 時區）取日期，會誤用 11-04 的閉館時間
@@ -228,6 +239,7 @@ def test_main註冊的是真實job_不是空殼(env):
     assert entry_of(engine, e)["exit_at"] == at(5, 22)
 
 
+@pytest.mark.rule("R15")
 def test_closing_at_入場日台北日期加閉館時間():
     assert closing_at(at(5, 19), time(22, 0)) == at(5, 22)
     assert closing_at(at(6, 0, 30), time(22, 0)) == at(6, 22)  # 台北 11-06 00:30 入場，入場日是 11-06

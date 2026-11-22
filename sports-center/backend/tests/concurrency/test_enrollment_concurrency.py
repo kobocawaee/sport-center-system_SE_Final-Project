@@ -25,7 +25,7 @@ from tests.integration.test_courses import PW, add_session, client, env, make  #
 from tests.integration.test_enrollment import NOW, START, rows, setup
 from tests.integration.test_promote_waitlist import fill, waiters
 
-pytestmark = [pytest.mark.concurrency, pytest.mark.R8]
+pytestmark = [pytest.mark.concurrency, pytest.mark.rule("R8")]
 N = 100
 ROUNDS = 5
 T1 = "'2026-11-09 10:00+08'::timestamptz"  # PATCH 情境專用時段（setup 預設場次在 11-08，避開同教室衝突）
@@ -235,6 +235,7 @@ def test_AC3_同一會員10個不同key同時報名_只1筆報名1筆付款(cenv
     record(request, "AC3 同會員10個key", 10, 0, secs, "1 成功／ALREADY_ENROLLED 9")
 
 
+@pytest.mark.rule("R5")
 def test_AC4_取消與新會員報名並行_新會員必SESSION_FULL_候補被遞補(cenv, request):
     """8.6「空位保留給候補」之後，epics 所列「新會員成功且候補不被遞補」不會發生；若出現代表 8.6 退化，須回報。
     候補者距開始 72 小時 > waitlist_cutoff_hours，才算有效候補。"""

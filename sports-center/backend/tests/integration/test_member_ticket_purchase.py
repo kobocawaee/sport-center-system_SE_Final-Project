@@ -52,6 +52,7 @@ def test_計次卡購買_建票並寫帳本(env):
 @pytest.mark.parametrize("category,price,expected", [
     ("general", 1000, 1000), ("senior", 1000, 500), ("disabled", 1000, 500), ("local_resident", 999, 799),
 ])
+@pytest.mark.rule("R11")
 def test_身分別折扣(env, category, price, expected):
     app, engine, ids, tt, m = _setup(env, price=price)
     with engine.begin() as c:
@@ -226,6 +227,7 @@ def test_員工與訪客不能預覽會員票券價格(env):
     assert client(app, "guest").get(PREVIEW, params=params).status_code == 401
 
 
+@pytest.mark.rule("R7")
 def test_停權中仍可購買票券_R7_Story7_2(env):
     """R7：停權只限制預約與報名；購買票券不檢查停權。"""
     app, engine, ids, tt, m = _setup(env)

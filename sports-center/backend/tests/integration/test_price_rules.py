@@ -182,6 +182,7 @@ def put(c, **over):
     return c.put(DISC, json={"category": "senior", "rate": "0.6", "effective_date": "2026-11-14", **over})
 
 
+@pytest.mark.rule("R2")
 def test_設定折扣新增一筆且之後生效(env):
     app, engine = env
     res = put(client(app, "ops_manager"))

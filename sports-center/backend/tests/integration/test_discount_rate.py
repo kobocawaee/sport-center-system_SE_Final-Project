@@ -21,11 +21,13 @@ def uow(db_session):
     "category,expected",
     [("general", "1.00"), ("senior", "0.50"), ("disabled", "0.50"), ("local_resident", "0.80")],
 )
+@pytest.mark.rule("R2")
 def test_預設折扣_各身分別(uow, category, expected):
     rate = get_discount_rate(uow, category, date(2026, 11, 13))
     assert rate == Decimal(expected) and isinstance(rate, Decimal)
 
 
+@pytest.mark.rule("R2")
 def test_生效日邊界_前一天取舊值_當天取新值(uow, db_session):
     db_session.execute(
         text("INSERT INTO category_discount (category, rate, effective_date) VALUES ('senior', 0.60, '2026-12-01')")

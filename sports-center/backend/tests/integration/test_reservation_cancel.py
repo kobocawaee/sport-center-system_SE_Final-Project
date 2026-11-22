@@ -13,7 +13,7 @@ from app.platform.clock import FixedClock
 from app.platform.settings import Settings
 from tests.conftest import truncate_business_tables
 
-pytestmark = [pytest.mark.integration, pytest.mark.R6]
+pytestmark = pytest.mark.integration
 TZ = ZoneInfo("Asia/Taipei")
 PW = "Abc12345"
 USE = "2026-11-07"  # 使用日（星期六）
@@ -131,6 +131,7 @@ def set_now(app, now):
 
 # ---- AC1～AC8：取消 ----
 
+@pytest.mark.rule("R6")
 def test_使用日前一天結束前取消_全額退款_時段釋出(env):
     app, engine = env
     rid = seed(engine)
@@ -147,6 +148,7 @@ def test_使用日前一天結束前取消_全額退款_時段釋出(env):
     assert client(app, "b@x.com").post("/api/v1/reservations", json=body).status_code == 201
 
 
+@pytest.mark.rule("R6")
 def test_使用日當天零點取消_成功但不退款(env):
     app, engine = env
     set_now(app, AT_DEADLINE)
@@ -168,6 +170,7 @@ def test_已達開始時間_422_狀態不變(env, status):
     assert code(cancel(app, "a@x.com", rid)) == "CANCEL_AFTER_START"
 
 
+@pytest.mark.rule("R6")
 def test_待繳費取消_無退款_無付款變動_時段立即釋出(env):
     app, engine = env
     rid = seed(engine, status="pending_payment", paid=False, deadline=at(USE, 13))
@@ -192,6 +195,7 @@ def test_不可取消的狀態(env, status):
     assert row(engine, rid)["status"] == status and refunds(engine, rid) == []
 
 
+@pytest.mark.rule("R6")
 def test_員工代取消_staff_cancelled_退款列記員工(env):
     app, engine = env
     rid = seed(engine)
@@ -217,6 +221,7 @@ def test_越權_他人404_其他員工403_訪客401(env):
     assert cancel(app, "a@x.com", 999_999).status_code == 404
 
 
+@pytest.mark.rule("R6")
 def test_重複送出_第二次422_只有一筆退款(env):
     app, engine = env
     rid = seed(engine)
@@ -226,6 +231,7 @@ def test_重複送出_第二次422_只有一筆退款(env):
     assert len(refunds(engine, rid)) == 1
 
 
+@pytest.mark.rule("R6")
 def test_退費期限天數來自規則參數_不寫死(env):
     app, engine = env
     sql = "UPDATE rule_parameter SET param_value=:v WHERE param_key='reservation_cancel_refund_days_before'"
@@ -248,6 +254,7 @@ def test_停權不影響取消_沒有停權檢查(env):
     assert cancel(app, "a@x.com", rid).status_code == 200
 
 
+@pytest.mark.rule("R6")
 def test_退款失敗_整筆回滾_預約維持已確認(env):
     app, engine = env
     rid = seed(engine, paid=False)  # confirmed 但帳本沒有付款列 → refund 拋 NO_PAYMENT_TO_REFUND
@@ -262,6 +269,7 @@ def preview(app, who, rid, source_type="reservation"):
     return client(app, who).get("/api/v1/payments/refund-preview", params={"source_type": source_type, "target": rid})
 
 
+@pytest.mark.rule("R6")
 def test_試算_前一天全額_當天0_待繳費0_且不寫入(env):
     app, engine = env
     rid = seed(engine)
@@ -377,6 +385,7 @@ def test_我的預約_每筆帶cancellable_與櫃台同一判斷(env):
 
 # ---- Code review 補強（Story 6.2）----
 
+@pytest.mark.rule("R6")
 def test_員工代取消待繳費_staff_cancelled_無退款(env):
     app, engine = env
     rid = seed(engine, status="pending_payment", paid=False, deadline=at(USE, 13))
@@ -388,6 +397,7 @@ def test_員工代取消待繳費_staff_cancelled_無退款(env):
 
 
 @pytest.mark.parametrize("who", ["a@x.com", "front_desk"])
+@pytest.mark.rule("R16")
 def test_已過繳費期限的待繳費_取消回422_狀態不變_等於期限即逾期(env, who):
     app, engine = env
     rid = seed(engine, status="pending_payment", paid=False, deadline=at(USE, 10))
