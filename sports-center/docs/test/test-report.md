@@ -11,7 +11,7 @@
 | NFR-1、3、5、7、8、9、10 | 各有對應測試檔（rule-coverage.md 第 4 節）；NFR-4 為人工驗收 |
 | 並行測試（4.11、5.11、8.10） | 39 個全過；三處搶最後名額／容量，成功數皆為 1，無重疊、超額、超容量，失敗者無扣款 |
 | 負載測試（300 人同時） | 修正連線池問題後：錯誤率 0.07%（1／1500）、p95 約 7.0 秒；**修正前連 30 人就 98.7% 錯誤** |
-| 人工驗收 | 流程 A（Chrome、Edge）完成；B（Chrome）完成；C（Chrome，版面除外）完成；**Edge（B、C）、流程 C 版面、手機 QR 待人工** |
+| 人工驗收 | 流程 A（Chrome、Edge）完成；B（Chrome）完成；C（Chrome，版面除外）完成；**Edge（B、C）、流程 C 版面、手機 QR 擱置（2026-11-22 決定暫不執行，NFR-4 這幾項未驗收）** |
 | 全部自動化測試 | 見第 6 節 |
 
 ## 2. 規則覆蓋摘要（R1～R16）
@@ -114,7 +114,7 @@ p50 30.5 秒、p95 31.0 秒、最大 31.1 秒（連線池逾時 30 秒）。api 
 
 ## 5. 人工驗收（NFR-4）
 
-詳見 [manual-acceptance.md](manual-acceptance.md)。已完成：流程 A（Chrome、Edge）、流程 B（Chrome，含 1280px／390px 版面）、流程 C（Chrome，版面除外）。**待人工（尚未做，欄位留空）：** 流程 B、C 的 Edge 實跑；流程 C 的 1280px／390px 版面；手機 Chrome 開會員個人頁並以另一台裝置掃 QR 解出 `member_no`。
+詳見 [manual-acceptance.md](manual-acceptance.md)。已完成：流程 A（Chrome、Edge）、流程 B（Chrome，含 1280px／390px 版面）、流程 C（Chrome，版面除外）。**擱置（2026-11-22 決定暫不執行，尚未驗收，欄位留空）：** 流程 B、C 的 Edge 實跑；流程 C 的 1280px／390px 版面；手機 Chrome 開會員個人頁並以另一台裝置掃 QR 解出 `member_no`。
 
 ## 6. 全部自動化測試
 
