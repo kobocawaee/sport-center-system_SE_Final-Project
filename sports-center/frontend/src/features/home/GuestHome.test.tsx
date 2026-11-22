@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
@@ -122,7 +122,7 @@ describe("訪客首頁", () => {
     const imgs = screen.getAllByRole("img");
     expect(imgs).toHaveLength(2);
     for (const i of imgs) expect(i.getAttribute("aria-label")).toMatch(/[一-鿿]/);
-    // 4 場館 + 3 步驟 = 7 張裝飾圖
+    // 6 場館 + 3 步驟 = 9 張裝飾圖
     const decorative = container.querySelectorAll('svg[aria-hidden="true"]');
     expect(decorative.length).toBe(VENUES.length + 3);
     // 不含 <text>（圖中不放文字）、不含外部圖片
@@ -156,9 +156,11 @@ describe("會員首頁", () => {
     renderHome();
     await screen.findByRole("heading", { name: "場館設施" });
     expect(hrefOf(/購買票券 →：健身房/)).toBe("/m/tickets");
-    expect(hrefOf(/購買票券 →：溫水游泳池/)).toBe("/m/tickets");
-    expect(hrefOf(/預約場地 →：羽球場/)).toBe("/m/venues");
-    expect(hrefOf(/查看課程 →：韻律教室/)).toBe("/m/courses");
+    expect(hrefOf(/購買票券 →：泳池/)).toBe("/m/tickets");
+    expect(hrefOf(/預約場地 →：羽球場（A／B）/)).toBe("/m/venues");
+    expect(hrefOf(/預約場地 →：桌球室/)).toBe("/m/venues");
+    expect(hrefOf(/查看課程 →：飛輪教室/)).toBe("/m/courses");
+    expect(hrefOf(/查看課程 →：瑜伽教室/)).toBe("/m/courses");
     for (const c of COURSES) expect(hrefOf(new RegExp(`查看課程 →：${c.name}`))).toBe("/m/courses");
     expect(hrefOf(/^查看全部課程$/)).toBe("/m/courses");
   });
@@ -181,8 +183,8 @@ describe("會員首頁", () => {
     await screen.findByRole("heading", { name: "場館設施" });
     expect(screen.getByRole("heading", { name: /^健身房/ })).toBeTruthy();
     expect(inMain().queryByRole("link", { name: /購買票券/ })).toBeNull();
-    expect(hrefOf(/預約場地/)).toBe("/m/venues");
-    expect(hrefOf(/查看課程 →：晨間流動瑜珈/)).toBe("/m/courses");
+    expect(hrefOf(/預約場地 →：桌球室/)).toBe("/m/venues");
+    expect(hrefOf(/查看課程 →：晨間流動瑜伽/)).toBe("/m/courses");
   });
 
   it("缺少 reserve：羽球場卡不是連結", async () => {
@@ -190,6 +192,7 @@ describe("會員首頁", () => {
     renderHome();
     await screen.findByRole("heading", { name: "場館設施" });
     expect(screen.getByRole("heading", { name: /^羽球場/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^桌球室/ })).toBeTruthy();
     expect(inMain().queryByRole("link", { name: /預約場地/ })).toBeNull();
     expect(hrefOf(/購買票券 →：健身房/)).toBe("/m/tickets");
   });
@@ -209,6 +212,85 @@ describe("會員首頁", () => {
     const { container } = renderHome();
     expect(await screen.findByRole("heading", { name: "現在人多嗎？" })).toBeTruthy();
     for (const t of ["後端狀態", "資料庫"]) expect(container.textContent).not.toContain(t);
+  });
+});
+
+describe("場館橫向滑動", () => {
+  const venueList = () => screen.getByRole("heading", { name: "場館設施" }).closest("section")!.querySelector("ul")! as HTMLUListElement;
+  const measure = (ul: HTMLUListElement, scrollLeft: number) => {
+    Object.defineProperty(ul, "clientWidth", { configurable: true, value: 300 });
+    Object.defineProperty(ul, "scrollWidth", { configurable: true, value: 1200 });
+    ul.scrollLeft = scrollLeft;
+    fireEvent.scroll(ul);
+  };
+
+  it("共 6 張場館卡（含桌球室、飛輪教室），名稱以資料庫 seed 為準，用 scroll-snap 排成一列", async () => {
+    mock(null);
+    renderHome();
+    await screen.findByRole("heading", { level: 1 });
+    expect(VENUES.map((v) => v.name)).toEqual(["健身房", "泳池", "羽球場（A／B）", "桌球室", "瑜伽教室", "飛輪教室"]);
+    expect(venueList().querySelectorAll(":scope > li")).toHaveLength(6);
+    expect(venueList().className).toContain("snap-x");
+    expect(venueList().className).toContain("overflow-x-auto");
+    const text = document.body.textContent!;
+    for (const bad of ["韻律教室", "溫水游泳池", "瑜珈"]) expect(text).not.toContain(bad);
+    expect(screen.getByRole("heading", { level: 3, name: /^瑜伽教室/ })).toBeTruthy();
+  });
+
+  it("開放時間與容量對齊 seed；主視覺與營業資訊不再寫死「每日 06:00–22:00」", async () => {
+    mock(null);
+    renderHome();
+    await screen.findByRole("heading", { level: 1 });
+    const meta = Object.fromEntries(VENUES.map((v) => [v.name, v.meta]));
+    expect(meta["健身房"]).toBe("2F｜容納 60 人｜06:00–22:00");
+    expect(meta["泳池"]).toBe("B1｜容納 40 人｜06:00–21:00");
+    expect(meta["羽球場（A／B）"]).toContain("08:00–22:00");
+    expect(meta["瑜伽教室"]).toContain("容納 20 人");
+    expect(meta["飛輪教室"]).toContain("容納 20 人");
+    expect(document.body.textContent).not.toContain("每日 06:00–22:00");
+    expect(screen.getAllByText(/各場館開放時間不同/).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("上一個／下一個按鈕有名稱：在最左停用上一個、在最右停用下一個，點擊會捲動一張卡", async () => {
+    mock(null);
+    renderHome();
+    await screen.findByRole("heading", { level: 1 });
+    const ul = venueList();
+    const scrollBy = vi.fn();
+    ul.scrollBy = scrollBy as never;
+    const prev = screen.getByRole("button", { name: "上一個場館" }) as HTMLButtonElement;
+    const next = screen.getByRole("button", { name: "下一個場館" }) as HTMLButtonElement;
+    measure(ul, 0);
+    expect(prev.disabled).toBe(true);
+    expect(next.disabled).toBe(false);
+    fireEvent.click(next);
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    expect(scrollBy.mock.calls[0][0].left).toBeGreaterThan(0);
+    measure(ul, 450);
+    expect(prev.disabled).toBe(false);
+    expect(next.disabled).toBe(false);
+    fireEvent.click(prev);
+    expect(scrollBy.mock.calls[1][0].left).toBeLessThan(0);
+    measure(ul, 900);
+    expect(next.disabled).toBe(true);
+    expect(prev.disabled).toBe(false);
+  });
+
+  it("訪客的場館卡（不是連結）可用 Tab 聚焦；會員有權限的卡由卡內連結聚焦", async () => {
+    mock(null);
+    renderHome();
+    await screen.findByRole("heading", { level: 1 });
+    for (const li of venueList().querySelectorAll(":scope > li")) expect(li.getAttribute("tabindex")).toBe("0");
+    cleanup();
+    vi.resetAllMocks();
+    mock(memberWith(ALL));
+    renderHome();
+    await screen.findByRole("heading", { name: "場館設施" });
+    await screen.findByRole("link", { name: /購買票券 →：健身房/ });
+    for (const li of venueList().querySelectorAll(":scope > li")) {
+      expect(li.getAttribute("tabindex")).toBeNull();
+      expect(li.querySelector("a")).toBeTruthy();
+    }
   });
 });
 

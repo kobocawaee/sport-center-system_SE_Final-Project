@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useAuth } from "../auth/AuthProvider";
@@ -37,18 +38,69 @@ function useMemberLink() {
   return { isGuest: !me, isMember, canGo: (href: MemberHref) => isMember && can(me, ROUTE_PERMISSION[href]) };
 }
 
-/** 場館設施：訪客不可點；會員依權限連到購票／預約／課程頁。 */
+const arrowBtn = cn(
+  "hidden size-11 items-center justify-center rounded-full border-2 border-primary bg-white text-lg font-bold text-primary md:inline-flex",
+  "enabled:cursor-pointer enabled:hover:bg-member-background disabled:cursor-not-allowed disabled:border-border disabled:text-ink-muted/50",
+  focusRing,
+);
+
+/** 場館設施：橫向滑動（scroll-snap）；桌面有上一個／下一個按鈕，手機用手指滑。訪客不可點；會員依權限連到購票／預約／課程頁。 */
 export function VenuesSection({ className }: { className?: string }) {
   const { canGo } = useMemberLink();
+  const listRef = useRef<HTMLUListElement>(null);
+  const [edge, setEdge] = useState({ start: true, end: false });
+  const update = useCallback(() => {
+    const el = listRef.current;
+    if (!el) return;
+    setEdge({ start: el.scrollLeft <= 1, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 });
+  }, []);
+  useEffect(() => {
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [update]);
+  function go(dir: 1 | -1) {
+    const el = listRef.current;
+    if (!el) return;
+    const first = el.firstElementChild as HTMLElement | null;
+    const step = (first?.offsetWidth || el.clientWidth) + 16;
+    const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollBy?.({ left: dir * step, behavior: reduce ? "auto" : "smooth" });
+  }
   return (
     <section id={VENUES_SECTION.id} aria-labelledby="venue-heading" className={cn(sectionCls, "scroll-mt-4", className)}>
-      <h2 id="venue-heading" className={h2}>{VENUES_SECTION.title}</h2>
-      <p className={sub}>{VENUES_SECTION.sub}</p>
-      <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[640px]:grid-cols-2 lg:grid-cols-4">
+      <div className="flex items-end justify-between gap-4">
+        <div>
+          <h2 id="venue-heading" className={h2}>{VENUES_SECTION.title}</h2>
+          <p className={sub}>{VENUES_SECTION.sub}</p>
+        </div>
+        <div className="mb-6 flex gap-2">
+          <button type="button" aria-label="上一個場館" disabled={edge.start} onClick={() => go(-1)} className={arrowBtn}>
+            <span aria-hidden="true">←</span>
+          </button>
+          <button type="button" aria-label="下一個場館" disabled={edge.end} onClick={() => go(1)} className={arrowBtn}>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </div>
+      <ul
+        ref={listRef}
+        onScroll={update}
+        className="m-0 flex min-w-0 list-none snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth p-2 pb-3"
+      >
         {VENUES.map(({ name, mode, meta, desc, Art, memberHref, memberCta }) => {
           const linked = canGo(memberHref);
           return (
-            <li key={name} className={cn(card, "relative overflow-hidden focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2")}>
+            <li
+              key={name}
+              // 不是連結的卡也要能用 Tab 到（鍵盤使用者靠聚焦把卡捲進畫面）
+              tabIndex={linked ? undefined : 0}
+              className={cn(
+                card,
+                "relative w-[78%] shrink-0 snap-start overflow-hidden min-[640px]:w-[calc(50%-0.5rem)] lg:w-[calc(25%-0.75rem)]",
+                "focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+              )}
+            >
               <Art className="block aspect-[16/10] h-auto w-full" />
               <div className="p-4">
                 <h3 className="m-0 mb-1 text-lg font-bold">

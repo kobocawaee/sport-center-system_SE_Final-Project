@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ApiError, messageForError } from "../../shared/errors";
+import { FloorMap } from "../floorMaps/FloorMap";
 import { MEMBER_SESSIONS_KEY, listOpenSessions, type SessionOut } from "./courseApi";
 import { statusLabel } from "../../shared/statusLabels";
 import { sessionRangeLabel } from "./courseRules";
@@ -46,6 +47,8 @@ export default function MemberCoursesPage() {
   const list = useQuery({ queryKey: MEMBER_SESSIONS_KEY, queryFn: listOpenSessions, retry: false, refetchOnMount: "always" });
   const sessions = list.data ?? [];
   const qc = useQueryClient();
+  const [mapSession, setMapSession] = useState<number | null>(null); // 目前在地圖上標示教室的場次
+  const mapRoom = sessions.find((s) => s.id === mapSession)?.classroom_name;
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
@@ -68,6 +71,17 @@ export default function MemberCoursesPage() {
                   <p className="m-0 text-sm text-ink-muted">{when}｜{s.classroom_name}｜教練 {s.coach_name}</p>
                   <p className="m-0"><span className="sr-only">您的價格 </span><strong>{money(s.amount_payable ?? 0)}</strong></p>
                   <EnrollStatus s={s} />
+                  <div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      aria-pressed={mapSession === s.id}
+                      aria-label={`在地圖標示 ${s.classroom_name}（${s.course_name}）`}
+                      onClick={() => setMapSession(mapSession === s.id ? null : s.id)}
+                    >
+                      {mapSession === s.id ? "取消標示教室" : "在地圖標示教室"}
+                    </Button>
+                  </div>
                   {!s.already_enrolled && !full && (
                     <div>
                       <Button asChild>
@@ -88,6 +102,7 @@ export default function MemberCoursesPage() {
           })}
         </ul>
       )}
+      <FloorMap floor="4F" highlight={mapRoom} />
     </div>
   );
 }

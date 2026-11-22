@@ -67,6 +67,39 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+describe("VenueBookingPage 樓層圖", () => {
+  const zoneOn = () => [...document.querySelectorAll("[data-highlighted]")].map((g) => g.getAttribute("data-zone"));
+
+  it("顯示 3F 地圖；沒選時段不高亮，選了羽球場A／B 或桌球室的時段後高亮對應場地", async () => {
+    setup();
+    await screen.findByRole("grid");
+    expect(screen.getByRole("img", { name: /^3F 樓層示意圖/ })).toBeTruthy();
+    expect(zoneOn()).toEqual([]);
+    press(cell(/羽球場A，11\/05 12:00–13:00，可預約/), " ");
+    expect(zoneOn()).toEqual(["羽球場A"]);
+    press(cell(/羽球場B，11\/05 12:00–13:00，可預約/), " ");
+    expect(zoneOn()).toEqual(["羽球場B"]);
+    const tabs = screen.getAllByRole("tab");
+    fireEvent.mouseDown(tabs[1]);
+    fireEvent.click(tabs[1]);
+    await waitFor(() => expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["", "桌球室"]));
+    expect(zoneOn()).toEqual([]);
+    press(cell(/桌球室，11\/05 12:00–13:00，可預約/), " ");
+    expect(zoneOn()).toEqual(["桌球室"]);
+  });
+
+  it("場地名稱對不到地圖時不高亮、不報錯；地圖在預約摘要與時段格之後，不擋住操作", async () => {
+    setup({ venues: [venue(9, "新球場")] });
+    await screen.findByRole("grid");
+    press(cell(/新球場，11\/05 12:00–13:00，可預約/), " ");
+    expect(zoneOn()).toEqual([]);
+    const aside = screen.getByRole("complementary", { name: "預約摘要" });
+    const map = screen.getByRole("region", { name: "3F 樓層圖" });
+    expect(aside.compareDocumentPosition(map) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("grid").compareDocumentPosition(map) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
 describe("VenueBookingPage", () => {
   it("手機版不被撐寬：外層單欄用 minmax(0,1fr)、時段格自己橫向捲動", async () => {
     setup();

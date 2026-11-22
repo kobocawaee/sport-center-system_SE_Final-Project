@@ -28,6 +28,40 @@ function setup(result: unknown) {
   );
 }
 
+describe("會員課程場次頁樓層圖", () => {
+  const zoneOn = () => [...document.querySelectorAll("[data-highlighted]")].map((g) => g.getAttribute("data-zone"));
+  afterEach(() => {
+    cleanup();
+    vi.resetAllMocks();
+  });
+
+  it("顯示 4F 地圖；按場次的「在地圖標示教室」高亮該場次的教室，再按一次取消", async () => {
+    setup(res(200, [session(7, 2, 200, { classroom_name: "瑜伽教室" }), session(8, 2, 200, { classroom_name: "飛輪教室", course_name: "飛輪燃脂" })]));
+    await screen.findByRole("list", { name: "課程場次列表" });
+    expect(screen.getByRole("img", { name: /^4F 樓層示意圖/ })).toBeTruthy();
+    expect(zoneOn()).toEqual([]);
+    const b1 = screen.getByRole("button", { name: /在地圖標示 瑜伽教室/ });
+    const b2 = screen.getByRole("button", { name: /在地圖標示 飛輪教室/ });
+    expect(b1.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(b1);
+    expect(zoneOn()).toEqual(["瑜伽教室"]);
+    expect(b1.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(b2);
+    expect(zoneOn()).toEqual(["飛輪教室"]);
+    expect(b1.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(b2);
+    expect(zoneOn()).toEqual([]);
+  });
+
+  it("教室名稱對不到地圖：不高亮、不報錯", async () => {
+    setup(res(200, [session(7, 2, 200, { classroom_name: "多功能教室" })]));
+    await screen.findByRole("list", { name: "課程場次列表" });
+    fireEvent.click(screen.getByRole("button", { name: /在地圖標示 多功能教室/ }));
+    expect(zoneOn()).toEqual([]);
+    expect(screen.getByRole("img", { name: /^4F 樓層示意圖/ })).toBeTruthy();
+  });
+});
+
 describe("會員課程場次頁（Story 8.3）", () => {
   afterEach(() => {
     cleanup();
@@ -49,7 +83,7 @@ describe("會員課程場次頁（Story 8.3）", () => {
     const list = await screen.findByRole("list", { name: "課程場次列表" });
     expect(within(list).getByText("額滿")).toBeTruthy();
     expect(within(list).queryByRole("link")).toBeNull();
-    expect(within(list).queryByRole("button")).toBeNull();
+    expect(within(list).queryByRole("button", { name: /候補/ })).toBeNull();
     expect(within(list).getByText(/距開始 2 小時以內，已額滿且不開放候補/)).toBeTruthy();
   });
 

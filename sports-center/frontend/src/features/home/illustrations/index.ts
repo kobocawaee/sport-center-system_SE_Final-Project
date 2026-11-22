@@ -4,6 +4,8 @@ export { GymIllustration } from "./GymIllustration";
 export { PoolIllustration } from "./PoolIllustration";
 export { BadmintonIllustration } from "./BadmintonIllustration";
 export { StudioIllustration } from "./StudioIllustration";
+export { TableTennisIllustration } from "./TableTennisIllustration";
+export { SpinIllustration } from "./SpinIllustration";
 export { StepRegisterIcon, StepTicketIcon, StepQrIcon } from "./StepIcons";
 export { MapIllustration } from "./MapIllustration";
 export type { IllustrationProps } from "./types";

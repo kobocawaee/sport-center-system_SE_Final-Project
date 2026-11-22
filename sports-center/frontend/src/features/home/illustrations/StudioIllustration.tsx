@@ -1,6 +1,6 @@
 import type { IllustrationProps } from "./types";
 
-/** 韻律教室：瑜珈墊與伸展人形。純裝飾。 */
+/** 瑜伽教室：瑜伽墊與伸展人形。純裝飾。 */
 export function StudioIllustration({ className }: IllustrationProps) {
   return (
     <svg viewBox="0 0 320 200" aria-hidden="true" focusable="false" className={className}>

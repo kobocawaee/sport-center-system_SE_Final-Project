@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { ApiError, messageForError, suggestionForError } from "../../shared/errors";
 import { formatTaipei } from "../devtools/clockMath";
+import { FloorMap } from "../floorMaps/FloorMap";
 import {
   BOOKING_VENUES_KEY, boundsFromError, createReservation, getSlots, listBookableVenues, slotsKey,
   type ReservationOut, type SlotOut, type SlotsOut,
@@ -377,6 +378,7 @@ export default function VenueBookingPage() {
           )}
         </section>
 
+        <div className="flex min-w-0 flex-col gap-6">
         <aside aria-label="預約摘要" className="rounded-3xl border border-border bg-white p-6 shadow-sm">
           <h2 className="mb-3 mt-0 text-xl font-bold">預約摘要</h2>
           {done ? (
@@ -442,6 +444,9 @@ export default function VenueBookingPage() {
             </>
           )}
         </aside>
+        {/* 樓層圖放在摘要下方（手機在主要內容之後），選了時段就高亮該場地 */}
+        <FloorMap floor="3F" highlight={selVenue?.name} />
+        </div>
       </div>
       <ToastProvider label="通知">
         {/* key 隨每次提示遞增：相同文字連續出現也會重新播報；Viewport 常駐 DOM */}

@@ -29,6 +29,38 @@ function setup() {
 
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
+describe("TicketShopPage 樓層圖", () => {
+  const zoneOn = () => [...document.querySelectorAll("[data-highlighted]")].map((g) => g.getAttribute("data-zone"));
+
+  it("顯示 2F 與 B1 兩張地圖（含內部設施）；選健身房票種高亮 2F 健身房，選泳池票種高亮 B1 泳池", async () => {
+    mock([type(1), type(2, { venue_name: "泳池", name: "泳池月票" })], { 1: 1000, 2: 1000 });
+    setup();
+    await screen.findByRole("list", { name: "票券列表" });
+    const gym = screen.getByRole("img", { name: /^2F 樓層示意圖/ });
+    const pool = screen.getByRole("img", { name: /^B1 樓層示意圖/ });
+    expect(gym.textContent).toContain("重量訓練區");
+    expect(pool.textContent).toContain("兒童戲水區");
+    expect(zoneOn()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "在地圖標示 票種1 的場地" }));
+    expect(zoneOn()).toEqual(["健身房"]);
+    expect(gym.closest("section")!.querySelector("[data-highlighted]")).toBeTruthy();
+    expect(pool.closest("section")!.querySelector("[data-highlighted]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "在地圖標示 泳池月票 的場地" }));
+    expect(zoneOn()).toEqual(["泳池"]);
+    expect(pool.closest("section")!.querySelector("[data-highlighted]")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "在地圖標示 泳池月票 的場地" }));
+    expect(zoneOn()).toEqual([]);
+  });
+
+  it("票種場地名對不到地圖：不高亮、不報錯；購買連結仍在", async () => {
+    mock([type(1, { venue_name: "不明場地" })], { 1: 1000 });
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "在地圖標示 票種1 的場地" }));
+    expect(zoneOn()).toEqual([]);
+    expect(screen.getByRole("link", { name: "購買 票種1" })).toBeTruthy();
+  });
+});
+
 describe("TicketShopPage", () => {
   it("沒有上架票種：顯示空狀態", async () => {
     mock([], {});

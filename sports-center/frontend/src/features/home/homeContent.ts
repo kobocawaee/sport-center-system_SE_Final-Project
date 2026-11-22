@@ -8,10 +8,12 @@ import {
   BadmintonIllustration,
   GymIllustration,
   PoolIllustration,
+  SpinIllustration,
   StepQrIcon,
   StepRegisterIcon,
   StepTicketIcon,
   StudioIllustration,
+  TableTennisIllustration,
   type IllustrationProps,
 } from "./illustrations";
 
@@ -21,9 +23,9 @@ type Art = ComponentType<IllustrationProps>;
 export type MemberHref = "/m/tickets" | "/m/venues" | "/m/courses";
 
 export const HERO = {
-  eyebrow: "每日 06:00–22:00 開放",
+  eyebrow: "各場館開放時間不同，詳見場館設施",
   titleLines: ["在家附近運動，", "預約只要一分鐘"],
-  intro: "健身房、泳池、羽球場與團體課程，線上購票、預約場地、報名課程，到場出示 QR code 就能入場。",
+  intro: "健身房、泳池、羽球場、桌球室與團體課程，線上購票、預約場地、報名課程，到場出示 QR code 就能入場。",
 } as const;
 
 export const VENUES_SECTION = {
@@ -34,9 +36,11 @@ export const VENUES_SECTION = {
 
 export const VENUES: { name: string; mode: string; meta: string; desc: string; Art: Art; memberHref: MemberHref; memberCta: string }[] = [
   { name: "健身房", mode: "入場制", meta: "2F｜容納 60 人｜06:00–22:00", desc: "有氧器材、重量訓練區與伸展區，單次票或計次卡皆可入場。", Art: GymIllustration, memberHref: "/m/tickets", memberCta: "購買票券 →" },
-  { name: "溫水游泳池", mode: "入場制", meta: "B1｜容納 40 人｜06:00–21:00", desc: "25 公尺 6 水道，另設兒童戲水區，全年恆溫。", Art: PoolIllustration, memberHref: "/m/tickets", memberCta: "購買票券 →" },
-  { name: "羽球場", mode: "預約制", meta: "3F｜4 面球場｜08:00–22:00", desc: "每時段 1 小時，可線上預約、線上付款。", Art: BadmintonIllustration, memberHref: "/m/venues", memberCta: "預約場地 →" },
-  { name: "韻律教室", mode: "課程", meta: "4F｜容納 25 人", desc: "瑜珈、有氧舞蹈等團體課程在這裡上課。", Art: StudioIllustration, memberHref: "/m/courses", memberCta: "查看課程 →" },
+  { name: "泳池", mode: "入場制", meta: "B1｜容納 40 人｜06:00–21:00", desc: "標準水道與兒童戲水區，單次票或月票皆可入場。", Art: PoolIllustration, memberHref: "/m/tickets", memberCta: "購買票券 →" },
+  { name: "羽球場（A／B）", mode: "預約制", meta: "3F｜2 面球場｜08:00–22:00", desc: "每時段 1 小時，可線上預約、線上付款。", Art: BadmintonIllustration, memberHref: "/m/venues", memberCta: "預約場地 →" },
+  { name: "桌球室", mode: "預約制", meta: "3F｜08:00–22:00", desc: "每時段 1 小時，可線上預約、線上付款。", Art: TableTennisIllustration, memberHref: "/m/venues", memberCta: "預約場地 →" },
+  { name: "瑜伽教室", mode: "課程", meta: "4F｜容納 20 人｜08:00–22:00", desc: "瑜伽、伸展等團體課程在這裡上課。", Art: StudioIllustration, memberHref: "/m/courses", memberCta: "查看課程 →" },
+  { name: "飛輪教室", mode: "課程", meta: "4F｜容納 20 人｜08:00–22:00", desc: "飛輪燃脂等團體課程在這裡上課。", Art: SpinIllustration, memberHref: "/m/courses", memberCta: "查看課程 →" },
 ];
 
 export const COURSES_SECTION = {
@@ -57,8 +61,8 @@ export const COURSES: {
   featured?: boolean;
   memberHref: MemberHref;
 }[] = [
-  { kind: "本月推薦", name: "晨間流動瑜珈", who: "王教練｜每週二、四 07:00–08:00｜韻律教室", desc: "從呼吸與伸展開始，適合初學者，喚醒一整天的精神。", price: "NT$ 1,600", seats: "剩 5 名", featured: true, memberHref: "/m/courses" },
-  { kind: "游泳", name: "成人游泳入門班", who: "陳教練｜每週六 09:00–10:30｜溫水游泳池", desc: "從換氣、漂浮到自由式，8 堂課學會游泳。", price: "NT$ 2,400", seats: "剩 2 名", memberHref: "/m/courses" },
+  { kind: "本月推薦", name: "晨間流動瑜伽", who: "王教練｜每週二、四 07:00–08:00｜瑜伽教室", desc: "從呼吸與伸展開始，適合初學者，喚醒一整天的精神。", price: "NT$ 1,600", seats: "剩 5 名", featured: true, memberHref: "/m/courses" },
+  { kind: "游泳", name: "成人游泳入門班", who: "陳教練｜每週六 09:00–10:30｜泳池", desc: "從換氣、漂浮到自由式，8 堂課學會游泳。", price: "NT$ 2,400", seats: "剩 2 名", memberHref: "/m/courses" },
   { kind: "有氧", name: "飛輪燃脂", who: "林教練｜每週一、三 19:30–20:30｜飛輪教室", desc: "高強度間歇訓練，搭配音樂節奏，一堂消耗約 500 大卡。", price: "NT$ 1,800", seats: "開放報名", memberHref: "/m/courses" },
 ];
 
@@ -66,7 +70,7 @@ export const STEPS_SECTION = { title: "第一次來？三步驟開始", sub: "�
 
 export const STEPS: { title: string; desc: string; Icon: Art }[] = [
   { title: "註冊會員", desc: "填寫基本資料即可，學生、長者等身分可申請優惠。", Icon: StepRegisterIcon },
-  { title: "購票或預約", desc: "買入場票、預約羽球場或報名課程，線上付款。", Icon: StepTicketIcon },
+  { title: "購票或預約", desc: "買入場票、預約羽球場、桌球室或報名課程，線上付款。", Icon: StepTicketIcon },
   { title: "出示 QR 入場", desc: "到櫃台出示會員 QR code，刷一下就能進場。", Icon: StepQrIcon },
 ];
 
@@ -74,7 +78,7 @@ export const BUSINESS = {
   title: "營業資訊",
   sub: "各場地開放時間略有不同，以場館設施為準",
   rows: [
-    ["營業時間", "每日 06:00–22:00（農曆除夕休館）"],
+    ["營業時間", "各場館開放時間不同，詳見場館設施（農曆除夕休館）"],
     ["地址", "○○市○○區○○路 100 號"],
     ["電話", "(02) 1234-5678"],
     ["交通", "捷運○○站 2 號出口步行 5 分鐘；設有地下停車場"],
