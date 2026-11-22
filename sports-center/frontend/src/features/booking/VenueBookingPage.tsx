@@ -295,6 +295,7 @@ export default function VenueBookingPage() {
                       ["border-2 border-member-primary bg-member-primary", "已選取"],
                       ["border-2 border-transparent bg-neutral-tint", "已預約"],
                       ["border-2 border-dashed border-input bg-member-background", "未開放"],
+                      ["border-2 border-transparent bg-neutral-tint/50", "已結束"],
                     ].map(([swatch, label]) => (
                       <li key={label} className="flex items-center gap-1.5">
                         <span aria-hidden="true" className={cn("inline-block size-4 rounded", swatch)} />
@@ -329,7 +330,9 @@ export default function VenueBookingPage() {
                               ? `${v.name}，${range}，可預約，NT$ ${s?.amount ?? 0}`
                               : status === "booked"
                                 ? `${v.name}，${range}，已預約`
-                                : `${v.name}，${range}，未開放`;
+                                : status === "ended"
+                                  ? `${v.name}，${range}，已結束`
+                                  : `${v.name}，${range}，未開放`;
                           return (
                             <div
                               key={v.id}
@@ -352,9 +355,10 @@ export default function VenueBookingPage() {
                                 !selected && status === "available" && "cursor-pointer border-member-primary bg-white text-member-primary-strong",
                                 status === "booked" && "border-transparent bg-neutral-tint text-neutral-on-tint",
                                 status === "closed" && "border-dashed border-input bg-member-background text-ink-muted",
+                                status === "ended" && "border-transparent bg-neutral-tint/50 text-ink-muted/70",
                               )}
                             >
-                              {selected ? `已選 NT$ ${s?.amount ?? 0}` : status === "available" ? `NT$ ${s?.amount ?? 0}` : status === "booked" ? "已預約" : "未開放"}
+                              {selected ? `已選 NT$ ${s?.amount ?? 0}` : status === "available" ? `NT$ ${s?.amount ?? 0}` : status === "booked" ? "已預約" : status === "ended" ? "已結束" : "未開放"}
                             </div>
                           );
                         })}

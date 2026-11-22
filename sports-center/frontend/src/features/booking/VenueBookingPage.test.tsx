@@ -14,7 +14,7 @@ const venue = (id: number, name: string, venue_type = "羽球場", open_time = "
 const res = (status: number, data?: unknown, error?: unknown) => ({ data, error, response: { status } });
 const fail = (status: number, code: string, details: unknown = {}) => res(status, undefined, { error: { code, message: "x", details } });
 
-type Status = "available" | "booked" | "closed";
+type Status = "available" | "booked" | "closed" | "ended";
 type Venue = ReturnType<typeof venue>;
 const p2 = (n: number) => String(n).padStart(2, "0");
 
@@ -149,6 +149,22 @@ describe("VenueBookingPage", () => {
     }
     expect(screen.getByText(/還沒選時段/)).toBeTruthy();
     expect(screen.getAllByRole("rowheader")[0].textContent).toBe("08:00"); // 列範圍只畫開放時間
+  });
+
+  it("已結束的格顯示「已結束」、與未開放不同樣式、不可點，圖例有「已結束」", async () => {
+    setup({ slots: (id, date) => res(200, slotsBody(id === 1 ? A : B, date, (h) => (h < 10 && h >= 8 ? "ended" : h === 22 ? "closed" : openHours(h)))) });
+    await screen.findByRole("grid");
+    const ended = cell("羽球場A，11/05 08:00–09:00，已結束");
+    expect(ended.textContent).toBe("已結束");
+    expect(ended.getAttribute("aria-disabled")).toBe("true");
+    expect(ended.className).not.toContain("border-dashed"); // 未開放才是虛線框
+    expect(ended.className).toContain("bg-neutral-tint");
+    press(ended, " ");
+    press(ended, "Enter");
+    fireEvent.click(ended);
+    expect(screen.getByText(/還沒選時段/)).toBeTruthy();
+    expect(screen.getByText("已結束", { selector: "li" })).toBeTruthy(); // 圖例
+    expect(screen.queryByRole("gridcell", { name: /08:00–09:00，未開放/ })).toBeNull();
   });
 
   it("同場地不相連：選取不變並顯示提示；中間格不動作並提示只能從兩端取消", async () => {

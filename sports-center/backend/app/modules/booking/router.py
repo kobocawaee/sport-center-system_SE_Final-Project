@@ -81,7 +81,7 @@ def list_slots(
     request: Request,
     principal: Principal = Depends(require("reserve")),
 ):
-    """該場地該使用日每小時格的狀態（available／booked／closed）、本人折後金額，
+    """該場地該使用日每小時格的狀態（available／booked／closed／ended）、本人折後金額，
     以及本人同使用日、同場地類型的已預約小時與每日上限（供前端即時警示；後端仍為最終裁決）。"""
     return service.list_slots(request.app.state.engine, request.app.state.clock, principal.id, venue_id, use_date)
 

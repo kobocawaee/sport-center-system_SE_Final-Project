@@ -56,7 +56,7 @@ class CategoryDiscountOut(BaseModel):
     state: RuleState
 
 
-SlotStatus = Literal["available", "booked", "closed"]
+SlotStatus = Literal["available", "booked", "closed", "ended"]
 
 
 class SlotOut(BaseModel):

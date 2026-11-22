@@ -537,7 +537,7 @@ export interface paths {
         };
         /**
          * List Slots
-         * @description 該場地該使用日每小時格的狀態（available／booked／closed）、本人折後金額，
+         * @description 該場地該使用日每小時格的狀態（available／booked／closed／ended）、本人折後金額，
          *     以及本人同使用日、同場地類型的已預約小時與每日上限（供前端即時警示；後端仍為最終裁決）。
          */
         get: operations["list_slots_api_v1_venues__venue_id__slots_get"];
@@ -2643,7 +2643,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "available" | "booked" | "closed";
+            status: "available" | "booked" | "closed" | "ended";
             /** Amount */
             amount: number | null;
         };

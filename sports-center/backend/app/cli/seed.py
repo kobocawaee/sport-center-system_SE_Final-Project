@@ -103,6 +103,7 @@ DEMO_VENUES = [
     ("健身房", "健身房", "entry", 60, "06:00", "22:00"),
     ("泳池", "泳池", "entry", 40, "06:00", "21:00"),
     ("瑜伽教室", "教室", "course", 20, "08:00", "22:00"),
+    ("飛輪教室", "教室", "course", 20, "08:00", "22:00"),
 ]
 
 
@@ -147,6 +148,7 @@ def _seed_demo_price_rules(uow: UnitOfWork) -> None:
 DEMO_TICKET_TYPES = [
     # (name, venue_name, kind, uses, valid_days, price)
     ("健身房單次票", "健身房", "single", None, 1, 150),
+    ("泳池單次票", "泳池", "single", None, 1, 150),
     ("健身房10次卡", "健身房", "punch_card", 10, 90, 1000),
     ("泳池月票", "泳池", "monthly", None, 30, 1500),
 ]

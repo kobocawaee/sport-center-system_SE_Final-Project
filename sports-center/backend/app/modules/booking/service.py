@@ -87,7 +87,7 @@ _TAIPEI = ZoneInfo("Asia/Taipei")
 
 
 def list_slots(engine: Engine, clock: Clock, member_id: int, venue_id: int, use_date: date) -> dict:
-    """某場地某使用日的 24 個整點格（Story 4.4）。優先序 booked > closed > available。"""
+    """某場地某使用日的 24 個整點格（Story 4.4）。優先序 booked > closed（開放時間外）> ended（已開始／已過去）> available。"""
     with open_uow(engine, clock) as uow:
         venue = venues.get_venue(uow, venue_id)
         if venue is None or venue["status"] != "open" or venue["usage_mode"] != "reservation":
@@ -118,8 +118,10 @@ def list_slots(engine: Engine, clock: Clock, member_id: int, venue_id: int, use_
             status, amount = "available", None
             if any(r["start_at"] < end and r["end_at"] > start for r in reservations):
                 status = "booked"
-            elif start <= uow.now or start < open_at or end > close_at:
-                status = "closed"  # 已開始／已過去、開放時間以外
+            elif start < open_at or end > close_at:
+                status = "closed"  # 開放時間以外（過去也一樣）
+            elif start <= uow.now:
+                status = "ended"  # 開放時間內、已開始或已過去
             else:
                 try:
                     amount = reservation_amount([Slot(venue_id, start)], rules, discount)
