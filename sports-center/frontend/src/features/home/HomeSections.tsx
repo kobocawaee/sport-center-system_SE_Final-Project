@@ -52,7 +52,9 @@ export function VenuesSection({ className }: { className?: string }) {
   const update = useCallback(() => {
     const el = listRef.current;
     if (!el) return;
-    setEdge({ start: el.scrollLeft <= 1, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 });
+    // 起點要算上左內距：snap-start 的卡靜止時 scrollLeft 等於內距（p-2 → 8），不是 0
+    const padLeft = parseFloat(getComputedStyle(el).paddingLeft) || 0;
+    setEdge({ start: el.scrollLeft <= padLeft + 1, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 });
   }, []);
   useEffect(() => {
     update();
@@ -86,7 +88,7 @@ export function VenuesSection({ className }: { className?: string }) {
       <ul
         ref={listRef}
         onScroll={update}
-        className="m-0 flex min-w-0 list-none snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth p-2 pb-3"
+        className="m-0 flex min-w-0 list-none snap-x snap-mandatory scroll-px-2 gap-4 overflow-x-auto p-2 pb-3"
       >
         {VENUES.map(({ name, mode, meta, desc, Art, memberHref, memberCta }) => {
           const linked = canGo(memberHref);

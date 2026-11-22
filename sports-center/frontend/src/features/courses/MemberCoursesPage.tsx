@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ApiError, messageForError } from "../../shared/errors";
 import { FloorMap } from "../floorMaps/FloorMap";
+import { FLOOR_MAPS, matchZone } from "../floorMaps/floorMapData";
+import { MapPickButton, scrollMapIntoView } from "../floorMaps/MapPickButton";
 import { MEMBER_SESSIONS_KEY, listOpenSessions, type SessionOut } from "./courseApi";
 import { statusLabel } from "../../shared/statusLabels";
 import { sessionRangeLabel } from "./courseRules";
@@ -48,6 +50,7 @@ export default function MemberCoursesPage() {
   const sessions = list.data ?? [];
   const qc = useQueryClient();
   const [mapSession, setMapSession] = useState<number | null>(null); // 目前在地圖上標示教室的場次
+  const mapRef = useRef<HTMLElement>(null);
   const mapRoom = sessions.find((s) => s.id === mapSession)?.classroom_name;
 
   return (
@@ -72,15 +75,17 @@ export default function MemberCoursesPage() {
                   <p className="m-0"><span className="sr-only">您的價格 </span><strong>{money(s.amount_payable ?? 0)}</strong></p>
                   <EnrollStatus s={s} />
                   <div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      aria-pressed={mapSession === s.id}
-                      aria-label={`在地圖標示 ${s.classroom_name}（${s.course_name}）`}
-                      onClick={() => setMapSession(mapSession === s.id ? null : s.id)}
-                    >
-                      {mapSession === s.id ? "取消標示教室" : "在地圖標示教室"}
-                    </Button>
+                    <MapPickButton
+                      kind="教室"
+                      target={`${s.classroom_name}（${s.course_name}）`}
+                      pressed={mapSession === s.id}
+                      onToggle={() => {
+                        const on = mapSession !== s.id;
+                        setMapSession(on ? s.id : null);
+                        // 地圖在列表下方：選了且對得到教室才捲過去（對不到就沒有高亮，不必捲）
+                        if (on && matchZone(FLOOR_MAPS["4F"], s.classroom_name)) scrollMapIntoView(mapRef.current);
+                      }}
+                    />
                   </div>
                   {!s.already_enrolled && !full && (
                     <div>
@@ -102,7 +107,7 @@ export default function MemberCoursesPage() {
           })}
         </ul>
       )}
-      <FloorMap floor="4F" highlight={mapRoom} />
+      <FloorMap floor="4F" highlight={mapRoom} sectionRef={mapRef} />
     </div>
   );
 }

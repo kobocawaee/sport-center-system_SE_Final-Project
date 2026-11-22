@@ -36,16 +36,21 @@ describe("會員課程場次頁樓層圖", () => {
   });
 
   it("顯示 4F 地圖；按場次的「在地圖標示教室」高亮該場次的教室，再按一次取消", async () => {
-    setup(res(200, [session(7, 2, 200, { classroom_name: "瑜伽教室" }), session(8, 2, 200, { classroom_name: "飛輪教室", course_name: "飛輪燃脂" })]));
+    setup(res(200, [session(7, 2, 200, { classroom_name: "瑜伽教室", course_name: "晨間瑜伽" }), session(8, 2, 200, { classroom_name: "飛輪教室", course_name: "飛輪燃脂" })]));
     await screen.findByRole("list", { name: "課程場次列表" });
     expect(screen.getByRole("img", { name: /^4F 樓層示意圖/ })).toBeTruthy();
     expect(zoneOn()).toEqual([]);
-    const b1 = screen.getByRole("button", { name: /在地圖標示 瑜伽教室/ });
-    const b2 = screen.getByRole("button", { name: /在地圖標示 飛輪教室/ });
+    const b1 = screen.getByRole("button", { name: "在地圖標示教室：瑜伽教室（晨間瑜伽）" });
+    const b2 = screen.getByRole("button", { name: /^在地圖標示教室：飛輪教室/ });
     expect(b1.getAttribute("aria-pressed")).toBe("false");
+    expect(b1.textContent).toBe("在地圖標示教室");
+    expect(within(b1).queryByTestId("map-pick-check")).toBeNull();
     fireEvent.click(b1);
     expect(zoneOn()).toEqual(["瑜伽教室"]);
     expect(b1.getAttribute("aria-pressed")).toBe("true");
+    // 可見文字固定、名稱以可見文字開頭；按下後另有看得見的樣式（✓＋aria-pressed 樣式類別），不只靠 aria-pressed
+    expect(b1.textContent).toBe("✓在地圖標示教室");
+    expect(b1.className).toContain("aria-pressed:bg-member-accent");
     fireEvent.click(b2);
     expect(zoneOn()).toEqual(["飛輪教室"]);
     expect(b1.getAttribute("aria-pressed")).toBe("false");
@@ -53,10 +58,41 @@ describe("會員課程場次頁樓層圖", () => {
     expect(zoneOn()).toEqual([]);
   });
 
+  it("按下標示後把 4F 地圖捲進畫面；取消或教室對不到地圖時不捲", async () => {
+    const spy = vi.fn();
+    Element.prototype.scrollIntoView = spy;
+    setup(res(200, [session(7, 2, 200, { classroom_name: "瑜伽教室" }), session(8, 2, 200, { classroom_name: "多功能教室", course_name: "其他課" })]));
+    await screen.findByRole("list", { name: "課程場次列表" });
+    const map = screen.getByRole("img", { name: /^4F 樓層示意圖/ }).closest("section")!;
+    fireEvent.click(screen.getByRole("button", { name: /^在地圖標示教室：瑜伽教室/ }));
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.instances[0]).toBe(map);
+    expect(spy.mock.calls[0][0]).toMatchObject({ behavior: "smooth" });
+    fireEvent.click(screen.getByRole("button", { name: /^在地圖標示教室：瑜伽教室/ })); // 取消
+    expect(spy).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: /^在地圖標示教室：多功能教室/ })); // 對不到
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it("偏好減少動態：捲動不做動畫（behavior auto）", async () => {
+    const spy = vi.fn();
+    Element.prototype.scrollIntoView = spy;
+    const original = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q.includes("reduce"), media: q }) as MediaQueryList) as never;
+    try {
+      setup(res(200, [session(7, 2, 200, { classroom_name: "瑜伽教室" })]));
+      await screen.findByRole("list", { name: "課程場次列表" });
+      fireEvent.click(screen.getByRole("button", { name: /^在地圖標示教室：瑜伽教室/ }));
+      expect(spy.mock.calls[0][0]).toMatchObject({ behavior: "auto" });
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it("教室名稱對不到地圖：不高亮、不報錯", async () => {
     setup(res(200, [session(7, 2, 200, { classroom_name: "多功能教室" })]));
     await screen.findByRole("list", { name: "課程場次列表" });
-    fireEvent.click(screen.getByRole("button", { name: /在地圖標示 多功能教室/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^在地圖標示教室：多功能教室/ }));
     expect(zoneOn()).toEqual([]);
     expect(screen.getByRole("img", { name: /^4F 樓層示意圖/ })).toBeTruthy();
   });
@@ -83,7 +119,8 @@ describe("會員課程場次頁（Story 8.3）", () => {
     const list = await screen.findByRole("list", { name: "課程場次列表" });
     expect(within(list).getByText("額滿")).toBeTruthy();
     expect(within(list).queryByRole("link")).toBeNull();
-    expect(within(list).queryByRole("button", { name: /候補/ })).toBeNull();
+    // 額滿且不開放候補：列表內唯一的按鈕只能是「在地圖標示教室」（沒有候補、報名等其他動作）
+    expect(within(list).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["在地圖標示教室：韻律教室（瑜珈入門）"]);
     expect(within(list).getByText(/距開始 2 小時以內，已額滿且不開放候補/)).toBeTruthy();
   });
 

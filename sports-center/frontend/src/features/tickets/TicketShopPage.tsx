@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ApiError, messageForError } from "../../shared/errors";
 import { FloorMap } from "../floorMaps/FloorMap";
+import { FLOOR_MAPS, matchZone } from "../floorMaps/floorMapData";
+import { MapPickButton, scrollMapIntoView } from "../floorMaps/MapPickButton";
 import { SHOP_TICKETS_KEY, fetchShopPrice, listActiveTicketTypes, shopPriceKey, type TicketTypeOut } from "./ticketShopApi";
 
 /** 付款後回「我的紀錄」的票券與入場分頁，立即看到啟用日、到期日與剩餘次數（UC-19 第 6 步，Story 5.10）。 */
@@ -44,6 +46,8 @@ export default function TicketShopPage() {
   const list = useQuery({ queryKey: SHOP_TICKETS_KEY, queryFn: listActiveTicketTypes, retry: false, refetchOnMount: "always" });
   const types = list.data ?? [];
   const [mapTicket, setMapTicket] = useState<number | null>(null); // 目前在地圖標示場地的票種
+  const map2F = useRef<HTMLElement>(null);
+  const mapB1 = useRef<HTMLElement>(null);
   const mapVenue = types.find((t) => t.id === mapTicket)?.venue_name;
   const prices = useQueries({
     queries: types.map((t) => ({ queryKey: shopPriceKey(t.id), queryFn: () => fetchShopPrice(t.id), retry: false, refetchOnMount: "always" as const })),
@@ -64,15 +68,17 @@ export default function TicketShopPage() {
                 <p className="m-0 text-sm text-ink-muted">{detail(t)}</p>
                 <p className="m-0"><Price t={t} amount={prices[i]?.data} error={prices[i]?.error} loading={!!prices[i]?.isLoading} /></p>
                 <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    aria-pressed={mapTicket === t.id}
-                    aria-label={`在地圖標示 ${t.name} 的場地`}
-                    onClick={() => setMapTicket(mapTicket === t.id ? null : t.id)}
-                  >
-                    {mapTicket === t.id ? "取消標示場地" : "在地圖標示場地"}
-                  </Button>
+                  <MapPickButton
+                    kind="場地"
+                    target={t.name}
+                    pressed={mapTicket === t.id}
+                    onToggle={() => {
+                      const on = mapTicket !== t.id;
+                      setMapTicket(on ? t.id : null);
+                      // 兩張圖都在列表下方：捲到有對應場地的那一張（對不到就沒有高亮，不必捲）
+                      if (on) scrollMapIntoView(matchZone(FLOOR_MAPS["2F"], t.venue_name) ? map2F.current : matchZone(FLOOR_MAPS["B1"], t.venue_name) ? mapB1.current : null);
+                    }}
+                  />
                   <Button asChild>
                     <Link
                       to={`/pay?source_type=member_ticket&target=${t.id}&return_to=${encodeURIComponent(TICKET_RETURN_TO)}`}
@@ -87,8 +93,8 @@ export default function TicketShopPage() {
           ))}
         </ul>
       )}
-      <FloorMap floor="2F" highlight={mapVenue} />
-      <FloorMap floor="B1" highlight={mapVenue} />
+      <FloorMap floor="2F" highlight={mapVenue} sectionRef={map2F} />
+      <FloorMap floor="B1" highlight={mapVenue} sectionRef={mapB1} />
     </div>
   );
 }

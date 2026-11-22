@@ -21,7 +21,7 @@ describe("FloorMap", () => {
     const svgText = container.querySelector("svg")!.textContent!;
     expect(svgText).toContain(floor);
     for (const n of names) expect(svgText).toContain(n);
-    for (const t of ["入口／電梯出口", "電梯", "男廁", "女廁", "飲水機", "樓梯"]) expect(svgText).toContain(t);
+    for (const t of ["入口／電梯口", "電梯", "男廁", "女廁", "飲水機", "樓梯"]) expect(svgText).toContain(t);
     const details = container.querySelector("details")!;
     expect(within(details).getByText("這層有什麼")).toBeTruthy();
     for (const n of names.filter((x) => !x.includes("、"))) expect(details.textContent).toContain(n);
@@ -57,6 +57,19 @@ describe("FloorMap", () => {
     expect(container.querySelector("details")!.textContent).toContain("羽球場B（目前選擇）");
   });
 
+  it("「目前選擇」徽章不蓋到 2F／B1 的細分區，且文字放得進徽章", () => {
+    for (const [floor, zone] of [["2F", "健身房"], ["B1", "泳池"]] as [FloorId, string][]) {
+      const { container, unmount } = render(<FloorMap floor={floor} highlight={zone} />);
+      const g = container.querySelector(`[data-zone="${zone}"]`)!;
+      const badge = [...g.querySelectorAll("rect")].find((r) => r.getAttribute("class") === "fill-foreground")!;
+      const bottom = Number(badge.getAttribute("y")) + Number(badge.getAttribute("height"));
+      const partTops = FLOOR_MAPS[floor].zones[0].parts!.map((p) => p.y);
+      expect(bottom).toBeLessThanOrEqual(Math.min(...partTops));
+      expect(Number(badge.getAttribute("width"))).toBeGreaterThanOrEqual(4 * 16 + 8); // 「目前選擇」4 字 × 16
+      unmount();
+    }
+  });
+
   it("名稱含空白也能對到；對不到任何區塊、空值、undefined 都不高亮也不報錯", () => {
     expect(highlighted(render(<FloorMap floor="3F" highlight=" 羽球場 A " />).container)).toEqual(["羽球場A"]);
     cleanup();
@@ -69,14 +82,16 @@ describe("FloorMap", () => {
     expect(matchZone(FLOOR_MAPS["4F"], "羽球場A")).toBeUndefined();
   });
 
-  it("名稱字級 ≥14；同時渲染兩張圖時樓梯圖樣 id 不重複", () => {
+  it("手機約 360px 寬（圖縮到 0.87 倍）時，所有文字實際 ≥ 約 14px：viewBox 內字級 ≥ 16；兩張圖同頁時樓梯圖樣 id 不重複", () => {
     const { container } = render(
       <>
         <FloorMap floor="2F" />
         <FloorMap floor="B1" />
       </>,
     );
-    for (const t of container.querySelectorAll("svg text")) expect(Number(t.getAttribute("font-size"))).toBeGreaterThanOrEqual(14);
+    const sizes = [...container.querySelectorAll("svg text")].map((t) => Number(t.getAttribute("font-size")));
+    expect(sizes.length).toBeGreaterThan(20);
+    for (const size of sizes) expect(size).toBeGreaterThanOrEqual(16);
     const ids = [...container.querySelectorAll("pattern")].map((p) => p.id);
     expect(new Set(ids).size).toBe(2);
   });

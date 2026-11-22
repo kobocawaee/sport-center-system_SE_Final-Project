@@ -232,6 +232,8 @@ describe("場館橫向滑動", () => {
     expect(venueList().querySelectorAll(":scope > li")).toHaveLength(6);
     expect(venueList().className).toContain("snap-x");
     expect(venueList().className).toContain("overflow-x-auto");
+    // CSS 的 scroll-behavior 會讓 scrollBy({behavior:"auto"}) 仍有動畫，reduced-motion 才不會失效
+    expect(venueList().className).not.toContain("scroll-smooth");
     const text = document.body.textContent!;
     for (const bad of ["韻律教室", "溫水游泳池", "瑜珈"]) expect(text).not.toContain(bad);
     expect(screen.getByRole("heading", { level: 3, name: /^瑜伽教室/ })).toBeTruthy();
@@ -274,6 +276,45 @@ describe("場館橫向滑動", () => {
     measure(ul, 900);
     expect(next.disabled).toBe(true);
     expect(prev.disabled).toBe(false);
+  });
+
+  it("有左內距時（p-2 的 snap 靜止位置 scrollLeft=8）上一個仍要停用；離開內距後才啟用", async () => {
+    mock(null);
+    renderHome();
+    await screen.findByRole("heading", { level: 1 });
+    const ul = venueList();
+    ul.style.paddingLeft = "8px"; // jsdom 不載 Tailwind，手動帶入 p-2 的內距
+    const prev = screen.getByRole("button", { name: "上一個場館" }) as HTMLButtonElement;
+    measure(ul, 8);
+    expect(prev.disabled).toBe(true);
+    measure(ul, 9);
+    expect(prev.disabled).toBe(true);
+    measure(ul, 10);
+    expect(prev.disabled).toBe(false);
+    measure(ul, 8);
+    expect(prev.disabled).toBe(true);
+  });
+
+  it("按鈕捲動：偏好減少動態時用 auto（不做動畫），否則用 smooth", async () => {
+    mock(null);
+    renderHome();
+    await screen.findByRole("heading", { level: 1 });
+    const ul = venueList();
+    const scrollBy = vi.fn();
+    ul.scrollBy = scrollBy as never;
+    measure(ul, 0);
+    const next = screen.getByRole("button", { name: "下一個場館" });
+    const original = window.matchMedia;
+    try {
+      window.matchMedia = ((q: string) => ({ matches: q.includes("reduce"), media: q }) as MediaQueryList) as never;
+      fireEvent.click(next);
+      expect(scrollBy.mock.calls[0][0].behavior).toBe("auto");
+      window.matchMedia = ((q: string) => ({ matches: false, media: q }) as MediaQueryList) as never;
+      fireEvent.click(next);
+      expect(scrollBy.mock.calls[1][0].behavior).toBe("smooth");
+    } finally {
+      window.matchMedia = original;
+    }
   });
 
   it("訪客的場館卡（不是連結）可用 Tab 聚焦；會員有權限的卡由卡內連結聚焦", async () => {

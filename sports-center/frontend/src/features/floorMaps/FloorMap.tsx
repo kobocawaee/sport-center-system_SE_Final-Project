@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type Ref } from "react";
 import { cn } from "@/lib/utils";
 import { CORE_NOTES, FLOOR_MAPS, MAP_H, MAP_W, matchZone, type FloorId, type Part, type Zone } from "./floorMapData";
 
@@ -6,10 +6,11 @@ import { CORE_NOTES, FLOOR_MAPS, MAP_H, MAP_W, matchZone, type FloorId, type Par
  * 樓層地圖（共用）：手寫 SVG 示意圖，配置為虛構。顏色只用色票類別（橘＝外框、藍＝設施圖示與水區、灰＝細分區、萊姆＝目前選擇）。
  * 圖本身 role="img"；同樣的資訊另有「這層有什麼」文字清單，地圖不是唯一來源。
  */
-type Props = { floor: FloorId; highlight?: string | null; className?: string };
+type Props = { floor: FloorId; highlight?: string | null; className?: string; sectionRef?: Ref<HTMLElement> };
 
 const ICON = 26;
-const TEXT = 14;
+// viewBox 內字級；手機約 360px 寬時圖縮到 0.87 倍，16 → 實際約 14px（320px 寬約 12.5px，可接受）
+const TEXT = 16;
 
 type IconKind = "elevator" | "male" | "female" | "water";
 
@@ -21,7 +22,7 @@ function FacilityIcon({ kind, x, y }: { kind: IconKind; x: number; y: number }) 
       {kind === "elevator" && <path d="M13 5l6 7H7zM13 21l6-7H7z" className="fill-white" />}
       {kind === "water" && <path d="M13 4c5 6 7 9 7 12a7 7 0 0 1-14 0c0-3 2-6 7-12z" className="fill-white" />}
       {(kind === "male" || kind === "female") && (
-        <text x={13} y={19} textAnchor="middle" fontSize={15} fontWeight={700} className="fill-white">
+        <text x={13} y={19} textAnchor="middle" fontSize={16} fontWeight={700} className="fill-white">
           {kind === "male" ? "男" : "女"}
         </text>
       )}
@@ -77,16 +78,16 @@ function ZoneBox({ z, on }: { z: Zone; on: boolean }) {
       />
       {z.parts?.map((p) => <PartBox key={p.name} p={p} />)}
       {z.titleAt === "top" ? (
-        <text x={z.x + 8} y={z.y + 18} fontSize={16} fontWeight={800} className="fill-foreground">{z.name}</text>
+        <text x={z.x + 8} y={z.y + 18} fontSize={18} fontWeight={800} className="fill-foreground">{z.name}</text>
       ) : (
-        <text x={z.x + z.w / 2} y={z.y + z.h / 2} textAnchor="middle" dominantBaseline="central" fontSize={16} fontWeight={800} className="fill-foreground">
+        <text x={z.x + z.w / 2} y={z.y + z.h / 2} textAnchor="middle" dominantBaseline="central" fontSize={18} fontWeight={800} className="fill-foreground">
           {z.name}
         </text>
       )}
       {on && (
         <g>
-          <rect x={z.x + z.w - 74} y={z.y + 5} width={68} height={22} rx={11} className="fill-foreground" />
-          <text x={z.x + z.w - 40} y={z.y + 16} textAnchor="middle" dominantBaseline="central" fontSize={TEXT} fontWeight={700} className="fill-white">
+          <rect x={z.x + z.w - 82} y={z.y + 1} width={76} height={22} rx={11} className="fill-foreground" />
+          <text x={z.x + z.w - 44} y={z.y + 12} textAnchor="middle" dominantBaseline="central" fontSize={TEXT} fontWeight={700} className="fill-white">
             目前選擇
           </text>
         </g>
@@ -100,7 +101,7 @@ function ariaLabelOf(floor: FloorId, zones: Zone[], on?: Zone) {
   return `${floor} 樓層示意圖：${names}；入口與電梯在左下角，逃生樓梯在右上角${on ? `；目前選擇：${on.name}` : ""}`;
 }
 
-export function FloorMap({ floor, highlight, className }: Props) {
+export function FloorMap({ floor, highlight, className, sectionRef }: Props) {
   const def = FLOOR_MAPS[floor];
   const on = matchZone(def, highlight);
   const pid = `stairs-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -108,7 +109,7 @@ export function FloorMap({ floor, highlight, className }: Props) {
   const label = ariaLabelOf(floor, def.zones, on);
 
   return (
-    <section aria-label={`${floor} 樓層圖`} className={cn("rounded-2xl border border-border bg-white p-4", className)}>
+    <section ref={sectionRef} aria-label={`${floor} 樓層圖`} className={cn("rounded-2xl border border-border bg-white p-4", className)}>
       <h2 className="mb-2 mt-0 text-lg font-bold">{floor} 樓層圖<span className="ml-2 text-sm font-normal text-ink-muted">（示意，非實際配置）</span></h2>
       <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} role="img" aria-label={label} className="mx-auto block h-auto w-full max-w-sm">
         <defs>
@@ -140,7 +141,7 @@ export function FloorMap({ floor, highlight, className }: Props) {
         {/* 入口（外框缺口）與文字 */}
         <rect x={12} y={353} width={118} height={8} className="fill-member-background" />
         <path d="M17 346l6-9 6 9z" className="fill-member-primary" />
-        <text x={34} y={341} dominantBaseline="central" fontSize={TEXT} fontWeight={700} className="fill-foreground">入口／電梯出口</text>
+        <text x={34} y={341} dominantBaseline="central" fontSize={TEXT} fontWeight={700} className="fill-foreground">入口／電梯口</text>
 
         {/* 圖例 */}
         <g>

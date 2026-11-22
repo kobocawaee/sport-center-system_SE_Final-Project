@@ -897,3 +897,7 @@
 - `tests/concurrency/test_reservation_race.py` 檔頭仍寫「每個請求最多同時占 2 條連線（get_session 驗證＋open_uow）」，修正後已不成立；該檔的連線池仍是 200 條，不影響結果，之後順手更新註解即可。
 - 規則對照表：R1「重疊 1 分鐘」業務層只收整點（`INVALID_SLOT`），1 分鐘重疊只能在資料庫層驗證（`test_資料庫層_重疊1分鐘被擋_頭尾相接不擋`）。
 - 連線池 20＋30 是**每個 worker**的上限（合計 50）；目前 api 為單 worker（dev 路由要求），資料庫 `max_connections=300` 才「遠低於上限」。日後改多 worker 部署時，要以「worker 數 × 50（加排程 job）」重算，超過 300 就要調降連線池或調高 `max_connections`。
+
+## Deferred from: code review of spec-ui-adjust-home-carousel-floor-maps (2026-11-22)
+
+- 首頁營業資訊的「營業時間」現為「各場館開放時間不同，詳見場館設施」，沒有實際時段。原「每日 06:00–22:00」與場館卡矛盾（泳池 21:00 關）才移除；是否補「最早～最晚」區間由人決定。
