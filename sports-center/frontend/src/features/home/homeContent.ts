@@ -17,6 +17,9 @@ import {
 
 type Art = ComponentType<IllustrationProps>;
 
+/** 會員點擊後的目標頁；所需權限讀 routeAccess 的 ROUTE_PERMISSION，不在此另寫。 */
+export type MemberHref = "/m/tickets" | "/m/venues" | "/m/courses";
+
 export const HERO = {
   eyebrow: "每日 06:00–22:00 開放",
   titleLines: ["在家附近運動，", "預約只要一分鐘"],
@@ -29,17 +32,19 @@ export const VENUES_SECTION = {
   sub: "入場制場地買票即可使用；預約制場地需事先線上預約",
 } as const;
 
-export const VENUES: { name: string; mode: string; meta: string; desc: string; Art: Art }[] = [
-  { name: "健身房", mode: "入場制", meta: "2F｜容納 60 人｜06:00–22:00", desc: "有氧器材、重量訓練區與伸展區，單次票或計次卡皆可入場。", Art: GymIllustration },
-  { name: "溫水游泳池", mode: "入場制", meta: "B1｜容納 40 人｜06:00–21:00", desc: "25 公尺 6 水道，另設兒童戲水區，全年恆溫。", Art: PoolIllustration },
-  { name: "羽球場", mode: "預約制", meta: "3F｜4 面球場｜08:00–22:00", desc: "每時段 1 小時，可線上預約、線上付款。", Art: BadmintonIllustration },
-  { name: "韻律教室", mode: "課程", meta: "4F｜容納 25 人", desc: "瑜珈、有氧舞蹈等團體課程在這裡上課。", Art: StudioIllustration },
+export const VENUES: { name: string; mode: string; meta: string; desc: string; Art: Art; memberHref: MemberHref; memberCta: string }[] = [
+  { name: "健身房", mode: "入場制", meta: "2F｜容納 60 人｜06:00–22:00", desc: "有氧器材、重量訓練區與伸展區，單次票或計次卡皆可入場。", Art: GymIllustration, memberHref: "/m/tickets", memberCta: "購買票券 →" },
+  { name: "溫水游泳池", mode: "入場制", meta: "B1｜容納 40 人｜06:00–21:00", desc: "25 公尺 6 水道，另設兒童戲水區，全年恆溫。", Art: PoolIllustration, memberHref: "/m/tickets", memberCta: "購買票券 →" },
+  { name: "羽球場", mode: "預約制", meta: "3F｜4 面球場｜08:00–22:00", desc: "每時段 1 小時，可線上預約、線上付款。", Art: BadmintonIllustration, memberHref: "/m/venues", memberCta: "預約場地 →" },
+  { name: "韻律教室", mode: "課程", meta: "4F｜容納 25 人", desc: "瑜珈、有氧舞蹈等團體課程在這裡上課。", Art: StudioIllustration, memberHref: "/m/courses", memberCta: "查看課程 →" },
 ];
 
 export const COURSES_SECTION = {
   title: "熱門課程",
   sub: "由專業教練帶領，名額有限，額滿可排候補",
   allLabel: "查看全部課程",
+  memberHref: "/m/courses",
+  memberCta: "查看課程 →",
 } as const;
 
 export const COURSES: {
@@ -50,10 +55,11 @@ export const COURSES: {
   price: string;
   seats: string;
   featured?: boolean;
+  memberHref: MemberHref;
 }[] = [
-  { kind: "本月推薦", name: "晨間流動瑜珈", who: "王教練｜每週二、四 07:00–08:00｜韻律教室", desc: "從呼吸與伸展開始，適合初學者，喚醒一整天的精神。", price: "NT$ 1,600", seats: "剩 5 名", featured: true },
-  { kind: "游泳", name: "成人游泳入門班", who: "陳教練｜每週六 09:00–10:30｜溫水游泳池", desc: "從換氣、漂浮到自由式，8 堂課學會游泳。", price: "NT$ 2,400", seats: "剩 2 名" },
-  { kind: "有氧", name: "飛輪燃脂", who: "林教練｜每週一、三 19:30–20:30｜飛輪教室", desc: "高強度間歇訓練，搭配音樂節奏，一堂消耗約 500 大卡。", price: "NT$ 1,800", seats: "開放報名" },
+  { kind: "本月推薦", name: "晨間流動瑜珈", who: "王教練｜每週二、四 07:00–08:00｜韻律教室", desc: "從呼吸與伸展開始，適合初學者，喚醒一整天的精神。", price: "NT$ 1,600", seats: "剩 5 名", featured: true, memberHref: "/m/courses" },
+  { kind: "游泳", name: "成人游泳入門班", who: "陳教練｜每週六 09:00–10:30｜溫水游泳池", desc: "從換氣、漂浮到自由式，8 堂課學會游泳。", price: "NT$ 2,400", seats: "剩 2 名", memberHref: "/m/courses" },
+  { kind: "有氧", name: "飛輪燃脂", who: "林教練｜每週一、三 19:30–20:30｜飛輪教室", desc: "高強度間歇訓練，搭配音樂節奏，一堂消耗約 500 大卡。", price: "NT$ 1,800", seats: "開放報名", memberHref: "/m/courses" },
 ];
 
 export const STEPS_SECTION = { title: "第一次來？三步驟開始", sub: "全部在線上完成，不用到櫃台排隊" } as const;

@@ -17,9 +17,8 @@ import PaymentPage from "./features/payments/PaymentPage";
 import StaffPaymentsPage from "./features/payments/StaffPaymentsPage";
 import StaffViolationsPage from "./features/violations/StaffViolationsPage";
 import VenueBookingPage from "./features/booking/VenueBookingPage";
-import PendingPaymentPanel from "./features/booking/PendingPaymentPanel";
-import { can } from "./features/auth/permissions";
 import { GuestHome } from "./features/home/GuestHome";
+import { MemberHome } from "./features/home/MemberHome";
 import { HomeOccupancy } from "./features/home/HomeOccupancy";
 import PricingPage from "./features/pricing/PricingPage";
 import RuleParamsPage from "./features/ruleParams/RuleParamsPage";
@@ -68,15 +67,15 @@ function AppShell() {
   );
 }
 
-/** 首頁：訪客看完整宣傳首頁；會員與員工只看標題、（會員）待繳費區與在場人數。 */
+/** 首頁：訪客看完整宣傳首頁；會員看標題、待繳費區、在場人數、場館、課程、營業資訊；員工只看標題與在場人數。 */
 function Home() {
   const { me, loading } = useAuth();
   if (loading) return null; // 身分確認前不顯示，避免已登入者先看到訪客首頁
   if (!me) return <GuestHome />;
+  if (me.kind === "member") return <MemberHome me={me} />;
   return (
     <div className="mx-auto w-full max-w-4xl">
       <h1 className="mb-4 mt-0 text-[clamp(1.25rem,5vw,2rem)] font-bold">運動中心整合管理系統</h1>
-      {can(me, "reserve") && <PendingPaymentPanel />}
       <HomeOccupancy />
     </div>
   );

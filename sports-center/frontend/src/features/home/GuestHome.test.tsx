@@ -117,14 +117,81 @@ describe("在場人數失敗", () => {
   });
 });
 
-describe("已登入者的首頁", () => {
-  it("會員看不到宣傳區塊，但看得到在場人數；不出現後端狀態", async () => {
-    mock(member);
+const ALL = ["buy_ticket", "reserve", "enroll"];
+const memberWith = (permissions: string[]): Me => ({ kind: "member", id: 1, role: null, permissions });
+const staff: Me = { kind: "staff", id: 2, role: "front_desk", permissions: [] };
+/** 只查 main 內，避免頁首導覽的「預約場地」「課程」連結混進來。 */
+const inMain = () => within(screen.getByRole("main"));
+const hrefOf = (name: RegExp) => inMain().getByRole("link", { name }).getAttribute("href");
+
+describe("會員首頁", () => {
+  it("有全部權限：場館與課程卡連到對應功能頁，且有帶去向的文字", async () => {
+    mock(memberWith(ALL));
+    renderHome();
+    await screen.findByRole("heading", { name: "場館設施" });
+    expect(hrefOf(/購買票券 →：健身房/)).toBe("/m/tickets");
+    expect(hrefOf(/購買票券 →：溫水游泳池/)).toBe("/m/tickets");
+    expect(hrefOf(/預約場地 →：羽球場/)).toBe("/m/venues");
+    expect(hrefOf(/查看課程 →：韻律教室/)).toBe("/m/courses");
+    for (const c of COURSES) expect(hrefOf(new RegExp(`查看課程 →：${c.name}`))).toBe("/m/courses");
+    expect(hrefOf(/^查看全部課程$/)).toBe("/m/courses");
+  });
+
+  it("由上而下為標題、在場人數、場館、課程、營業資訊；沒有主視覺、三步驟、註冊橫幅與註冊連結", async () => {
+    mock(memberWith(ALL));
+    const { container } = renderHome();
+    await screen.findByRole("heading", { name: "場館設施" });
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["現在人多嗎？", "場館設施", "熱門課程", "營業資訊"]);
+    expect(screen.getByRole("heading", { level: 1, name: "運動中心整合管理系統" })).toBeTruthy();
+    for (const t of ["免費註冊會員", "立即註冊", "三步驟", "準備好動起來了嗎？"]) expect(container.textContent).not.toContain(t);
+    expect(screen.getByRole("main").querySelector('a[href="/register"]')).toBeNull();
+    expect(container.querySelector("footer")).toBeNull();
+    expect((await screen.findAllByText("18／60")).length).toBeGreaterThan(0);
+  });
+
+  it("缺少 buy_ticket：健身房、泳池卡顯示但不是連結，其餘照常", async () => {
+    mock(memberWith(["reserve", "enroll"]));
+    renderHome();
+    await screen.findByRole("heading", { name: "場館設施" });
+    expect(screen.getByRole("heading", { name: /^健身房/ })).toBeTruthy();
+    expect(inMain().queryByRole("link", { name: /購買票券/ })).toBeNull();
+    expect(hrefOf(/預約場地/)).toBe("/m/venues");
+    expect(hrefOf(/查看課程 →：晨間流動瑜珈/)).toBe("/m/courses");
+  });
+
+  it("缺少 reserve：羽球場卡不是連結", async () => {
+    mock(memberWith(["buy_ticket", "enroll"]));
+    renderHome();
+    await screen.findByRole("heading", { name: "場館設施" });
+    expect(screen.getByRole("heading", { name: /^羽球場/ })).toBeTruthy();
+    expect(inMain().queryByRole("link", { name: /預約場地/ })).toBeNull();
+    expect(hrefOf(/購買票券 →：健身房/)).toBe("/m/tickets");
+  });
+
+  it("缺少 enroll：韻律教室與課程卡、「查看全部課程」都不是連結（也不連到註冊）", async () => {
+    mock(memberWith(["buy_ticket", "reserve"]));
+    const { container } = renderHome();
+    await screen.findByRole("heading", { name: "熱門課程" });
+    expect(screen.getByRole("heading", { name: COURSES[0].name })).toBeTruthy();
+    expect(inMain().queryByRole("link", { name: /查看課程/ })).toBeNull();
+    expect(inMain().queryByRole("link", { name: "查看全部課程" })).toBeNull();
+    expect(screen.getByRole("main").querySelector('a[href="/m/courses"]')).toBeNull();
+  });
+
+  it("會員仍看得到在場人數；不出現後端狀態", async () => {
+    mock(memberWith(ALL));
     const { container } = renderHome();
     expect(await screen.findByRole("heading", { name: "現在人多嗎？" })).toBeTruthy();
-    expect(await screen.findAllByText("18／60")).not.toHaveLength(0);
-    for (const t of ["場館設施", "熱門課程", "免費註冊會員", "三步驟"]) expect(container.textContent).not.toContain(t);
-    expect(screen.queryByRole("img")).toBeNull();
     for (const t of ["後端狀態", "資料庫"]) expect(container.textContent).not.toContain(t);
+  });
+});
+
+describe("員工首頁", () => {
+  it("只有標題與在場人數，沒有場館、課程、營業資訊", async () => {
+    mock(staff);
+    const { container } = renderHome();
+    expect(await screen.findByRole("heading", { name: "現在人多嗎？" })).toBeTruthy();
+    for (const t of ["場館設施", "熱門課程", "營業資訊", "免費註冊會員"]) expect(container.textContent).not.toContain(t);
+    expect(screen.queryByRole("img")).toBeNull();
   });
 });
