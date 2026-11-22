@@ -1,0 +1,84 @@
+/**
+ * 訪客首頁的靜態內容（場館、課程、營業資訊、步驟）。
+ * 訪客呼叫不到 GET /venues、GET /courses，所以全部寫死在前端；之後要換內容或接 API，只改這個檔與 illustrations/。
+ * 內容皆為示意文字，不是 seed 資料。
+ */
+import type { ComponentType } from "react";
+import {
+  BadmintonIllustration,
+  GymIllustration,
+  PoolIllustration,
+  StepQrIcon,
+  StepRegisterIcon,
+  StepTicketIcon,
+  StudioIllustration,
+  type IllustrationProps,
+} from "./illustrations";
+
+type Art = ComponentType<IllustrationProps>;
+
+export const HERO = {
+  eyebrow: "每日 06:00–22:00 開放",
+  titleLines: ["在家附近運動，", "預約只要一分鐘"],
+  intro: "健身房、泳池、羽球場與團體課程，線上購票、預約場地、報名課程，到場出示 QR code 就能入場。",
+} as const;
+
+export const VENUES_SECTION = {
+  id: "venues",
+  title: "場館設施",
+  sub: "入場制場地買票即可使用；預約制場地需事先線上預約",
+} as const;
+
+export const VENUES: { name: string; mode: string; meta: string; desc: string; Art: Art }[] = [
+  { name: "健身房", mode: "入場制", meta: "2F｜容納 60 人｜06:00–22:00", desc: "有氧器材、重量訓練區與伸展區，單次票或計次卡皆可入場。", Art: GymIllustration },
+  { name: "溫水游泳池", mode: "入場制", meta: "B1｜容納 40 人｜06:00–21:00", desc: "25 公尺 6 水道，另設兒童戲水區，全年恆溫。", Art: PoolIllustration },
+  { name: "羽球場", mode: "預約制", meta: "3F｜4 面球場｜08:00–22:00", desc: "每時段 1 小時，可線上預約、線上付款。", Art: BadmintonIllustration },
+  { name: "韻律教室", mode: "課程", meta: "4F｜容納 25 人", desc: "瑜珈、有氧舞蹈等團體課程在這裡上課。", Art: StudioIllustration },
+];
+
+export const COURSES_SECTION = {
+  title: "熱門課程",
+  sub: "由專業教練帶領，名額有限，額滿可排候補",
+  allLabel: "查看全部課程",
+} as const;
+
+export const COURSES: {
+  kind: string;
+  name: string;
+  who: string;
+  desc: string;
+  price: string;
+  seats: string;
+  featured?: boolean;
+}[] = [
+  { kind: "本月推薦", name: "晨間流動瑜珈", who: "王教練｜每週二、四 07:00–08:00｜韻律教室", desc: "從呼吸與伸展開始，適合初學者，喚醒一整天的精神。", price: "NT$ 1,600", seats: "剩 5 名", featured: true },
+  { kind: "游泳", name: "成人游泳入門班", who: "陳教練｜每週六 09:00–10:30｜溫水游泳池", desc: "從換氣、漂浮到自由式，8 堂課學會游泳。", price: "NT$ 2,400", seats: "剩 2 名" },
+  { kind: "有氧", name: "飛輪燃脂", who: "林教練｜每週一、三 19:30–20:30｜飛輪教室", desc: "高強度間歇訓練，搭配音樂節奏，一堂消耗約 500 大卡。", price: "NT$ 1,800", seats: "開放報名" },
+];
+
+export const STEPS_SECTION = { title: "第一次來？三步驟開始", sub: "全部在線上完成，不用到櫃台排隊" } as const;
+
+export const STEPS: { title: string; desc: string; Icon: Art }[] = [
+  { title: "註冊會員", desc: "填寫基本資料即可，學生、長者等身分可申請優惠。", Icon: StepRegisterIcon },
+  { title: "購票或預約", desc: "買入場票、預約羽球場或報名課程，線上付款。", Icon: StepTicketIcon },
+  { title: "出示 QR 入場", desc: "到櫃台出示會員 QR code，刷一下就能進場。", Icon: StepQrIcon },
+];
+
+export const BUSINESS = {
+  title: "營業資訊",
+  sub: "各場地開放時間略有不同，以場館設施為準",
+  rows: [
+    ["營業時間", "每日 06:00–22:00（農曆除夕休館）"],
+    ["地址", "○○市○○區○○路 100 號"],
+    ["電話", "(02) 1234-5678"],
+    ["交通", "捷運○○站 2 號出口步行 5 分鐘；設有地下停車場"],
+  ],
+  phone: "(02) 1234-5678",
+  address: "○○市○○區○○路 100 號",
+} as const;
+
+export const BANNER = {
+  title: "準備好動起來了嗎？",
+  desc: "註冊會員即可線上購票、預約場地與報名課程。",
+  cta: "立即註冊",
+} as const;
