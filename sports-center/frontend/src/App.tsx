@@ -1,6 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
 import { Outlet, Route, Routes } from "react-router-dom";
-import { api } from "./api/client";
 import ClockPanel from "./features/devtools/ClockPanel";
 import ChangePasswordPage from "./features/auth/ChangePasswordPage";
 import LoginPage from "./features/auth/LoginPage";
@@ -19,9 +17,9 @@ import PaymentPage from "./features/payments/PaymentPage";
 import StaffPaymentsPage from "./features/payments/StaffPaymentsPage";
 import StaffViolationsPage from "./features/violations/StaffViolationsPage";
 import VenueBookingPage from "./features/booking/VenueBookingPage";
-import PendingPaymentPanel from "./features/booking/PendingPaymentPanel";
-import { can } from "./features/auth/permissions";
-import { OccupancySection } from "./features/occupancy/OccupancySection";
+import { GuestHome } from "./features/home/GuestHome";
+import { MemberHome } from "./features/home/MemberHome";
+import { HomeOccupancy } from "./features/home/HomeOccupancy";
 import PricingPage from "./features/pricing/PricingPage";
 import RuleParamsPage from "./features/ruleParams/RuleParamsPage";
 import DashboardPage from "./features/dashboard/DashboardPage";
@@ -36,14 +34,6 @@ import RecordsPage from "./features/records/RecordsPage";
 import VenuesPage from "./features/venues/VenuesPage";
 import StaffAccountsPage from "./features/staff/StaffAccountsPage";
 import { StaffShell } from "./features/staff/StaffShell";
-import { parseApiError } from "./shared/errors";
-
-// 型別與 client 由 OpenAPI 產生（src/api/）
-async function fetchHealth() {
-  const { data, error, response } = await api.GET("/api/v1/health");
-  if (error || !data) throw parseApiError(response.status, error);
-  return data;
-}
 
 /** 共用版型：員工走 StaffShell、會員走 MemberShell、訪客為 Logo＋登入／註冊頁首（登入、註冊頁自成版面，不經此處）。 */
 function AppShell() {
@@ -77,24 +67,16 @@ function AppShell() {
   );
 }
 
+/** 首頁：訪客看完整宣傳首頁；會員看標題、待繳費區、在場人數、場館、課程、營業資訊；員工只看標題與在場人數。 */
 function Home() {
-  const { me } = useAuth();
-  const { data, error, isLoading } = useQuery({ queryKey: ["health"], queryFn: fetchHealth });
+  const { me, loading } = useAuth();
+  if (loading) return null; // 身分確認前不顯示，避免已登入者先看到訪客首頁
+  if (!me) return <GuestHome />;
+  if (me.kind === "member") return <MemberHome me={me} />;
   return (
     <div className="mx-auto w-full max-w-4xl">
       <h1 className="mb-4 mt-0 text-[clamp(1.25rem,5vw,2rem)] font-bold">運動中心整合管理系統</h1>
-      {can(me, "reserve") && <PendingPaymentPanel />}
-      <OccupancySection />
-      <section className="mb-4 rounded-md border border-border bg-white p-4 [overflow-wrap:anywhere]">
-        <h2 className="mt-0 text-xl font-bold">後端狀態</h2>
-        {isLoading && <p>檢查中…</p>}
-        {error && <p role="alert">無法連線後端</p>}
-        {data && (
-          <p>
-            API：{data.status}／資料庫：{data.db}
-          </p>
-        )}
-      </section>
+      <HomeOccupancy />
     </div>
   );
 }

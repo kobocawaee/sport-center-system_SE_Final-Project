@@ -14,7 +14,7 @@ const venue = (id: number, name: string, venue_type = "羽球場", open_time = "
 const res = (status: number, data?: unknown, error?: unknown) => ({ data, error, response: { status } });
 const fail = (status: number, code: string, details: unknown = {}) => res(status, undefined, { error: { code, message: "x", details } });
 
-type Status = "available" | "booked" | "closed";
+type Status = "available" | "booked" | "closed" | "ended";
 type Venue = ReturnType<typeof venue>;
 const p2 = (n: number) => String(n).padStart(2, "0");
 
@@ -65,6 +65,39 @@ afterEach(() => {
   vi.useRealTimers();
   cleanup();
   vi.resetAllMocks();
+});
+
+describe("VenueBookingPage 樓層圖", () => {
+  const zoneOn = () => [...document.querySelectorAll("[data-highlighted]")].map((g) => g.getAttribute("data-zone"));
+
+  it("顯示 3F 地圖；沒選時段不高亮，選了羽球場A／B 或桌球室的時段後高亮對應場地", async () => {
+    setup();
+    await screen.findByRole("grid");
+    expect(screen.getByRole("img", { name: /^3F 樓層示意圖/ })).toBeTruthy();
+    expect(zoneOn()).toEqual([]);
+    press(cell(/羽球場A，11\/05 12:00–13:00，可預約/), " ");
+    expect(zoneOn()).toEqual(["羽球場A"]);
+    press(cell(/羽球場B，11\/05 12:00–13:00，可預約/), " ");
+    expect(zoneOn()).toEqual(["羽球場B"]);
+    const tabs = screen.getAllByRole("tab");
+    fireEvent.mouseDown(tabs[1]);
+    fireEvent.click(tabs[1]);
+    await waitFor(() => expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["", "桌球室"]));
+    expect(zoneOn()).toEqual([]);
+    press(cell(/桌球室，11\/05 12:00–13:00，可預約/), " ");
+    expect(zoneOn()).toEqual(["桌球室"]);
+  });
+
+  it("場地名稱對不到地圖時不高亮、不報錯；地圖在預約摘要與時段格之後，不擋住操作", async () => {
+    setup({ venues: [venue(9, "新球場")] });
+    await screen.findByRole("grid");
+    press(cell(/新球場，11\/05 12:00–13:00，可預約/), " ");
+    expect(zoneOn()).toEqual([]);
+    const aside = screen.getByRole("complementary", { name: "預約摘要" });
+    const map = screen.getByRole("region", { name: "3F 樓層圖" });
+    expect(aside.compareDocumentPosition(map) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("grid").compareDocumentPosition(map) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
 
 describe("VenueBookingPage", () => {
@@ -149,6 +182,22 @@ describe("VenueBookingPage", () => {
     }
     expect(screen.getByText(/還沒選時段/)).toBeTruthy();
     expect(screen.getAllByRole("rowheader")[0].textContent).toBe("08:00"); // 列範圍只畫開放時間
+  });
+
+  it("已結束的格顯示「已結束」、與未開放不同樣式、不可點，圖例有「已結束」", async () => {
+    setup({ slots: (id, date) => res(200, slotsBody(id === 1 ? A : B, date, (h) => (h < 10 && h >= 8 ? "ended" : h === 22 ? "closed" : openHours(h)))) });
+    await screen.findByRole("grid");
+    const ended = cell("羽球場A，11/05 08:00–09:00，已結束");
+    expect(ended.textContent).toBe("已結束");
+    expect(ended.getAttribute("aria-disabled")).toBe("true");
+    expect(ended.className).not.toContain("border-dashed"); // 未開放才是虛線框
+    expect(ended.className).toContain("bg-neutral-tint");
+    press(ended, " ");
+    press(ended, "Enter");
+    fireEvent.click(ended);
+    expect(screen.getByText(/還沒選時段/)).toBeTruthy();
+    expect(screen.getByText("已結束", { selector: "li" })).toBeTruthy(); // 圖例
+    expect(screen.queryByRole("gridcell", { name: /08:00–09:00，未開放/ })).toBeNull();
   });
 
   it("同場地不相連：選取不變並顯示提示；中間格不動作並提示只能從兩端取消", async () => {
@@ -267,6 +316,37 @@ describe("VenueBookingPage", () => {
     expect(await screen.findByText("這一天的時段都已被預約")).toBeTruthy();
     expect(screen.getByText("請改選其他使用日")).toBeTruthy();
     expect(screen.queryByRole("grid")).toBeNull();
+  });
+
+  it("空狀態：有未來的已預約格（其餘已結束）→ 仍是「這一天的時段都已被預約」", async () => {
+    // server_now 10:00：8–10 點已結束、11–21 點被預約（開始時間晚於 server_now）
+    // 瀏覽器時間刻意晚於 server_now（23:00）：若誤用瀏覽器時間，已預約格會全變成「過去」而顯示已結束文案
+    setup({
+      browserNow: "2026-11-05T23:00:00+08:00",
+      slots: (id, date) => res(200, slotsBody(id === 1 ? A : B, date, (h) => (h < 8 || h >= 22 ? "closed" : h <= 10 ? "ended" : "booked"))),
+    });
+    expect(await screen.findByText("這一天的時段都已被預約")).toBeTruthy();
+    expect(screen.queryByText("今天的時段都已結束")).toBeNull();
+  });
+
+  it("空狀態：沒有可預約格、已預約的只在過去、其餘已結束 → 「今天的時段都已結束」＋「請改選其他使用日」", async () => {
+    // 8、9 點是過去的已預約（仍顯示已預約），10–21 點已結束；沒有未來的已預約格
+    // 瀏覽器時間刻意早於 server_now（08:30）：若誤用瀏覽器時間，9 點的已預約格會變成「未來」而顯示已被預約文案
+    setup({
+      browserNow: "2026-11-05T08:30:00+08:00",
+      slots: (id, date) => res(200, slotsBody(id === 1 ? A : B, date, (h) => (h < 8 || h >= 22 ? "closed" : h <= 9 ? "booked" : "ended"))),
+    });
+    expect(await screen.findByText("今天的時段都已結束")).toBeTruthy();
+    expect(screen.getByText("請改選其他使用日")).toBeTruthy();
+    expect(screen.queryByText("這一天的時段都已被預約")).toBeNull();
+    expect(screen.queryByText("這一天沒有開放的時段")).toBeNull();
+    expect(screen.queryByRole("grid")).toBeNull();
+  });
+
+  it("空狀態：只有已結束格、沒有已預約格 → 「今天的時段都已結束」", async () => {
+    setup({ slots: (id, date) => res(200, slotsBody(id === 1 ? A : B, date, (h) => (h < 8 || h >= 22 ? "closed" : "ended"))) });
+    expect(await screen.findByText("今天的時段都已結束")).toBeTruthy();
+    expect(screen.queryByText("這一天沒有開放的時段")).toBeNull();
   });
 
   it("空狀態：沒有已預約格也沒有可預約格 → 「這一天沒有開放的時段」", async () => {

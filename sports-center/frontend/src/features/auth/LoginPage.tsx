@@ -21,13 +21,25 @@ const TABS: { kind: Kind; label: string; accountLabel: string; autoComplete: str
   { kind: "staff", label: "員工（以員工帳號）", accountLabel: "員工帳號", autoComplete: "username" },
 ];
 
-// 與 seed-demo 的示範帳號一致（只帶入帳號，不帶密碼）
+// 示範帳號清單：必須與 backend/app/cli/seed.py 的 seed-demo 同步（DEMO_STAFF、DEMO_MEMBER_EMAIL、DEMO_SENIOR_EMAIL）。
+// 只放 seed-demo 一定會建立的帳號；flow-c、gym 等獨立 CLI 建立的帳號不放。只帶入帳號，不帶密碼。
+// 同步由兩邊測試各自守住：LoginPage.test.tsx（本清單）與 backend test_cli.py（seed 實際建立的帳號）；
+// 沒有測試比對這兩邊彼此，所以 seed.py、本檔（含 LoginPage.test.tsx 的 EXPECTED）、test_cli.py 的 LOGIN_PAGE_* 三處要一起改。
 const DEMO_ACCOUNTS: { kind: Kind; account: string; label: string }[] = [
   { kind: "staff", account: "demo_front_desk", label: roleLabel("front_desk") },
-  { kind: "staff", account: "demo_coach", label: roleLabel("coach") },
+  { kind: "staff", account: "demo_coach", label: `${roleLabel("coach")}（示範教練）` },
+  { kind: "staff", account: "demo_coach_wang", label: `${roleLabel("coach")}（王教練）` },
+  { kind: "staff", account: "demo_coach_chen", label: `${roleLabel("coach")}（陳教練）` },
+  { kind: "staff", account: "demo_coach_lin", label: `${roleLabel("coach")}（林教練）` },
   { kind: "staff", account: "demo_ops", label: roleLabel("ops_manager") },
   { kind: "staff", account: "demo_admin", label: roleLabel("sys_admin") },
-  { kind: "member", account: "demo.member@example.com", label: "會員" },
+  { kind: "member", account: "demo.member@example.com", label: "一般會員" },
+  { kind: "member", account: "demo.senior@example.com", label: "長者會員（身分別折扣）" },
+];
+
+const DEMO_GROUPS: { kind: Kind; title: string }[] = [
+  { kind: "staff", title: "員工" },
+  { kind: "member", title: "會員" },
 ];
 
 /** 單一登入頁：會員／員工分頁籤，各對應不同端點（登入頁用會員主題）。 */
@@ -178,23 +190,32 @@ export default function LoginPage() {
           <Card className="p-0 member:p-0">
             <details className="px-4 py-3 member:px-6">
               <summary className="min-h-8 cursor-pointer">示範帳號</summary>
-              <ul className="m-0 mt-2 flex list-none flex-col gap-1 p-0">
-                {DEMO_ACCOUNTS.map((d) => (
-                  <li key={d.account}>
-                    <button
-                      type="button"
-                      className="min-h-8 cursor-pointer border-0 bg-transparent p-1 text-left text-base text-primary underline outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                      onClick={() => {
-                        selectTab(d.kind);
-                        setAccounts((a) => ({ ...a, [d.kind]: d.account }));
-                        setTimeout(() => document.getElementById("login-password")?.focus(), 0);
-                      }}
-                    >
-                      {d.label}：{d.account}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              {DEMO_GROUPS.map((g) => (
+                <section key={g.kind} aria-labelledby={`demo-${g.kind}`} className="mt-3">
+                  <h2 id={`demo-${g.kind}`} className="m-0 text-sm font-bold text-muted-foreground">
+                    {g.title}
+                  </h2>
+                  <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
+                    {DEMO_ACCOUNTS.filter((d) => d.kind === g.kind).map((d) => (
+                      <li key={d.account}>
+                        <button
+                          type="button"
+                          className="flex min-h-11 w-full cursor-pointer items-center rounded-md border-0 bg-transparent px-2 py-2 text-left text-base text-primary underline outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                          onClick={() => {
+                            selectTab(d.kind);
+                            setAccounts((a) => ({ ...a, [d.kind]: d.account }));
+                            setTimeout(() => document.getElementById("login-password")?.focus(), 0);
+                          }}
+                        >
+                          <span className="break-all">
+                            {d.label}：{d.account}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
             </details>
           </Card>
         )}

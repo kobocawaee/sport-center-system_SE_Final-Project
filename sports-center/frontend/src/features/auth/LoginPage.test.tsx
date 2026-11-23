@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
@@ -121,5 +121,36 @@ describe("LoginPage", () => {
     fireEvent.click(await screen.findByText("示範帳號"));
     expect(screen.getByRole("button", { name: "工作人員：demo_front_desk" })).toBeTruthy();
     expect(screen.queryByText(/櫃台/)).toBeNull();
+  });
+
+  // 與 backend/tests/integration/test_cli.py 的 LOGIN_PAGE_* 同一份清單：兩邊各自對照 seed-demo，任一邊改了就會失敗
+  const EXPECTED = {
+    員工: ["demo_front_desk", "demo_coach", "demo_coach_wang", "demo_coach_chen", "demo_coach_lin", "demo_ops", "demo_admin"],
+    會員: ["demo.member@example.com", "demo.senior@example.com"],
+  };
+
+  it("示範帳號依「員工」「會員」分組，各有標題與清單，帳號與 seed-demo 一致", async () => {
+    mockGet(true);
+    setup();
+    fireEvent.click(await screen.findByText("示範帳號"));
+    for (const [title, accounts] of Object.entries(EXPECTED)) {
+      const group = screen.getByRole("heading", { name: title }).closest("section")!;
+      const items = within(group).getAllByRole("listitem");
+      expect(items.map((li) => li.textContent!.split("：")[1])).toEqual(accounts);
+      for (const btn of within(group).getAllByRole("button")) expect(btn.className).toContain("min-h-11"); // 觸控高度 ≥ 44px
+    }
+    expect(screen.getAllByRole("button", { name: /：demo/ })).toHaveLength(9);
+  });
+
+  it("新教練與長者會員可點選帶入：只帶帳號、不帶密碼，並切到對應分頁", async () => {
+    mockGet(true);
+    setup();
+    fireEvent.click(await screen.findByText("示範帳號"));
+    fireEvent.click(screen.getByRole("button", { name: "教練（林教練）：demo_coach_lin" }));
+    expect((screen.getByLabelText("員工帳號") as HTMLInputElement).value).toBe("demo_coach_lin");
+    fireEvent.click(screen.getByRole("button", { name: "長者會員（身分別折扣）：demo.senior@example.com" }));
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("demo.senior@example.com");
+    expect(screen.getByRole("tab", { name: "會員（以 Email）" }).getAttribute("aria-selected")).toBe("true");
+    expect((screen.getByLabelText("密碼") as HTMLInputElement).value).toBe("");
   });
 });

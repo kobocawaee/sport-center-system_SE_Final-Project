@@ -239,7 +239,7 @@ describe("員工殼", () => {
     for (const other of [staff, admin, member]) {
       mockApi(other);
       renderAt("/");
-      await screen.findByText("後端狀態");
+      await screen.findByRole("heading", { name: "現在人多嗎？" });
       expect(screen.queryByRole("link", { name: "身分別審核" })).toBeNull();
       cleanup();
     }
@@ -477,7 +477,7 @@ describe("首頁待繳費區的權限", () => {
     for (const other of [member, staff]) {
       mockHome(other);
       renderAt("/");
-      await screen.findByText("後端狀態");
+      await screen.findByRole("heading", { name: "現在人多嗎？" });
       expect(screen.queryByRole("region", { name: /待繳費/ })).toBeNull();
       expect(reservationCalls()).toBe(0);
       cleanup();
@@ -507,7 +507,7 @@ describe("即時在場人數的掛載（走真實路由）", () => {
     expect(within(chip).getByText("42／60")).toBeTruthy();
     // LocationProbe 的 <output> 也有 status 角色，所以只數 polite 區域
     expect(document.querySelectorAll('[role="status"][aria-live="polite"]')).toHaveLength(1);
-    expect(screen.getByRole("heading", { name: "目前在場人數" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "現在人多嗎？" })).toBeTruthy();
   });
 
   it("會員殼斷點為 lg（1024px）：桌面導覽與並列 chip 在 lg 以上，底部分頁與按鈕在 lg 以下，導覽文字不換行", async () => {
@@ -528,7 +528,7 @@ describe("即時在場人數的掛載（走真實路由）", () => {
   it("訪客首頁有在場人數區塊，頁首沒有 chip", async () => {
     mockWithOccupancy(null);
     renderAt("/");
-    expect(await screen.findByRole("heading", { name: "目前在場人數" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "現在人多嗎？" })).toBeTruthy();
     expect(await screen.findByText("42／60")).toBeTruthy();
     expect(screen.queryByTestId("occupancy-chip")).toBeNull();
   });

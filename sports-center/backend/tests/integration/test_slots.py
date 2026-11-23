@@ -145,11 +145,26 @@ def test_已訂與已過去與開放時間外(env):
     s = by_hour(body)
     assert len(body["slots"]) == 24
     assert s[19]["status"] == "booked" and s[19]["amount"] is None
-    for h in [0, 7, 8, 9, 10, 22, 23]:  # 開放時間外與已開始／已過去
+    for h in [0, 7, 22, 23]:  # 開放時間外：closed
         assert s[h]["status"] == "closed" and s[h]["amount"] is None, h
+    for h in [8, 9, 10]:  # 開放時間內、已開始（10:00 ≤ 現在）或已過去：ended
+        assert s[h]["status"] == "ended" and s[h]["amount"] is None, h
     for h in [11, 12, 17, 18, 20, 21]:
         assert s[h]["status"] == "available" and s[h]["amount"] == 200, h
     assert body["venue"]["open_time"] == "08:00" and body["venue"]["close_time"] == "22:00"
+
+
+def test_已結束_隨Clock前進而增加_未來日全為available或closed(env):
+    app, engine = env
+    app.state.clock.set(at("2026-11-05", 15))  # 15:00 整：開始時間 ≤ 現在 → ended
+    s = by_hour(slots(app, engine, "羽球場A", "2026-11-05").json())
+    assert [s[h]["status"] for h in (14, 15, 16)] == ["ended", "ended", "available"]
+    assert s[16]["amount"] == 200
+    app.state.clock.set(at("2026-11-05", 23))  # 開放時間外的過去仍是 closed，不是 ended
+    s = by_hour(slots(app, engine, "羽球場A", "2026-11-05").json())
+    assert s[22]["status"] == "closed" and s[21]["status"] == "ended" and s[7]["status"] == "closed"
+    future = by_hour(slots(app, engine, "羽球場A", "2026-11-06").json())
+    assert not any(x["status"] == "ended" for x in future.values())
 
 
 def test_過去的已預約格仍顯示booked(env):
@@ -212,7 +227,7 @@ def test_無價格規則該場地全格closed_他場地不受影響(env):
     with engine.begin() as c:
         c.execute(text("DELETE FROM price_rule WHERE venue_id = :v"), {"v": vid(engine, "羽球場B")})
     b = by_hour(slots(app, engine, "羽球場B", "2026-11-06").json())
-    assert all(x["status"] == "closed" and x["amount"] is None for x in b.values())
+    assert all(x["status"] == "closed" and x["amount"] is None for x in b.values())  # 未來日、無價格規則仍為 closed
     a = by_hour(slots(app, engine, "羽球場A", "2026-11-06").json())
     assert a[12]["status"] == "available"
 

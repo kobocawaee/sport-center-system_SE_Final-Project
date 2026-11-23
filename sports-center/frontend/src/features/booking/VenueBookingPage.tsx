@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { ApiError, messageForError, suggestionForError } from "../../shared/errors";
 import { formatTaipei } from "../devtools/clockMath";
+import { FloorMap } from "../floorMaps/FloorMap";
 import {
   BOOKING_VENUES_KEY, boundsFromError, createReservation, getSlots, listBookableVenues, slotsKey,
   type ReservationOut, type SlotOut, type SlotsOut,
@@ -20,6 +21,7 @@ const NOT_CONTIGUOUS = "一次只能預約連續時段，請先送出這段，�
 const ONLY_ENDS = "只能從兩端取消已選格，以維持連續";
 const NO_OPEN = "這一天沒有開放的時段";
 const ALL_BOOKED = "這一天的時段都已被預約";
+const ALL_ENDED = "今天的時段都已結束"; // 下方固定接「請改選其他使用日」
 const EXTRA_DISABLED_DAYS = 5; // 窗口外仍畫出幾顆停用的日期鈕（EXPERIENCE.md：窗口外為停用態）
 
 const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
@@ -184,10 +186,15 @@ export default function VenueBookingPage() {
 
   const noVenues = venuesQ.isSuccess && types.length === 0;
   const anyAvailable = slotQs.some((q) => q.data?.slots.some((s) => s.status === "available"));
-  const anyBooked = slotQs.some((q) => q.data?.slots.some((s) => s.status === "booked"));
+  // 「未來的已預約格」以該回應的 server_now 判斷（不用瀏覽器時間）；已過去的已預約格不算，才不會把整天已結束講成「都被預約」
+  const anyFutureBooked = slotQs.some((q) => {
+    const d = q.data;
+    return d ? d.slots.some((s) => s.status === "booked" && new Date(s.start_at).getTime() > new Date(d.server_now).getTime()) : false;
+  });
+  const anyEnded = slotQs.some((q) => q.data?.slots.some((s) => s.status === "ended"));
   const loaded = !pending && slotQs.length > 0 && !otherError && !windowError;
   const empty = noVenues || (loaded && !anyAvailable);
-  const emptyText = !noVenues && anyBooked ? ALL_BOOKED : NO_OPEN;
+  const emptyText = noVenues ? NO_OPEN : anyFutureBooked ? ALL_BOOKED : anyEnded ? ALL_ENDED : NO_OPEN;
 
   const selVenue = effSel ? typeVenues.find((v) => v.id === effSel.venueId) : undefined;
   const selData = effSel ? slotsOf(effSel.venueId) : undefined;
@@ -295,6 +302,7 @@ export default function VenueBookingPage() {
                       ["border-2 border-member-primary bg-member-primary", "已選取"],
                       ["border-2 border-transparent bg-neutral-tint", "已預約"],
                       ["border-2 border-dashed border-input bg-member-background", "未開放"],
+                      ["border-2 border-transparent bg-neutral-tint/50", "已結束"],
                     ].map(([swatch, label]) => (
                       <li key={label} className="flex items-center gap-1.5">
                         <span aria-hidden="true" className={cn("inline-block size-4 rounded", swatch)} />
@@ -329,7 +337,9 @@ export default function VenueBookingPage() {
                               ? `${v.name}，${range}，可預約，NT$ ${s?.amount ?? 0}`
                               : status === "booked"
                                 ? `${v.name}，${range}，已預約`
-                                : `${v.name}，${range}，未開放`;
+                                : status === "ended"
+                                  ? `${v.name}，${range}，已結束`
+                                  : `${v.name}，${range}，未開放`;
                           return (
                             <div
                               key={v.id}
@@ -352,9 +362,10 @@ export default function VenueBookingPage() {
                                 !selected && status === "available" && "cursor-pointer border-member-primary bg-white text-member-primary-strong",
                                 status === "booked" && "border-transparent bg-neutral-tint text-neutral-on-tint",
                                 status === "closed" && "border-dashed border-input bg-member-background text-ink-muted",
+                                status === "ended" && "border-transparent bg-neutral-tint/50 text-ink-muted/70",
                               )}
                             >
-                              {selected ? `已選 NT$ ${s?.amount ?? 0}` : status === "available" ? `NT$ ${s?.amount ?? 0}` : status === "booked" ? "已預約" : "未開放"}
+                              {selected ? `已選 NT$ ${s?.amount ?? 0}` : status === "available" ? `NT$ ${s?.amount ?? 0}` : status === "booked" ? "已預約" : status === "ended" ? "已結束" : "未開放"}
                             </div>
                           );
                         })}
@@ -367,6 +378,7 @@ export default function VenueBookingPage() {
           )}
         </section>
 
+        <div className="flex min-w-0 flex-col gap-6">
         <aside aria-label="預約摘要" className="rounded-3xl border border-border bg-white p-6 shadow-sm">
           <h2 className="mb-3 mt-0 text-xl font-bold">預約摘要</h2>
           {done ? (
@@ -432,6 +444,9 @@ export default function VenueBookingPage() {
             </>
           )}
         </aside>
+        {/* 樓層圖放在摘要下方（手機在主要內容之後），選了時段就高亮該場地 */}
+        <FloorMap floor="3F" highlight={selVenue?.name} />
+        </div>
       </div>
       <ToastProvider label="通知">
         {/* key 隨每次提示遞增：相同文字連續出現也會重新播報；Viewport 常駐 DOM */}
