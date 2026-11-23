@@ -605,7 +605,8 @@ def _seed_at(engine, now):
 
 _NOW = datetime(2026, 11, 23, 10, 0, tzinfo=_TAIPEI)  # 週一；每門課取隔天（週二 11-24）起第一個符合的日子
 
-# 登入頁示範帳號清單（frontend LoginPage.tsx 的 DEMO_ACCOUNTS）必須與此同步；前端測試有同一份清單
+# 登入頁示範帳號清單（frontend LoginPage.tsx 的 DEMO_ACCOUNTS）必須與此同步；前端測試有同一份清單。
+# 沒有測試比對前後端兩份清單彼此：改 seed.py 的帳號時，seed.py、LoginPage.tsx（含 LoginPage.test.tsx 的 EXPECTED）、本清單三處要一起改
 LOGIN_PAGE_STAFF_ACCOUNTS = {
     "demo_front_desk", "demo_coach", "demo_coach_wang", "demo_coach_chen", "demo_coach_lin", "demo_ops", "demo_admin",
 }
@@ -710,3 +711,55 @@ def test_seed_demo_不與流程C衝突(clean_engine, test_database_url):
     )
     assert [r[0] for r in same_day] == ["皮拉提斯核心訓練", "晨間瑜伽"]
     _assert_no_overlap_and_inside_hours(clean_engine)
+
+
+def test_seed_demo_場次日期以台北時間計算_凌晨也從隔天起算(clean_engine):
+    # 台北 11-23 00:30 ＝ UTC 11-22 16:30：若誤用 UTC 日期，會從 11-23（台北當天）起算
+    _seed_at(clean_engine, datetime(2026, 11, 23, 0, 30, tzinfo=_TAIPEI))
+    rows = _rows(
+        clean_engine,
+        "SELECT c.name, s.session_date FROM course_session s JOIN course c ON c.id = s.course_id ORDER BY c.id",
+    )
+    assert [(r.name, r.session_date) for r in rows] == [
+        ("晨間流動瑜伽", date(2026, 11, 24)),  # 週二
+        ("皮拉提斯核心訓練", date(2026, 11, 28)),  # 週六
+        ("有氧舞蹈", date(2026, 11, 25)),  # 週三（週一 11-23 是台北當天，不算）
+        ("飛輪燃脂", date(2026, 11, 25)),
+    ]
+
+
+def test_seed_demo_教室不存在時略過該門課並警告(clean_engine, capsys):
+    from app.platform.uow import open_uow
+    from app.cli.seed import run_seeds
+
+    # 先跑完一次，再把飛輪教室改成預約制（demo-venues 以名稱判斷，改名會被重建；課程 seed 只認 usage_mode='course'），讓它找不到教室
+    _seed_at(clean_engine, _NOW)
+    with clean_engine.begin() as c:
+        c.execute(text("DELETE FROM course_session WHERE course_id = (SELECT id FROM course WHERE name = '飛輪燃脂')"))
+        c.execute(text("DELETE FROM course WHERE name = '飛輪燃脂'"))
+        c.execute(text("UPDATE venue SET usage_mode = 'reservation' WHERE name = '飛輪教室'"))
+    capsys.readouterr()
+    with open_uow(clean_engine, FixedClock(_NOW)) as uow:
+        run_seeds(uow)
+    err = capsys.readouterr().err
+    assert "飛輪燃脂" in err and "教室" in err and "飛輪教室" in err
+    assert _rows(clean_engine, "SELECT 1 FROM course WHERE name = '飛輪燃脂'") == []
+    assert _count(clean_engine, "course") == 3 and _count(clean_engine, "course_session") == 3  # 其他課正常、不重複
+
+
+def test_seed_demo_教練不存在時略過該門課並警告(clean_engine, capsys):
+    from app.platform.uow import open_uow
+    from app.cli.seed import run_seeds
+
+    _seed_at(clean_engine, _NOW)
+    with clean_engine.begin() as c:
+        c.execute(text("DELETE FROM course_session WHERE course_id = (SELECT id FROM course WHERE name = '飛輪燃脂')"))
+        c.execute(text("DELETE FROM course WHERE name = '飛輪燃脂'"))
+        c.execute(text("UPDATE staff SET status = 'disabled' WHERE username = 'demo_coach_lin'"))
+    capsys.readouterr()
+    with open_uow(clean_engine, FixedClock(_NOW)) as uow:
+        run_seeds(uow)
+    err = capsys.readouterr().err
+    assert "飛輪燃脂" in err and "教練" in err and "demo_coach_lin" in err
+    assert _rows(clean_engine, "SELECT 1 FROM course WHERE name = '飛輪燃脂'") == []
+    assert _count(clean_engine, "course") == 3

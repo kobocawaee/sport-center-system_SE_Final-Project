@@ -130,6 +130,8 @@ docker compose exec api python -m app.cli seed-demo
 | --- | --- |
 | 工作人員（front_desk） | `demo_front_desk` |
 | 教練（coach） | `demo_coach` |
+| 教練（coach，示範課程授課：王、陳、林） | `demo_coach_wang`、`demo_coach_chen`、`demo_coach_lin` |
 | 營運主管（ops_manager） | `demo_ops` |
 | 系統管理員（sys_admin） | `demo_admin` |
 | 會員 | `demo.member@example.com` |
+| 長者會員（身分別折扣） | `demo.senior@example.com` |

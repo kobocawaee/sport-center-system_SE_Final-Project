@@ -62,10 +62,10 @@ export const COURSES: {
   featured?: boolean;
   memberHref: MemberHref;
 }[] = [
-  { kind: "本月推薦", name: "晨間流動瑜伽", who: "王教練｜每週二、四 08:00–09:00 可單堂報名｜瑜伽教室", desc: "從呼吸與伸展開始，適合初學者。", price: "NT$ 200／堂", seats: "名額 15 人", featured: true, memberHref: "/m/courses" },
-  { kind: "核心", name: "皮拉提斯核心訓練", who: "陳教練｜每週六 10:00–11:00 可單堂報名｜瑜伽教室", desc: "強化核心與姿勢穩定。", price: "NT$ 250／堂", seats: "名額 12 人", memberHref: "/m/courses" },
-  { kind: "有氧", name: "有氧舞蹈", who: "陳教練｜每週一、三 19:00–20:00 可單堂報名｜瑜伽教室", desc: "跟著音樂動起來，輕鬆流汗。", price: "NT$ 180／堂", seats: "名額 20 人", memberHref: "/m/courses" },
-  { kind: "飛輪", name: "飛輪燃脂", who: "林教練｜每週一、三 19:30–20:30 可單堂報名｜飛輪教室", desc: "高強度間歇訓練，搭配音樂節奏。", price: "NT$ 250／堂", seats: "名額 20 人", memberHref: "/m/courses" },
+  { kind: "本月推薦", name: "晨間流動瑜伽", who: "王教練｜每週二、四 08:00–09:00｜瑜伽教室｜可單堂報名", desc: "從呼吸與伸展開始，適合初學者。", price: "NT$ 200／堂", seats: "名額 15 人", featured: true, memberHref: "/m/courses" },
+  { kind: "核心", name: "皮拉提斯核心訓練", who: "陳教練｜每週六 10:00–11:00｜瑜伽教室｜可單堂報名", desc: "強化核心與姿勢穩定。", price: "NT$ 250／堂", seats: "名額 12 人", memberHref: "/m/courses" },
+  { kind: "有氧", name: "有氧舞蹈", who: "陳教練｜每週一、三 19:00–20:00｜瑜伽教室｜可單堂報名", desc: "跟著音樂動起來，輕鬆流汗。", price: "NT$ 180／堂", seats: "名額 20 人", memberHref: "/m/courses" },
+  { kind: "飛輪", name: "飛輪燃脂", who: "林教練｜每週一、三 19:30–20:30｜飛輪教室｜可單堂報名", desc: "高強度間歇訓練，搭配音樂節奏。", price: "NT$ 250／堂", seats: "名額 20 人", memberHref: "/m/courses" },
 ];
 
 export const STEPS_SECTION = { title: "第一次來？三步驟開始", sub: "全部在線上完成，不用到櫃台排隊" } as const;

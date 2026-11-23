@@ -23,7 +23,8 @@ const TABS: { kind: Kind; label: string; accountLabel: string; autoComplete: str
 
 // 示範帳號清單：必須與 backend/app/cli/seed.py 的 seed-demo 同步（DEMO_STAFF、DEMO_MEMBER_EMAIL、DEMO_SENIOR_EMAIL）。
 // 只放 seed-demo 一定會建立的帳號；flow-c、gym 等獨立 CLI 建立的帳號不放。只帶入帳號，不帶密碼。
-// 同步由兩邊測試各自守住：LoginPage.test.tsx（本清單）與 backend test_cli.py（seed 實際建立的帳號）。
+// 同步由兩邊測試各自守住：LoginPage.test.tsx（本清單）與 backend test_cli.py（seed 實際建立的帳號）；
+// 沒有測試比對這兩邊彼此，所以 seed.py、本檔（含 LoginPage.test.tsx 的 EXPECTED）、test_cli.py 的 LOGIN_PAGE_* 三處要一起改。
 const DEMO_ACCOUNTS: { kind: Kind; account: string; label: string }[] = [
   { kind: "staff", account: "demo_front_desk", label: roleLabel("front_desk") },
   { kind: "staff", account: "demo_coach", label: `${roleLabel("coach")}（示範教練）` },

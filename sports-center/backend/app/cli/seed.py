@@ -3,6 +3,7 @@
 每個 seed 為 `fn(uow)`，須自行冪等（以自然鍵判斷是否已存在）、不得 commit，依註冊順序執行。
 """
 from collections.abc import Callable
+import sys
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -194,6 +195,8 @@ def _seed_demo_senior_member(uow: UnitOfWork) -> None:
 
 
 # 示範課程（價格為單堂價）。場次時段與首頁課程卡（frontend/src/features/home/homeContent.ts）必須一致。
+# 改動時三處要一起改：本檔的 DEMO_STAFF／DEMO_COURSES、LoginPage.tsx 的 DEMO_ACCOUNTS（含 LoginPage.test.tsx 的 EXPECTED）、
+# test_cli.py 的 LOGIN_PAGE_*；沒有測試會比對這幾份清單彼此，漏改不會失敗。
 # 與流程 C（flow_c.py）無衝突：流程 C 的「晨間瑜伽」是 demo_coach 在瑜伽教室 14:00–15:00，
 # 本表課程名稱不同、教練不同、時段也不含 14:00。
 DEMO_COURSES = [
@@ -227,7 +230,10 @@ def _seed_demo_courses(uow: UnitOfWork) -> None:
             {"u": coach_username},
         ).scalar()
         if classroom_id is None or coach_id is None:
-            continue  # 教室或教練不存在（被人改過）：略過這門，不中斷其他 seed
+            # 教室或教練不存在（被人改過）：略過這門，不中斷其他 seed，但要讓人看得到
+            missing = f"教室「{room}」" if classroom_id is None else f"教練「{coach_username}」"
+            print(f"警告：略過示範課程「{name}」：找不到{missing}", file=sys.stderr)
+            continue
         course_id = s.execute(
             text(
                 "INSERT INTO course (name, coach_id, classroom_id, seat_limit, price, description, status, created_at) "
