@@ -3,7 +3,7 @@
 每個 seed 為 `fn(uow)`，須自行冪等（以自然鍵判斷是否已存在）、不得 commit，依註冊順序執行。
 """
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
@@ -24,6 +24,10 @@ DEMO_STAFF = [
     ("demo_coach", "示範教練", "coach"),
     ("demo_ops", "示範營運主管", "ops_manager"),
     ("demo_admin", "示範系統管理員", "sys_admin"),
+    # 示範課程（demo-courses）的授課教練；登入頁示範帳號清單（LoginPage.tsx）必須與本清單同步
+    ("demo_coach_wang", "王教練", "coach"),
+    ("demo_coach_chen", "陳教練", "coach"),
+    ("demo_coach_lin", "林教練", "coach"),
 ]
 DEMO_MEMBER_EMAIL = "demo.member@example.com"
 
@@ -187,3 +191,62 @@ def _seed_demo_senior_member(uow: UnitOfWork) -> None:
         ),
         {"e": DEMO_SENIOR_EMAIL, "h": hash_password(DEMO_PASSWORD)},
     )
+
+
+# 示範課程（價格為單堂價）。場次時段與首頁課程卡（frontend/src/features/home/homeContent.ts）必須一致。
+# 與流程 C（flow_c.py）無衝突：流程 C 的「晨間瑜伽」是 demo_coach 在瑜伽教室 14:00–15:00，
+# 本表課程名稱不同、教練不同、時段也不含 14:00。
+DEMO_COURSES = [
+    # (name, classroom, coach_username, seat_limit, price, description, weekdays(週一=0), start, end)
+    ("晨間流動瑜伽", "瑜伽教室", "demo_coach_wang", 15, 200, "從呼吸與伸展開始，適合初學者。", (1, 3), "08:00", "09:00"),
+    ("皮拉提斯核心訓練", "瑜伽教室", "demo_coach_chen", 12, 250, "強化核心與姿勢穩定。", (5,), "10:00", "11:00"),
+    ("有氧舞蹈", "瑜伽教室", "demo_coach_chen", 20, 180, "跟著音樂動起來，輕鬆流汗。", (0, 2), "19:00", "20:00"),
+    ("飛輪燃脂", "飛輪教室", "demo_coach_lin", 20, 250, "高強度間歇訓練，搭配音樂節奏。", (0, 2), "19:30", "20:30"),
+]
+_TAIPEI = ZoneInfo("Asia/Taipei")
+
+
+@register_seed("demo-courses")
+def _seed_demo_courses(uow: UnitOfWork) -> None:
+    """示範課程與場次：以課程名稱判斷，已存在就整門（含場次）跳過（冪等）。須在 staff-and-member、demo-venues 之後。
+
+    每門只排一堂：台北日期的隔天起 7 天內，第一個符合每週時段的日子（列表不致太長）；日後場次過期，
+    需在新資料庫重跑 seed-demo（既有課程不會補場次）。直接寫 SQL；DB 的 EXCLUDE 限制擋同教室／同教練重疊，
+    開放時間與重疊由 test_cli 驗證。
+    """
+    s = uow.session
+    first_day = uow.now.astimezone(_TAIPEI).date() + timedelta(days=1)
+    for name, room, coach_username, seats, price, desc, weekdays, start, end in DEMO_COURSES:
+        if s.execute(text("SELECT 1 FROM course WHERE name = :n"), {"n": name}).first():
+            continue
+        classroom_id = s.execute(
+            text("SELECT id FROM venue WHERE name = :n AND usage_mode = 'course'"), {"n": room}
+        ).scalar()
+        coach_id = s.execute(
+            text("SELECT id FROM staff WHERE username = :u AND role = 'coach' AND status = 'active'"),
+            {"u": coach_username},
+        ).scalar()
+        if classroom_id is None or coach_id is None:
+            continue  # 教室或教練不存在（被人改過）：略過這門，不中斷其他 seed
+        course_id = s.execute(
+            text(
+                "INSERT INTO course (name, coach_id, classroom_id, seat_limit, price, description, status, created_at) "
+                "VALUES (:n, :co, :r, :seat, :p, :d, 'active', :now) RETURNING id"
+            ),
+            {"n": name, "co": coach_id, "r": classroom_id, "seat": seats, "p": price, "d": desc, "now": uow.now},
+        ).scalar_one()
+        start_t, end_t = time.fromisoformat(start), time.fromisoformat(end)
+        # 隔天起 7 天內一定有一天落在 weekdays，取第一天
+        day = next(d for d in (first_day + timedelta(days=i) for i in range(7)) if d.weekday() in weekdays)
+        s.execute(
+            text(
+                "INSERT INTO course_session (course_id, classroom_id, coach_id, session_date, start_at, end_at, status, created_at) "
+                "VALUES (:c, :r, :co, :d, :s, :e, 'open', :now)"
+            ),
+            {
+                "c": course_id, "r": classroom_id, "co": coach_id, "d": day,
+                "s": datetime.combine(day, start_t, tzinfo=_TAIPEI),
+                "e": datetime.combine(day, end_t, tzinfo=_TAIPEI),
+                "now": uow.now,
+            },
+        )

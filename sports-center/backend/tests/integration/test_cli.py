@@ -68,7 +68,7 @@ def test_seed_demo_兩次筆數不變(clean_engine, test_database_url):
     s = _settings(test_database_url)
     assert main(["seed-demo"], s) == 0
     assert main(["seed-demo"], s) == 0
-    assert _count(clean_engine, "staff") == 4
+    assert _count(clean_engine, "staff") == 7  # 4 位示範員工＋3 位示範教練
     assert _count(clean_engine, "member") == 2  # 示範會員＋示範長者
     with clean_engine.connect() as c:
         roles = {r[0] for r in c.execute(text("SELECT role FROM staff"))}
@@ -79,7 +79,7 @@ def test_seed_demo_略過已存在的帳號(clean_engine, test_database_url):
     s = _settings(test_database_url)
     assert main(["create-admin", "--username", "demo_admin", "--name", "X", "--password", "Admin1234"], s) == 0
     assert main(["seed-demo"], s) == 0
-    assert _count(clean_engine, "staff") == 4
+    assert _count(clean_engine, "staff") == 7
     assert _count(clean_engine, "member") == 2  # 示範會員＋示範長者
 
 
@@ -102,7 +102,9 @@ def test_seed_demo_帳密與狀態與文件一致(clean_engine, test_database_ur
     with clean_engine.connect() as c:
         staff = {r.username: r for r in c.execute(text("SELECT username, status, password_hash FROM staff"))}
         member = c.execute(text("SELECT password_hash FROM member WHERE email='demo.member@example.com'")).one()
-    assert set(staff) == {"demo_front_desk", "demo_coach", "demo_ops", "demo_admin"}
+    assert set(staff) == {
+        "demo_front_desk", "demo_coach", "demo_ops", "demo_admin", "demo_coach_wang", "demo_coach_chen", "demo_coach_lin",
+    }
     for r in staff.values():
         assert r.status == "active" and verify_password("Demo1234", r.password_hash)
     assert verify_password("Demo1234", member.password_hash)
@@ -128,7 +130,7 @@ def test_seed_registry_依序執行且冪等(clean_engine, test_database_url):
     finally:
         seed._registry.pop()
     assert order == ["extra", "extra"]
-    assert _count(clean_engine, "staff") == 5
+    assert _count(clean_engine, "staff") == 8
     assert seed.seed_names()[0] == "staff-and-member"
 
 
@@ -209,7 +211,7 @@ def test_seed_demo_長者示範會員(clean_engine, test_database_url):
 
 # ---- seed-full-gym（Story 10.2）----
 
-from datetime import datetime  # noqa: E402
+from datetime import date, datetime, timedelta  # noqa: E402
 from zoneinfo import ZoneInfo  # noqa: E402
 
 from app.platform.clock import FixedClock  # noqa: E402
@@ -456,15 +458,20 @@ def test_seed_flow_c_建立課程_報名_付款_違規(seeded, clean_engine, cap
     assert main(["seed-flow-c"], seeded, _flow_c_at()) == 0
     out = capsys.readouterr().out
     assert "沒有入場紀錄" in out and "付款紀錄" in out
-    s1 = _rows(clean_engine, "SELECT id, start_at, status FROM course_session ORDER BY start_at")
+    s1 = _rows(
+        clean_engine,
+        "SELECT id, start_at, status FROM course_session "
+        "WHERE course_id = (SELECT id FROM course WHERE name = '晨間瑜伽') ORDER BY start_at",
+    )
     assert len(s1) == 3 and s1[2].start_at == datetime(2026, 11, 7, 14, 0, tzinfo=_TAIPEI)
-    course = _rows(clean_engine, "SELECT name, seat_limit, price, status FROM course")
+    course = _rows(clean_engine, "SELECT name, seat_limit, price, status FROM course WHERE name = '晨間瑜伽'")
     assert [tuple(r) for r in course] == [("晨間瑜伽", 2, 500, "active")]
     # S1：A、D enrolled 且有付款 500；C 沒有報名也沒付款
     enrolled = _rows(
         clean_engine,
         "SELECT m.email, e.status, e.amount_payable FROM enrollment e JOIN member m ON m.id = e.member_id "
-        "WHERE e.session_id = (SELECT max(id) FROM course_session WHERE start_at > '2026-11-06') ORDER BY m.email",
+        "WHERE e.session_id = (SELECT max(id) FROM course_session WHERE start_at > '2026-11-06' "
+        "AND course_id = (SELECT id FROM course WHERE name = '晨間瑜伽')) ORDER BY m.email",
     )
     assert [tuple(r) for r in enrolled] == [
         ("demo.flowc.a@example.com", "enrolled", 500), ("demo.flowc.d@example.com", "enrolled", 500),
@@ -526,7 +533,7 @@ def test_seed_flow_c_日期不對回錯誤且不寫入(seeded, clean_engine, cap
     before = _count(clean_engine, "member")
     assert main(["seed-flow-c"], seeded, clock) == 1
     assert "2026-11-05" in capsys.readouterr().err
-    assert _count(clean_engine, "member") == before and _count(clean_engine, "course") == 0
+    assert _count(clean_engine, "member") == before and _count(clean_engine, "course") == 4  # 只有 seed-demo 的 4 門
     assert _count(clean_engine, "payment") == 0
 
 
@@ -540,13 +547,13 @@ def test_seed_flow_c_production_拒絕(seeded, clean_engine, capsys):
     before = _count(clean_engine, "member")
     assert main(["seed-flow-c"], _settings(seeded.database_url, env="production"), _flow_c_at()) == 1
     assert "production" in capsys.readouterr().err
-    assert _count(clean_engine, "member") == before and _count(clean_engine, "course") == 0
+    assert _count(clean_engine, "member") == before and _count(clean_engine, "course") == 4
 
 
 def test_seed_flow_c_連不上api回明確錯誤(seeded, clean_engine, capsys):
     assert main(["seed-flow-c", "--api-url", "http://127.0.0.1:1"], seeded) == 1
     assert "連不上 api" in capsys.readouterr().err
-    assert _count(clean_engine, "course") == 0
+    assert _count(clean_engine, "course") == 4
 
 
 def test_seed_flow_c_從api讀dev時鐘(seeded, clean_engine):
@@ -556,7 +563,7 @@ def test_seed_flow_c_從api讀dev時鐘(seeded, clean_engine):
     finally:
         srv.shutdown()
         srv.server_close()
-    assert _count(clean_engine, "course") == 1
+    assert _count(clean_engine, "course") == 5  # seed-demo 的 4 門＋流程 C 的 1 門
 
 
 def test_seed_flow_c_不改既有示範資料(seeded, clean_engine):
@@ -583,3 +590,123 @@ def test_seed_flow_c_已有同名課程但示範會員不存在_回錯誤且不�
     err = capsys.readouterr().err
     assert "同名課程" in err and "乾淨資料庫" in err
     assert before == {t: _count(clean_engine, t) for t in before}
+
+
+# ---- seed-demo 的示範教練與課程 ----
+
+def _seed_at(engine, now):
+    """以固定時鐘執行全部 seed（seed-demo 指令本身只用系統時間，要控制日期需直接呼叫）。"""
+    from app.cli.seed import run_seeds
+    from app.platform.uow import open_uow
+
+    with open_uow(engine, FixedClock(now)) as uow:
+        run_seeds(uow)
+
+
+_NOW = datetime(2026, 11, 23, 10, 0, tzinfo=_TAIPEI)  # 週一；每門課取隔天（週二 11-24）起第一個符合的日子
+
+# 登入頁示範帳號清單（frontend LoginPage.tsx 的 DEMO_ACCOUNTS）必須與此同步；前端測試有同一份清單
+LOGIN_PAGE_STAFF_ACCOUNTS = {
+    "demo_front_desk", "demo_coach", "demo_coach_wang", "demo_coach_chen", "demo_coach_lin", "demo_ops", "demo_admin",
+}
+LOGIN_PAGE_MEMBER_ACCOUNTS = {"demo.member@example.com", "demo.senior@example.com"}
+
+
+def test_seed_demo_登入頁示範帳號都存在且密碼為_Demo1234(clean_engine, test_database_url):
+    from app.platform.auth import verify_password
+
+    assert main(["seed-demo"], _settings(test_database_url)) == 0
+    with clean_engine.connect() as c:
+        staff = {r.username: r for r in c.execute(text("SELECT username, role, status, password_hash FROM staff"))}
+        member = {r.email: r for r in c.execute(text("SELECT email, category, password_hash FROM member"))}
+    assert set(staff) == LOGIN_PAGE_STAFF_ACCOUNTS
+    assert set(member) == LOGIN_PAGE_MEMBER_ACCOUNTS
+    assert all(r.status == "active" and verify_password("Demo1234", r.password_hash) for r in staff.values())
+    assert all(verify_password("Demo1234", r.password_hash) for r in member.values())
+    assert {u: r.role for u, r in staff.items() if "coach" in u} == dict.fromkeys(
+        ["demo_coach", "demo_coach_wang", "demo_coach_chen", "demo_coach_lin"], "coach")
+    assert member["demo.senior@example.com"].category == "senior"
+    with clean_engine.connect() as c:
+        names = dict(c.execute(text("SELECT username, name FROM staff WHERE username LIKE 'demo_coach_%'")).all())
+    assert names == {"demo_coach_wang": "王教練", "demo_coach_chen": "陳教練", "demo_coach_lin": "林教練"}
+
+
+def test_seed_demo_四門課程與場次(clean_engine):
+    _seed_at(clean_engine, _NOW)
+    courses = _rows(
+        clean_engine,
+        "SELECT c.name, v.name, s.username, c.seat_limit, c.price, c.description, c.status "
+        "FROM course c JOIN venue v ON v.id = c.classroom_id JOIN staff s ON s.id = c.coach_id ORDER BY c.id",
+    )
+    assert [tuple(r) for r in courses] == [
+        ("晨間流動瑜伽", "瑜伽教室", "demo_coach_wang", 15, 200, "從呼吸與伸展開始，適合初學者。", "active"),
+        ("皮拉提斯核心訓練", "瑜伽教室", "demo_coach_chen", 12, 250, "強化核心與姿勢穩定。", "active"),
+        ("有氧舞蹈", "瑜伽教室", "demo_coach_chen", 20, 180, "跟著音樂動起來，輕鬆流汗。", "active"),
+        ("飛輪燃脂", "飛輪教室", "demo_coach_lin", 20, 250, "高強度間歇訓練，搭配音樂節奏。", "active"),
+    ]
+    rows = _rows(
+        clean_engine,
+        "SELECT c.name, s.session_date, s.start_at, s.end_at, s.status FROM course_session s "
+        "JOIN course c ON c.id = s.course_id ORDER BY c.id, s.start_at",
+    )
+    expect = [  # 每門只排一堂：隔天起第一個符合每週時段的日子（台北時間）
+        ("晨間流動瑜伽", date(2026, 11, 24), (8, 0), (9, 0)),  # 週二
+        ("皮拉提斯核心訓練", date(2026, 11, 28), (10, 0), (11, 0)),  # 週六
+        ("有氧舞蹈", date(2026, 11, 25), (19, 0), (20, 0)),  # 週三（週一 11-23 是當天，不算）
+        ("飛輪燃脂", date(2026, 11, 25), (19, 30), (20, 30)),
+    ]
+    assert len(rows) == len(expect)
+    for r, (name, day, st, en) in zip(rows, expect):
+        local_start, local_end = r.start_at.astimezone(_TAIPEI), r.end_at.astimezone(_TAIPEI)
+        assert r.name == name and r.session_date == day and local_start.date() == day, name
+        assert (local_start.hour, local_start.minute) == st and (local_end.hour, local_end.minute) == en
+        assert r.status == "open"
+
+
+def test_seed_demo_課程冪等_再跑不重複也不補場次(clean_engine):
+    _seed_at(clean_engine, _NOW)
+    before = [_count(clean_engine, t) for t in ("course", "course_session", "staff")]
+    assert before == [4, 4, 7]
+    _seed_at(clean_engine, _NOW + timedelta(days=14))  # 兩週後再跑：整門跳過，不補新場次
+    assert before == [_count(clean_engine, t) for t in ("course", "course_session", "staff")]
+
+
+def _assert_no_overlap_and_inside_hours(engine):
+    # 同教室、同教練的 open 場次不可重疊（DB 的 EXCLUDE 也會擋，這裡獨立再驗一次）
+    for col in ("classroom_id", "coach_id"):
+        n = _rows(
+            engine,
+            f"SELECT 1 FROM course_session a JOIN course_session b ON a.{col} = b.{col} AND a.id < b.id "
+            "AND a.status = 'open' AND b.status = 'open' AND a.start_at < b.end_at AND b.start_at < a.end_at",
+        )
+        assert n == [], col
+    # 台北時間的場次起訖落在教室開放時間內
+    outside = _rows(
+        engine,
+        "SELECT 1 FROM course_session s JOIN venue v ON v.id = s.classroom_id WHERE "
+        "(s.start_at AT TIME ZONE 'Asia/Taipei')::time < v.open_time OR "
+        "(s.end_at AT TIME ZONE 'Asia/Taipei')::time > v.close_time OR "
+        "(s.start_at AT TIME ZONE 'Asia/Taipei')::date <> (s.end_at AT TIME ZONE 'Asia/Taipei')::date",
+    )
+    assert outside == []
+
+
+def test_seed_demo_場次不重疊且在教室開放時間內(clean_engine):
+    _seed_at(clean_engine, _NOW)
+    assert _count(clean_engine, "course_session") == 4
+    _assert_no_overlap_and_inside_hours(clean_engine)
+
+
+def test_seed_demo_不與流程C衝突(clean_engine, test_database_url):
+    # 流程 C 的日期是 2026-11-05；在同一天先跑 seed-demo，場次涵蓋流程 C 的 S1（11-07 週六 14:00，瑜伽教室、demo_coach）
+    s = _settings(test_database_url)
+    _seed_at(clean_engine, _flow_c_at().now())
+    assert main(["seed-flow-c"], s, _flow_c_at()) == 0
+    assert _count(clean_engine, "course") == 5
+    # 流程 C 的場次與 seed-demo 的場次同在瑜伽教室，且確實同一天有場次（11-07 皮拉提斯 10:00），仍不重疊
+    same_day = _rows(
+        clean_engine,
+        "SELECT c.name FROM course_session s JOIN course c ON c.id = s.course_id WHERE s.session_date = '2026-11-07' ORDER BY s.start_at",
+    )
+    assert [r[0] for r in same_day] == ["皮拉提斯核心訓練", "晨間瑜伽"]
+    _assert_no_overlap_and_inside_hours(clean_engine)

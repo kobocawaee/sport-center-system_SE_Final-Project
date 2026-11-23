@@ -131,6 +131,26 @@ describe("訪客首頁", () => {
   });
 });
 
+describe("熱門課程卡", () => {
+  it("4 張卡與 seed-demo 一致：教練、教室、時段、單堂價、名額上限；只有第一張是推薦卡", async () => {
+    mock(null);
+    renderHome();
+    await screen.findByRole("heading", { level: 1 });
+    const sec = screen.getByRole("heading", { name: "熱門課程" }).closest("section")!;
+    const cards = [...sec.querySelectorAll(":scope ul > li")].map((li) => li.textContent!);
+    expect(cards).toHaveLength(4);
+    const expected: [string, string, string, string][] = [
+      ["晨間流動瑜伽", "王教練｜每週二、四 08:00–09:00 可單堂報名｜瑜伽教室", "NT$ 200／堂", "名額 15 人"],
+      ["皮拉提斯核心訓練", "陳教練｜每週六 10:00–11:00 可單堂報名｜瑜伽教室", "NT$ 250／堂", "名額 12 人"],
+      ["有氧舞蹈", "陳教練｜每週一、三 19:00–20:00 可單堂報名｜瑜伽教室", "NT$ 180／堂", "名額 20 人"],
+      ["飛輪燃脂", "林教練｜每週一、三 19:30–20:30 可單堂報名｜飛輪教室", "NT$ 250／堂", "名額 20 人"],
+    ];
+    expected.forEach((parts, i) => parts.forEach((p) => expect(cards[i]).toContain(p)));
+    expect(COURSES.filter((c) => c.featured).map((c) => c.name)).toEqual(["晨間流動瑜伽"]);
+    expect(sec.textContent).not.toMatch(/剩 \d+ 名|開放報名/);
+  });
+});
+
 describe("在場人數失敗", () => {
   it("取不到資料時顯示「更新失敗」，不影響其餘區塊", async () => {
     vi.mocked(api.GET).mockImplementation((async (path: string) => {

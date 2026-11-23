@@ -138,7 +138,7 @@ export function CoursesSection({ className }: { className?: string }) {
           </Link>
         )}
       </div>
-      <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[640px]:grid-cols-2 lg:grid-cols-3">
+      <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[640px]:grid-cols-2">
         {COURSES.map((c) => {
           const memberLinked = canGo(c.memberHref);
           return (
