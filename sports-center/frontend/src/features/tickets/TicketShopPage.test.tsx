@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
@@ -27,7 +27,8 @@ function setup() {
   render(<QueryClientProvider client={qc}><MemoryRouter><TicketShopPage /></MemoryRouter></QueryClientProvider>);
 }
 
-afterEach(() => { cleanup(); vi.resetAllMocks(); });
+const origScroll = Element.prototype.scrollIntoView;
+afterEach(() => { cleanup(); vi.resetAllMocks(); Element.prototype.scrollIntoView = origScroll; });
 
 const zoneOn = () => [...document.querySelectorAll("[data-highlighted]")].map((g) => g.getAttribute("data-zone"));
 
@@ -154,9 +155,17 @@ describe("TicketShopPage", () => {
   });
 });
 
-/** 模擬視窗寬度：wide=true 為 ≥1024px 雙欄。 */
+/** 模擬視窗寬度：wide=true 為 ≥1024px 雙欄。回傳的函式可在掛載後改變寬度並觸發 change 事件。 */
 function mockViewport(wide: boolean) {
-  window.matchMedia = ((q: string) => ({ matches: q.includes("min-width: 1024px") ? wide : false, media: q }) as MediaQueryList) as never;
+  let cur = wide;
+  const listeners = new Set<() => void>();
+  window.matchMedia = ((q: string) => ({
+    get matches() { return q.includes("min-width: 1024px") ? cur : false; },
+    media: q,
+    addEventListener: (_: string, f: () => void) => listeners.add(f),
+    removeEventListener: (_: string, f: () => void) => listeners.delete(f),
+  }) as unknown as MediaQueryList) as never;
+  return (next: boolean) => { cur = next; act(() => listeners.forEach((f) => f())); };
 }
 
 describe("TicketShopPage 雙欄版面（≥1024px）", () => {
@@ -221,6 +230,33 @@ describe("TicketShopPage 雙欄版面（≥1024px）", () => {
     expect(card("泳池月票").className).toContain("ring-member-accent");
     fireEvent.click(screen.getByRole("button", { name: "在地圖標示場地：泳池月票" }));
     expect(list.querySelectorAll("[data-map-marked]")).toHaveLength(0);
+  });
+
+  it("單欄標示 B1 票後拉寬進雙欄：側欄切到 B1 並高亮泳池；拉回單欄兩張圖都在", async () => {
+    const setWide = mockViewport(false);
+    mock([type(1), pool()], { 1: 1, 2: 1 });
+    setup();
+    await screen.findByRole("list", { name: "票券列表" });
+    fireEvent.click(screen.getByRole("button", { name: "在地圖標示場地：泳池月票" }));
+    expect(screen.queryByRole("tablist")).toBeNull();
+    setWide(true);
+    expect(screen.getByRole("tab", { name: "B1 泳池" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getAllByRole("img", { name: /樓層示意圖/ })).toHaveLength(1);
+    expect(zoneOn()).toEqual(["泳池"]);
+    setWide(false);
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.getAllByRole("img", { name: /樓層示意圖/ })).toHaveLength(2);
+    expect(zoneOn()).toEqual(["泳池"]);
+  });
+
+  it("票券網格 class：≥1200px 三欄與 lg 同用 rem 單位（px 的 min-[…] 在 Tailwind v4 排在 lg 之前會被蓋掉）", async () => {
+    mockViewport(true);
+    mock([type(1)], { 1: 1 });
+    setup();
+    const cls = (await screen.findByRole("list", { name: "票券列表" })).className;
+    expect(cls).toContain("lg:grid-cols-2");
+    expect(cls).toContain("min-[75rem]:grid-cols-3");
+    expect(cls).not.toMatch(/min-\[\d+px\]/);
   });
 
   it("雙欄時按標示不捲動；單欄時照舊捲到對應那張", async () => {

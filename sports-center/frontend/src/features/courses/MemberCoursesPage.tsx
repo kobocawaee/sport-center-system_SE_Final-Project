@@ -64,62 +64,62 @@ export default function MemberCoursesPage() {
       {list.data && sessions.length === 0 && <p className="m-0 text-muted-foreground">目前沒有開放報名的場次</p>}
       {/* ≥1024px 雙欄：左欄場次卡每列 2 張、右欄 4F 圖 sticky；<1024px 單欄、圖在列表最下方 */}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-      {sessions.length > 0 && (
-        <ul aria-label="課程場次列表" className="m-0 grid list-none grid-cols-1 gap-3 p-0 lg:grid-cols-2">
-          {sessions.map((s) => {
-            const when = sessionRangeLabel(s.start_at, s.end_at);
-            const full = (s.remaining_seats ?? 0) <= 0;
-            return (
-              <li key={s.id} className="min-w-0">
-                <Card
-                  data-map-marked={mapSession === s.id ? "true" : undefined}
-                  className={cn("h-full gap-2 p-4 member:p-6", mapSession === s.id && "border-member-accent ring-2 ring-member-accent")}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="m-0 text-lg font-bold">{s.course_name}</h2>
-                    <SeatBadge s={s} />
-                  </div>
-                  <p className="m-0 text-sm text-ink-muted">{when}｜{s.classroom_name}｜教練 {s.coach_name}</p>
-                  <p className="m-0"><span className="sr-only">您的價格 </span><strong>{money(s.amount_payable ?? 0)}</strong></p>
-                  <EnrollStatus s={s} />
-                  <div className="mt-auto flex flex-col gap-2 pt-1">
-                  <div>
-                    <MapPickButton
-                      kind="教室"
-                      target={`${s.classroom_name}（${s.course_name}）`}
-                      pressed={mapSession === s.id}
-                      onToggle={() => {
-                        const on = mapSession !== s.id;
-                        setMapSession(on ? s.id : null);
-                        // 單欄時地圖在列表下方：選了且對得到教室才捲過去；雙欄時地圖已在畫面側欄，不捲
-                        if (on && !wide && matchZone(FLOOR_MAPS["4F"], s.classroom_name)) scrollMapIntoView(mapRef.current);
-                      }}
-                    />
-                  </div>
-                  {!s.already_enrolled && !full && (
-                    <div>
-                      <Button asChild>
-                        <Link
-                          to={`/pay?source_type=enrollment&target=${s.id}&return_to=${encodeURIComponent(ENROLL_RETURN_TO)}`}
-                          aria-label={`報名 ${s.course_name} ${when}`}
-                        >
-                          報名
-                        </Link>
-                      </Button>
+        {sessions.length > 0 && (
+          <ul aria-label="課程場次列表" className="m-0 grid list-none grid-cols-1 gap-3 p-0 lg:grid-cols-2">
+            {sessions.map((s) => {
+              const when = sessionRangeLabel(s.start_at, s.end_at);
+              const full = (s.remaining_seats ?? 0) <= 0;
+              return (
+                <li key={s.id} className="min-w-0">
+                  <Card
+                    data-map-marked={mapSession === s.id ? "true" : undefined}
+                    className={cn("h-full gap-2 p-4 member:p-6", mapSession === s.id && "border-member-accent ring-2 ring-member-accent")}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="m-0 text-lg font-bold">{s.course_name}</h2>
+                      <SeatBadge s={s} />
                     </div>
-                  )}
-                  {!s.already_enrolled && full && <WaitlistAction session={s} onJoined={() => void qc.invalidateQueries({ queryKey: MEMBER_SESSIONS_KEY })}
-                    onStale={() => void qc.invalidateQueries({ queryKey: MEMBER_SESSIONS_KEY })} />}
-                  </div>
-                </Card>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <aside className="min-w-0 lg:sticky lg:top-24 lg:col-start-2">
-        <FloorMap floor="4F" highlight={mapRoom} sectionRef={mapRef} />
-      </aside>
+                    <p className="m-0 text-sm text-ink-muted">{when}｜{s.classroom_name}｜教練 {s.coach_name}</p>
+                    <p className="m-0"><span className="sr-only">您的價格 </span><strong>{money(s.amount_payable ?? 0)}</strong></p>
+                    <EnrollStatus s={s} />
+                    <div className="mt-auto flex flex-col gap-2 pt-1">
+                      <div>
+                        <MapPickButton
+                          kind="教室"
+                          target={`${s.classroom_name}（${s.course_name}）`}
+                          pressed={mapSession === s.id}
+                          onToggle={() => {
+                            const on = mapSession !== s.id;
+                            setMapSession(on ? s.id : null);
+                            // 單欄時地圖在列表下方：選了且對得到教室才捲過去；雙欄時地圖已在畫面側欄，不捲
+                            if (on && !wide && matchZone(FLOOR_MAPS["4F"], s.classroom_name)) scrollMapIntoView(mapRef.current);
+                          }}
+                        />
+                      </div>
+                      {!s.already_enrolled && !full && (
+                        <div>
+                          <Button asChild>
+                            <Link
+                              to={`/pay?source_type=enrollment&target=${s.id}&return_to=${encodeURIComponent(ENROLL_RETURN_TO)}`}
+                              aria-label={`報名 ${s.course_name} ${when}`}
+                            >
+                              報名
+                            </Link>
+                          </Button>
+                        </div>
+                      )}
+                      {!s.already_enrolled && full && <WaitlistAction session={s} onJoined={() => void qc.invalidateQueries({ queryKey: MEMBER_SESSIONS_KEY })}
+                        onStale={() => void qc.invalidateQueries({ queryKey: MEMBER_SESSIONS_KEY })} />}
+                    </div>
+                  </Card>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <aside className="min-w-0 lg:sticky lg:top-6 lg:col-start-2">
+          <FloorMap floor="4F" highlight={mapRoom} sectionRef={mapRef} />
+        </aside>
       </div>
     </div>
   );

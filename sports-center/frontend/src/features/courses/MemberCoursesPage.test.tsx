@@ -30,7 +30,9 @@ function setup(result: unknown) {
 
 describe("會員課程場次頁樓層圖", () => {
   const zoneOn = () => [...document.querySelectorAll("[data-highlighted]")].map((g) => g.getAttribute("data-zone"));
+  const origScroll = Element.prototype.scrollIntoView;
   afterEach(() => {
+    Element.prototype.scrollIntoView = origScroll;
     cleanup();
     vi.resetAllMocks();
   });

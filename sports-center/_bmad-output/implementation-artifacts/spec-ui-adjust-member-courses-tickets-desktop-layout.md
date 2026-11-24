@@ -69,3 +69,21 @@ context: []
 - 外框用 `ring-2`（box-shadow）而非 border-2，避免標示時卡片尺寸跳動。
 - 變異驗證：拿掉自動切樓層、課程頁雙欄捲動、兩頁外框標記，對應新測試皆失敗。票券頁「雙欄也捲動」變異存活，屬等價變異：雙欄不渲染 2F／B1 的 ref（為 null），`scrollMapIntoView(null)` 本來就不動作；真正的保護是結構（雙欄無 ref），課程頁則有測試擋住。
 - 未做瀏覽器實機目視（sticky 位置 `lg:top-24`、等高、3 欄 1200px 皆只靠 class 與 jsdom 測試）。
+
+### Review Findings
+
+- [x] [Review][Patch] 票券頁 ≥1200px 三欄無作用：`min-[1200px]`（px）在 Tailwind v4 輸出順序排在 `lg`（64rem）之前，被同特異性的 `lg:grid-cols-2` 蓋掉；改 `min-[75rem]:grid-cols-3` 並在瀏覽器確認 1440px 為 3 欄、卡片寬度不擠 [frontend/src/features/tickets/TicketShopPage.tsx:70]
+- [x] [Review][Patch] 側欄 `lg:top-24`（96px）過大：會員頁首非 sticky，捲動後地圖停在離視窗頂 96px；改 `lg:top-6` [frontend/src/features/tickets/TicketShopPage.tsx:109][frontend/src/features/courses/MemberCoursesPage.tsx:120]
+- [x] [Review][Patch] 票券頁單欄標示 B1 票後拉寬到 ≥1024px：`floor` 只在 `wide` 時才更新，側欄停在 2F，卡片有外框但可見那張圖沒有高亮 [frontend/src/features/tickets/TicketShopPage.tsx:55,91]
+- [x] [Review][Patch] `useWideLayout` 的 change 訂閱沒有任何測試：頁面測試的 matchMedia 假物件無 addEventListener/addListener，`subscribe` 永遠走空分支，刪掉訂閱測試仍全過 [frontend/src/features/floorMaps/useWideLayout.ts:6-22]
+- [x] [Review][Patch] 兩頁新測試把 `Element.prototype.scrollIntoView` 設成 spy 後未還原，可能影響同檔後續測試 [MemberCoursesPage.test.tsx:63,79,108][TicketShopPage.test.tsx]
+- [x] [Review][Patch] 新增的 grid 包裝內，`<ul>`、`<aside>`、卡片內容未重新縮排，開關標籤難對 [MemberCoursesPage.tsx:66-123][TicketShopPage.tsx:68-126]
+- [x] [Review][Defer] 側欄 sticky 無高度上限：矮視窗時票券頁「分頁＋圖」可能高過視窗，下半部捲不到 — deferred: 未驗證（medium）；在 1024×600 瀏覽器看側欄是否被截斷即可確認
+
+#### Rejected
+- 空狀態／載入中／錯誤時左欄空白、`lg:col-start-2`（3 層）：已知同意；`ul` 不存在時 aside 仍落在第 2 欄，版面正常（若拿掉 col-start-2 才會掉進第 1 欄）。
+- 手動切分頁後卡片外框與高亮樓層不同：使用者主動換層瀏覽，屬預期。
+- Tabs 測試用 `fireEvent.mouseDown` 脆弱：Radix 在 jsdom 本來就需要此寫法，改了反而更複雜。
+- `getSnapshot` 每次新建 MediaQueryList：成本可忽略，只有部分 mock 才有問題。
+- 草稿 html 不在 Code Map、與定稿文件矛盾、偏離未記入 deferred-work：已知同意，修法是改 spec／定稿文件；偏離請記進 PR 說明。
+- 雙欄票券頁「也捲動」變異存活、3 欄／等高／按鈕貼底無斷言：前者已知同意；後兩者 jsdom 無法驗，改在瀏覽器確認（見下方回報）。
