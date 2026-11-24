@@ -901,3 +901,7 @@
 ## Deferred from: code review of spec-ui-adjust-home-carousel-floor-maps (2026-11-22)
 
 - 首頁營業資訊的「營業時間」現為「各場館開放時間不同，詳見場館設施」，沒有實際時段。原「每日 06:00–22:00」與場館卡矛盾（泳池 21:00 關）才移除；是否補「最早～最晚」區間由人決定。
+
+## Deferred from: code review of spec-ui-adjust-member-courses-tickets-desktop-layout (2026-11-24)
+
+- 課程／票券頁側欄 `lg:sticky` 沒有高度上限；矮視窗（約 1024×600）時，票券頁「樓層分頁＋圖」可能高過視窗而下半部捲不到。未驗證（若成立為 medium）；以瀏覽器 1024×600 檢視側欄是否被截斷即可確認，成立再加 `max-h`＋`overflow-y-auto`。

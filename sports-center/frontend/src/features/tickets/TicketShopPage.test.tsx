@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
@@ -27,11 +27,12 @@ function setup() {
   render(<QueryClientProvider client={qc}><MemoryRouter><TicketShopPage /></MemoryRouter></QueryClientProvider>);
 }
 
-afterEach(() => { cleanup(); vi.resetAllMocks(); });
+const origScroll = Element.prototype.scrollIntoView;
+afterEach(() => { cleanup(); vi.resetAllMocks(); Element.prototype.scrollIntoView = origScroll; });
+
+const zoneOn = () => [...document.querySelectorAll("[data-highlighted]")].map((g) => g.getAttribute("data-zone"));
 
 describe("TicketShopPage 樓層圖", () => {
-  const zoneOn = () => [...document.querySelectorAll("[data-highlighted]")].map((g) => g.getAttribute("data-zone"));
-
   it("顯示 2F 與 B1 兩張地圖（含內部設施）；選健身房票種高亮 2F 健身房，選泳池票種高亮 B1 泳池", async () => {
     mock([type(1), type(2, { venue_name: "泳池", name: "泳池月票" })], { 1: 1000, 2: 1000 });
     setup();
@@ -151,5 +152,130 @@ describe("TicketShopPage", () => {
     expect(await screen.findByRole("button", { name: "付款成功" })).toBeTruthy();
     expect(screen.getByText("10 次計次卡")).toBeTruthy();
     expect(screen.getByText("NT$ 500")).toBeTruthy();
+  });
+});
+
+/** 模擬視窗寬度：wide=true 為 ≥1024px 雙欄。回傳的函式可在掛載後改變寬度並觸發 change 事件。 */
+function mockViewport(wide: boolean) {
+  let cur = wide;
+  const listeners = new Set<() => void>();
+  window.matchMedia = ((q: string) => ({
+    get matches() { return q.includes("min-width: 1024px") ? cur : false; },
+    media: q,
+    addEventListener: (_: string, f: () => void) => listeners.add(f),
+    removeEventListener: (_: string, f: () => void) => listeners.delete(f),
+  }) as unknown as MediaQueryList) as never;
+  return (next: boolean) => { cur = next; act(() => listeners.forEach((f) => f())); };
+}
+
+describe("TicketShopPage 雙欄版面（≥1024px）", () => {
+  const original = window.matchMedia;
+  afterEach(() => { window.matchMedia = original; });
+  const pool = () => type(2, { venue_name: "泳池", name: "泳池月票" });
+
+  it("側欄只有一張圖＋2F／B1 分頁（預設 2F）；點 B1 分頁切圖，方向鍵可切換", async () => {
+    mockViewport(true);
+    mock([type(1), pool()], { 1: 1, 2: 1 });
+    setup();
+    await screen.findByRole("list", { name: "票券列表" });
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((x) => x.textContent)).toEqual(["2F 健身房", "B1 泳池"]);
+    expect(screen.getByRole("tablist", { name: "選擇樓層" })).toBeTruthy();
+    expect(tabs[0].getAttribute("aria-selected")).toBe("true");
+    expect(screen.getAllByRole("img", { name: /樓層示意圖/ })).toHaveLength(1);
+    expect(screen.getByRole("img", { name: /^2F 樓層示意圖/ })).toBeTruthy();
+    tabs[0].focus();
+    fireEvent.keyDown(tabs[0], { key: "ArrowRight" }); // 方向鍵：移到 B1 並啟用
+    await waitFor(() => expect(screen.getByRole("tab", { name: "B1 泳池" }).getAttribute("aria-selected")).toBe("true"));
+    expect(screen.getByRole("img", { name: /^B1 樓層示意圖/ })).toBeTruthy();
+    expect(screen.queryByRole("img", { name: /^2F 樓層示意圖/ })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("tab", { name: "B1 泳池" }), { key: "ArrowLeft" });
+    await waitFor(() => expect(screen.getByRole("img", { name: /^2F 樓層示意圖/ })).toBeTruthy());
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "B1 泳池" }), { button: 0, ctrlKey: false }); // 滑鼠點擊同樣可切
+    expect(screen.getByRole("img", { name: /^B1 樓層示意圖/ })).toBeTruthy();
+  });
+
+  it("按 B1 的票：自動切到 B1 並標示泳池；按回 2F 的票切回 2F；對不到樓層的票不改樓層", async () => {
+    mockViewport(true);
+    mock([type(1), pool(), type(3, { venue_name: "不明場地", name: "怪票" })], { 1: 1, 2: 1, 3: 1 });
+    setup();
+    await screen.findByRole("list", { name: "票券列表" });
+    fireEvent.click(screen.getByRole("button", { name: "在地圖標示場地：泳池月票" }));
+    expect(screen.getByRole("tab", { name: "B1 泳池" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("img", { name: /^B1 樓層示意圖/ })).toBeTruthy();
+    expect(zoneOn()).toEqual(["泳池"]);
+    fireEvent.click(screen.getByRole("button", { name: "在地圖標示場地：票種1" }));
+    expect(screen.getByRole("tab", { name: "2F 健身房" }).getAttribute("aria-selected")).toBe("true");
+    expect(zoneOn()).toEqual(["健身房"]);
+    fireEvent.click(screen.getByRole("button", { name: "在地圖標示場地：泳池月票" }));
+    fireEvent.click(screen.getByRole("button", { name: "在地圖標示場地：怪票" })); // 對不到：停在 B1，只換按下狀態
+    expect(screen.getByRole("tab", { name: "B1 泳池" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("button", { name: "在地圖標示場地：怪票" }).getAttribute("aria-pressed")).toBe("true");
+    expect(zoneOn()).toEqual([]);
+  });
+
+  it("被標示的卡片有萊姆綠外框；切換到另一張或取消後移到該張／消失", async () => {
+    mockViewport(true);
+    mock([type(1), pool()], { 1: 1, 2: 1 });
+    setup();
+    const list = await screen.findByRole("list", { name: "票券列表" });
+    const card = (n: string) => within(list).getByRole("heading", { name: n }).closest("[data-slot=card]") as HTMLElement;
+    expect(list.querySelectorAll("[data-map-marked]")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "在地圖標示場地：票種1" }));
+    expect(card("票種1").getAttribute("data-map-marked")).toBe("true");
+    expect(card("票種1").className).toContain("ring-member-accent");
+    expect(card("泳池月票").getAttribute("data-map-marked")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "在地圖標示場地：泳池月票" }));
+    expect(card("票種1").getAttribute("data-map-marked")).toBeNull();
+    expect(card("泳池月票").className).toContain("ring-member-accent");
+    fireEvent.click(screen.getByRole("button", { name: "在地圖標示場地：泳池月票" }));
+    expect(list.querySelectorAll("[data-map-marked]")).toHaveLength(0);
+  });
+
+  it("單欄標示 B1 票後拉寬進雙欄：側欄切到 B1 並高亮泳池；拉回單欄兩張圖都在", async () => {
+    const setWide = mockViewport(false);
+    mock([type(1), pool()], { 1: 1, 2: 1 });
+    setup();
+    await screen.findByRole("list", { name: "票券列表" });
+    fireEvent.click(screen.getByRole("button", { name: "在地圖標示場地：泳池月票" }));
+    expect(screen.queryByRole("tablist")).toBeNull();
+    setWide(true);
+    expect(screen.getByRole("tab", { name: "B1 泳池" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getAllByRole("img", { name: /樓層示意圖/ })).toHaveLength(1);
+    expect(zoneOn()).toEqual(["泳池"]);
+    setWide(false);
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.getAllByRole("img", { name: /樓層示意圖/ })).toHaveLength(2);
+    expect(zoneOn()).toEqual(["泳池"]);
+  });
+
+  it("票券網格 class：≥1200px 三欄與 lg 同用 rem 單位（px 的 min-[…] 在 Tailwind v4 排在 lg 之前會被蓋掉）", async () => {
+    mockViewport(true);
+    mock([type(1)], { 1: 1 });
+    setup();
+    const cls = (await screen.findByRole("list", { name: "票券列表" })).className;
+    expect(cls).toContain("lg:grid-cols-2");
+    expect(cls).toContain("min-[75rem]:grid-cols-3");
+    expect(cls).not.toMatch(/min-\[\d+px\]/);
+  });
+
+  it("雙欄時按標示不捲動；單欄時照舊捲到對應那張", async () => {
+    const spy = vi.fn();
+    Element.prototype.scrollIntoView = spy;
+    mockViewport(true);
+    mock([type(1), pool()], { 1: 1, 2: 1 });
+    setup();
+    await screen.findByRole("list", { name: "票券列表" });
+    fireEvent.click(screen.getByRole("button", { name: "在地圖標示場地：泳池月票" }));
+    expect(spy).not.toHaveBeenCalled();
+    cleanup();
+    mockViewport(false);
+    mock([type(1), pool()], { 1: 1, 2: 1 });
+    setup();
+    await screen.findByRole("list", { name: "票券列表" });
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.getAllByRole("img", { name: /樓層示意圖/ })).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "在地圖標示場地：泳池月票" }));
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>課程與票券版面草稿</title>
+<!-- 草稿（2026-11-23）：會員「課程」「購買票券」桌面多欄版面提案。≥1024px 左側卡片格＋右側固定樓層圖；<1024px 單欄往下排。
+     資料取自目前 seed-demo；色彩取自 DESIGN.md 會員端 token。僅供討論，非定稿設計。 -->
+<style>
+  :root{
+    --brand:#0F766E; --ink:#0F172A; --ink-muted:#475569; --border:#E2E8F0;
+    --primary:#C2410C; --primary-strong:#7C2D12; --bg:#FFF7ED; --accent:#BEF264; --muted:#52525B;
+    --success:#15803D; --focus:#1D4ED8; --water:#DBEAFE; --water-ink:#1E3A8A; --area:#F8FAFC;
+    --font:'Noto Sans TC','Inter',system-ui,sans-serif; --num:'Inter','Noto Sans TC',sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:400 16px/1.6 var(--font);color:var(--ink);background:var(--bg)}
+  :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+  .note{background:#FEF3C7;color:#92400E;font-size:13px;text-align:center;padding:6px 16px}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+  @media (min-width:1024px){.wrap{padding:0 24px}}
+
+  header{background:#fff;border-bottom:1px solid var(--border)}
+  header .wrap{display:flex;align-items:center;gap:24px;height:64px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700}
+  .logo-mark{width:40px;height:40px;border-radius:10px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:800}
+  header nav{display:flex;gap:4px;flex:1}
+  header nav button{background:none;border:0;font:500 16px var(--font);color:var(--ink);padding:8px 12px;border-bottom:3px solid transparent;cursor:pointer;min-height:44px}
+  header nav button[aria-current="page"]{font-weight:700;border-bottom-color:var(--brand);color:var(--brand)}
+  header .who{color:var(--ink-muted);font-size:14px}
+  @media (max-width:639px){header .who{display:none} header .wrap{gap:12px}}
+
+  main{padding:32px 0 64px}
+  h1{font-size:28px;font-weight:800;margin:0 0 4px}
+  .lead{color:var(--muted);margin:0 0 20px}
+
+  /* 版面：手機／平板單欄，桌面左右兩欄 */
+  .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+  @media (min-width:1024px){
+    .layout{grid-template-columns:minmax(0,1fr) 340px;align-items:start}
+    .side{position:sticky;top:16px}
+  }
+
+  .grid{list-style:none;margin:0;padding:0;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+  @media (min-width:1024px){
+    .grid.courses{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .grid.tickets{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media (min-width:1200px){.grid.tickets{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+  .card{background:#fff;border:1px solid var(--border);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:8px;height:100%}
+  .card h2{font-size:18px;font-weight:800;margin:0}
+  .card .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .badge{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;background:#DCFCE7;color:#166534}
+  .meta{color:var(--ink-muted);font-size:14px;margin:0}
+  .price{font:700 20px var(--num);margin:4px 0 0}
+  .price small{font:400 13px var(--font);color:var(--ink-muted);display:block}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:8px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;font:700 15px var(--font);cursor:pointer;border:2px solid transparent}
+  .btn-primary{background:var(--primary);color:#fff;flex:1}
+  .btn-primary:hover{background:var(--primary-strong)}
+  .btn-map{background:#fff;color:var(--ink);border-color:var(--border)}
+  .btn-map[aria-pressed="true"]{background:var(--accent);border-color:#65A30D}
+  .card.on{border-color:#65A30D;box-shadow:0 0 0 2px var(--accent)}
+
+  .panel{background:#fff;border:1px solid var(--border);border-radius:16px;padding:16px}
+  .panel h2{font-size:16px;margin:0 0 4px}
+  .panel .hint{font-size:13px;color:var(--ink-muted);margin:0 0 10px}
+  .floor-tabs{display:flex;gap:6px;margin-bottom:10px}
+  .floor-tabs button{flex:1;min-height:40px;border-radius:999px;border:1px solid var(--border);background:#fff;font:600 14px var(--font);cursor:pointer}
+  .floor-tabs button[aria-selected="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+  svg text{font-family:var(--font)}
+  .z{fill:var(--area);stroke:#94A3B8;stroke-width:1.5}
+  .z.water{fill:var(--water)}
+  .z.hit{fill:var(--accent);stroke:#4D7C0F;stroke-width:3}
+  .legend{font-size:12px;color:var(--ink-muted);margin:8px 0 0}
+
+  .mobile-only{display:none}
+  @media (max-width:1023px){.mobile-only{display:block}}
+  .ann{font-size:13px;color:#92400E;background:#FEF3C7;border-radius:8px;padding:8px 12px;margin:0 0 16px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="note">草稿：版面示意，非定稿設計。可切換上方「課程」「購買票券」；把視窗縮小到 1024px 以下看手機排法。</div>
+<header>
+  <div class="wrap">
+    <div class="logo"><span class="logo-mark">運</span><span>運動中心</span></div>
+    <nav aria-label="草稿頁面切換">
+      <button type="button" data-view="courses" aria-current="page">課程</button>
+      <button type="button" data-view="tickets">購買票券</button>
+    </nav>
+    <span class="who">示範會員（M000001）</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- ===== 課程 ===== -->
+  <section id="view-courses" aria-labelledby="h-courses">
+    <h1 id="h-courses">課程場次</h1>
+    <p class="lead">選擇想上的課程場次報名，按「在地圖標示教室」可看教室位置。</p>
+    <p class="ann mobile-only">目前是窄螢幕版面：卡片一張一張往下排，樓層圖在最下面。</p>
+    <div class="layout">
+      <ul class="grid courses" aria-label="課程場次列表" id="course-list"></ul>
+      <aside class="side" aria-labelledby="h-map4">
+        <div class="panel" id="map-panel-courses">
+          <h2 id="h-map4">4F 樓層圖</h2>
+          <p class="hint">示意，非實際配置</p>
+          <div id="map4"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ===== 購買票券 ===== -->
+  <section id="view-tickets" aria-labelledby="h-tickets" hidden>
+    <h1 id="h-tickets">購買票券</h1>
+    <p class="lead">票券於購買日起生效，入場時出示 QR code 即可。</p>
+    <p class="ann mobile-only">目前是窄螢幕版面：卡片一張一張往下排，樓層圖在最下面。</p>
+    <div class="layout">
+      <ul class="grid tickets" aria-label="票券列表" id="ticket-list"></ul>
+      <aside class="side" aria-labelledby="h-mapT">
+        <div class="panel" id="map-panel-tickets">
+          <h2 id="h-mapT">樓層圖</h2>
+          <p class="hint">示意，非實際配置</p>
+          <div class="floor-tabs" role="tablist" aria-label="樓層">
+            <button type="button" role="tab" id="tab-2F" aria-controls="mapT" aria-selected="true">2F 健身房</button>
+            <button type="button" role="tab" id="tab-B1" aria-controls="mapT" aria-selected="false">B1 泳池</button>
+          </div>
+          <div id="mapT" role="tabpanel" aria-labelledby="tab-2F"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<script>
+const COURSES = [
+  {name:"晨間流動瑜伽", left:15, when:"11/24（二）08:00–09:00", room:"瑜伽教室", coach:"王教練", price:200},
+  {name:"有氧舞蹈", left:20, when:"11/25（三）19:00–20:00", room:"瑜伽教室", coach:"陳教練", price:180},
+  {name:"飛輪燃脂", left:20, when:"11/25（三）19:30–20:30", room:"飛輪教室", coach:"林教練", price:250},
+  {name:"皮拉提斯核心訓練", left:12, when:"11/28（六）10:00–11:00", room:"瑜伽教室", coach:"陳教練", price:250},
+];
+const TICKETS = [
+  {name:"健身房單次票", kind:"單次票", venue:"健身房", floor:"2F", extra:"", days:1, price:150},
+  {name:"健身房10次卡", kind:"次數卡", venue:"健身房", floor:"2F", extra:"10 次，", days:90, price:1000},
+  {name:"泳池單次票", kind:"單次票", venue:"泳池", floor:"B1", extra:"", days:1, price:150},
+  {name:"泳池月票", kind:"月票", venue:"泳池", floor:"B1", extra:"", days:30, price:1500},
+];
+const MAPS = {
+  "4F": [{n:"瑜伽教室",x:12,y:20,w:138,h:200},{n:"飛輪教室",x:158,y:20,w:132,h:200}],
+  "2F": [{n:"健身房",x:12,y:20,w:278,h:200,parts:["有氧區","重量訓練區","自由重量區","伸展區"]}],
+  "B1": [{n:"泳池",x:12,y:20,w:278,h:200,water:true,parts:["標準水道","兒童戲水區"]}],
+};
+const money = n => "NT$ " + n.toLocaleString("en-US");
+
+function mapSvg(floor, hit){
+  const zones = MAPS[floor].map(z=>{
+    const on = z.n===hit;
+    let inner = "";
+    if(z.parts){
+      inner = z.parts.map((p,i)=>{
+        const px = z.x+8+(i%2)*(z.w/2-4), py = z.y+34+Math.floor(i/2)*78, pw = z.w/2-12, ph = 70;
+        return `<rect x="${px}" y="${py}" width="${pw}" height="${ph}" rx="6" fill="#fff" fill-opacity=".7" stroke="#CBD5E1"/>
+                <text x="${px+pw/2}" y="${py+ph/2+5}" text-anchor="middle" font-size="13" fill="#334155">${p}</text>`;
+      }).join("");
+    }
+    const ty = z.parts ? z.y+24 : z.y+z.h/2+6;
+    return `<g><rect class="z${z.water?" water":""}${on?" hit":""}" x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="8"/>
+      ${inner}<text x="${z.x+z.w/2}" y="${ty}" text-anchor="middle" font-size="17" font-weight="700" fill="#0F172A">${on?"✓ ":""}${z.n}</text></g>`;
+  }).join("");
+  return `<svg viewBox="0 0 302 300" width="100%" role="img" aria-label="${floor} 樓層圖${hit?"，已標示"+hit:""}">
+    <text x="12" y="14" font-size="14" font-weight="800" fill="#0F766E">${floor}</text>
+    ${zones}
+    <rect x="12" y="232" width="86" height="56" rx="6" fill="#E2E8F0"/><text x="55" y="265" text-anchor="middle" font-size="13" fill="#334155">電梯</text>
+    <rect x="106" y="232" width="86" height="56" rx="6" fill="#E2E8F0"/><text x="149" y="265" text-anchor="middle" font-size="13" fill="#334155">廁所</text>
+    <rect x="200" y="232" width="90" height="56" rx="6" fill="#E2E8F0"/><text x="245" y="265" text-anchor="middle" font-size="13" fill="#334155">樓梯</text>
+  </svg>`;
+}
+
+const isNarrow = () => matchMedia("(max-width:1023px)").matches;
+const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+function bringIntoView(el){ if(isNarrow()) el.scrollIntoView({behavior: reduce()?"auto":"smooth", block:"start"}); }
+
+/* 課程 */
+let courseHit = null;
+function renderCourses(){
+  document.getElementById("course-list").innerHTML = COURSES.map((c,i)=>`
+    <li><article class="card${courseHit===i?" on":""}" aria-labelledby="c${i}">
+      <div class="row"><h2 id="c${i}">${c.name}</h2><span class="badge">剩 ${c.left} 名</span></div>
+      <p class="meta">${c.when}<br>${c.room}｜教練 ${c.coach}</p>
+      <p class="price">${money(c.price)}<small>您的價格</small></p>
+      <div class="actions">
+        <button type="button" class="btn btn-map" aria-pressed="${courseHit===i}" data-c="${i}">${courseHit===i?"✓ ":""}在地圖標示教室</button>
+        <button type="button" class="btn btn-primary">報名</button>
+      </div>
+    </article></li>`).join("");
+  document.getElementById("map4").innerHTML = mapSvg("4F", courseHit===null?null:COURSES[courseHit].room);
+}
+document.getElementById("course-list").addEventListener("click", e=>{
+  const b = e.target.closest("[data-c]"); if(!b) return;
+  const i = +b.dataset.c; courseHit = courseHit===i ? null : i; renderCourses();
+  if(courseHit!==null) bringIntoView(document.getElementById("map-panel-courses"));
+});
+
+/* 票券 */
+let ticketHit = null, floor = "2F";
+function renderTickets(){
+  document.getElementById("ticket-list").innerHTML = TICKETS.map((t,i)=>`
+    <li><article class="card${ticketHit===i?" on":""}" aria-labelledby="t${i}">
+      <h2 id="t${i}">${t.name}</h2>
+      <p class="meta">${t.kind}｜${t.venue}（${t.floor}）<br>${t.extra}自購買日起 ${t.days} 天內有效</p>
+      <p class="price">${money(t.price)}</p>
+      <div class="actions">
+        <button type="button" class="btn btn-map" aria-pressed="${ticketHit===i}" data-t="${i}">${ticketHit===i?"✓ ":""}在地圖標示場地</button>
+        <button type="button" class="btn btn-primary">購買</button>
+      </div>
+    </article></li>`).join("");
+  for(const f of ["2F","B1"]){
+    const tab = document.getElementById("tab-"+f);
+    tab.setAttribute("aria-selected", f===floor); tab.tabIndex = f===floor?0:-1;
+  }
+  const panel = document.getElementById("mapT");
+  panel.setAttribute("aria-labelledby","tab-"+floor);
+  panel.innerHTML = mapSvg(floor, ticketHit===null?null:TICKETS[ticketHit].venue);
+}
+document.getElementById("ticket-list").addEventListener("click", e=>{
+  const b = e.target.closest("[data-t]"); if(!b) return;
+  const i = +b.dataset.t; ticketHit = ticketHit===i ? null : i;
+  if(ticketHit!==null) floor = TICKETS[i].floor;   // 自動切到該票券的樓層
+  renderTickets();
+  if(ticketHit!==null) bringIntoView(document.getElementById("map-panel-tickets"));
+});
+document.querySelector(".floor-tabs").addEventListener("click", e=>{
+  const b = e.target.closest("[role=tab]"); if(!b) return;
+  floor = b.id.slice(4); renderTickets();
+});
+document.querySelector(".floor-tabs").addEventListener("keydown", e=>{
+  if(e.key!=="ArrowLeft" && e.key!=="ArrowRight") return;
+  floor = floor==="2F" ? "B1" : "2F"; renderTickets(); document.getElementById("tab-"+floor).focus();
+});
+
+/* 草稿頁面切換 */
+document.querySelector("header nav").addEventListener("click", e=>{
+  const b = e.target.closest("[data-view]"); if(!b) return;
+  document.querySelectorAll("header nav button").forEach(x=>x.removeAttribute("aria-current"));
+  b.setAttribute("aria-current","page");
+  document.getElementById("view-courses").hidden = b.dataset.view!=="courses";
+  document.getElementById("view-tickets").hidden = b.dataset.view!=="tickets";
+});
+
+renderCourses(); renderTickets();
+</script>
+</body>
+</html>
