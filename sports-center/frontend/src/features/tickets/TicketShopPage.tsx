@@ -3,10 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 import { ApiError, messageForError } from "../../shared/errors";
 import { FloorMap } from "../floorMaps/FloorMap";
 import { FLOOR_MAPS, matchZone } from "../floorMaps/floorMapData";
 import { MapPickButton, scrollMapIntoView } from "../floorMaps/MapPickButton";
+import { useWideLayout } from "../floorMaps/useWideLayout";
 import { SHOP_TICKETS_KEY, fetchShopPrice, listActiveTicketTypes, shopPriceKey, type TicketTypeOut } from "./ticketShopApi";
 
 /** 付款後回「我的紀錄」的票券與入場分頁，立即看到啟用日、到期日與剩餘次數（UC-19 第 6 步，Story 5.10）。 */
@@ -48,26 +51,33 @@ export default function TicketShopPage() {
   const [mapTicket, setMapTicket] = useState<number | null>(null); // 目前在地圖標示場地的票種
   const map2F = useRef<HTMLElement>(null);
   const mapB1 = useRef<HTMLElement>(null);
+  const wide = useWideLayout();
+  const [floor, setFloor] = useState<"2F" | "B1">("2F"); // 雙欄時側欄顯示哪一層
   const mapVenue = types.find((t) => t.id === mapTicket)?.venue_name;
   const prices = useQueries({
     queries: types.map((t) => ({ queryKey: shopPriceKey(t.id), queryFn: () => fetchShopPrice(t.id), retry: false, refetchOnMount: "always" as const })),
   });
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-content-member flex-col gap-4">
       <h1 ref={h1Ref} tabIndex={-1} className="m-0 text-display-member outline-none">購買票券</h1>
       {list.isLoading && <p className="m-0">載入中…</p>}
       {list.error && <p role="alert" className="m-0 text-destructive">{messageForError(asError(list.error))}</p>}
       {list.data && types.length === 0 && <p className="m-0 text-muted-foreground">目前沒有上架的票券</p>}
+      {/* ≥1024px 雙欄：左欄票券卡每列 2 張（≥1200px 3 張）、右欄單張樓層圖＋2F／B1 分頁；<1024px 單欄、兩張圖在列表下方 */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
       {types.length > 0 && (
-        <ul aria-label="票券列表" className="m-0 flex list-none flex-col gap-3 p-0">
+        <ul aria-label="票券列表" className="m-0 grid list-none grid-cols-1 gap-3 p-0 lg:grid-cols-2 min-[1200px]:grid-cols-3">
           {types.map((t, i) => (
-            <li key={t.id}>
-              <Card className="gap-2 p-4 member:p-6">
+            <li key={t.id} className="min-w-0">
+              <Card
+                data-map-marked={mapTicket === t.id ? "true" : undefined}
+                className={cn("h-full gap-2 p-4 member:p-6", mapTicket === t.id && "border-member-accent ring-2 ring-member-accent")}
+              >
                 <h2 className="m-0 text-lg font-bold">{t.name}</h2>
                 <p className="m-0 text-sm text-ink-muted">{detail(t)}</p>
                 <p className="m-0"><Price t={t} amount={prices[i]?.data} error={prices[i]?.error} loading={!!prices[i]?.isLoading} /></p>
-                <div className="flex flex-wrap gap-2">
+                <div className="mt-auto flex flex-wrap gap-2 pt-1">
                   <MapPickButton
                     kind="場地"
                     target={t.name}
@@ -75,8 +85,11 @@ export default function TicketShopPage() {
                     onToggle={() => {
                       const on = mapTicket !== t.id;
                       setMapTicket(on ? t.id : null);
-                      // 兩張圖都在列表下方：捲到有對應場地的那一張（對不到就沒有高亮，不必捲）
-                      if (on) scrollMapIntoView(matchZone(FLOOR_MAPS["2F"], t.venue_name) ? map2F.current : matchZone(FLOOR_MAPS["B1"], t.venue_name) ? mapB1.current : null);
+                      if (!on) return;
+                      const f: "2F" | "B1" | null = matchZone(FLOOR_MAPS["2F"], t.venue_name) ? "2F" : matchZone(FLOOR_MAPS["B1"], t.venue_name) ? "B1" : null;
+                      if (!f) return; // 對不到樓層：只切換按下狀態，不改樓層、不捲動
+                      if (wide) setFloor(f); // 雙欄：側欄自動切到該層，圖已在畫面上不捲
+                      else scrollMapIntoView(f === "2F" ? map2F.current : mapB1.current); // 單欄：兩張圖在列表下方，捲到那一張
                     }}
                   />
                   <Button asChild>
@@ -93,8 +106,24 @@ export default function TicketShopPage() {
           ))}
         </ul>
       )}
-      <FloorMap floor="2F" highlight={mapVenue} sectionRef={map2F} />
-      <FloorMap floor="B1" highlight={mapVenue} sectionRef={mapB1} />
+      <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:col-start-2">
+        {wide ? (
+          <Tabs value={floor} onValueChange={(v) => setFloor(v as "2F" | "B1")}>
+            <TabsList aria-label="選擇樓層">
+              <TabsTrigger value="2F">2F 健身房</TabsTrigger>
+              <TabsTrigger value="B1">B1 泳池</TabsTrigger>
+            </TabsList>
+            <TabsContent value="2F"><FloorMap floor="2F" highlight={mapVenue} /></TabsContent>
+            <TabsContent value="B1"><FloorMap floor="B1" highlight={mapVenue} /></TabsContent>
+          </Tabs>
+        ) : (
+          <>
+            <FloorMap floor="2F" highlight={mapVenue} sectionRef={map2F} />
+            <FloorMap floor="B1" highlight={mapVenue} sectionRef={mapB1} />
+          </>
+        )}
+      </aside>
+      </div>
     </div>
   );
 }

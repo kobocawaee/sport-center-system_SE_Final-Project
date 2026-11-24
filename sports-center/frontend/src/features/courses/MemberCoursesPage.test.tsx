@@ -89,6 +89,40 @@ describe("會員課程場次頁樓層圖", () => {
     }
   });
 
+  it("被標示的場次卡有萊姆綠外框，取消後消失", async () => {
+    setup(res(200, [session(7, 2, 200, { classroom_name: "瑜伽教室" }), session(8, 2, 200, { classroom_name: "飛輪教室", course_name: "飛輪燃脂" })]));
+    const list = await screen.findByRole("list", { name: "課程場次列表" });
+    const btn = screen.getByRole("button", { name: /^在地圖標示教室：瑜伽教室/ });
+    expect(list.querySelectorAll("[data-map-marked]")).toHaveLength(0);
+    fireEvent.click(btn);
+    const marked = list.querySelectorAll("[data-map-marked]");
+    expect(marked).toHaveLength(1);
+    expect(marked[0].className).toContain("ring-member-accent");
+    expect(btn.closest("[data-slot=card]")).toBe(marked[0]);
+    fireEvent.click(btn);
+    expect(list.querySelectorAll("[data-map-marked]")).toHaveLength(0);
+  });
+
+  it("雙欄（≥1024px）時按標示不捲動；單欄時捲動", async () => {
+    const spy = vi.fn();
+    Element.prototype.scrollIntoView = spy;
+    const original = window.matchMedia;
+    try {
+      for (const wide of [true, false]) {
+        spy.mockClear();
+        window.matchMedia = ((q: string) => ({ matches: q.includes("min-width: 1024px") ? wide : false, media: q }) as MediaQueryList) as never;
+        setup(res(200, [session(7, 2, 200, { classroom_name: "瑜伽教室" })]));
+        await screen.findByRole("list", { name: "課程場次列表" });
+        fireEvent.click(screen.getByRole("button", { name: /^在地圖標示教室：瑜伽教室/ }));
+        expect(spy).toHaveBeenCalledTimes(wide ? 0 : 1);
+        expect(zoneOn()).toEqual(["瑜伽教室"]); // 不捲動但仍高亮
+        cleanup();
+      }
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it("教室名稱對不到地圖：不高亮、不報錯", async () => {
     setup(res(200, [session(7, 2, 200, { classroom_name: "多功能教室" })]));
     await screen.findByRole("list", { name: "課程場次列表" });
