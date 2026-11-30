@@ -20,7 +20,7 @@
 ## Requirements & Constraints
 
 - 所有權限檢查在伺服器端；會員只能存取自己的資料（NFR-5）。
-- 所有日期時間以台北時間（Asia/Taipei, UTC+8）為準；測試環境可模擬系統時間；規則參數集中管理（NFR-8、NFR-10）。
+- 所有日期時間以台北時間（Asia/Taipei, UTC+8）為準；測試環境可模擬系統時間；規則參數集中管理（NFR-7、NFR-9）。
 - 密碼 ≥8 碼、含英文與數字，以 argon2 雜湊，不得明文儲存或寫入日誌（NFR-3）。
 - 瀏覽器支援最新 Chrome／Edge 桌面版；首頁在手機寬度版面不破（NFR-4 骨架）。
 - 測試分 `unit`／`integration`／`concurrency`，以 `R<n>` 標記對應規則；測試連真 PostgreSQL（`sports_test`），不用 SQLite。

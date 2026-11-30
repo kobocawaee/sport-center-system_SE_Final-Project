@@ -26,7 +26,7 @@ context: []
 - 會員帶 `member`：等於自己的 `member_no` 視為本人（無害）；其他任何值（含不存在的編號）一律 403 `FORBIDDEN`、不回資料，不洩漏他人是否存在。會員可用 `date_from`／`date_to`／`source_type`，均只作用於本人資料。
 - 分頁：`limit`（1～100，預設 50）、`offset`（≥0，預設 0）；排序固定 `created_at DESC, id DESC`。回應 `{items, total, limit, offset}`，`total` 為符合條件的總筆數。無無限捲動。
 - 每筆含：`id`、`created_at`（`TaipeiDatetime`）、`member_no`、`member_name`、`source_type`、`source_id`、`type`（`payment|refund`）、`method`（`online_sim|counter`）、`amount`、`staff_name`（無經手員工則為 `null`）。
-- 只有 GET 與既有的 POST，不新增 PUT／PATCH／DELETE（NFR-7）；以路由測試固定 `/api/v1/payments*` 的 HTTP 方法集合。
+- 只有 GET 與既有的 POST，不新增 PUT／PATCH／DELETE（NFR-6）；以路由測試固定 `/api/v1/payments*` 的 HTTP 方法集合。
 - 權限矩陣：在 `test_permission_matrix.py` 的 `SPLIT` 加 `GET /api/v1/payments` 一列（guest 401、member／member_other／front_desk／ops_manager 200、coach／sys_admin 403）。
 - 前端「我的紀錄」`/m/records`：shadcn `Tabs`（`aria-label="我的紀錄分頁"`），分頁以 `RECORD_TABS` 陣列註冊（`{value, label, permission, Component}`），後續 Story 只需在陣列加一項；目前只有「付款紀錄」。分頁以 `?tab=` 同步，未知值退回第一個可見分頁；僅對具該分頁權限鍵者顯示。付款紀錄分頁：表格（時間、類型、來源、金額、方式）；空狀態「尚無付款紀錄」。
 - `MemberShell`：依 EXPERIENCE.md 順序「…｜我的紀錄｜通知｜QR｜帳號」。桌面導覽加「我的紀錄」在「通知」之前；手機底部分頁改為 5 欄，`我的紀錄` 置於 QR 右側、「更多」之前，QR 維持置中（首頁、預約尚未建立，左側兩欄留空）；「更多」清單不加我的紀錄。

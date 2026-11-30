@@ -65,7 +65,7 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [x] `payments/source.py`、`payments/errors.py`、`payments/repository.py`、`payments/service.py` -- 協定加方法、三個錯誤碼、加總查詢、實作 `refund` -- AD-6、NFR-7
+- [x] `payments/source.py`、`payments/errors.py`、`payments/repository.py`、`payments/service.py` -- 協定加方法、三個錯誤碼、加總查詢、實作 `refund` -- AD-6、NFR-6
 - [x] `booking/payable.py` -- `lock_for_refund`、`apply_refunded`（只確認存在，docstring 寫分工）-- 決定 1、2
 - [x] `access/payable.py`、`access/repository.py` -- `lock_for_refund`、`apply_refunded`（改 `refunded`）-- 決定 1、2
 - [x] `spec-3-1-…md` -- Spec Change Log 記錄協定新增 `lock_for_refund` 與原因 -- 使用者要求

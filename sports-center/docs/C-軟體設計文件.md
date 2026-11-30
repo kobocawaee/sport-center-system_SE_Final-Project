@@ -136,8 +136,8 @@ graph LR
 | payment | `CHECK (type <> 'payment' OR method <> 'counter' OR staff_id IS NOT NULL)` | 櫃台付款必須記錄經手員工（FR 3.3） |
 | member_ticket（view） | `member_ticket_effective`：依 `status`、`remaining_uses`、`end_date` 與傳入日期算出有效／失效／已退費 | 所有 SQL 篩選共用同一套有效條件（AD-8） |
 | payment | partial unique `(source_type, source_id) WHERE type = 'payment'` | 同一來源不可重複付款成功（FR 5.1） |
-| payment | trigger 拒絕 UPDATE 與 DELETE；`CHECK (amount > 0)` | NFR-7 付款紀錄只能新增 |
-| rule_parameter_log | trigger 拒絕 UPDATE 與 DELETE | NFR-9 規則參數修改紀錄不可改寫 |
+| payment | trigger 拒絕 UPDATE 與 DELETE；`CHECK (amount > 0)` | NFR-6 付款紀錄只能新增 |
+| rule_parameter_log | trigger 拒絕 UPDATE 與 DELETE | NFR-8 規則參數修改紀錄不可改寫 |
 | enrollment | partial unique `(member_id, session_id) WHERE status IN ('enrolled','waitlisted','pending_payment')` | 同一會員對同一場次只有一筆有效報名（FR 4.3） |
 | violation | partial unique `(source_type, source_id) WHERE revoked = false` | 同一來源同時只有一筆未撤銷的違規紀錄（FR 6.1） |
 | violation | `CHECK ((revoked AND revoke_reason IS NOT NULL AND revoked_by IS NOT NULL AND revoked_at IS NOT NULL) OR (NOT revoked AND revoke_reason IS NULL AND revoked_by IS NULL AND revoked_at IS NULL))` | 撤銷原因、撤銷員工、撤銷時間與 `revoked` 一致（FR 6.3） |
@@ -175,7 +175,7 @@ graph LR
 
 ### AD-2 — 一個請求一個交易，副作用同交易
 
-- **適用範圍：** FR 2.4, 3.2, 3.4, 4.3, 5.1, 5.3, 5.4, NFR-1, NFR-9
+- **適用範圍：** FR 2.4, 3.2, 3.4, 4.3, 5.1, 5.3, 5.4, NFR-1, NFR-8
 - **避免的問題：** 付款成功但來源狀態沒更新；名額已滿卻已扣款；操作成功但沒有留下經手人員。
 - **規則：** Service 的每個公開寫入函式在單一資料庫交易內完成全部變更，包括：來源狀態、Payment、notification、違規紀錄。Router 與 Repository 不得 commit。排程對每個待處理項目各開一個交易，單一項目失敗不影響其他項目。隔離等級維持 PostgreSQL 預設 READ COMMITTED，正確性靠 AD-3 的顯式鎖與約束，不依賴 SERIALIZABLE。**跨模組呼叫規則：** 凡是會被其他模組在寫入流程中呼叫的公開 Service 函式，第一個參數一律是呼叫者的 `uow`，函式內不得自行開新交易；只有直接由 Router 或排程呼叫的入口函式才開交易。這避免同一請求占用兩條連線造成鎖等待死結。
 
@@ -197,9 +197,9 @@ graph LR
 
 **鎖順序（防死結）：** 一個交易需要多把鎖時，固定依 `member → venue／course_session → 來源列（reservation／member_ticket／enrollment）→ 寫入 payment` 的順序取得，不得倒序。
 
-### AD-4 — 時間只經 Clock，業務時區為台北（NFR-8／NFR-10）
+### AD-4 — 時間只經 Clock，業務時區為台北（NFR-7／NFR-9）
 
-- **適用範圍：** R5, R7, R9, R15, R16, FR 2.5, 3.6, 4.4, 6.1, NFR-8, NFR-10
+- **適用範圍：** R5, R7, R9, R15, R16, FR 2.5, 3.6, 4.4, 6.1, NFR-7, NFR-9
 - **避免的問題：** 測試無法固定時間；程式裡混用 UTC、本地時間與 SQL `now()` 造成跨日錯誤。
 - **規則：**
   - `platform/clock.py` 提供 `Clock.now()`，回傳帶 `Asia/Taipei` 的 aware datetime。Service、Domain、排程**不得**呼叫 `datetime.now()`／`date.today()`／SQL `now()`／`CURRENT_DATE`；需要「現在」一律由呼叫端傳入或取自注入的 Clock。
@@ -213,13 +213,13 @@ graph LR
 
 ### AD-5 — 排程採 tick 模型，job 冪等
 
-- **適用範圍：** FR 2.5, 2.6, 3.6, 4.4, 6.1, R5, R7, R15, R16, NFR-10
+- **適用範圍：** FR 2.5, 2.6, 3.6, 4.4, 6.1, R5, R7, R15, R16, NFR-9
 - **避免的問題：** 排程漏跑就永遠漏處理；排程與使用者操作同時處理同一筆；測試必須真的等時間。
 - **規則：** 系統只有一個排程入口 `run_due_jobs(now)`。每個 job 是一個函式 `job(now)`，**依資料狀態與 `now` 判斷是否到期**（例如「狀態為 pending_payment 且 payment_deadline ≤ now」），而不是「在某個時刻觸發一次」，因此補跑安全、重複跑無副作用。取待處理項目時使用 `FOR UPDATE SKIP LOCKED`，處理前在鎖內重新檢查狀態。`APScheduler`（3.x）只負責每 30 秒呼叫一次 `run_due_jobs(Clock.now())`；整合測試直接呼叫 `run_due_jobs(fixed_now)`。手動觸發的 `/api/dev/scheduler/tick` 與其受 AD-4 的三層機制同步開關；正式環境只剩 APScheduler 自動計時一條入口。job 清單：`expire_pending_reservations`（R16）、`complete_finished_reservations`（FR 2.6）、`auto_exit_at_closing`（R15）、`mark_no_show`（R7）、`expire_pending_enrollments`（R5）、`cancel_waitlist_at_cutoff`（R5）。排程行程以 PostgreSQL advisory lock 確保同時只有一個實例執行 tick。**逾期待繳費的即時釋出（FR 2.5）：** tick 有最多 30 秒延遲，而 EXCLUDE 約束不能使用 `now()`；因此預約建立流程在 INSERT 之前，於同一交易內先取消與目標時段重疊、且 `payment_deadline ≤ now` 的待繳費預約（惰性逾期），讓時段在期限一到就可被預約。
 
 ### AD-6 — 付款：單一 Payment 帳本，來源以協定接入
 
-- **適用範圍：** FR 5.1–5.5, 3.2, 3.3, 2.4, 4.3, NFR-7
+- **適用範圍：** FR 5.1–5.5, 3.2, 3.3, 2.4, 4.3, NFR-6
 - **避免的問題：** 三種服務各自實作付款；付款紀錄被改寫；退款超過付款；payments 與來源模組互相 import 成環。
 - **規則：**
   - `payments` 是唯一寫入 `payment` 的模組。來源模組（booking／access／courses）實作 `PayableSource` 協定（`prepare(uow, payer, target) → PreparedPayable`、`apply_paid(uow, prepared) → source_id`、`apply_refunded(uow, source_id, payment)`），於啟動時註冊到 payments 的 registry；`payments` 只依賴該協定，不 import 來源模組。
@@ -256,7 +256,7 @@ graph LR
 
 ### AD-9 — 規則參數集中，程式不寫死
 
-- **適用範圍：** R1–R16 的可調數值, FR 6.5, NFR-9, NFR-10
+- **適用範圍：** R1–R16 的可調數值, FR 6.5, NFR-8, NFR-9
 - **避免的問題：** 每日上限、窗口天數、停權天數等數字散落在多處程式碼，測試無法調整。
 - **規則：** 可調數值（預約窗口 14 天、每日上限 2 小時、停權門檻 3 點、停權天數 30、手續費 10%、在場容量由 venue 欄位而非參數、候補截止 2 小時、繳費期限 24 小時（場地預約與候補遞補共用）、點交前後 15 分鐘等）存在 `rule_parameter`（key／value／型別），預設值由 migration 植入。只能經 `RuleParams.get(key)` 讀取，寫入前由 Service 檢查範圍（比例介於 0 到 1 之間；天數、小時與點數都是大於 0 的整數），超出時回傳 `RULE_PARAMETER_OUT_OF_RANGE`；寫入須同交易寫 `rule_parameter_log`。身分別折扣不是規則參數，存 `category_discount`。
 
@@ -289,7 +289,7 @@ graph LR
 
 ### AD-14 — Schema 只經 migration，約束寫在 DB，測試打真 PostgreSQL
 
-- **適用範圍：** 全部模組, NFR-1, NFR-7
+- **適用範圍：** 全部模組, NFR-1, NFR-6
 - **避免的問題：** 各人本機 schema 不同；以 SQLite 測試時漏掉 EXCLUDE／trigger／部分索引，導致並行測試無意義。
 - **規則：** 所有 schema 變更（含 extension、EXCLUDE、trigger、partial index、預設參數資料）只能由 Alembic migration 產生，不使用 `create_all`。狀態值以 CHECK 約束限制。測試一律連真 PostgreSQL（docker compose 的 test 資料庫），不使用 SQLite。並行測試用多執行緒、各自獨立連線。
 
@@ -392,10 +392,10 @@ graph LR
 | NFR-3 | 安全：密碼 | argon2；Pydantic 驗證密碼格式 | 10 |
 | NFR-4 | 相容性 | React SPA；QR 頁面響應式 | — |
 | NFR-5 | 安全：權限 | `require(permission)` ＋ Service 本人檢查 | 10 |
-| NFR-7 | 資料一致性 | trigger ＋ 退款合計檢查 | 6 |
-| NFR-8 | 時間 | Clock ＋ timestamptz ＋ 台北日期 | 4 |
-| NFR-9 | 可稽核性 | 各表記錄經手人員：reviewer_id、staff_id、revoked_by、changed_by | — |
-| NFR-10 | 可測試性 | Clock 埠 ＋ tick 排程 ＋ 開發用路由（三層關閉機制） | 4, 5 |
+| NFR-6 | 資料一致性 | trigger ＋ 退款合計檢查 | 6 |
+| NFR-7 | 時間 | Clock ＋ timestamptz ＋ 台北日期 | 4 |
+| NFR-8 | 可稽核性 | 各表記錄經手人員：reviewer_id、staff_id、revoked_by、changed_by | — |
+| NFR-9 | 可測試性 | Clock 埠 ＋ tick 排程 ＋ 開發用路由（三層關閉機制） | 4, 5 |
 
 ### 三、商業規則落點
 

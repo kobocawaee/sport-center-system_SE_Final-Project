@@ -38,7 +38,7 @@ context:
 - 改參數的測試一律在 `finally` 還原（`rule_parameter` 不會被 truncate）。
 
 **Never:**
-- 不做身分別折扣（Story 4.3）、不做規則參數異動紀錄與身分別審核紀錄的查閱畫面（NFR-9，維持 deferred-work 第 206 行 defer）。
+- 不做身分別折扣（Story 4.3）、不做規則參數異動紀錄與身分別審核紀錄的查閱畫面（NFR-8，維持 deferred-work 第 206 行 defer）。
 - 不新增權限鍵、套件；不改 Epic 1 程式（`platform/rule_params.py` 讀取層維持唯讀不改）；不改 Epic 4、7、8 既有業務程式。
 - 不 commit、不 push。
 
@@ -109,7 +109,7 @@ context:
 - 變異驗證（後端）：去上限、去下限、去整數檢查、去 `FOR UPDATE`、不寫 log、同值也寫、`changed_by` 寫錯、不正規化、key 不存在不回 404、DROP trigger（直接 SQL）——皆有測試失敗，還原後通過。（前端）：去 aria-invalid、失敗後清空欄位、不顯示範圍、改提示文字、超範圍當連線失敗、`parseInput` 放行 Infinity、不送數字——皆失敗；「欄位標紅」原先多寫的 class 變異存活，原因是 `Input` 元件本身已以 `aria-invalid` 上色，已刪除多餘 class，改以 `aria-invalid` 斷言。
 - 前端：`features/ruleParams/`（`RuleParamsPage`、`ruleParamsApi`）；路由 `/s/rule-params`（`routeAccess.ts`、`App.tsx`），`StaffShell.tsx` 側欄「規則參數」（在票種設定之後、課程設定之前）；`errors.ts` 補 `RULE_PARAMETER_OUT_OF_RANGE`。成功提示用資訊型 Toast；連線失敗在該列就地顯示並附「關閉」（值保留）。
 - `npm run gen:api` 已執行並 `git add frontend/src/api/schema.d.ts`；`check:api` 通過。
-- deferred-work 第 623、656 行已標記處理；第 206 行（NFR-9 查閱介面）維持 defer。
+- deferred-work 第 623、656 行已標記處理；第 206 行（NFR-8 查閱介面）維持 defer。
 
 ## Spec Change Log
 
@@ -130,7 +130,7 @@ context:
 
 **AC 7 的解讀：** epics.md 寫「預約窗口由 14 改為 7」卻檢查 `payment_deadline`，兩者不一致。依交接說明第 195 行，解讀為修改「繳費期限」（`payment_deadline_hours`）：既有 `pending_payment` 預約與遞補後待繳費報名的 `payment_deadline` 在建立當下已算好存在資料列上，改參數不回溯。測試改 `payment_deadline_hours` 並驗證舊預約的 `payment_deadline` 不變、新預約使用新值。另補一個測試：改 `reservation_window_days` 14→7 後，既有預約不受影響。
 
-**同值不寫 log：** 避免重複送出洗滿紀錄；NFR-9 要的是「值被改變」的紀錄。回 200 與目前值，前端仍顯示已儲存。
+**同值不寫 log：** 避免重複送出洗滿紀錄；NFR-8 要的是「值被改變」的紀錄。回 200 與目前值，前端仍顯示已儲存。
 
 **整數檢查：** 7.0 與 7 在 JSON 解析後等值，視為整數 7；7.5 為「數字但不是整數」→ 422。
 
@@ -179,5 +179,5 @@ context:
 - migration downgrade 順序與 spec 字面不同：實際順序（DROP TRIGGER → drop_table → DROP FUNCTION）可正確執行，函式被 trigger 引用所以在 trigger 之後才能 drop；DROP TABLE 本身也會帶走 trigger。TRUNCATE 不觸發 row trigger，`conftest` 用 `TRUNCATE … CASCADE` 清表。
 - AC 7「遞補後待繳費報名」沒測：`payment_deadline` 在遞補時寫入欄位，之後沒有程式重算，改規則參數碰不到。
 - spec `status: done` 與 sprint-status 不一致、deferred-work 用行號：只改文件，且修法是改 spec。
-- 403 中途失效導向、焦點、空清單、dirty 指示、log 沒有讀取 API（NFR-9 已 defer）、`old<>new` CHECK、`changed_by` FK、RANGES 與種子漂移測試：沒有實際會發生的壞結果，或屬已同意的範圍；GET 已有「列出 10 個參數」測試。
+- 403 中途失效導向、焦點、空清單、dirty 指示、log 沒有讀取 API（NFR-8 已 defer）、`old<>new` CHECK、`changed_by` FK、RANGES 與種子漂移測試：沒有實際會發生的壞結果，或屬已同意的範圍；GET 已有「列出 10 個參數」測試。
 - 「390／1280px 沒在瀏覽器測」：你已人工實測。

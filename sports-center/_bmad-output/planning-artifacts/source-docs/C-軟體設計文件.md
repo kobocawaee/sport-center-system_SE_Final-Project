@@ -86,7 +86,7 @@ AD-2 — 一個請求一個交易，副作用同交易	23
 
 AD-3 — 並行正確性由資料庫保證（R8／NFR-1）	24
 
-AD-4 — 時間只經 Clock，業務時區為台北（NFR-8／NFR-10）	24
+AD-4 — 時間只經 Clock，業務時區為台北（NFR-7／NFR-9）	24
 
 AD-5 — 排程採 tick 模型，job 冪等	26
 
@@ -593,8 +593,8 @@ AD-15 — 規則檢查可擴充，資料表欄位一次到位	31
 | payment | CHECK (type <> 'payment' OR method <> 'counter' OR staff_id IS NOT NULL) | 櫃台付款必須記錄經手員工（FR 3.3） |
 | member_ticket（view） | member_ticket_effective：依 status、remaining_uses、end_date 與傳入日期算出有效／失效／已退費 | 所有 SQL 篩選共用同一套有效條件（AD-8） |
 | payment | partial unique (source_type, source_id) WHERE type = 'payment' | 同一來源不可重複付款成功（FR 5.1） |
-| payment | trigger 拒絕 UPDATE 與 DELETE；CHECK (amount > 0) | NFR-7 付款紀錄只能新增 |
-| rule_parameter_log | trigger 拒絕 UPDATE 與 DELETE | NFR-9 規則參數修改紀錄不可改寫 |
+| payment | trigger 拒絕 UPDATE 與 DELETE；CHECK (amount > 0) | NFR-6 付款紀錄只能新增 |
+| rule_parameter_log | trigger 拒絕 UPDATE 與 DELETE | NFR-8 規則參數修改紀錄不可改寫 |
 | enrollment | partial unique (member_id, session_id) WHERE status IN ('enrolled','waitlisted','pending_payment') | 同一會員對同一場次只有一筆有效報名（FR 4.3） |
 | violation | partial unique (source_type, source_id) WHERE revoked = false | 同一來源同時只有一筆未撤銷的違規紀錄（FR 6.1） |
 | violation | CHECK ((revoked AND revoke_reason IS NOT NULL AND revoked_by IS NOT NULL AND revoked_at IS NOT NULL) OR (NOT revoked AND revoke_reason IS NULL AND revoked_by IS NULL AND revoked_at IS NULL)) | 撤銷原因、撤銷員工、撤銷時間與 revoked 一致（FR 6.3） |
@@ -634,7 +634,7 @@ AD-15 — 規則檢查可擴充，資料表欄位一次到位	31
 
 ## AD-2 — 一個請求一個交易，副作用同交易
 
-- 適用範圍：FR 2.4, 3.2, 3.4, 4.3, 5.1, 5.3, 5.4, NFR-1, NFR-9
+- 適用範圍：FR 2.4, 3.2, 3.4, 4.3, 5.1, 5.3, 5.4, NFR-1, NFR-8
 
 - 避免的問題：付款成功但來源狀態沒更新；名額已滿卻已扣款；操作成功但沒有留下經手人員。
 
@@ -660,9 +660,9 @@ AD-15 — 規則檢查可擴充，資料表欄位一次到位	31
 
 鎖順序（防死結）： 一個交易需要多把鎖時，固定依 member → venue／course_session → 來源列（reservation／member_ticket／enrollment）→ 寫入 payment 的順序取得，不得倒序。
 
-## AD-4 — 時間只經 Clock，業務時區為台北（NFR-8／NFR-10）
+## AD-4 — 時間只經 Clock，業務時區為台北（NFR-7／NFR-9）
 
-- 適用範圍：R5, R7, R9, R15, R16, FR 2.5, 3.6, 4.4, 6.1, NFR-8, NFR-10
+- 適用範圍：R5, R7, R9, R15, R16, FR 2.5, 3.6, 4.4, 6.1, NFR-7, NFR-9
 
 - 避免的問題：測試無法固定時間；程式裡混用 UTC、本地時間與 SQL now() 造成跨日錯誤。
 
@@ -686,7 +686,7 @@ AD-15 — 規則檢查可擴充，資料表欄位一次到位	31
 
 ## AD-5 — 排程採 tick 模型，job 冪等
 
-- 適用範圍：FR 2.5, 2.6, 3.6, 4.4, 6.1, R5, R7, R15, R16, NFR-10
+- 適用範圍：FR 2.5, 2.6, 3.6, 4.4, 6.1, R5, R7, R15, R16, NFR-9
 
 - 避免的問題：排程漏跑就永遠漏處理；排程與使用者操作同時處理同一筆；測試必須真的等時間。
 
@@ -694,7 +694,7 @@ AD-15 — 規則檢查可擴充，資料表欄位一次到位	31
 
 ## AD-6 — 付款：單一 Payment 帳本，來源以協定接入
 
-- 適用範圍：FR 5.1–5.5, 3.2, 3.3, 2.4, 4.3, NFR-7
+- 適用範圍：FR 5.1–5.5, 3.2, 3.3, 2.4, 4.3, NFR-6
 
 - 避免的問題：三種服務各自實作付款；付款紀錄被改寫；退款超過付款；payments 與來源模組互相 import 成環。
 
@@ -748,7 +748,7 @@ AD-15 — 規則檢查可擴充，資料表欄位一次到位	31
 
 ## AD-9 — 規則參數集中，程式不寫死
 
-- 適用範圍：R1–R16 的可調數值, FR 6.5, NFR-9, NFR-10
+- 適用範圍：R1–R16 的可調數值, FR 6.5, NFR-8, NFR-9
 
 - 避免的問題：每日上限、窗口天數、停權天數等數字散落在多處程式碼，測試無法調整。
 
@@ -798,7 +798,7 @@ AD-15 — 規則檢查可擴充，資料表欄位一次到位	31
 
 ## AD-14 — Schema 只經 migration，約束寫在 DB，測試打真 PostgreSQL
 
-- 適用範圍：全部模組, NFR-1, NFR-7
+- 適用範圍：全部模組, NFR-1, NFR-6
 
 - 避免的問題：各人本機 schema 不同；以 SQLite 測試時漏掉 EXCLUDE／trigger／部分索引，導致並行測試無意義。
 
@@ -905,10 +905,10 @@ AD-15 — 規則檢查可擴充，資料表欄位一次到位	31
 | NFR-3 | 安全：密碼 | argon2；Pydantic 驗證密碼格式 | 10 |
 | NFR-4 | 相容性 | React SPA；QR 頁面響應式 | — |
 | NFR-5 | 安全：權限 | require(permission) ＋ Service 本人檢查 | 10 |
-| NFR-7 | 資料一致性 | trigger ＋ 退款合計檢查 | 6 |
-| NFR-8 | 時間 | Clock ＋ timestamptz ＋ 台北日期 | 4 |
-| NFR-9 | 可稽核性 | 各表記錄經手人員：reviewer_id、staff_id、revoked_by、changed_by | — |
-| NFR-10 | 可測試性 | Clock 埠 ＋ tick 排程 ＋ 開發用路由（三層關閉機制） | 4, 5 |
+| NFR-6 | 資料一致性 | trigger ＋ 退款合計檢查 | 6 |
+| NFR-7 | 時間 | Clock ＋ timestamptz ＋ 台北日期 | 4 |
+| NFR-8 | 可稽核性 | 各表記錄經手人員：reviewer_id、staff_id、revoked_by、changed_by | — |
+| NFR-9 | 可測試性 | Clock 埠 ＋ tick 排程 ＋ 開發用路由（三層關閉機制） | 4, 5 |
 
 ## 三、商業規則落點
 

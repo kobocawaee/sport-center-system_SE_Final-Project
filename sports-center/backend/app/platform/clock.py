@@ -73,7 +73,7 @@ def _to_taipei(dt: datetime) -> datetime:
 
 
 def taipei_date(dt: datetime) -> date:
-    """把 aware datetime 換算成台北日期（NFR-8）。"""
+    """把 aware datetime 換算成台北日期（NFR-7）。"""
     return _to_taipei(dt).date()
 
 
