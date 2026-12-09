@@ -45,3 +45,4 @@ sports-center/ai-log/.draft/
 
 # Word 開啟文件時產生的鎖檔
 ~$*
+*.tsbuildinfo
