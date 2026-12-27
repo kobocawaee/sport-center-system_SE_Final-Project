@@ -59,7 +59,7 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [x] `backend/migrations/versions/0008_payment.py` -- 建 `payment` 表、CHECK、兩個 partial unique、索引、拒絕 UPDATE／DELETE 的 trigger；downgrade 全部移除 -- 帳本不可竄改（NFR-7）
+- [x] `backend/migrations/versions/0008_payment.py` -- 建 `payment` 表、CHECK、兩個 partial unique、索引、拒絕 UPDATE／DELETE 的 trigger；downgrade 全部移除 -- 帳本不可竄改（NFR-6）
 - [x] `backend/app/modules/payments/{__init__,errors,source,repository,service}.py` -- `PayableSource` 協定＋registry（`source.py`）；INSERT（`repository.py`）；`pay`／`refund`（`service.py`）；`ALREADY_PAID`（`errors.py`）
 - [x] `backend/app/main.py` -- 匯入 `payments.errors`
 - [x] `backend/tests/integration/test_payment_ledger.py` -- 依 I/O 矩陣與下列 AC 測 DB 約束與 `pay`，內含 `FakeSource`

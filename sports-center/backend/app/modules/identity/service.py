@@ -182,7 +182,7 @@ def review_application(
     """工作人員核准或駁回一筆 pending 申請（權限由 router 的 `review_category` 把關）。
 
     只更新 `status='pending'` 的列：不存在回 NOT_FOUND，已審核（含並行輸家）回 ALREADY_REVIEWED。
-    核准時會員 `category` 與申請在同一交易更新；寫入 `reviewer_id`、`reviewed_at`（NFR-9）。
+    核准時會員 `category` 與申請在同一交易更新；寫入 `reviewer_id`、`reviewed_at`（NFR-8）。
     """
     reason = data.reason
     if data.decision == "reject" and not reason:

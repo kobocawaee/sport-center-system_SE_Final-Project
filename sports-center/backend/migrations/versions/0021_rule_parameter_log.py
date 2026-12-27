@@ -1,4 +1,4 @@
-"""rule_parameter_log：規則參數異動紀錄（Story 9.2，NFR-9）
+"""rule_parameter_log：規則參數異動紀錄（Story 9.2，NFR-8）
 
 只能新增：trigger 拒絕 UPDATE／DELETE（TRUNCATE 不經 row trigger，測試清表不受影響）。
 

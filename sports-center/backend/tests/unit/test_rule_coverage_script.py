@@ -148,6 +148,6 @@ def test_真實專案_R1到R16都有測試_邊界案例與NFR對應都有效(mod
     assert code == 0, out.read_text(encoding="utf-8")[-2000:]
     text = out.read_text(encoding="utf-8")
     assert "規則覆蓋：16／16" in text
-    for nfr in ("NFR-1", "NFR-3", "NFR-5", "NFR-7", "NFR-8", "NFR-9", "NFR-10"):
+    for nfr in ("NFR-1", "NFR-3", "NFR-5", "NFR-6", "NFR-7", "NFR-8", "NFR-9"):
         assert f"| {nfr} |" in text
     assert "| NFR-4 |" in text and "手動" in text

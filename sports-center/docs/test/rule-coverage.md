@@ -24,7 +24,7 @@
 | R15 | 閉館自動離場 | 整合測試：模擬時鐘 | 13 | 0 | 12 | 1 | ✅ |
 | R16 | 繳費期限 | 單元測試：期限前後 1 分鐘 | 14 | 4 | 8 | 2 | ✅ |
 
-規則覆蓋：16／16；標記過的測試共 240 個（全部測試 1237 個，其餘為非規則測試）。
+規則覆蓋：16／16；標記過的測試共 240 個（全部測試 1246 個，其餘為非規則測試）。
 
 ## 2. 邊界案例核對（(b)「測試方式」欄）
 
@@ -398,10 +398,10 @@
 | NFR-3 | 密碼 ≥8 碼、含英文與數字、不得明文儲存 | `tests/unit/test_password_policy.py`、`tests/unit/test_auth.py`、`tests/integration/test_login_password.py` |
 | NFR-4 | 相容性：Chrome、Edge 桌面版；手機 Chrome 會員 QR 頁 | **手動／非 pytest**：手動驗收（見 docs/test/manual-acceptance.md） |
 | NFR-5 | 權限：伺服器端檢查、會員只能存取自己的資料 | `tests/integration/test_permission_matrix.py`、`tests/unit/test_permissions.py` |
-| NFR-7 | 付款紀錄只能新增、退款合計不超過付款合計 | `tests/unit/test_payment_guard.py`、`tests/integration/test_payment_ledger.py`、`tests/integration/test_ticket_refund.py`、`tests/concurrency/test_payment_refund_race.py` |
-| NFR-8 | 時間以台北時間為準 | `tests/unit/test_clock.py`、`tests/integration/test_datetime_format.py`、`tests/unit/test_no_direct_time_calls.py` |
-| NFR-9 | 可稽核性：審核、櫃台售票、代辦退費、違規撤銷、規則參數修改都記錄經手人員與時間 | `tests/integration/test_category_review.py`、`tests/integration/test_counter_ticket_sale.py`、`tests/integration/test_ticket_refund.py`、`tests/integration/test_violations.py`、`tests/integration/test_rule_parameters.py` |
-| NFR-10 | 可測試性：可模擬系統時間、規則參數集中管理 | `tests/unit/test_clock.py`、`tests/integration/test_dev_clock.py`、`tests/integration/test_rule_params.py`、`tests/integration/test_rule_parameter_defaults.py` |
+| NFR-6 | 付款紀錄只能新增、退款合計不超過付款合計 | `tests/unit/test_payment_guard.py`、`tests/integration/test_payment_ledger.py`、`tests/integration/test_ticket_refund.py`、`tests/concurrency/test_payment_refund_race.py` |
+| NFR-7 | 時間以台北時間為準 | `tests/unit/test_clock.py`、`tests/integration/test_datetime_format.py`、`tests/unit/test_no_direct_time_calls.py` |
+| NFR-8 | 可稽核性：審核、櫃台售票、代辦退費、違規撤銷、規則參數修改都記錄經手人員與時間 | `tests/integration/test_category_review.py`、`tests/integration/test_counter_ticket_sale.py`、`tests/integration/test_ticket_refund.py`、`tests/integration/test_violations.py`、`tests/integration/test_rule_parameters.py` |
+| NFR-9 | 可測試性：可模擬系統時間、規則參數集中管理 | `tests/unit/test_clock.py`、`tests/integration/test_dev_clock.py`、`tests/integration/test_rule_params.py`、`tests/integration/test_rule_parameter_defaults.py` |
 
 ## 5. 缺口
 

@@ -141,7 +141,7 @@ context:
 - [x] [Review][Patch] 缺「員工取消待繳費預約」測試 [`tests/integration/test_reservation_cancel.py`] — 已補，變異驗證（員工原因固定 `member_cancelled`）會失敗。
 - [x] [Review][Patch] 缺快取失效測試 [`CancelReservation.test.tsx`、`MemberReservationsSection.test.tsx`] — 已補，逐行拿掉 `["payments"]`、`["booking","slots"]`、櫃台 key 皆會失敗。
 - [x] [Review][Patch] 待繳費預約的取消對話標「實付金額」[`CancelReservationDialog.tsx`] — 待繳費改標「應付金額」；已補測試與變異驗證。
-- [x] [Review][Defer] 員工取消無退款列時不留取消者 — deferred: NFR-9 只要求退款列記 `staff_id`；若需取消稽核，要加欄位與 migration（見 deferred-work.md）。
+- [x] [Review][Defer] 員工取消無退款列時不留取消者 — deferred: NFR-8 只要求退款列記 `staff_id`；若需取消稽核，要加欄位與 migration（見 deferred-work.md）。
 - [x] [Review][Defer] 可退金額用 `amount_payable`、不讀帳本淨額 — deferred: 目前不變式成立；標給 Story 6.4 重看（見 deferred-work.md）。
 
 #### Rejected

@@ -62,7 +62,7 @@ context:
 
 **Acceptance Criteria:**
 - Given 矩陣各列情境，when 執行，then 結果如矩陣
-- Given 測試環境，when 直接呼叫 `run_due_jobs(fixed_now, engine, registry)`，then 不需啟動 APScheduler 即可驅動 job（NFR-10）
+- Given 測試環境，when 直接呼叫 `run_due_jobs(fixed_now, engine, registry)`，then 不需啟動 APScheduler 即可驅動 job（NFR-9）
 - Given dev tools 啟用，when 面板按「觸發 tick」，then 顯示該次結果；未啟用則面板不顯示
 - Given `scheduler.py`，when 守門測試掃描，then 無直接取系統時間
 

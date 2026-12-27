@@ -30,7 +30,7 @@ inputDocuments:
 - FR 1.2 登入與登出：會員以 Email、員工以員工帳號登入；錯誤訊息不透露是哪一項錯；停用的員工帳號不可登入；登入後只顯示可用功能。
 - FR 1.3 個人資料與會員 QR code：會員可改電話、Email、密碼（姓名與生日只能由工作人員改，FR 1.8）；QR code 內容為會員編號；顯示身分別與申請狀態；另顯示違規點數與停權結束日（Story 7.4 補上）。
 - FR 1.4 身分別申請：選一種身分別、上傳證明（JPG／PNG／PDF，≤5 MB）；狀態「審核中」，審核前計價不變；同時只能有一筆審核中；可申請變更（R11）。
-- FR 1.5 身分別審核：工作人員檢視申請與文件，通過（立即生效、已付款交易不重算）或駁回（須填原因）；記錄審核員工與時間（NFR-9）。
+- FR 1.5 身分別審核：工作人員檢視申請與文件，通過（立即生效、已付款交易不重算）或駁回（須填原因）；記錄審核員工與時間（NFR-8）。
 - FR 1.6 員工帳號管理：系統管理員新增、查詢、修改、停用員工；單一角色；不可刪除；停用立即失效；至少保留一個啟用中的系統管理員。
 - FR 1.7 角色權限控管：伺服器端依 FR 1.7 權限表檢查每次操作（NFR-5）；未授權拒絕且不回資料。
 - FR 1.8 會員資料維護：工作人員依會員編號／姓名／電話查詢；查詢結果顯示基本資料、身分別與狀態為有效的會員票券（有效票券於 Story 5.10 加入；違規點數與停權結束日於 Story 7.4 加入）；可改姓名、生日、電話、重設密碼；會員資料不能刪除。
@@ -69,7 +69,7 @@ inputDocuments:
 
 **5.0 付款與退費**
 - FR 5.1 模擬付款：畫面顯示來源／項目／金額，選「付款成功」或「付款失敗」；成功建付款紀錄並更新來源，失敗不建立；同一來源不可重複付款成功。
-- FR 5.2 付款紀錄查詢：會員看本人（指定其他會員時回 403），工作人員／營運主管依會員、日期、來源類型查全部；紀錄不可修改刪除（NFR-7）。
+- FR 5.2 付款紀錄查詢：會員看本人（指定其他會員時回 403），工作人員／營運主管依會員、日期、來源類型查全部；紀錄不可修改刪除（NFR-6）。
 - FR 5.3 取消場地預約與退費：會員取消自己的預約，工作人員可代取消；待繳費取消不退款並釋出時段；已確認者在使用日前一天結束前（23:59:59 以前）取消全額退款，使用日當天可取消但不退款（R6）；只有使用開始前可取消；代取消且有退款時記錄經手員工。
 - FR 5.4 會員票券退費：僅狀態為有效的票券可退費；計次卡退款＝原付款金額×剩餘次數÷總次數×(1−手續費比例)，四捨五入到整數元，手續費預設 10%（R3）；單次票與月票曾入場不退、未曾入場全額退（R13）；退費後票券狀態為已退費；代辦時記錄經手員工。
 - FR 5.5 退款紀錄：退款以新增「退款」類型的付款紀錄完成，來源與付款方式同原付款；同一來源退款合計不超過付款合計；退款立即完成（模擬）。
@@ -79,7 +79,7 @@ inputDocuments:
 - FR 6.2 自動停權：違規點數達 3 點自動停權 30 天；停權期間不能預約、報名，但可刷卡入場並可取消既有預約或報名；點數只計停權開始後的違規，停權開始時歸零；停權期間再記點照常建立但不延長；停權依結束日判定、期滿自動解除；停權前已建立的預約與報名維持有效；開始時通知並含結束日（R7）。
 - FR 6.3 違規紀錄查詢與撤銷：會員查看自己的違規紀錄；申訴成立時由工作人員或營運主管撤銷，須填原因並記錄員工；撤銷後重算點數，若被撤銷者計入目前停權的門檻點數則立即取消停權；教練更正點名（缺席改出席）時自動撤銷，原因「點名更正」、操作者為該教練。
 - FR 6.4 檢視營運儀表板：營運主管看各入場制場地即時在場人數與容量；可選統計期間（預設本月）；顯示預約制場地使用率、入場制場地入場人次與尖峰在場人數、各課程滿班率、三種服務各自營收與總營收（營收＝付款−退款）；統計須與明細一致。
-- FR 6.5 規則參數設定：營運主管可調整計次卡手續費比例、候補截止、取消退費期限、停權門檻點數與天數、預約窗口天數、每日預約上限、繳費期限；身分別折扣不在此調整（見 FR 2.2）；比例介於 0 到 1、天數／小時／點數為大於 0 的整數，否則拒絕；修改只影響之後的交易；每次修改記錄修改人、時間與前後值（NFR-9）。
+- FR 6.5 規則參數設定：營運主管可調整計次卡手續費比例、候補截止、取消退費期限、停權門檻點數與天數、預約窗口天數、每日預約上限、繳費期限；身分別折扣不在此調整（見 FR 2.2）；比例介於 0 到 1、天數／小時／點數為大於 0 的整數，否則拒絕；修改只影響之後的交易；每次修改記錄修改人、時間與前後值（NFR-8）。
 
 ### Business Rules
 
@@ -109,10 +109,10 @@ inputDocuments:
 - NFR-3 密碼：≥8 碼、含英文與數字，不得明文儲存。
 - NFR-4 相容性：最新版 Chrome 與 Edge 桌面版；會員 QR code 頁面須能在手機版 Chrome 正常顯示（手動驗證）。
 - NFR-5 權限：所有檢查在伺服器端；會員只能存取自己的資料。
-- NFR-7 付款紀錄只能新增，不可修改或刪除；退款以新增退款紀錄完成，同一來源退款合計不超過付款合計。
-- NFR-8 時間：所有日期時間以台北時間（UTC+8）為準。
-- NFR-9 可稽核性：身分別審核、櫃台售票、代辦退費、違規紀錄撤銷、規則參數修改都記錄經手人員與時間（`reviewer_id`／`reviewed_at`、`payment.staff_id`、`revoked_by`、`changed_by`）。
-- NFR-10 可測試性：測試環境可模擬系統時間；規則參數集中管理。
+- NFR-6 付款紀錄只能新增，不可修改或刪除；退款以新增退款紀錄完成，同一來源退款合計不超過付款合計。
+- NFR-7 時間：所有日期時間以台北時間（UTC+8）為準。
+- NFR-8 可稽核性：身分別審核、櫃台售票、代辦退費、違規紀錄撤銷、規則參數修改都記錄經手人員與時間（`reviewer_id`／`reviewed_at`、`payment.staff_id`、`revoked_by`、`changed_by`）。
+- NFR-9 可測試性：測試環境可模擬系統時間；規則參數集中管理。
 
 ### Additional Requirements（來自 (c) 軟體設計文件與 (d) 物件設計文件）
 
@@ -126,7 +126,7 @@ inputDocuments:
 - AR-8（AD-8）派生值不落欄位：在場人數 `access.occupancy`、票券失效 `member_ticket_effective` view。
 - AR-9（AD-9）規則參數集中於 `rule_parameter`，經 `RuleParams.get` 讀取；預設值由 migration 植入；修改須檢查範圍並同交易寫 `rule_parameter_log`（FR 6.5）。
 - AR-10（AD-10）會員／員工分表、HttpOnly cookie token、每請求重查帳號狀態、argon2；權限表只在 `platform/permissions.py`；本人資料檢查在 Service；CLI `create-admin`、`seed-demo`；只有員工有帳號狀態（`staff.status`）。
-- AR-11（AD-11）`Notifier` 協定與業務變更同交易；NFR-9 不另設稽核表，由各表的經手人員欄位對應。
+- AR-11（AD-11）`Notifier` 協定與業務變更同交易；NFR-8 不另設稽核表，由各表的經手人員欄位對應。
 - AR-12（AD-12）REST `/api/v1`；OpenAPI 為契約唯一來源，前端型別由其產生；錯誤格式 `{"error":{"code","message","details"}}`；狀態碼 400／401／403／404／409／422；列舉值英文 snake_case，中文僅在前端字典；時間帶 `+08:00`。
 - AR-13（AD-14）schema 只經 Alembic（含 extension、EXCLUDE、trigger、partial index、預設參數）；狀態以 CHECK 限制；測試連真 PostgreSQL（`sports_test`），不用 SQLite；並行測試用多執行緒、獨立連線。
 - AR-14（AD-15）預約規則檢查為依 FR 2.4 順序的 check 清單（含 R7 停權檢查）；各表欄位依 (b) 實體關聯圖一次到位（含 `cancel_reason` 的 `venue_closed`）。
@@ -184,7 +184,7 @@ FR 6.3: Epic 7 - 違規紀錄查詢與撤銷
 FR 6.4: Epic 9 - 檢視營運儀表板
 FR 6.5: Epic 9 - 規則參數設定
 
-橫切需求歸屬：NFR-1／R8 → Epic 4、5、8 各一張並行 story；NFR-2 → Epic 10（負載測試）；NFR-3 → Epic 2；NFR-5 → Epic 1＋各 Epic 的權限 AC；NFR-7 → Epic 3（trigger 在 Epic 1 migration）、Epic 6（退款合計）；NFR-8、10 → Epic 1；NFR-9 → 使用經手人員欄位的 Story 2.7、5.4、6.2、6.3、7.3、9.2；NFR-4 → Epic 1（前端骨架）＋Epic 10（手動驗收）。
+橫切需求歸屬：NFR-1／R8 → Epic 4、5、8 各一張並行 story；NFR-2 → Epic 10（負載測試）；NFR-3 → Epic 2；NFR-5 → Epic 1＋各 Epic 的權限 AC；NFR-6 → Epic 3（trigger 在 Epic 1 migration）、Epic 6（退款合計）；NFR-7、9 → Epic 1；NFR-8 → 使用經手人員欄位的 Story 2.7、5.4、6.2、6.3、7.3、9.2；NFR-4 → Epic 1（前端骨架）＋Epic 10（手動驗收）。
 
 ## Epic List
 
@@ -280,7 +280,7 @@ As a 後端組員,
 I want schema 只由 Alembic migration 產生並有測試資料庫夾具,
 So that 每個人的資料庫結構一致，並行與約束測試打的是真 PostgreSQL。
 
-**對應：** AR-3、AR-13｜AD-14、AD-9｜NFR-10
+**對應：** AR-3、AR-13｜AD-14、AD-9｜NFR-9
 **分工：** 後端：Alembic 設定；revision `0001`：`CREATE EXTENSION btree_gist`、`rule_parameter`、規則參數預設值（`rule_parameter_log` 於 Story 9.2 建立）；pytest `conftest`（測試 session 開始時對 `sports_test` 跑 `alembic upgrade head`，每個測試隔離）；多執行緒測試用的「各自獨立連線」工廠。前端：無。
 
 **Acceptance Criteria:**
@@ -350,7 +350,7 @@ As a 開發組員,
 I want 時間只經一個 Clock、並能在非正式環境快轉時間,
 So that 時間觸發的規則能以固定時間測試，展示時也能快轉。
 
-**對應：** NFR-8、NFR-10｜AD-4｜R15、R16（可測試性基礎；R5、R7 沿用）
+**對應：** NFR-7、NFR-9｜AD-4｜R15、R16（可測試性基礎；R5、R7 沿用）
 **分工：** 後端：`platform/clock.py`（`Clock` 協定、`SystemClock`、`OffsetClock`、`FixedClock` 供測試）、`taipei_date(dt)`；`dev_router`（`POST /api/dev/clock` 的 `set|advance|reset`）依三層機制條件註冊；`Settings` 驗證器；單 worker 啟動檢查。前端：demo 用時間控制小面板（僅 dev tools 啟用時顯示）。
 
 **Acceptance Criteria:**
@@ -361,7 +361,7 @@ So that 時間觸發的規則能以固定時間測試，展示時也能快轉。
 
 **Given** UTC 2026-11-04T16:30
 **When** 以 `taipei_date()` 換算
-**Then** 結果為 2026-11-05（NFR-8 單元測試：跨日邊界）
+**Then** 結果為 2026-11-05（NFR-7 單元測試：跨日邊界）
 
 **Given** `APP_ENV=production` 且未設 `ENABLE_DEV_TOOLS`
 **When** 啟動應用並呼叫 `POST /api/dev/clock`
@@ -394,7 +394,7 @@ As a 後端組員,
 I want 單一排程入口 `run_due_jobs(now)` 與 job 註冊機制,
 So that 之後的逾時取消、閉館離場等排程只要註冊 job，並可用固定時間測試而不必真等。
 
-**對應：** NFR-10｜AD-5、AD-2｜R15、R16（承接）
+**對應：** NFR-9｜AD-5、AD-2｜R15、R16（承接）
 **分工：** 後端：`platform/scheduler.py`：job registry、`run_due_jobs(now)`、每個待處理項目各開一個交易、`FOR UPDATE SKIP LOCKED` 輔助函式、PostgreSQL advisory lock、APScheduler 每 30 秒呼叫 `run_due_jobs(Clock.now())`、`POST /api/dev/scheduler/tick`（與 Story 1.4 同樣三層開關）；先註冊三個空 job 名稱 `expire_pending_reservations`、`complete_finished_reservations`、`auto_exit_at_closing`。前端：dev 面板加「觸發 tick」按鈕。
 
 **Acceptance Criteria:**
@@ -423,7 +423,7 @@ So that 之後的逾時取消、閉館離場等排程只要註冊 job，並可�
 
 **Given** 測試環境
 **When** 直接呼叫 `run_due_jobs(fixed_now)`
-**Then** 不需 APScheduler 即可驅動 job（NFR-10）
+**Then** 不需 APScheduler 即可驅動 job（NFR-9）
 
 ### Story 1.6: 認證與權限骨架
 
@@ -469,7 +469,7 @@ As a 後端組員,
 I want `RuleParams.get` 與 `uow` 現成可用,
 So that 之後的功能能共用同一個交易，且規則數字不寫死在程式裡。
 
-**對應：** NFR-10｜AD-9、AD-11、AD-2
+**對應：** NFR-9｜AD-9、AD-11、AD-2
 **分工：** 後端：`platform/rule_params.py`（`RuleParams.get(key)` 含型別轉換；修改與範圍檢查 `RULE_PARAMETER_OUT_OF_RANGE` 見 Story 9.2）；`platform/notify.py` 的 `Notifier` 協定與 no-op 實作（Story 2.9 由 identity 的 `NotificationService` 實作）；`uow` 物件與「Router／Repository 不得 commit」守門測試。前端：無。
 
 **Acceptance Criteria:**
@@ -778,14 +778,14 @@ As a 工作人員,
 I want 檢視身分別申請與證明文件並決定通過或駁回,
 So that 符合資格的會員能享有折扣，不符者知道原因。
 
-**對應：** FR 1.5、1.7｜R2、R11｜AD-7（折扣查詢）、AD-10｜NFR-9（`reviewer_id`、`reviewed_at`）
+**對應：** FR 1.5、1.7｜R2、R11｜AD-7（折扣查詢）、AD-10｜NFR-8（`reviewer_id`、`reviewed_at`）
 **分工：** 後端：`GET /api/v1/category-applications?status=pending`、`POST /api/v1/category-applications/{id}/review`（`decision: approve|reject`，駁回需 `reason`），權限鍵 `review_category`；Alembic 建 `category_discount`（unique `(category, effective_date)`，預設 `general 1.0／senior 0.5／disability 0.5／local_resident 0.8`，生效日 `2000-01-01`）；identity 公開函式 `get_discount_rate(uow, category, on_date)`（取「`on_date` 已生效且生效日最晚」一筆）。前端：工作人員的待審清單、證明文件預覽、通過／駁回（駁回原因必填）；會員個人頁顯示駁回原因。
 
 **Acceptance Criteria:**
 
 **Given** 一筆 `pending` 的長者申請
 **When** 工作人員核准
-**Then** 申請狀態 `approved`，`reviewer_id` 與 `reviewed_at` 記錄審核員工與時間（NFR-9）
+**Then** 申請狀態 `approved`，`reviewer_id` 與 `reviewed_at` 記錄審核員工與時間（NFR-8）
 **And** 會員 `category` 立即變為 `senior`
 
 **Given** 一筆 `pending` 申請
@@ -955,7 +955,7 @@ As a 後端組員,
 I want 一個唯一寫入 `payment` 的付款核心與可註冊的來源協定,
 So that 場地預約、會員票券、課程報名都用同一套流程付款，且付款紀錄不可竄改。
 
-**對應：** FR 5.1（核心）｜AR-6｜AD-6、AD-2、AD-3、AD-14｜NFR-7
+**對應：** FR 5.1（核心）｜AR-6｜AD-6、AD-2、AD-3、AD-14｜NFR-6
 **分工：** 後端：Alembic 建 `payment`（`member_id`、`source_type`、`source_id`、`amount`、`type`、`method`、`staff_id`、`idempotency_key`（可空）、`created_at`；`CHECK (amount > 0)`；`CHECK ((type='payment') = (idempotency_key IS NOT NULL))`；`CHECK (type<>'payment' OR method<>'counter' OR staff_id IS NOT NULL)`；partial unique `(source_type, source_id) WHERE type='payment'`；partial unique `(member_id, idempotency_key) WHERE idempotency_key IS NOT NULL`；trigger 拒絕 UPDATE／DELETE；列舉 CHECK；索引 `(member_id, created_at)`、`(source_type, source_id)`）；`PayableSource` 協定（`prepare`／`apply_paid`／`apply_refunded`）與 registry；`payments.pay(uow, payer, source_type, target, method, idempotency_key)`；`payments.refund(...)` 先保留介面並拋 `NotImplementedError`，於 Story 6.1 實作。前端：無（畫面在 Story 3.2）。
 
 **Acceptance Criteria:**
@@ -966,7 +966,7 @@ So that 場地預約、會員票券、課程報名都用同一套流程付款，
 
 **Given** `payment` 已有一列
 **When** 直接對它執行 UPDATE 或 DELETE（SQL 層）
-**Then** trigger 拒絕，列不變（NFR-7）
+**Then** trigger 拒絕，列不變（NFR-6）
 
 **Given** `amount` 為 0 或負數
 **When** 嘗試 INSERT
@@ -1003,7 +1003,7 @@ As a 會員,
 I want 在模擬付款畫面選擇「付款成功」或「付款失敗」,
 So that 我能完成或放棄付款，而且不會因為連點被重複扣款。
 
-**對應：** FR 5.1｜AR-6｜AD-6、AD-3、AD-12｜NFR-7
+**對應：** FR 5.1｜AR-6｜AD-6、AD-3、AD-12｜NFR-6
 **分工：** 後端：`POST /api/v1/payments`（本文：`source_type`、`target`、`outcome: success|failure`；標頭 `Idempotency-Key` 必填）；`outcome=failure` 不寫任何列、不改來源；`GET /api/v1/payments/preview?source_type=&target=` 回來源類型、項目、金額（呼叫 `prepare` 不寫入）；錯誤碼 `ALREADY_PAID`（409）、`IDEMPOTENCY_KEY_REQUIRED`（400）。前端：共用 `features/payments/PaymentPage`（顯示來源類型、項目、實付金額；兩顆按鈕「付款成功」「付款失敗」；每次開啟畫面產生一個 UUID 作為 `Idempotency-Key`；送出中停用按鈕）。
 
 **Acceptance Criteria:**
@@ -1046,7 +1046,7 @@ As a 會員、工作人員或營運主管,
 I want 查詢付款紀錄,
 So that 會員能核對自己的付款，工作人員與營運主管能對帳。
 
-**對應：** FR 5.2、1.7｜AD-10｜NFR-5、NFR-7
+**對應：** FR 5.2、1.7｜AD-10｜NFR-5、NFR-6
 **分工：** 後端：`GET /api/v1/payments`（會員自動限定本人，指定其他會員時回 403；`view_all_payments` 權限者可加 `member`、`date_from`、`date_to`、`source_type` 篩選，日期依台北日期）；回應含時間、會員、來源類型、來源編號、類型、金額、經手員工；不提供任何 PUT／PATCH／DELETE。前端：會員「我的付款紀錄」頁；工作人員與營運主管的付款查詢頁（篩選器、表格）。
 
 **Acceptance Criteria:**
@@ -1062,7 +1062,7 @@ So that 會員能核對自己的付款，工作人員與營運主管能對帳。
 
 **Given** 工作人員依 `source_type=member_ticket`、`date_from=2026-11-05`、`date_to=2026-11-05` 篩選
 **When** 資料中有 2026-11-04 23:59:59+08:00 與 2026-11-05 00:00:00+08:00 兩筆
-**Then** 只回後者（NFR-8：日期邊界以台北時間）
+**Then** 只回後者（NFR-7：日期邊界以台北時間）
 
 **Given** 教練、訪客
 **When** 呼叫 `GET /payments`
@@ -1070,7 +1070,7 @@ So that 會員能核對自己的付款，工作人員與營運主管能對帳。
 
 **Given** `/api/v1/payments` 路由表
 **When** 檢查 HTTP 方法
-**Then** 只有 `GET`（列表）與 `POST`（建立付款）；對任何付款紀錄沒有修改或刪除端點（NFR-7）
+**Then** 只有 `GET`（列表）與 `POST`（建立付款）；對任何付款紀錄沒有修改或刪除端點（NFR-6）
 
 **Given** 前端會員付款頁
 **When** 無資料
@@ -1409,7 +1409,7 @@ As a 會員,
 I want 沒付款的預約在期限到時自動釋出時段,
 So that 別人能預約，我也不會因未付款而被記違規。
 
-**對應：** FR 2.5｜R16｜AD-5、AD-4、AD-2｜NFR-10
+**對應：** FR 2.5｜R16｜AD-5、AD-4、AD-2｜NFR-9
 **分工：** 後端：實作 job `expire_pending_reservations(now)`：選 `status='pending_payment' AND payment_deadline <= now`（`FOR UPDATE SKIP LOCKED`，鎖內重查狀態），逐筆交易改為 `cancelled`、`cancel_reason='payment_timeout'`。前端：「查詢場地預約紀錄」頁顯示「已取消（逾時未繳費）」中文字典。
 
 **Acceptance Criteria:**
@@ -1646,7 +1646,7 @@ So that 我不會在有效期內被誤拒，也不會用到失效的票。
 
 **Given** `today` 的取得
 **When** 查詢
-**Then** 由呼叫端傳入台北日期（Clock），UTC 2026-12-04T16:30 視為台北 12-05（NFR-8）
+**Then** 由呼叫端傳入台北日期（Clock），UTC 2026-12-04T16:30 視為台北 12-05（NFR-7）
 
 **Given** 資料庫
 **When** 嘗試寫入 `remaining_uses = -1`
@@ -1706,7 +1706,7 @@ As a 工作人員,
 I want 替現場的會員購買票券並以櫃台現場付款,
 So that 不使用線上系統的民眾也能當場入場。
 
-**對應：** FR 3.3、1.1、1.7｜R2、R11｜AD-6、AD-7、AD-10｜NFR-9（`payment.staff_id`）
+**對應：** FR 3.3、1.1、1.7｜R2、R11｜AD-6、AD-7、AD-10｜NFR-8（`payment.staff_id`）
 **分工：** 後端：`POST /api/v1/counter/tickets`（`member_no`、`ticket_type_id`），權限鍵 `sell_ticket`；內部呼叫 `payments.pay(method="counter")`，`staff_id` 為該員工；找不到會員回 404 `NOT_FOUND`。前端：櫃台售票頁（輸入會員編號／掃描 → 顯示會員姓名與身分別 → 選票種 → 顯示折後金額 → 確認收款）；找不到會員時提示並連到「代註冊」。
 
 **Acceptance Criteria:**
@@ -1721,7 +1721,7 @@ So that 不使用線上系統的民眾也能當場入場。
 
 **Given** 售票成功
 **When** 查詢該筆 `payment`
-**Then** 含經手員工 `staff_id` 與時間 `created_at`（NFR-9）
+**Then** 含經手員工 `staff_id` 與時間 `created_at`（NFR-8）
 
 **Given** 輸入不存在的會員編號
 **When** 售票
@@ -1745,7 +1745,7 @@ As a 工作人員,
 I want 選擇入場場地後掃描會員 QR code 或輸入會員編號，系統驗證票券並允許或拒絕入場,
 So that 會員憑有效票券入場，次數正確扣除。
 
-**對應：** FR 3.4、1.7｜R3、R7（停權中仍可入場）、R12｜AD-3（扣次鎖）、AD-8、AD-4、AD-10｜NFR-5、NFR-8
+**對應：** FR 3.4、1.7｜R3、R7（停權中仍可入場）、R12｜AD-3（扣次鎖）、AD-8、AD-4、AD-10｜NFR-5、NFR-7
 **分工：** 後端：Alembic 建 `entry`（`member_id`、`member_ticket_id`、`venue_id`、`entry_at`、`exit_at`；partial unique `(member_id, venue_id) WHERE exit_at IS NULL`；索引 `(venue_id) WHERE exit_at IS NULL`）；`POST /api/v1/venues/{id}/entry-scan`（`member_no`；權限鍵 `entry_scan`）；檢查順序為 找得到會員 → 場地開放且在開放時間內 → 不在場內 → 容量（Story 5.6）→ 票券；選票規則 月票 → 到期日最早的計次卡 → 單次票；鎖定選中的 `member_ticket` 列後扣次；入場時間取自 Clock。錯誤碼 `NOT_FOUND`、`VENUE_CLOSED`（場地未開放或不在開放時間內，`details` 含開放時間）、`NO_VALID_TICKET`、`TICKET_EXPIRED`、`TICKET_EXHAUSTED`、`ALREADY_INSIDE`。前端：工作人員刷卡入場頁（選場地、輸入／掃描會員編號、綠色放行／紅色拒絕大字結果，顯示原因、剩餘次數）。
 
 **Acceptance Criteria:**
@@ -1901,7 +1901,7 @@ As a 營運主管,
 I want 閉館時間到時系統自動為尚未離場的會員補登離場,
 So that 隔天開館時在場人數是 0，不會有人被卡在「還在場內」。
 
-**對應：** FR 3.6｜R15｜AD-5、AD-4、AD-2｜NFR-10
+**對應：** FR 3.6｜R15｜AD-5、AD-4、AD-2｜NFR-9
 **分工：** 後端：實作 job `auto_exit_at_closing(now)`：對 `exit_at IS NULL` 且「入場日（台北）的閉館時間 ≤ now」的 `entry`（`FOR UPDATE SKIP LOCKED`，鎖內重查），逐筆交易將 `exit_at` 設為該入場日的閉館時間（不是 `now`），並依實際時數扣次，次數不足時只扣到 0、不追繳；若閉館時間早於 `entry_at`（開放時間被改過），`exit_at` 取 `entry_at`。前端：無。
 
 **Acceptance Criteria:**
@@ -1983,7 +1983,7 @@ As a 會員,
 I want 查看我的票券（剩餘次數、到期日、狀態）與最近入場紀錄,
 So that 我知道票還能用幾次、什麼時候到期。
 
-**對應：** FR 3.8、1.8（工作人員查詢顯示有效票券）、1.7｜R3、R12｜AD-8、AD-10｜NFR-5、NFR-8
+**對應：** FR 3.8、1.8（工作人員查詢顯示有效票券）、1.7｜R3、R12｜AD-8、AD-10｜NFR-5、NFR-7
 **分工：** 後端：`GET /api/v1/member-tickets/me`、`GET /api/v1/entries/me?limit=`；狀態由 `effective_status`（以台北今日）於讀取時判定，不依賴排程；Story 2.5 的工作人員會員查詢回應追加「狀態為有效的會員票券」（使用 view `member_ticket_effective`）。前端：查詢會員票券與入場紀錄頁（票種、剩餘次數／月票「不限」、啟用日、到期日、狀態）與最近入場紀錄表；工作人員會員查詢結果卡顯示有效票券。「失效」徽章加副標（已過期／次數用完；已退費另有狀態），狀態詞維持「有效／失效」，副標由前端依 `expires_at` 與剩餘次數判斷，無後端改動。
 
 **Acceptance Criteria:**
@@ -2069,7 +2069,7 @@ As a 後端組員,
 I want `payments.refund` 以新增退款列的方式完成退款,
 So that 所有退款都連結原來源、可追溯，且不會超過付款金額。
 
-**對應：** FR 5.5｜AD-6、AD-2、AD-3｜NFR-7、NFR-9
+**對應：** FR 5.5｜AD-6、AD-2、AD-3｜NFR-6、NFR-8
 **分工：** 後端：實作 `payments.refund(uow, actor, source_type, source_id, amount)`（Story 3.1 保留的介面）：鎖定來源列後（鎖順序 member → 來源列 → payment）確認「該來源退款合計＋本次 ≤ 付款合計」，INSERT `type='refund'` 列（來源欄位與 `method` 沿用原付款、`idempotency_key` 為 NULL、工作人員操作時記 `staff_id`），再呼叫該來源的 `apply_refunded`；退款立即完成（模擬）。前端：無（畫面在 Story 6.2、6.3）。
 
 **Acceptance Criteria:**
@@ -2077,7 +2077,7 @@ So that 所有退款都連結原來源、可追溯，且不會超過付款金額
 **Given** 一筆金額 500、`online_sim` 的付款
 **When** 退款 200
 **Then** 新增一列 `type=refund`、`amount=200`，`source_type`／`source_id`／`method` 與原付款相同，`idempotency_key` 為 NULL
-**And** 原付款列不變（NFR-7）
+**And** 原付款列不變（NFR-6）
 
 **Given** 已退款 200
 **When** 再退 300／再退 301
@@ -2093,7 +2093,7 @@ So that 所有退款都連結原來源、可追溯，且不會超過付款金額
 
 **Given** 工作人員代辦退款
 **When** 退款成功
-**Then** 退款列的 `staff_id` 為該員工；會員本人操作時為空（NFR-9）
+**Then** 退款列的 `staff_id` 為該員工；會員本人操作時為空（NFR-8）
 
 **Given** `apply_refunded` 丟出 `DomainError`
 **When** 退款執行
@@ -2109,7 +2109,7 @@ As a 會員或工作人員,
 I want 取消場地預約並看到可退金額,
 So that 取消時清楚知道能退多少，工作人員也不必人工計算。
 
-**對應：** FR 5.3、1.7｜R6、R1｜AD-6、AD-7、AD-10、AD-4｜NFR-5、NFR-9
+**對應：** FR 5.3、1.7｜R6、R1｜AD-6、AD-7、AD-10、AD-4｜NFR-5、NFR-8
 **分工：** 後端：`domain/refund.py` 的 `reservation_refund(amount, use_date, now)`（退費期限天數取自 `RuleParams`）；`POST /api/v1/reservations/{id}/cancel`（會員本人＝權限鍵 `reserve`；工作人員代為取消＝`cancel_reservation_for_member`）；新增 `GET /api/v1/counter/members/{member_no}/reservations`（權限鍵 `cancel_reservation_for_member`；回該會員未來與進行中預約，供櫃台於會員查詢卡片內代取消）；新增唯讀 `GET /api/v1/payments/refund-preview?source_type=reservation&target=`（本人預約用 `reserve`、工作人員用 `cancel_reservation_for_member`；直接呼叫 `reservation_refund`，回可退金額與計算說明，不寫入任何資料、不需 `Idempotency-Key`；Story 6.3 以 `source_type=member_ticket` 共用）；`pending_payment` 取消不產生退款，`cancel_reason` 為 `member_cancelled`（會員）或 `staff_cancelled`（工作人員）；`confirmed` 取消後呼叫 Story 6.1 的 `refund`；取消後時段立即釋出（EXCLUDE 約束只納入四種占用狀態）。前端：查詢場地預約紀錄頁的「取消」按鈕與確認對話（先呼叫 `refund-preview` 顯示可退金額）、工作人員代取消入口（會員查詢卡片內展開預約清單；代取消不需填原因、不另發通知）。
 
 **Acceptance Criteria:**
@@ -2137,7 +2137,7 @@ So that 取消時清楚知道能退多少，工作人員也不必人工計算。
 
 **Given** 工作人員代為取消有退款的預約
 **When** 取消成功
-**Then** `cancel_reason=staff_cancelled`，退款列 `staff_id` 為該員工（NFR-9）
+**Then** `cancel_reason=staff_cancelled`，退款列 `staff_id` 為該員工（NFR-8）
 
 **Given** 會員 A 取消會員 B 的預約
 **When** 呼叫
@@ -2166,7 +2166,7 @@ As a 會員或工作人員,
 I want 申請會員票券退費並看到計算方式,
 So that 退費金額一致且有依據，避免爭議。
 
-**對應：** FR 5.4、1.7｜R3（計次卡）、R13（單次票與月票）｜AD-6、AD-7、AD-8、AD-3｜NFR-5、NFR-9
+**對應：** FR 5.4、1.7｜R3（計次卡）、R13（單次票與月票）｜AD-6、AD-7、AD-8、AD-3｜NFR-5、NFR-8
 **分工：** 後端：`domain/refund.py` 的 `punch_card_refund(paid, remaining, total, fee_rate)` 與 `single_or_monthly_refund(paid, ever_entered)`；`POST /api/v1/payments/refund`（`source_type=member_ticket`）；先 `GET /api/v1/payments/refund-preview?source_type=member_ticket&target=`（Story 6.2 新增的唯讀試算端點；會員本人用 `request_refund`、工作人員代辦用 `refund_ticket_for_member`；直接呼叫 `punch_card_refund`／`single_or_monthly_refund`，不寫資料）試算（顯示計算方式）；只有經 `member_ticket_effective` 判定為「有效」者可退；手續費比例取 `RuleParams`；鎖 `member_ticket` 列；`MemberTicketPayable.apply_refunded` 將票券改為 `refunded`；工作人員代辦記 `staff_id`。前端：查詢會員票券與入場紀錄頁的「退費」按鈕、試算與確認、工作人員代辦入口。
 
 **Acceptance Criteria:**
@@ -2201,7 +2201,7 @@ So that 退費金額一致且有依據，避免爭議。
 
 **Given** 工作人員代辦
 **When** 退費成功
-**Then** 退款列 `staff_id` 為該員工（NFR-9）
+**Then** 退款列 `staff_id` 為該員工（NFR-8）
 
 **Given** 會員 A 對會員 B 的票券退費
 **When** 呼叫
@@ -2217,7 +2217,7 @@ As a 系統管理員,
 I want 將場地改為維修中或停用時，自動取消受影響的預約、全額退款並通知會員,
 So that 會員不會到場才發現場地不能用，也不必自行申請退費。
 
-**對應：** FR 2.8、2.1、1.7｜R6｜AD-2、AD-6、AD-11｜NFR-5、NFR-9
+**對應：** FR 2.8、2.1、1.7｜R6｜AD-2、AD-6、AD-11｜NFR-5、NFR-8
 **分工：** 後端：`PATCH /api/v1/venues/{id}`（`status`）改為 `maintenance`／`disabled` 時，若有未來（開始時間在現在之後）的 `pending_payment`、`confirmed` 預約：未帶 `confirm=true` 時回 409 `VENUE_HAS_FUTURE_RESERVATIONS` 並列出受影響預約；帶 `confirm=true` 時於同一交易內全部改為 `cancelled`（`cancel_reason=venue_closed`）、`confirmed` 者呼叫 Story 6.1 全額退款、對每位會員 `Notifier.notify`（`reservation_venue_closed`，payload／content 帶原因：維修中或停用）；不呼叫 compliance。前端：維護場地頁的狀態變更確認對話，列出受影響預約與退款總額。
 
 **Acceptance Criteria:**
@@ -2266,7 +2266,7 @@ As a 系統,
 I want 在場地預約過了可點交時間仍未點交，或課程被標缺席時，建立違規紀錄並記 1 點,
 So that 熱門資源被浪費時有明確的約束機制。
 
-**對應：** FR 6.1｜R7、R16（逾時取消不記點）｜AD-5、AD-2、AD-8、AD-11｜NFR-8、NFR-10
+**對應：** FR 6.1｜R7、R16（逾時取消不記點）｜AD-5、AD-2、AD-8、AD-11｜NFR-7、NFR-9
 **分工：** 後端：Alembic 建 `violation`（`member_id`、`source_type`、`source_id`、`reason`、`created_at`、`revoked`、`revoke_reason`、`revoked_by`、`revoked_at`；partial unique `(source_type, source_id) WHERE revoked = false`；CHECK 撤銷欄位一致）與 `suspension`（`member_id`、`start_date`、`end_date`、`cancelled`、`created_at`）；compliance 公開函式 `record_violation(uow, member_id, source_type, source_id, reason, now)`（同交易寫違規、通知 `violation_recorded`，並呼叫 Story 7.2 的停權判定）；排程 job `mark_no_show`：`confirmed` 且 `now > start_at + 點交後分鐘數` 的預約改為 `no_show` 並記點。前端：無（畫面在 Story 7.3、7.4）。
 
 **Acceptance Criteria:**
@@ -2305,7 +2305,7 @@ As a 系統,
 I want 違規點數達 3 點時自動停權 30 天,
 So that 停權規則一致執行，不需人工判斷。
 
-**對應：** FR 6.2｜R7｜AD-8、AD-9、AD-2、AD-4、AD-15｜NFR-8
+**對應：** FR 6.2｜R7｜AD-8、AD-9、AD-2、AD-4、AD-15｜NFR-7
 **分工：** 後端：點數與停權狀態皆為派生值（不存於 `member`）：`points(member_id)`＝最近一次未取消停權開始後、未撤銷的 `violation` 筆數（沒有停權過則全部）；`active_suspension(member_id, now)`＝`start_date ≤ 今天 ≤ end_date` 且未取消；`record_violation` 內：點數達 `suspension_threshold`（預設 3）且目前不在停權時 INSERT `suspension`（`start_date`＝今天，`end_date`＝今天＋`suspension_days`（預設 30）−1，結束日含當天，與票券到期日算法一致）並通知 `suspension_started`（含結束日）；`assert_not_suspended(uow, member_id, today)` 拋 `SUSPENDED`（422，details 含結束日）；接入 Story 4.5 的預約檢查 ③ 與 Story 8.3、8.4 的報名；門檻與天數取自 `RuleParams`。前端：被拒絕時顯示停權結束日。
 
 **Acceptance Criteria:**
@@ -2348,7 +2348,7 @@ As a 會員、工作人員或營運主管,
 I want 會員看自己的違規紀錄，員工在申訴成立時撤銷,
 So that 誤判可以更正，會員權益受到保障。
 
-**對應：** FR 6.3、1.7｜R7｜AD-8、AD-10、AD-2｜NFR-5、NFR-9
+**對應：** FR 6.3、1.7｜R7｜AD-8、AD-10、AD-2｜NFR-5、NFR-8
 **分工：** 後端：`GET /api/v1/violations`（會員只看本人；工作人員、營運主管可依會員查詢）；`POST /api/v1/violations/{id}/revoke`（權限鍵 `revoke_violation`：工作人員、營運主管；`reason` 必填）；撤銷後重算點數，若被撤銷者計入目前停權的門檻點數（該次停權開始前、上一次未取消停權之後的未撤銷違規）則將 `suspension.cancelled` 設為真；`revoke_by_source(uow, source_type, source_id, actor, reason)` 供 Story 8.8 由教練呼叫（不經過員工撤銷權限）。前端：會員的「我的違規紀錄」頁；員工的違規查詢與撤銷對話（原因必填）。
 
 **Acceptance Criteria:**
@@ -2367,7 +2367,7 @@ So that 誤判可以更正，會員權益受到保障。
 
 **Given** 一筆未撤銷違規
 **When** 工作人員撤銷並填原因
-**Then** `revoked=true`，`revoked_by`、`revoked_at`、`revoke_reason` 皆有值（NFR-9）
+**Then** `revoked=true`，`revoked_by`、`revoked_at`、`revoke_reason` 皆有值（NFR-8）
 
 **Given** 會員因 3 點停權中，撤銷其中任一筆計入該次停權門檻的違規
 **When** 撤銷成功
@@ -2472,7 +2472,7 @@ As a 營運主管,
 I want 為課程排定場次，必要時將場次停課,
 So that 能彈性安排開課時間，停課時已報名的會員自動退款並收到通知。
 
-**對應：** FR 4.2、1.9、1.7｜R1、R6｜AD-3、AD-2、AD-6、AD-11｜NFR-5、NFR-9
+**對應：** FR 4.2、1.9、1.7｜R1、R6｜AD-3、AD-2、AD-6、AD-11｜NFR-5、NFR-8
 **分工：** 後端：`POST /api/v1/courses/{id}/sessions`（`start_at`、`end_at`）、`POST /api/v1/sessions/{id}/cancel`；`domain/time_slots.within_venue_hours`（同一天、落在教室開閉館時間內，不要求整點）；EXCLUDE 違反轉 `COURSE_SCHEDULE_CONFLICT`；停課在同交易內：場次→`cancelled`，所有有效報名→`cancelled`，`enrolled` 者呼叫 Story 6.1 全額退款，`waitlisted`／`pending_payment` 不退款，每位會員通知 `session_cancelled`。前端：場次排定表單、場次清單（用 `GET /sessions` 的進階參數，見 Story 8.3）與停課確認（顯示受影響人數與退款總額）。
 
 **Acceptance Criteria:**
@@ -2567,7 +2567,7 @@ As a 會員,
 I want 在場次額滿時加入候補並看到順位，不需先付款,
 So that 不必一直刷新等待名額，也不會白付錢卻上不到課。
 
-**對應：** FR 4.4、1.9｜R5、R7｜AD-8、AD-5、AD-4、AD-2、AD-11｜NFR-8、NFR-10
+**對應：** FR 4.4、1.9｜R5、R7｜AD-8、AD-5、AD-4、AD-2、AD-11｜NFR-7、NFR-9
 **分工：** 後端：`POST /api/v1/sessions/{id}/waitlist`（鎖場次列；建立 `waitlisted`、`amount_payable` 為 NULL、`enrolled_at`＝現在）；候補順位為派生值：同場次 `waitlisted` 依 `(enrolled_at, id)` 排序的名次（不存欄位）；排程 job `cancel_waitlist_at_cutoff`：距場次開始 ≤ 2 小時（`RuleParams` 候補截止）仍為 `waitlisted` 者改為 `cancelled` 並通知 `waitlist_cancelled`。距開始 ≤ 2 小時（含剛好 2 小時）＝已截止，加入候補與遞補一致。前端：額滿時的「加入候補」按鈕與說明文字、候補順位顯示。
 
 **Acceptance Criteria:**
@@ -2610,7 +2610,7 @@ As a 會員,
 I want 在場次開始前取消自己的報名,
 So that 臨時有事時能釋出名額，並依規則取得退款。
 
-**對應：** FR 4.5、5.5、1.7｜R5、R6｜AD-3、AD-6、AD-7、AD-4、AD-2｜NFR-5、NFR-8
+**對應：** FR 4.5、5.5、1.7｜R5、R6｜AD-3、AD-6、AD-7、AD-4、AD-2｜NFR-5、NFR-7
 **分工：** 後端：`POST /api/v1/enrollments/{id}/cancel`（本人；鎖 session 列→報名列）；`domain/refund.py` 的課程退款判斷（開始前 24 小時含剛好 24 小時＝全額，否則 0；24 小時取自 `RuleParams` 的取消退費期限）；`enrolled` 取消後呼叫 Story 6.1 退款；取消 `enrolled`／`pending_payment` 後呼叫 Story 8.6 的 `promote_waitlist`；取消 `waitlisted` 不退款、不觸發遞補（候補順位由派生值自然前移）。前端：查詢報名紀錄頁的「取消報名」與確認（顯示可退金額）。
 
 **Acceptance Criteria:**
@@ -2653,7 +2653,7 @@ As a 系統,
 I want 名額釋出時依候補順位自動遞補、保留名額並限時付款,
 So that 名額公平遞補，不需要人工處理。
 
-**對應：** FR 4.6、4.4、1.9、5.1｜R5、R7、R11、R16｜AD-3、AD-5、AD-6、AD-7、AD-2、AD-11、AD-4｜NFR-1、NFR-8、NFR-10
+**對應：** FR 4.6、4.4、1.9、5.1｜R5、R7、R11、R16｜AD-3、AD-5、AD-6、AD-7、AD-2、AD-11、AD-4｜NFR-1、NFR-7、NFR-9
 **分工：** 後端：`EnrollmentService.promote_waitlist(uow, session_id, now)`（只在 `場次開始 − now > 2 小時` 時遞補；有空位且有候補就逐一處理：依 `(enrolled_at, id)` 取第 1 位；若該會員停權中則改 `cancelled`（不記點）並繼續下一位；否則改 `pending_payment`、`payment_deadline`＝`min(now + 繳費期限, 場次開始)`、`amount_payable` 依遞補當下身分別折扣、通知 `waitlist_promoted`（含繳費期限））；`EnrollmentPayable.prepare` 支援 `target={'enrollment_id'}`（須本人、`pending_payment`、`now < payment_deadline`）；`apply_paid` 將既有列改為 `enrolled`；排程 job `expire_pending_enrollments`：`pending_payment` 且 `payment_deadline ≤ now` → `cancelled`、通知 `promotion_expired`、不記點，再呼叫 `promote_waitlist`。前端：查詢報名紀錄頁的待繳費列顯示期限與「前往付款」，剩餘時間以 `server_now`（Story 8.9）計算；遞補通知只寫時間點、不放剩餘時間，通知可點擊→我的紀錄／課程報名；遞補後的待繳費同時出現在會員首頁「待繳費」區（Story 4.10）。
 
 **Acceptance Criteria:**
@@ -2732,7 +2732,7 @@ As a 教練,
 I want 在場次當天將每位報名會員標為出席或缺席,
 So that 點名快速完成，缺席紀錄成為違規記點的依據。
 
-**對應：** FR 4.8、6.1、6.3、1.7｜R7｜AD-4、AD-2、AD-10｜NFR-5、NFR-8
+**對應：** FR 4.8、6.1、6.3、1.7｜R7｜AD-4、AD-2、AD-10｜NFR-5、NFR-7
 **分工：** 後端：`POST /api/v1/sessions/{id}/roll-call`（`marks: [{enrollment_id, result}]`；權限鍵 `take_attendance`，僅本人授課場次）；可點名窗口：場次開始前 30 分鐘至當日結束（台北時間 23:59:59）；只處理 `enrolled`／`attended`／`absent`；標 `absent` 時同交易呼叫 Story 7.1 的 `record_violation`（來源 `enrollment`）；當日內由 `absent` 改 `attended` 時呼叫 Story 7.3 的 `revoke_by_source`（原因「點名更正」、操作者為該教練）。前端：點名頁（逐一標記出席／缺席）。
 
 **Acceptance Criteria:**
@@ -2882,7 +2882,7 @@ As a 營運主管,
 I want 調整商業規則的數值並留下修改紀錄,
 So that 規則能隨營運需要調整，而不必修改程式。
 
-**對應：** FR 6.5、1.7｜R3、R5、R6、R7、R9、R10、R16｜AD-9、AD-2、AD-10、AD-12｜NFR-5、NFR-9
+**對應：** FR 6.5、1.7｜R3、R5、R6、R7、R9、R10、R16｜AD-9、AD-2、AD-10、AD-12｜NFR-5、NFR-8
 **分工：** 後端：Alembic 建 `rule_parameter_log`（`param_key`、`old_value`、`new_value`、`changed_by`、`changed_at`；trigger 拒絕 UPDATE／DELETE）；`GET /api/v1/rule-parameters`、`PUT /api/v1/rule-parameters/{key}`（權限鍵 `manage_rule_params`）；Service 依參數型別檢查範圍（比例介於 0 到 1；天數、小時、點數為大於 0 的整數），超出回 422 `RULE_PARAMETER_OUT_OF_RANGE`；寫入與 log 同交易；可調參數至少：計次卡手續費比例、候補截止、取消退費期限、停權門檻點數、停權天數、預約窗口天數、每日預約上限、繳費期限；身分別折扣不在此（見 Story 4.3）。前端：規則參數頁（顯示說明與範圍、儲存後提示）。
 
 **Acceptance Criteria:**
@@ -2901,7 +2901,7 @@ So that 規則能隨營運需要調整，而不必修改程式。
 
 **Given** 修改成功
 **When** 查詢 `rule_parameter_log`
-**Then** 有一列含 `param_key`、`old_value`、`new_value`、`changed_by`（營運主管）、`changed_at`（NFR-9）
+**Then** 有一列含 `param_key`、`old_value`、`new_value`、`changed_by`（營運主管）、`changed_at`（NFR-8）
 
 **Given** 直接對 `rule_parameter_log` 執行 UPDATE 或 DELETE
 **When** SQL 層
@@ -3072,7 +3072,7 @@ So that (b) 對每條規則與 NFR 的驗證要求都有現成的證據。
 
 **Given** 密碼規則、權限矩陣、付款不可改、經手人員紀錄、時間
 **When** 檢視對照表的 NFR 區
-**Then** NFR-1、3、5、7、8、9、10 各有對應測試檔名（NFR-4 為手動）
+**Then** NFR-1、3、5、6、7、8、9 各有對應測試檔名（NFR-4 為手動）
 
 **Given** 300 個使用者同時操作主要 API（`hey`）
 **When** 量測

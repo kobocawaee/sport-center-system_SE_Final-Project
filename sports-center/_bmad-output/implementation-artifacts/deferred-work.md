@@ -203,7 +203,7 @@
   evidence: 之後新增由 migration 植入預設資料的表，也須加進 `KEEP_TABLES`。
 - source_spec: `spec-2-7-工作人員審核身分別.md`
   summary: 「身分別審核」頁只有待審清單：沒有「已審核紀錄」檢視、沒有分頁；`GET /category-applications` 只支援 `status=pending`（其他值回 400）。
-  evidence: 規格只要求待審清單；`reviewer_id`、`reviewed_at` 已寫入但尚無畫面可查（NFR-9 的查閱介面屬 Epic 9）。待審筆數預期很少。
+  evidence: 規格只要求待審清單；`reviewer_id`、`reviewed_at` 已寫入但尚無畫面可查（NFR-8 的查閱介面屬 Epic 9）。待審筆數預期很少。
 - source_spec: `spec-2-7-工作人員審核身分別.md`
   summary: 工作人員審核端點沒有稽核紀錄之外的節流，也沒有限制駁回原因的內容（僅 ≤500 字、不含 NUL）。
   evidence: 併入 Story 2.5 條目「工作人員端點稽核與頻率限制」。
@@ -265,7 +265,7 @@
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-1-付款帳本與-payablesource-協定.md`
   summary: 已知限制：`payment` 只以 row-level trigger 擋 UPDATE／DELETE，`TRUNCATE payment` 不會觸發，決定不補 BEFORE TRUNCATE 的 statement-level trigger。
-  evidence: NFR-7 與 Story 3.1 AC 只要求擋 UPDATE／DELETE；`tests/conftest.py` 清表用 `TRUNCATE … CASCADE`，補了會讓測試失敗；且 `TRUNCATE member CASCADE` 仍會連帶清掉 `payment`，繞過該 trigger。防護屬資料庫帳號權限層面，非本專案範圍。
+  evidence: NFR-6 與 Story 3.1 AC 只要求擋 UPDATE／DELETE；`tests/conftest.py` 清表用 `TRUNCATE … CASCADE`，補了會讓測試失敗；且 `TRUNCATE member CASCADE` 仍會連帶清掉 `payment`，繞過該 trigger。防護屬資料庫帳號權限層面，非本專案範圍。
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-1-付款帳本與-payablesource-協定.md`
   summary: Story 5.4（櫃台售票）與 Epic 4 的櫃台預約：呼叫 `payments.pay(method="counter")` 的路由必須自行 `require("sell_ticket")` 或對應的既有權限鍵。`pay` 內的 `payer.kind == "staff"` 只是備援，不是權限檢查，目前會放行教練與系統管理員。
@@ -608,7 +608,7 @@
 ## Deferred from: code review of spec-6-2-取消場地預約與退費.md (2026-11-16)
 
 - source_spec: `spec-6-2-取消場地預約與退費.md`
-  summary: 員工取消預約時，若沒有退款列（待繳費、或已過退費期限），系統只留下 `cancel_reason='staff_cancelled'`，查不到是哪位員工取消的；`staff_id` 只記在退款列。NFR-9 只要求退款列記 `staff_id`；若之後需要取消稽核，要在 `reservation` 加欄位並寫 migration（屬 Epic 7 稽核範圍）。 另見 Story 7.3 條目「取消停權沒有記錄是誰取消」（同屬稽核機制，建議一起設計）。
+  summary: 員工取消預約時，若沒有退款列（待繳費、或已過退費期限），系統只留下 `cancel_reason='staff_cancelled'`，查不到是哪位員工取消的；`staff_id` 只記在退款列。NFR-8 只要求退款列記 `staff_id`；若之後需要取消稽核，要在 `reservation` 加欄位並寫 migration（屬 Epic 7 稽核範圍）。 另見 Story 7.3 條目「取消停權沒有記錄是誰取消」（同屬稽核機制，建議一起設計）。
   evidence: `booking/service.cancel_reservation` 只在 `refundable > 0` 才呼叫 `payments.refund`；`cancel_by_request` 只寫 `status`、`cancel_reason`。
 - source_spec: `spec-6-2-取消場地預約與退費.md`
   summary: 【給 Story 6.4】可退金額以 `reservation.amount_payable` 計算（`booking/payable.cancel_refund`），不讀付款帳本的淨額。目前不變式成立：`confirmed` 只由 `apply_paid` 產生（必有等額付款列），6.2 每筆預約只會取消一次、不會有部分退款，萬一不一致 `payments.refund` 會以 `NO_PAYMENT_TO_REFUND`／`REFUND_EXCEEDS_PAYMENT` 回滾整筆（不會多退）。6.4 場地停用取消也會對預約退款，須重看；若可能出現部分退款或無付款列的 `confirmed`，改為以帳本淨額（已付 − 已退）計算並處理這兩個錯誤碼。（嚴重度未驗證：目前無可觸發的路徑）【6.4 檢查後結案（2026-11-16）：confirmed 只由付款產生、預約只會取消一次，refund 也以帳本上限把關；6.4 以 `amount_payable` 全額退款，不經 `reservation_refund`。】
@@ -617,7 +617,7 @@
 ## Deferred from: code review of spec-6-3-會員票券退費.md (2026-11-16)
 
 - source_spec: `spec-6-3-會員票券退費.md`
-  summary: 票券退費金額四捨五入為 0 時（票價低、次數多或手續費高），`request_refund` 不寫退款列、直接作廢票券，因此沒有 `staff_id` 或時間可查是誰作廢的；NFR-9 只要求退款列記 `staff_id`。專案目前沒有稽核紀錄機制，待稽核機制成形（Epic 7 稽核範圍）後補。（嚴重度：中） 另見 Story 7.3 條目「取消停權沒有記錄是誰取消」（同屬稽核機制，建議一起設計）。
+  summary: 票券退費金額四捨五入為 0 時（票價低、次數多或手續費高），`request_refund` 不寫退款列、直接作廢票券，因此沒有 `staff_id` 或時間可查是誰作廢的；NFR-8 只要求退款列記 `staff_id`。專案目前沒有稽核紀錄機制，待稽核機制成形（Epic 7 稽核範圍）後補。（嚴重度：中） 另見 Story 7.3 條目「取消停權沒有記錄是誰取消」（同屬稽核機制，建議一起設計）。
   evidence: `access/payable.request_refund` 在 `amount <= 0` 時只呼叫 `apply_refunded(uow, source_id, 0)`；`member_ticket` 無取消者欄位。
 - source_spec: `spec-6-3-會員票券退費.md`
   summary: 【Story 9.2 已處理（2026-11-20）：`PUT /rule-parameters/{key}` 檢查 `punch_card_fee_rate` 介於 0～1（含），見 `rules/ranges.py`、`test_rule_parameters.py`】【給 Epic 9 規則參數維護】Epic 9 提供規則參數編輯端點時，編輯 `punch_card_fee_rate` 必須檢查值介於 0 到 1（含），否則填錯會讓 `punch_card_refund` 拋 `ValueError`，所有計次卡的退費試算與退費都回 500。目前只能直接改資料庫，預設 0.10。
